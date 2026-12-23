@@ -30,11 +30,16 @@ const partyDropObj int32 = 0x30000040
 const dropStrangerID int32 = 0x10000009
 
 // partyOf is a bot under cfg in a loot-0 (finders keepers) party of the
-// leader and mates, built by build, with sight beside it.
-func partyOf(t *testing.T, cfg botclient.BrainConfig, build botclient.BrainFunc, mates ...botclient.PartyMember) *spec {
+// leader and mates, with sight beside it; its diagnostics go to log when it is given.
+func partyOf(t *testing.T, cfg botclient.BrainConfig, log *slog.Logger, mates ...botclient.PartyMember) *spec {
 	t.Helper()
 	cfg.Nav = botclient.FixtureNav(t)
-	s := newSpecOf(t, cfg, build)
+	var s *spec
+	if log != nil {
+		s = newSpecLogged(t, cfg, log)
+	} else {
+		s = newSpec(t, cfg)
+	}
 	s.enter(me(0, 20, 0), leader, botclient.CharInfo{ObjectID: dropStrangerID, Name: "Stranger", Pos: botclient.Point{X: 60}})
 	s.feed(botclient.AskJoinParty{Requester: leaderName})
 	s.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
@@ -90,7 +95,7 @@ func TestSpecPartyDropTakenWhateverPolicy(t *testing.T) {
 					{name: "a stranger", dropper: dropStrangerID, want: ground.any},
 				} {
 					t.Run(tt.name, func(t *testing.T) {
-						s := partyOf(t, partyConfig(t, ground.value, tt.junk...), botclient.NewBrain)
+						s := partyOf(t, partyConfig(t, ground.value, tt.junk...), nil)
 						s.feed(dropped(tt.dropper, lies(partyDropObj, item.tpl, 20)))
 						if got := s.pickups(10 * time.Second); len(got) != 0 {
 							t.Fatalf("clicked %v inside the grace", got)
@@ -114,7 +119,7 @@ func TestSpecPartyDropTakenWhateverPolicy(t *testing.T) {
 // A mate's drop that left the ground is no mark on the item that comes into
 // sight under its object id: only the deliberate drop is taken.
 func TestSpecPartyDropOnlyTheDeliberateOne(t *testing.T) {
-	s := partyOf(t, partyConfig(t, botclient.GroundFit), botclient.NewBrain)
+	s := partyOf(t, partyConfig(t, botclient.GroundFit), nil)
 	s.feed(dropped(leaderID, lies(partyDropObj, recipeTpl, 20)))
 	s.feed(botclient.GetItem{ObjectID: partyDropObj, PickerID: leaderID}, botclient.DeleteObject{ObjectID: partyDropObj})
 	s.feed(seen(lies(partyDropObj, recipeTpl, 20)))
@@ -172,7 +177,7 @@ func TestSpecPartyDropShedIsNotTradedBack(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := partyConfig(t, botclient.GroundFit)
 			botclient.SetWeights(cfg.Travel, map[int32]int32{lightTpl: 1, heavyTpl: 100})
-			s := partyOf(t, cfg, botclient.NewBrain, member(shedder, "bot2"))
+			s := partyOf(t, cfg, nil, member(shedder, "bot2"))
 			ui := me(0, 20, 0)
 			ui.Load, ui.MaxLoad = 100, hunterMaxLoad
 			s.feed(ui)
@@ -203,7 +208,7 @@ func TestSpecPartyDropShedIsNotTradedBack(t *testing.T) {
 func TestSpecPartyDropJunkIsNotTraded(t *testing.T) {
 	cfg := partyConfig(t, botclient.GroundAny, lightTpl)
 	botclient.SetWeights(cfg.Travel, map[int32]int32{lightTpl: 1})
-	s := partyOf(t, cfg, botclient.NewBrain, member(0x10000004, "bot2"))
+	s := partyOf(t, cfg, nil, member(0x10000004, "bot2"))
 	s.feed(dropped(0x10000004, lies(shedLightObj, lightTpl, 20)))
 	if got := s.pickups(time.Minute); len(got) != 0 {
 		t.Fatalf("clicked %v, want its junk left", got)
@@ -228,7 +233,7 @@ func TestSpecPartyDropLeftSaysWhy(t *testing.T) {
 			var buf bytes.Buffer
 			cfg := partyConfig(t, botclient.GroundFit)
 			botclient.SetWeights(cfg.Travel, map[int32]int32{lightTpl: 1, heavyTpl: 100})
-			s := partyOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&buf, nil))))
+			s := partyOf(t, cfg, slog.New(slog.NewTextHandler(&buf, nil)))
 			ui := me(0, 20, 0)
 			ui.Load, ui.MaxLoad = tt.load, hunterMaxLoad
 			s.feed(ui)
@@ -260,7 +265,7 @@ func TestSpecPartyDropQueuedThenStay(t *testing.T) {
 	var buf bytes.Buffer
 	cfg := partyConfig(t, botclient.GroundFit)
 	botclient.SetWeights(cfg.Travel, map[int32]int32{lightTpl: 1})
-	s := partyOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&buf, nil))))
+	s := partyOf(t, cfg, slog.New(slog.NewTextHandler(&buf, nil)))
 	ui := me(0, 20, 0)
 	ui.Load, ui.MaxLoad = 100, hunterMaxLoad
 	s.feed(ui)

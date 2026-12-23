@@ -88,7 +88,7 @@ func TestSpecPickOrderClaims(t *testing.T) {
 		{name: "bot with a trip", cfg: keeperConfig, sight: []botclient.Event{itemGained(adenaObj, adenaID, 5000)}, kind: goesOnTrip},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			s := newSpecOf(t, tt.cfg(t), botclient.NewBrain, tt.opts...)
+			s := newSpecBuilt(t, tt.cfg(t), specPlain, tt.opts...)
 			s.enter(append([]botclient.Event{hunter()}, tt.sight...)...)
 			if tt.member {
 				s.feed(botclient.PartySmallWindowAll{LeaderID: selfID, Members: []botclient.PartyMember{leaderRow}})

@@ -609,7 +609,7 @@ func TestSpecPartyTripRegroupsAtTheLanding(t *testing.T) {
 	}
 }
 
-// Features: party, trip, spots.
+// Features: party, trip, spots, trade.
 //
 // A leader of a bot party that carries a stranded member takes its gatekeeper
 // trip to a spot of its party's band as a carry trip (Status.CarryTrip, which
@@ -797,7 +797,7 @@ func TestSpecPartySpotOwnLevelFallback(t *testing.T) {
 			cfg := psConfig(t, spotAt("band", farSpotX, 11, 13), own)
 			cfg.Nav = botclient.SplitNav(t)
 			psOthersClaim(t, cfg.Spots, 1, tt.others)
-			s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+			s := newSpecLogged(t, cfg, slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})))
 			s.enter(me(0, 15, 0))
 			s.slot(botclient.CommandLead, "Abel")
 			s.feed(plOwn(psAbel(12)))
@@ -975,7 +975,7 @@ func TestSpecPartyCarryNoTripSaysWhy(t *testing.T) {
 	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{spotAt("low", 1000, 3, 6), spotAt("far", farSpotX, 18, 22)}, 1)
 	cfg.Nav, cfg.Travel = botclient.SplitNav(t), botclient.FixtureTravelMap()
 	claims.Apply(&cfg)
-	s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))))
+	s := newSpecLogged(t, cfg, slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	s.enter(me(0, hunterLevel, 0))
 	s.slot(botclient.CommandLead, "Abel")
 	s.feed(plOwn(psAbel(20)))

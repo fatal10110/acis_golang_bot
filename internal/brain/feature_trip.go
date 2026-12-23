@@ -33,7 +33,7 @@ func wireTrip(b *Brain) {
 	tr := valueOf(b, "trip", func() *trip.Trip {
 		return trip.New(trip.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Walker: w, Spots: sp, Status: st,
-			Visitor: errand.NewVisitor(errand.Config{
+			Visitor: b.visitor(errand.Config{
 				World: b.world, Walker: w, Cfg: &b.cfg, Stand: b.sitStand().Action,
 				AppearedAt: func() time.Time { return b.appearedAt },
 				Following:  func() bool { return or.Following() != 0 },

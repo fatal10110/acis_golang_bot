@@ -219,7 +219,7 @@ func statusProject(st botclient.Status) any {
 	return st.Project.Recipe
 }
 
-// Features: status, kernel, party.
+// Features: status, kernel, party, trade, market, workshop, crafting, valuables.
 func TestSpecStatus(t *testing.T) {
 	seen := statusSeen{}
 	for _, h := range []struct {
