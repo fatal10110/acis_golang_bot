@@ -94,8 +94,13 @@ func BoardBuyStore(owner int32, rows ...BoardRow) MarketListing {
 // BoardWorkshop is owner's workshop listing recipes of the chain at its fees,
 // its crafter at Create Item 5 and 500 max MP.
 func BoardWorkshop(owner int32, recipes ...int32) MarketListing {
+	return BoardWorkshopAt(owner, 5, recipes...)
+}
+
+// BoardWorkshopAt is BoardWorkshop with the crafter at Create Item level.
+func BoardWorkshopAt(owner, level int32, recipes ...int32) MarketListing {
 	products := map[int32]int32{chainLow: chainA, chainMid: chainB, chainTop: salamanderMail}
-	l := MarketListing{kind: storeManufacture, owner: owner, name: "crafter", createItem: 5, maxMP: 500}
+	l := MarketListing{kind: storeManufacture, owner: owner, name: "crafter", createItem: level, maxMP: 500}
 	for _, r := range recipes {
 		l.craft = append(l.craft, MarketCraftRow{recipe: r, product: products[r], fee: allChainFee[r]})
 	}

@@ -261,6 +261,9 @@ func TestSpecMarketBoardOrderStart(t *testing.T) {
 	}{
 		{name: "listing the recipes: walked to", listing: botclient.BoardWorkshop(chainCrafter, all...), walk: true},
 		{name: "not listing every step", listing: botclient.BoardWorkshop(chainCrafter, botclient.ChainLow)},
+		{name: "missing the middle step", listing: botclient.BoardWorkshop(chainCrafter, botclient.ChainLow, botclient.ChainTop)},
+		{name: "Create Item below the top recipe", listing: botclient.BoardWorkshopAt(chainCrafter, 1, all...)},
+		{name: "Create Item at the top recipe", listing: botclient.BoardWorkshopAt(chainCrafter, 2, all...), walk: true},
 		{name: "the bot in another town", listing: botclient.BoardWorkshop(chainCrafter, all...), at: boardTownFar},
 		{name: "in sight: visited where it stands", listing: botclient.BoardWorkshop(chainCrafter, all...), sight: []botclient.Event{chainWorkshop(80)}, click: true},
 	}

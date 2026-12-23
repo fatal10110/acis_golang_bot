@@ -216,23 +216,53 @@ func (s *spec) marketWantOrders(reg *botmetrics.Registry, want map[string]uint64
 // crafter's answer to the last and 400 ms after it, and the craft's inventory
 // update is waited for, up to the reply timeout, before the next step is chosen.
 func TestSpecMarketOrderPacing(t *testing.T) {
-	s := chainOrdering(t, chainConfig(t), 300000, 300)
-	first := s.marketFrame(5 * time.Second)
-	if !bytes.Equal(first.Frame, chainOrder(botclient.ChainLow)) {
-		t.Fatalf("first frame %x, want the order of the low recipe", first.Frame)
+	tests := []struct {
+		name   string
+		before time.Duration // from the order to the crafter's answer
+		after  time.Duration // from the answer to the inventory update
+	}{
+		{name: "answered at once", after: 0},
+		{name: "answered late", before: 3 * time.Second},
+		{name: "inventory update late", after: time.Second},
 	}
-	// The answer comes at once, the craft's inventory update after it.
-	s.feed(botclient.SystemMessage{ID: botclient.MsgS1CreatedS2ForS3Adena}, chainInfo(botclient.ChainLow, 290))
-	s.marketSilent(time.Second)
-	s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{
-		{State: botclient.ItemAdded, Item: chainMadeA}, {State: botclient.ItemRemoved, Item: chainCarriedX},
-	}})
-	second := s.marketFrame(5 * time.Second)
-	if !bytes.Equal(second.Frame, chainOrder(botclient.ChainMid)) {
-		t.Fatalf("second frame %x, want the order of the middle recipe", second.Frame)
-	}
-	if gap := second.At.Sub(first.At); gap < botclient.CraftGap+200*time.Millisecond {
-		t.Fatalf("orders %s apart, want at least the craft gap plus 200 ms", gap)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			// The brain's tick and reaction are short, so that the market's own
+			// spacing is what the frames show.
+			cfg := chainConfig(t)
+			cfg.Tick, cfg.TickJitter = 10*time.Millisecond, time.Millisecond
+			cfg.ReactMin, cfg.ReactMax = time.Millisecond, time.Millisecond
+			s := chainOrdering(t, cfg, 300000, 300)
+			first := s.marketFrame(5 * time.Second)
+			if !bytes.Equal(first.Frame, chainOrder(botclient.ChainLow)) {
+				t.Fatalf("first frame %x, want the order of the low recipe", first.Frame)
+			}
+			if tc.before > 0 {
+				s.marketSilent(tc.before)
+			}
+			answered := s.now
+			s.feed(botclient.SystemMessage{ID: botclient.MsgS1CreatedS2ForS3Adena}, chainInfo(botclient.ChainLow, 290))
+			if tc.after > 0 {
+				s.marketSilent(tc.after)
+			}
+			updated := s.now
+			s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{
+				{State: botclient.ItemAdded, Item: chainMadeA}, {State: botclient.ItemRemoved, Item: chainCarriedX},
+			}})
+			second := s.marketFrame(5 * time.Second)
+			if !bytes.Equal(second.Frame, chainOrder(botclient.ChainMid)) {
+				t.Fatalf("second frame %x, want the order of the middle recipe", second.Frame)
+			}
+			if gap := second.At.Sub(first.At); gap < botclient.CraftGap+200*time.Millisecond {
+				t.Fatalf("orders %s apart, want at least the craft gap plus 200 ms", gap)
+			}
+			if wait := second.At.Sub(answered); wait < 400*time.Millisecond {
+				t.Fatalf("the next order %s after the crafter's answer, want at least 400 ms", wait)
+			}
+			if second.At.Before(updated) {
+				t.Fatalf("the next order at %s, before the inventory update at %s", second.At, updated)
+			}
+		})
 	}
 }
 
