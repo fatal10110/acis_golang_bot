@@ -132,6 +132,16 @@ func liveArrows(t *testing.T, group string, arm supplyArm) {
 		t.Errorf("%d RequestBuyItem: want the bow's and the arrows' at least", n)
 	}
 	armed := len(f.watch.Seen(0))
+	// The shooting half is told to assist the GM (the assist order is the party
+	// feature's, ErrNoPartyFeature) and the wolf it shoots is the GM's, hit
+	// first: a persona without the party feature plays the buying half, and the
+	// preset has no spot to hunt a wolf of its own (docs/e2e-live.md).
+	base := arm.base()
+	party := base.Has(botclient.FeatureParty)
+	if !party {
+		t.Logf("%s bought its bow and arrows; the shooting half needs the assist order, which its persona lacks", f.name)
+		return
+	}
 
 	// Out of the peace zone, where the GM is seen (//hide off): a bot
 	// assists only a player in its sight.
@@ -145,44 +155,32 @@ func liveArrows(t *testing.T, group string, arm supplyArm) {
 	if _, _, err := f.watch.Await(sctx, from, charInfoOf(gm.Self.ObjectID)); err != nil {
 		t.Fatalf("%s never saw the GM: %v", f.name, err)
 	}
-	// The assist order is the party feature's (ErrNoPartyFeature): a persona
-	// without it is not told to assist, and its hunting core takes the wolf
-	// the GM provokes as it takes any monster in its sight.
-	base := arm.base()
-	party := base.Has(botclient.FeatureParty)
-	if party {
-		assist := botclient.Command{Kind: botclient.CommandAssist, Arg: gm.Self.Name}
-		var err error
-		for range 5 {
-			var answer <-chan error
-			if answer, err = f.bot.Command(assist); err == nil {
-				select {
-				case err = <-answer:
-				// A bot in session answers within a brain tick: the step
-				// shares the sight wait's EntryTimeout.
-				case <-sctx.Done():
-					err = fmt.Errorf("no answer: %w", sctx.Err())
-				}
+	assist := botclient.Command{Kind: botclient.CommandAssist, Arg: gm.Self.Name}
+	var err error
+	for range 5 {
+		var answer <-chan error
+		if answer, err = f.bot.Command(assist); err == nil {
+			select {
+			case err = <-answer:
+			// A bot in session answers within a brain tick: the step
+			// shares the sight wait's EntryTimeout.
+			case <-sctx.Done():
+				err = fmt.Errorf("no answer: %w", sctx.Err())
 			}
-			if !errors.Is(err, botclient.ErrNotInSight) {
-				break
-			}
-			time.Sleep(200 * time.Millisecond)
 		}
-		if err != nil {
-			t.Fatalf("%s told %q: %v", f.name, assist, err)
+		if !errors.Is(err, botclient.ErrNotInSight) {
+			break
 		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("%s told %q: %v", f.name, assist, err)
 	}
 	mob, err := gm.Spawn(ctx, wolf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if party {
-		gmProvoke(t, ctx, gm, mob)
-	}
-	// Without the party feature the archer is not told to assist: its hunting
-	// core takes the wolf in its sight on its own, so the GM's first hit, which
-	// would have the wolf fight the GM, is left out: the wolf fights the archer.
+	gmProvoke(t, ctx, gm, mob)
 	awaitDeath(t, ctx, gm, f, mob)
 
 	shots := 0

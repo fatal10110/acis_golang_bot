@@ -161,6 +161,11 @@ func liveShadowRental(t *testing.T, group string, arm supplyArm) {
 			fighterGear(p)
 		}
 	})
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("status %+v", f.bot.Status())
+		}
+	})
 	gmOn(t, ctx, gm, f, fmt.Sprintf("skill set %d 2", expertise))
 	t.Logf("%s at %v, wears %s", f.name, f.bot.Status().Position, wornNames(inventory(f.watch.Seen(0)), items))
 
