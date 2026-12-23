@@ -14,13 +14,15 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
-// Features: sevensigns.
+// Features: sevensigns, market.
 //
 // A member farms the Seven Signs spots its priest's pages open and no other: a
 // member of the competition the competition's ssq_event; in a validation Dusk
 // won the Seal of Avarice's necropolises, and the Seal of Gnosis's catacombs
 // only with the hunting grounds the page links (Dusk owns the seal); a bot
-// the priestess turns away none.
+// the priestess turns away none. The events are read off Status.SignsEvents, which
+// the market's demand fields write (status.Hooks.Demand): the spec is the market's
+// too, tagged so, and falls due on the new brain with that feature.
 func TestSpecSignsFarms(t *testing.T) {
 	tests := []struct {
 		name  string
