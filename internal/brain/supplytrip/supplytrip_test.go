@@ -301,3 +301,42 @@ func TestArrivalArmsAndTells(t *testing.T) {
 		t.Errorf("armed %v told %d, want armed and told once", s.PrepArmed(), arrived)
 	}
 }
+
+// TestTriggersOfTheFeaturesAbove holds the triggers the features above give: each hook
+// that holds names its cause, in the order of the present supplyCause, and with none
+// set (a feature off) none holds.
+func TestTriggersOfTheFeaturesAbove(t *testing.T) {
+	yes := func() bool { return true }
+	tests := []struct {
+		name  string
+		hooks Hooks
+		shop  bool
+		load  int32
+		want  Cause
+	}{
+		{"no hook", Hooks{}, true, 0, CauseNone},
+		{"a scroll a workshop wants", Hooks{DemandFound: yes}, false, 0, CauseSale},
+		{"a customer sale names it", Hooks{BuyCalled: func(time.Time) bool { return true }}, false, 0, CauseBuy},
+		{"the sale goes before the buy", Hooks{DemandFound: yes, BuyCalled: func(time.Time) bool { return true }}, false, 0, CauseSale},
+		{"the gear goal paid, with the shop", Hooks{GearPaid: yes}, true, 0, CauseGear},
+		{"the gear goal paid, no shop", Hooks{GearPaid: yes}, false, 0, CauseNone},
+		{"kept items to stash, in the half-speed band", Hooks{Stash: yes}, false, 700, CauseStash},
+		{"kept items to stash, not in the band", Hooks{Stash: yes}, false, 500, CauseNone},
+		{"the gear goal goes before the sale", Hooks{GearPaid: yes, DemandFound: yes}, true, 0, CauseGear},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			s := rig(t)
+			s.d.Cfg.Travel = botclient.NewTravelMap(&datapack.Datapack{Spawnlist: &datapack.Spawnlist{}}, botclient.DefaultSupplyConfig())
+			s.d.Persona.Supply.ReturnLoad = 40
+			s.d.World.Self.MaxLoad, s.d.World.Self.Load = 1000, tc.load
+			s.d.Hooks = tc.hooks
+			if tc.shop {
+				s.d.Shop = shop.New(shop.Deps{})
+			}
+			if got := s.triggers(t0); got != tc.want {
+				t.Errorf("cause %d, want %d", got, tc.want)
+			}
+		})
+	}
+}

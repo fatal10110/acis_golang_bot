@@ -101,6 +101,6 @@ a package, not a feature); the bodies are unchanged. Still unregistered for a mi
 
 Present: `supplytrip.go` 592 and `townprep.go` 74 (666 lines with the comments). New: `rule.go` 372,
 `due.go` 228, `prep.go` 129, `supplytrip.go` 326 (1,055 lines: the comments are carried over, the
-`Hooks` block and the errand are new) and `feature_supplytrip.go` 101, the tests 321 lines in
-`supplytrip/` and 100 in `feature_supplytrip_test.go`, and a 31-line registration file. About 3
+`Hooks` block and the errand are new) and `feature_supplytrip.go` 101, the tests 350 lines in
+`supplytrip/` and 118 in `feature_supplytrip_test.go`, and a 32-line registration file. About 3
 hours of work.
