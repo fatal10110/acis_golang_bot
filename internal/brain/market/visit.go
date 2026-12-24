@@ -35,9 +35,9 @@ const (
 // on a walk to a talk point that failed) and clicks (the selections and talks the market
 // sent), which the rule bounds by visitClicks.
 type visit struct {
-	v   errand.Visit
-	obj int32
-	at  Point
+	v    errand.Visit
+	obj  int32
+	at   Point
 	step step
 	// buyer is set for a visit to a buy store, workshop for one to a workshop.
 	buyer, workshop bool

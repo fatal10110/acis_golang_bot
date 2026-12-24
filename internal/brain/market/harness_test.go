@@ -3,6 +3,7 @@ package market
 import (
 	"bytes"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -26,11 +28,13 @@ var t0 = time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 
 // The templates and objects of the tests.
 const (
-	selfID  = int32(0x10000001)
-	grocer  = int32(30004)
-	seller  = int32(0x10000050) // the owner of the sell store
-	buyer   = int32(0x10000060) // the owner of the buy store
-	crafter = int32(0x10000070) // the owner of the workshop
+	selfID    = int32(0x10000001)
+	grocer    = int32(30004)
+	seller    = int32(0x10000050) // the owner of the sell store
+	buyer     = int32(0x10000060) // the owner of the buy store
+	crafter   = int32(0x10000070) // the owner of the workshop
+	keeper    = int32(30100)      // a warehouse keeper
+	keeperObj = int32(0x20000001) // the keeper in sight
 
 	lesser  = int32(1060) // Lesser Healing Potion, sold by the grocer at 103
 	greater = int32(1539) // Greater Healing Potion, which no merchant sells
@@ -70,9 +74,9 @@ func at(d time.Duration) time.Time { return t0.Add(d) }
 func datapackOf() *datapack.Datapack {
 	return &datapack.Datapack{
 		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{
-			Spawns: []datapack.Spawn{{NPCID: grocer, Positions: []datapack.Position{{X: 5000}}}},
+			Spawns: []datapack.Spawn{{NPCID: grocer, Positions: []datapack.Position{{X: 5000}}}, {NPCID: keeper, Positions: []datapack.Position{{X: 100}}}},
 		}}},
-		NPCs:     map[int32]datapack.NPC{grocer: {Type: "Merchant"}},
+		NPCs:     map[int32]datapack.NPC{grocer: {Type: "Merchant"}, keeper: {Type: "WarehouseKeeper"}},
 		BuyLists: []datapack.BuyList{{ID: 14, NPCID: grocer, Products: []datapack.Product{{ItemID: lesser, Price: 103}, {ItemID: shirt, Price: 2430}}}},
 		Items: map[int32]datapack.Item{
 			lesser:  {ID: lesser, Price: 100, Weight: 1},
@@ -82,7 +86,7 @@ func datapackOf() *datapack.Datapack {
 			legs:    {ID: legs, Type: "Armor", BodyPart: "legs", Kind: "LIGHT", Price: 5000, Weight: 1},
 			shirt:   {ID: shirt, Type: "Armor", BodyPart: "chest", Kind: "LIGHT", Price: 2430, Weight: 1},
 		},
-		Prices:    map[int32]int32{greater: 300, lesser: 100, skinTpl: 10, thread: 1, shirt: 2430, legs: 5000, chainX: 100, chainA: 300, chainY: 200, chainB: 600, chainZ: 400},
+		Prices: map[int32]int32{greater: 300, lesser: 100, skinTpl: 10, thread: 1, shirt: 2430, legs: 5000, chainX: 100, chainA: 300, chainY: 200, chainB: 600, chainZ: 400},
 		Recipes: map[int32]datapack.Recipe{
 			chainLow: {ID: chainLow, Level: 1, MPCost: 10, SuccessRate: 100, Dwarven: true, Materials: []datapack.Ingredient{{ItemID: chainX, Count: 2}}, Product: datapack.Ingredient{ItemID: chainA, Count: 1}},
 			chainMid: {ID: chainMid, Level: 1, MPCost: 20, SuccessRate: 100, Dwarven: true, Materials: []datapack.Ingredient{{ItemID: chainA, Count: 1}, {ItemID: chainY, Count: 1}}, Product: datapack.Ingredient{ItemID: chainB, Count: 1}},
@@ -108,6 +112,7 @@ type rig struct {
 	m       *Market
 	metrics *botmetrics.Bot
 	gear    *gear.Gear
+	wh      *warehouse.Warehouse
 	sent    []Action
 	log     bytes.Buffer
 }
@@ -147,8 +152,11 @@ func (r *rig) rebuild() {
 		Visitor:  errand.NewVisitor(errand.Config{World: r.w, Walker: wk, Cfg: r.cfg, AppearedAt: func() time.Time { return t0 }}),
 		Recorder: errand.NewRecorder(r.w, slog.New(slog.NewTextHandler(&r.log, nil)), r.metrics),
 		Metrics:  r.metrics,
-		Shop:     r.shop, Meter: r.meter, Pvp: (*pvp.Pvp)(nil), Gear: r.gear,
+		Shop:     r.shop, Meter: r.meter, Pvp: (*pvp.Pvp)(nil), Gear: r.gear, Warehouse: r.wh,
 	})
+	if r.wh != nil {
+		r.wh.Hooks().QueueChain = r.m.QueueChain
+	}
 }
 
 // rule is one decision at now, the frame it wrote told to the market as the kernel's
@@ -246,7 +254,9 @@ func (r *rig) useGear() {
 	r.w.Skills[botclient.ExpertiseSkill] = botclient.KnownSkill{ID: botclient.ExpertiseSkill, Level: 1}
 	r.gear = gear.New(gear.Deps{
 		World: r.w, Persona: r.p, Cfg: r.cfg, Shop: r.shop, Meter: r.meter,
-		Build: func() facts.Build { return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}}}, Role: r.p.Role}} },
+		Build: func() facts.Build {
+			return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}}}, Role: r.p.Role}}
+		},
 	})
 	r.rebuild()
 	r.gear.Hooks().Listings = r.m.Listings
@@ -297,3 +307,68 @@ func buyListing(owner, item, count, price, wanted int32) botclient.MarketListing
 	l.SetBuy([]botclient.MarketBuyRow{row})
 	return l
 }
+
+// useWarehouse gives the market a real warehouse, whose unlinked answer is the market's.
+func (r *rig) useWarehouse() {
+	r.t.Helper()
+	wk := walk.New(r.w, &fakeClock{now: t0}, nil, r.metrics, nil, walk.Hooks{})
+	r.wh = warehouse.New(warehouse.Deps{
+		World: r.w, Persona: r.p, Cfg: r.cfg,
+		Visitor:  errand.NewVisitor(errand.Config{World: r.w, Walker: wk, Cfg: r.cfg, AppearedAt: func() time.Time { return t0 }}),
+		Recorder: errand.NewRecorder(r.w, nil, nil),
+	})
+	r.p.Warehouse.Reach = 8000
+	r.rebuild()
+}
+
+// drive runs the warehouse request under way through the keeper in sight: its select, its
+// page and its list of items, until it ends or sends a request, which it returns.
+func (r *rig) drive(now time.Time, items ...botclient.WarehouseItem) (botclient.Action, bool) {
+	r.t.Helper()
+	for range 20 {
+		if !r.wh.Running() {
+			return botclient.Action{}, false
+		}
+		now = now.Add(2 * time.Second)
+		a, ok := r.wh.Step(now)
+		if !ok {
+			return botclient.Action{}, false
+		}
+		if a.Kind() == botclient.ActHold || a.Kind() == 0 {
+			continue
+		}
+		if a.Kind() == botclient.ActWarehouseWithdraw {
+			return a, true
+		}
+		r.wh.Sent(a, now)
+		switch a.Kind() {
+		case botclient.ActSelect:
+			r.w.Apply(botclient.MyTargetSelected{ObjectID: keeperObj}, now)
+		case botclient.ActTalk:
+			ev := botclient.NpcHtmlMessage{ObjectID: keeperObj, HTML: `<html><body><a action="bypass -h npc_` + itoa(keeperObj) + `_WithdrawP0">w</a></body></html>`}
+			r.w.Apply(ev, now)
+			r.wh.Event(ev, now)
+		default:
+			ev := botclient.WarehouseWithdrawList{Type: 1, Items: items}
+			r.w.Apply(ev, now)
+			r.wh.Event(ev, now)
+		}
+	}
+	r.t.Fatal("the warehouse request did not settle")
+	return botclient.Action{}, false
+}
+
+// know makes the private warehouse known, holding items: a keeper in sight and a look.
+func (r *rig) know(items ...botclient.WarehouseItem) {
+	r.t.Helper()
+	r.w.Apply(botclient.NPCInfo{ObjectID: keeperObj, NPCID: keeper, Pos: Point{X: 100}}, t0)
+	if !r.wh.StartPrivate(warehouse.SourceLook, warehouse.Request{Look: true, Reach: 5000}, t0) {
+		r.t.Fatal("the look did not start")
+	}
+	r.drive(t0, items...)
+	if !r.wh.Private().Known {
+		r.t.Fatal("the private warehouse is unknown after the look")
+	}
+}
+
+func itoa(n int32) string { return strconv.Itoa(int(n)) }

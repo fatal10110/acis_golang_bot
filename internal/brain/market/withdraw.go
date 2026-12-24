@@ -123,6 +123,9 @@ func (m *Market) StepShares(need craftplan.Need, inv map[int32]int64) []StepShar
 		left[t.ItemID] += max(int64(t.Count)-inv[t.ItemID], 0)
 	}
 	recipes, have := m.travel().Recipes(), maps.Clone(inv)
+	if have == nil {
+		have = make(map[int32]int64)
+	}
 	steps := make([]StepShare, 0, len(need.Steps))
 	for _, st := range need.Steps {
 		r := recipes[st.Recipe]
