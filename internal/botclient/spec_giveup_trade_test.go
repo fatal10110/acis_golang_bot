@@ -22,7 +22,7 @@ func (l *logged) gaveUp(errand, step, reason string) {
 	}
 }
 
-// Features: party, trade.
+// Features: party, trade, fares.
 //
 // A fare's trade that ends unsettled is the giver's give-up.
 func TestSpecFareGiveUp(t *testing.T) {
@@ -44,7 +44,7 @@ func TestSpecFareGiveUp(t *testing.T) {
 	l.gaveUp("fare", "request", "unsettled")
 }
 
-// Features: party, trade.
+// Features: party, trade, fares.
 //
 // A hand-over to a receiver that answers no trade request is given up once
 // its tries are spent, not at the first.

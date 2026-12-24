@@ -31,7 +31,7 @@ func (s *logged) tradesWith(partner int32) {
 	s.feed(botclient.SendTradeDone{Success: true})
 }
 
-// Features: party, trade.
+// Features: party, trade, fares.
 //
 // The giver's fare is paid when the trade with its receiver settles: the
 // partner of the trade the settlement clears.
@@ -52,7 +52,7 @@ func TestSpecOrderFareBeforeApply(t *testing.T) {
 	l.record("party fare: handed")
 }
 
-// Features: party, trade.
+// Features: party, trade, fares.
 //
 // The hand-over to a receiver is over when the trade with it settles: the
 // partner of the trade the settlement clears.

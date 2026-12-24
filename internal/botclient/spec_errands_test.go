@@ -311,6 +311,11 @@ func specErrandTradeRequest(t *testing.T, rows []tradeRequestRow) {
 	for _, tc := range rows {
 		t.Run(tc.row.name, func(t *testing.T) {
 			cfg := tc.row.config(t)
+			if cfg.Persona.Features != 0 {
+				// A set that names its features answers a request only when it names trade
+				// (docs/new-brain/trade.md); one that names none plays them all.
+				cfg.Persona.Features |= 1 << botclient.FeatureTrade
+			}
 			cfg.Persona.Trade.Exempt = func(*botclient.World, int32) bool { return true }
 			s := tc.row.reach(t, cfg)
 			s.feed(botclient.SendTradeRequest{SenderID: leaderID})
