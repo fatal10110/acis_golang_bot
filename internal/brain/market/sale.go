@@ -38,7 +38,7 @@ func (m *Market) startSale(now time.Time) bool {
 	if len(stores) == 0 && len(walks) == 0 {
 		return false
 	}
-	listed := buyRows(m.readBoard(now))
+	listed := m.readBoard(now).BuyRows()
 	peek := p.Market.PeekGap > 0 && !now.Before(m.nextPeek)
 	from := m.d.World.Self.Position(now)
 	var junk map[int32]Item
@@ -88,12 +88,6 @@ func (m *Market) startSale(now time.Time) bool {
 	m.begin(best, bestAt)
 	m.v.buyer = true
 	return true
-}
-
-// buyRows are the rows of the buy store listings of v, by owner (the present
-// MarketView.BuyRows, which stays with the board's view).
-func buyRows(v *botclient.MarketView) map[int32][]botclient.MarketBuyRow {
-	return v.BuyRows()
 }
 
 // boardBuys reports whether a buy store listing rows still wants a template of junk at a

@@ -303,7 +303,8 @@ func (m *Market) Order(ev botclient.Event, now time.Time) {
 	switch e := ev.(type) {
 	case botclient.RecipeShopSellList:
 		if v.step == stepAsked && e.CrafterID == v.obj {
-			v.listed, v.mp, v.step, v.waitUntil, v.picked = true, e.MP, stepIdle, time.Time{}, false
+			v.listed, v.mp, v.step, v.picked = true, e.MP, stepIdle, false
+			v.await(time.Time{})
 		}
 	case botclient.RecipeShopItemInfo:
 		if e.CrafterID != v.obj {
@@ -313,7 +314,8 @@ func (m *Market) Order(ev botclient.Event, now time.Time) {
 		if v.step != stepOrdering {
 			return
 		}
-		v.step, v.waitUntil, v.picked = stepIdle, time.Time{}, false
+		v.step, v.picked = stepIdle, false
+		v.await(time.Time{})
 		if settle := now.Add(orderSettle); v.nextOrder.Before(settle) {
 			v.nextOrder = settle
 		}

@@ -100,6 +100,14 @@ func TestPeek(t *testing.T) {
 			if tc.want && !tc.buys && !r.m.nextPeek.Equal(at(time.Second+r.p.Market.PeekGap)) {
 				t.Fatalf("nextPeek = %v, want one PeekGap on", r.m.nextPeek)
 			}
+			// market_peeks_total counts the peek that started, and no visit that buys.
+			wantPeeks := uint64(0)
+			if tc.want && !tc.buys {
+				wantPeeks = 1
+			}
+			if got := r.reg.Collect(at(time.Minute)).MarketPeeks; got != wantPeeks {
+				t.Fatalf("peeks %d, want %d", got, wantPeeks)
+			}
 		})
 	}
 }

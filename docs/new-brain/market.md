@@ -77,9 +77,13 @@ The package builds `Action`s only; the kernel's one writer sends them.
 1. **The visit.** `errand.Visit` serves the legs only (`Visitor.WalkTo`, and the new `Visitor.CloseIn`); the
    market keeps its own `ReplyWait` (5 s) and click counter, and never calls `Visit.Sent`. A visit is active
    while its object is set.
-2. **The errand's `Town()` is false and `Visits()` is nil**, as the present brain behaves: its market branch of
-   `dropTownErrands` is dead code (#1465). `Drop()` ends a visit under way with a cooldown of 0, and is the
-   branch if the owner decides the market is a town errand. #1465 is not fixed here.
+2. **The errand is a town errand** (`Town()` true), as the present brain counts it since #1491 fixed #1465
+   (`townErrandUp` through `errandRunning`, `townStep`, `dropTownErrands`). `Visits()` is the running visit while
+   one runs, and its wait is the market's own: `visit.await` sets `waitUntil` and the errand visit's `Await` in one
+   place, so a list, a deal or an order awaited is `Visit.InFlight` for the party. `Drop()` ends a visit under way
+   with a cooldown of 0, as `dropTownErrands` does. The entry gives the name `market` the kind `errandCounted` in
+   `errandOrder` (errand.md: it counts in the fact, the status does not name it, as the present `statusErrand`
+   does not). `TestSpecErrandPartyCallMarket` (tags kernel, market, party) becomes due with the entry.
 3. **Listings are stable.** `Listings()` and `Prices()` return maps rebuilt on every change, never mutated after
    return: gear's plan cache compares them by value.
 4. **The board copy is read-only** and read through its accessors.

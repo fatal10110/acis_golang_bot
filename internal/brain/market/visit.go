@@ -66,6 +66,14 @@ type visit struct {
 	nextOrder, mpUntil, nextInfo, invUntil time.Time
 }
 
+// await sets when the answer step waits for is given up on, and has the errand's visit
+// show it in flight (Visit.InFlight) until then: a list, a deal or an order awaited is a
+// step in flight for the party (townStep), as the present brain's market.waitUntil is.
+func (v *visit) await(until time.Time) {
+	v.waitUntil = until
+	v.v.Await(until)
+}
+
 // errandStep is the give-up step of the visit where it stands.
 func (v *visit) errandStep() errand.Step {
 	switch {
@@ -128,12 +136,15 @@ func (m *Market) Sent(a Action, now time.Time) {
 		v.clicks++
 	case botclient.ActTalk:
 		v.clicks++
-		v.step, v.waitUntil = stepAsked, now.Add(ReplyWait)
+		v.step = stepAsked
+		v.await(now.Add(ReplyWait))
 	case botclient.ActStoreBuy, botclient.ActStoreSell:
-		v.step, v.list, v.sale, v.waitUntil = stepBuying, nil, nil, now.Add(ReplyWait)
+		v.step, v.list, v.sale = stepBuying, nil, nil
+		v.await(now.Add(ReplyWait))
 	case botclient.ActOrder:
 		v.orders++
-		v.step, v.outcome, v.waitUntil, v.invSeen = stepOrdering, orderSilent, now.Add(ReplyWait), false
+		v.step, v.outcome, v.invSeen = stepOrdering, orderSilent, false
+		v.await(now.Add(ReplyWait))
 	case botclient.ActMakeInfo:
 		v.nextInfo = now.Add(makeInfoGap)
 	}
@@ -337,16 +348,18 @@ func (m *Market) Event(ev botclient.Event) {
 	switch e := ev.(type) {
 	case botclient.PrivateStoreListSell:
 		if v.step == stepAsked && !v.buyer && e.OwnerID == v.obj {
-			v.list, v.step, v.waitUntil = &e, stepIdle, time.Time{}
+			v.list, v.step = &e, stepIdle
+			v.await(time.Time{})
 		}
 	case botclient.PrivateStoreListBuy:
 		if v.step == stepAsked && v.buyer && e.OwnerID == v.obj {
-			v.sale, v.step, v.waitUntil = &e, stepIdle, time.Time{}
+			v.sale, v.step = &e, stepIdle
+			v.await(time.Time{})
 		}
 	case botclient.InventoryUpdate, botclient.ItemList:
 		if v.step == stepBuying {
 			// The purchase came: the visit ends at the next decision.
-			v.waitUntil = time.Time{}
+			v.await(time.Time{})
 		}
 	}
 }

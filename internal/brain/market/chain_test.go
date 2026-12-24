@@ -27,7 +27,13 @@ func stored(extra ...botclient.WarehouseItem) []botclient.WarehouseItem {
 // private warehouse, a keeper in sight and the chain of the shirt planned over them.
 func newStoredRig(t *testing.T) *rig {
 	t.Helper()
-	r := newRig(t, func(p *botclient.Persona) { p.Supply.Extra = nil }, adena(1000000))
+	return newStoredRigDP(t, datapackOf())
+}
+
+// newStoredRigDP is newStoredRig over datapack dp.
+func newStoredRigDP(t *testing.T, dp *datapack.Datapack) *rig {
+	t.Helper()
+	r := newRigDP(t, dp, func(p *botclient.Persona) { p.Supply.Extra = nil }, adena(1000000))
 	r.useWarehouse()
 	r.useGear()
 	r.know(stored()...)

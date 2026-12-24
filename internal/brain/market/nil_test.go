@@ -75,23 +75,89 @@ func TestOff(t *testing.T) {
 }
 
 // TestErrand holds the errand's contract: the market's name, active while a visit runs,
-// never a town errand (the present brain's dead branch, #1465) and no NPC visits; Drop ends
+// a town errand (#1491 fixed #1465) whose visit shows the awaited answer in flight; Drop ends
 // a visit under way with the owner left alone no longer than a cooldown of 0, and is a no-op
 // otherwise.
 func TestErrand(t *testing.T) {
 	r := newChainRig(t)
 	e := r.m.Errand(func() time.Time { return at(5 * time.Second) })
-	if e.Name() != "market" || e.Name() != ErrandName || e.Active() || e.Town() || e.Visits() != nil {
-		t.Fatalf("errand %q active %v town %v visits %v, want the idle market errand", e.Name(), e.Active(), e.Town(), e.Visits())
+	if e.Name() != "market" || e.Name() != ErrandName || e.Active() || !e.Town() || e.Visits() != nil {
+		t.Fatalf("errand %q active %v town %v visits %v, want the idle market errand, a town one", e.Name(), e.Active(), e.Town(), e.Visits())
 	}
 	e.Drop()
 	atWorkshop(t, r, 300)
-	if !e.Active() || !r.m.Active() || r.m.Visiting() != crafter || e.Town() {
-		t.Fatalf("active %v visiting %d, want the visit under way and still not a town errand", e.Active(), r.m.Visiting())
+	if !e.Active() || !r.m.Active() || r.m.Visiting() != crafter || len(e.Visits()) != 1 {
+		t.Fatalf("active %v visiting %d visits %d, want the visit under way", e.Active(), r.m.Visiting(), len(e.Visits()))
 	}
 	e.Drop()
 	if e.Active() || r.m.cooled.Held(crafter, at(5*time.Second)) {
 		t.Fatal("Drop did not end the visit with a cooldown of 0")
 	}
 	var _ errand.Errand = e
+}
+
+// TestErrandInFlight shows the answer a visit awaits as a step in flight (Visit.InFlight, the
+// party's townStep): the window after the second click, an order's 0xda, a sell store's list
+// and a purchase's inventory update; none once answered or once the visit is over.
+func TestErrandInFlight(t *testing.T) {
+	inFlight := func(r *rig, now time.Time) bool {
+		vs := r.m.Errand(nil).Visits()
+		return len(vs) == 1 && vs[0].InFlight(now)
+	}
+	t.Run("a workshop", func(t *testing.T) {
+		r := newChainRig(t)
+		r.w.Apply(botclient.CharInfo{ObjectID: crafter, Name: "crafter", Pos: Point{X: 60}, StoreType: botclient.StoreTypeManufacture}, t0)
+		r.rule(at(time.Second))
+		if inFlight(r, at(time.Second)) {
+			t.Fatal("a selection awaits no answer, yet the visit is in flight")
+		}
+		r.target(crafter, at(2*time.Second))
+		r.rule(at(2 * time.Second))
+		if !inFlight(r, at(2*time.Second)) || inFlight(r, at(2*time.Second+ReplyWait)) {
+			t.Fatal("the window awaited after the click is not in flight for ReplyWait")
+		}
+		r.reply(at(3*time.Second), workshopWindow(300))
+		if inFlight(r, at(3*time.Second)) {
+			t.Fatal("the window came, yet the visit is in flight")
+		}
+		wantOrder(t, r, 3*time.Second, chainLow)
+		if !inFlight(r, at(3500*time.Millisecond)) {
+			t.Fatal("the order's answer is not in flight")
+		}
+		r.reply(at(3600*time.Millisecond), crafted(chainLow, madeA, carriedX)...)
+		if inFlight(r, at(3700*time.Millisecond)) {
+			t.Fatal("the order was answered, yet the visit is in flight")
+		}
+	})
+	t.Run("a sell store", func(t *testing.T) {
+		r := newRig(t, nil, adena(10000), potions(50))
+		r.store(seller, 60, botclient.StoreTypeSell)
+		r.rule(at(time.Second))
+		r.target(seller, at(2*time.Second))
+		r.rule(at(2 * time.Second))
+		if !inFlight(r, at(2*time.Second)) {
+			t.Fatal("the list awaited after the click is not in flight")
+		}
+		list := listOf(seller, 10000, greaterRow(1, 10, 400, 300))
+		r.w.Apply(list, at(3*time.Second))
+		r.m.Event(list)
+		if inFlight(r, at(3*time.Second)) {
+			t.Fatal("the list came, yet the visit is in flight")
+		}
+		if a, ok := r.rule(at(3 * time.Second)); !ok || a.Kind() != botclient.ActStoreBuy || !inFlight(r, at(4*time.Second)) {
+			t.Fatalf("the purchase: %v %v in flight %v, want its answer awaited", a.Kind(), ok, inFlight(r, at(4*time.Second)))
+		}
+		r.m.Event(botclient.InventoryUpdate{})
+		if inFlight(r, at(4*time.Second)) {
+			t.Fatal("the purchase came, yet the visit is in flight")
+		}
+	})
+	t.Run("over", func(t *testing.T) {
+		r := newChainRig(t)
+		atWorkshop(t, r, 300)
+		r.m.End(at(5*time.Second), 0)
+		if vs := r.m.Errand(nil).Visits(); vs != nil {
+			t.Fatalf("Visits = %v after the visit ended, want none", vs)
+		}
+	})
 }

@@ -110,15 +110,24 @@ type rig struct {
 	shop    *shop.Shop
 	meter   *usemeter.Meter
 	m       *Market
+	reg     *botmetrics.Registry
 	metrics *botmetrics.Bot
 	gear    *gear.Gear
-	wh      *warehouse.Warehouse
-	sent    []Action
-	log     bytes.Buffer
+	// shield is set by a test whose gear class wears a shield (useGear).
+	shield bool
+	wh     *warehouse.Warehouse
+	sent   []Action
+	log    bytes.Buffer
 }
 
 // newRig is a rig carrying items. mod edits the persona.
 func newRig(t *testing.T, mod func(*botclient.Persona), items ...botclient.Item) *rig {
+	t.Helper()
+	return newRigDP(t, datapackOf(), mod, items...)
+}
+
+// newRigDP is newRig over datapack dp, which a test edits from datapackOf's.
+func newRigDP(t *testing.T, dp *datapack.Datapack, mod func(*botclient.Persona), items ...botclient.Item) *rig {
 	t.Helper()
 	p := botclient.DefaultPersona()
 	p.IdleChance, p.AutoShots = 0, false
@@ -135,9 +144,10 @@ func newRig(t *testing.T, mod func(*botclient.Persona), items ...botclient.Item)
 	w.Self.HP, w.Self.MaxHP, w.Self.MP, w.Self.MaxMP = 100, 100, 100, 100
 	w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Fast: true}, t0)
 	w.Apply(botclient.ItemList{Items: items}, t0)
-	tm := botclient.NewTravelMap(datapackOf(), botclient.DefaultSupplyConfig())
+	tm := botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig())
 	cfg := &botclient.BrainConfig{Persona: p, Travel: tm}
-	r := &rig{t: t, w: w, p: &p, cfg: cfg, tm: tm, metrics: botmetrics.NewRegistry().NewBot()}
+	reg := botmetrics.NewRegistry()
+	r := &rig{t: t, w: w, p: &p, cfg: cfg, tm: tm, reg: reg, metrics: reg.NewBot()}
 	r.meter = usemeter.New(usemeter.Deps{World: w, Persona: r.p, Travel: tm})
 	r.shop = shop.New(shop.Deps{World: w, Persona: r.p, Travel: tm, Meter: r.meter})
 	r.rebuild()
@@ -255,7 +265,7 @@ func (r *rig) useGear() {
 	r.gear = gear.New(gear.Deps{
 		World: r.w, Persona: r.p, Cfg: r.cfg, Shop: r.shop, Meter: r.meter,
 		Build: func() facts.Build {
-			return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}}}, Role: r.p.Role}}
+			return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}, Shield: r.shield}}, Role: r.p.Role}}
 		},
 	})
 	r.rebuild()

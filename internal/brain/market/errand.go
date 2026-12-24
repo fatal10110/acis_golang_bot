@@ -19,11 +19,11 @@ func (m *Market) Errand(now func() time.Time) errand.Errand {
 	return marketErrand{m: m, now: now}
 }
 
-// marketErrand is the market as an errand. The present brain's town errands do not count
-// the market's visit: its party read (townErrandUp, townVisits) tests an NPC visit whose
-// template id a store visit never sets, and its dropTownErrands branch is dead code
-// (#1465). So Town is false and Visits none, and Drop, which the party calls for a town
-// errand only, is the branch once the owner decides the market is one (docs/new-brain/market.md).
+// marketErrand is the market as an errand. It is a town errand, as the present brain
+// counts it since #1491 (townErrandUp through errandRunning, townStep, dropTownErrands):
+// a member of a player's party drops a visit when its leader leaves town and holds while
+// one of its steps is in flight. The visit's wait is the market's own (visit.await), so a
+// list, a deal or an order awaited is in flight (Visit.InFlight).
 type marketErrand struct {
 	m   *Market
 	now func() time.Time
@@ -33,10 +33,15 @@ func (e marketErrand) Name() string { return ErrandName }
 
 func (e marketErrand) Active() bool { return e.m.Active() }
 
-func (e marketErrand) Town() bool { return false }
+func (e marketErrand) Town() bool { return true }
 
-// Visits are none: a visit to a player's store is no NPC visit.
-func (e marketErrand) Visits() []*errand.Visit { return nil }
+// Visits is the one visit under way, its wait in step with the market's: none while idle.
+func (e marketErrand) Visits() []*errand.Visit {
+	if !e.m.Active() {
+		return nil
+	}
+	return []*errand.Visit{&e.m.v.v}
+}
 
 // Drop ends a visit under way, its owner not shunned (a cooldown of 0).
 func (e marketErrand) Drop() {
