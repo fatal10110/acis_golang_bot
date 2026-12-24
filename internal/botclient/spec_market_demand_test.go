@@ -303,7 +303,7 @@ func TestSpecMarketDemandPartyRefused(t *testing.T) {
 	var logged bytes.Buffer
 	m := botclient.DemandTravel()
 	r := demandBoard(m)
-	s := newSpecOf(t, demandConfig(t, 32, r, m), botclient.LoggingBrain(slog.New(slog.NewTextHandler(&logged, nil))))
+	s := newSpecLogged(t, demandConfig(t, 32, r, m), slog.New(slog.NewTextHandler(&logged, nil)))
 	s.enter(demandSelf(34), knows(botclient.SkillSpoil, botclient.SkillSweeper), botclient.CharInfo{ObjectID: abelID, Name: "Abel", Pos: botclient.Point{X: 50}})
 	demandLead(s, &botclient.PartyHunt{NPC: botclient.DemandTurek, Level: 24, Spot: "gone", Items: []int32{botclient.DemandScroll}, Receiver: "Abel"})
 	s.walksPast(demandBandX)

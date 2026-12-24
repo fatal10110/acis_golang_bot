@@ -30,7 +30,7 @@ func TestNewAcceptsTheHunterSet(t *testing.T) {
 		t.Errorf("Session(hunter) = %v, %v, want a brain", sb, err)
 	}
 
-	missing := botclient.Persona{Features: 1 << botclient.FeatureMarket}
+	missing := botclient.Persona{Features: 1 << botclient.FeatureStore}
 	if err := Supports(missing); !errors.Is(err, ErrMissingFeature) {
 		t.Errorf("Supports(missing) = %v, want ErrMissingFeature", err)
 	}

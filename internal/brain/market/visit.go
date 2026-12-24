@@ -287,9 +287,7 @@ func (m *Market) startMarket(now time.Time) bool {
 		return false
 	}
 	board := m.readBoard(now)
-	if m.d.Hooks.PublishDemand != nil {
-		m.d.Hooks.PublishDemand(now)
-	}
+	m.PublishDemand(now)
 	m.planWorkshopWants(now)
 	if int64(m.carried(adenaID)) <= m.reserve() {
 		return false
