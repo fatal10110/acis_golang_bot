@@ -15,7 +15,7 @@ func TestSurfaceMethods(t *testing.T) {
 	}{
 		{reflect.TypeFor[*Action](), []string{"Gate", "Interrupts", "Item", "Kind", "Learn", "Object", "Opens", "Payload", "SetInterrupts", "SetItem", "SetKind", "SetLearn", "SetObject", "SetOpens", "SetPayload", "SetSkill", "SetWalk", "SetYes", "Skill", "Walk", "Yes"}},
 		{reflect.TypeFor[*Authority](), []string{"Ask", "KnowsName"}},
-		{reflect.TypeFor[*BrainConfig](), []string{"Account", "BurstSkips", "Chat", "Link", "Log", "Markers", "Preset", "Projects", "SetChat", "SetLog", "SetMarkers", "SetProjects", "SetValuables", "Valuables"}},
+		{reflect.TypeFor[*BrainConfig](), []string{"Account", "BurstSkips", "Chat", "Link", "Log", "Markers", "Preset", "Projects", "SetBurstSkips", "SetChat", "SetLog", "SetMarkers", "SetProjects", "SetValuables", "Valuables"}},
 		{reflect.TypeFor[*Buff](), []string{"Fits", "FromTable"}},
 		{reflect.TypeFor[*BuffPotion](), []string{"Lasts", "Stack"}},
 		{reflect.TypeFor[*ChallengeHolds](), []string{"Claim", "Hold", "Sent"}},
@@ -91,6 +91,8 @@ func TestSurfaceMethods(t *testing.T) {
 		{reflect.TypeFor[*multisellList](), []string{"ID", "Name", "Reach", "Rows"}},
 		{reflect.TypeFor[*PotionHeal](), []string{"Rate", "Total"}},
 		{reflect.TypeFor[*Reagent](), []string{"Count", "Item"}},
+		{reflect.TypeFor[*burstSkip](), []string{"Count", "Err", "Length"}},
+		{reflect.TypeFor[*opcodeKey](), []string{"Op", "Sub"}},
 		{reflect.TypeFor[*ShotItem](), []string{"Beginner", "Grade", "Kind"}},
 		{reflect.TypeFor[*SpotTable](), []string{"Factors"}},
 		{reflect.TypeFor[*statusBoard](), []string{"At", "Load", "SetAt", "Store"}},

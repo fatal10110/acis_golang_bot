@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -184,7 +182,7 @@ func (b *Brain) events(batch []botclient.Event, now time.Time) error {
 	for _, ev := range batch {
 		b.rec, b.endErr = facts.Record{}, nil
 		if e, ok := ev.(botclient.DecodeSkipped); ok {
-			b.skipped(e, 1, "world")
+			b.skipped(e.Key(), e.Length(), 1, "world", e.Err())
 			continue
 		}
 		if b.doors != nil {
@@ -313,41 +311,43 @@ func salient(ev botclient.Event, self int32) bool {
 }
 
 // skipped counts n frames the bot skipped because they failed to decode, in
-// the world (where), and logs the first skip of each opcode in the session as
-// an error with the first frame's length; no payload byte is logged.
-func (b *Brain) skipped(e botclient.DecodeSkipped, n uint64, where string) {
-	key := e.Key().String()
-	if op, sub, ok := parseOpcode(key); ok {
-		b.metrics.DecodeErrors(op, sub, n)
-	}
-	if b.decodeLogged[key] {
+// the world or in the EnterWorld burst (where), and logs the first skip of each
+// opcode in the session as an error with the first frame's length; no payload
+// byte is logged. The run goroutine owns decodeLogged, or newBrain before it.
+func (b *Brain) skipped(k skipKey, length int, n uint64, where string, err error) {
+	b.metrics.DecodeErrors(k.Op(), k.Sub(), n)
+	id := opcodeID{k.Op(), k.Sub()}
+	if b.decodeLogged[id] {
 		return
 	}
 	if b.decodeLogged == nil {
-		b.decodeLogged = make(map[string]bool)
+		b.decodeLogged = make(map[opcodeID]bool)
 	}
-	b.decodeLogged[key] = true
+	b.decodeLogged[id] = true
 	b.log.Error("undecodable packet skipped: the world model may be stale",
-		"opcode", key, "length", e.Length(), "count", n, "in", where, "err", e.Err())
+		"opcode", k.String(), "length", length, "count", n, "in", where, "err", err)
 }
 
-// parseOpcode reads the opcode and the sub-opcode out of the name
-// botclient gives an opcode key ("0x04", or "0xd0:0x0001" for an extended
-// frame): the key's fields are not exported.
-func parseOpcode(key string) (op byte, sub uint16, ok bool) {
-	opText, subText, extended := strings.Cut(key, ":")
-	o, err := strconv.ParseUint(opText, 0, 8)
-	if err != nil {
-		return 0, 0, false
+// skipKey is what botclient names the opcode of a skipped frame by
+// (DecodeSkipped.Key, the keys of BurstSkips).
+type skipKey interface {
+	Op() byte
+	Sub() uint16
+	String() string
+}
+
+// opcodeID is an opcode and its sub-opcode: what decodeLogged is keyed by.
+type opcodeID struct {
+	op  byte
+	sub uint16
+}
+
+// skippedInBurst logs and counts the EnterWorld burst frames NewWorld skipped
+// (BrainConfig.BurstSkips), as the present brain does when it is built.
+func (b *Brain) skippedInBurst(skips botclient.BurstSkips) {
+	for k, s := range skips {
+		b.skipped(k, s.Length(), s.Count(), "burst", s.Err())
 	}
-	if extended {
-		s, err := strconv.ParseUint(subText, 0, 16)
-		if err != nil {
-			return 0, 0, false
-		}
-		sub = uint16(s)
-	}
-	return byte(o), sub, true
 }
 
 // action is an Action of kind with its payload.
