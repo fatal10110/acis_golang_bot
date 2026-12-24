@@ -515,3 +515,25 @@ func TestKeep(t *testing.T) {
 		t.Fatalf("keep %+v, want the ore a material and the sword a product", k)
 	}
 }
+
+// TestCraftStepCrystallizes: the craft step crystallizes the unwanted gear it carries, which the
+// own cycle's start names from the workshop's keep hook, before it makes anything; gear a learned
+// target's product is left to the sell store.
+func TestCraftStepCrystallizes(t *testing.T) {
+	r := newRigWith(t, dGear, stack(40, wsSword, 1))
+	r.w.Skills[skillCrystallizeID] = botclient.KnownSkill{ID: skillCrystallizeID, Level: 1}
+	r.w.Recipes.Dwarven = []int32{wsHelmRcp}
+	r.ws.Rotate(t0)
+	r.ws.step, r.ws.deadline = stepCraft, t0.Add(stepTimeout)
+	a, ok := r.ws.craftStep(at(time.Second))
+	if !ok || a.Kind() != botclient.ActCrystallize || a.Object() != 40 {
+		t.Fatalf("craft step = %d %v object %d, want the crystallizing of the sword", a.Kind(), ok, a.Object())
+	}
+	r = newRigWith(t, dGear, stack(40, wsSword, 1))
+	r.w.Skills[skillCrystallizeID] = botclient.KnownSkill{ID: skillCrystallizeID, Level: 1}
+	r.ws.Rotate(t0)
+	r.ws.step, r.ws.deadline = stepCraft, t0.Add(stepTimeout)
+	if a, ok := r.ws.craftStep(at(time.Second)); ok || r.ws.step != stepSessions {
+		t.Fatalf("craft step = %d %v step %d, want the product kept and the step ended", a.Kind(), ok, r.ws.step)
+	}
+}

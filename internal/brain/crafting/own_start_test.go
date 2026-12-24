@@ -74,12 +74,12 @@ func TestOwnStartNoInput(t *testing.T) {
 // unequipped items the bot carries, and every other item it carries is its own and stays.
 func TestOwnCrystal(t *testing.T) {
 	r := newRig(t, adena(1000),
-		botclient.Item{ObjectID: 210, TemplateID: 7001, Count: 1},
+		botclient.Item{ObjectID: 210, TemplateID: 7001, Count: 3},
 		botclient.Item{ObjectID: 211, TemplateID: 7002, Count: 1, Equipped: true},
 		botclient.Item{ObjectID: 212, TemplateID: 7003, Count: 1})
 	r.c.Hooks().Workshop.Unwanted = func(it botclient.Item) bool { return it.TemplateID == 7001 || it.TemplateID == 7002 }
 	cz := r.c.ownCrystal()
-	if cz.want[7001] != 1 || len(cz.want) != 1 || cz.own[210] || !cz.own[211] || !cz.own[212] || !cz.own[100] {
+	if cz.want[7001] != 3 || len(cz.want) != 1 || cz.own[210] || !cz.own[211] || !cz.own[212] || !cz.own[100] {
 		t.Fatalf("crystallizing %+v, want 7001 only; the equipped, the wanted and adena stay its own", cz)
 	}
 	r.c.Hooks().Workshop.Unwanted = nil
@@ -88,17 +88,54 @@ func TestOwnCrystal(t *testing.T) {
 	}
 }
 
-// TestOwnBook: a page of the book is opened once per reply timeout while the cycle is the
-// workshop's, and none while a recipe attempt waits for its page.
+// TestOwnBook: a page of the book is opened when the cycle needs it, once per reply timeout, and
+// none while a recipe attempt's own open waits for its page.
 func TestOwnBook(t *testing.T) {
-	r := newRigWith(t, rigOpts{noBook: true}, adena(1000))
-	a, ok := r.c.OwnBook(t0)
-	if !ok || a.Kind() != botclient.ActRecipeBook {
-		t.Fatalf("OwnBook = %d %v, want the open of the book", a.Kind(), ok)
+	tests := []struct {
+		name    string
+		scroll  int32
+		opening bool
+		want    bool
+	}{
+		{name: "no recipe attempt", want: true},
+		{name: "an attempt that opened the page", scroll: steelScroll, opening: true},
+		{name: "an attempt that did not", scroll: steelScroll, want: true},
+		{name: "an opening with no attempt", opening: true, want: true},
 	}
-	r.c.learn.scroll, r.c.learn.opening, r.c.learn.waitUntil = steelScroll, true, at(time.Minute)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRigWith(t, rigOpts{noBook: true}, adena(1000))
+			r.c.learn.scroll, r.c.learn.opening, r.c.learn.waitUntil = tt.scroll, tt.opening, at(time.Minute)
+			a, ok := r.c.OwnBook(at(time.Second))
+			if ok != tt.want || ok && a.Kind() != botclient.ActRecipeBook {
+				t.Fatalf("OwnBook = %d %v, want the open of the book: %v", a.Kind(), ok, tt.want)
+			}
+		})
+	}
+	r := newRigWith(t, rigOpts{noBook: true}, adena(1000))
+	if _, ok := r.c.OwnBook(t0); !ok {
+		t.Fatal("no open")
+	}
 	if _, ok := r.c.OwnBook(at(time.Second)); ok {
-		t.Fatal("OwnBook opened a page while a recipe attempt waits for its own")
+		t.Fatal("a second open within the reply timeout")
+	}
+	if _, ok := r.c.OwnBook(t0.Add(recipeReplyTimeout)); !ok {
+		t.Fatal("no open past the reply timeout")
+	}
+}
+
+// TestOwnStartKeeps: the cycle's reset keeps the last end of the cycle, as it keeps the last book
+// open.
+func TestOwnStartKeeps(t *testing.T) {
+	r := newRig(t, adena(1000), carriedOre)
+	r.c.c.ended = botclient.NewCraftEnded(botclient.CraftCycleEnd{At: t0, Outcome: botclient.CraftCycleCrafted}, at(time.Hour))
+	r.c.OwnStart(t0, r.steelInput)
+	if got := r.c.c.ended; got.Last().Outcome != botclient.CraftCycleCrafted || !got.HoldUntil().Equal(at(time.Hour)) {
+		t.Fatalf("the last end %+v after the start, want it kept", got)
+	}
+	r.c.OwnReset()
+	if got := r.c.c.ended; got.Last().Outcome != botclient.CraftCycleCrafted {
+		t.Fatalf("the last end %+v after the reset, want it kept", got)
 	}
 }
 
@@ -109,5 +146,19 @@ func TestClearShopGear(t *testing.T) {
 	r.c.ClearShopGear()
 	if len(r.c.shopGear.items) != 0 || len(r.c.shopGear.held) != 0 {
 		t.Fatalf("the note %+v, want it cleared", r.c.shopGear)
+	}
+}
+
+// TestOwnPlanResets: a plan again starts the walk of its chains over: the pending craft and the
+// re-plan flag are cleared.
+func TestOwnPlanResets(t *testing.T) {
+	r := newRig(t, adena(1000), carriedOre)
+	r.c.OwnStart(t0, r.steelInput)
+	r.c.c.pending, r.c.c.replan, r.c.c.done = true, true, 4
+	if !r.c.OwnPlan(at(time.Second), r.steelInput) {
+		t.Fatal("nothing to make")
+	}
+	if y := &r.c.c; y.pending || y.replan || y.done != 0 || y.chain != 0 {
+		t.Fatalf("cycle after the plan: pending %v replan %v done %d chain %d, want them cleared", y.pending, y.replan, y.done, y.chain)
 	}
 }

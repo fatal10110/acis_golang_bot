@@ -3,6 +3,7 @@ package brain
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/crafting"
@@ -62,8 +63,9 @@ func TestWorkshopEntry(t *testing.T) {
 	if _, ok := on.b.lists.handlers["noteShopGear"]; !ok {
 		t.Error("no handler noteShopGear")
 	}
-	if len(on.b.starts) == 0 {
-		t.Error("no start of the session")
+	off := placesRig(t, workshopPlaces, withoutFeature(workshopFeatures(), botclient.FeatureWorkshop)...)
+	if len(on.b.starts) != len(off.b.starts)+1 {
+		t.Errorf("%d starts of the session with the workshop and %d without, want one more", len(on.b.starts), len(off.b.starts))
 	}
 	cr := peek[*crafting.Crafting](on.b, "crafting").Hooks()
 	if cr.WorkshopLearn == nil || cr.OwnReplan == nil || cr.OwnTrip == nil || cr.OwnEnd == nil || cr.Workshop.Unwanted == nil {
@@ -96,11 +98,13 @@ func TestWorkshopEntry(t *testing.T) {
 	if h.Ready != nil || h.Pick != nil || h.BuyListable != nil || h.BuyNeeds != nil {
 		t.Error("the store sessions' hooks are set: they are the store sessions' port's")
 	}
-	if peek[*store.Store](on.b, "store") != nil && (h.Active() || h.Called() || h.Products()) {
-		t.Error("a store that is not open answers as open")
+	if peek[*store.Store](on.b, "store") != nil && (h.Active() || h.Called() || h.Products() || h.Kind() != workshop.Sell) {
+		t.Error("a store that is not open answers as open, or of another kind than the loot sell store")
+	}
+	if f := h.Figures(); f != (workshop.Figures{}) {
+		t.Errorf("figures %+v of a store that sold nothing, want none", f)
 	}
 
-	off := placesRig(t, workshopPlaces, withoutFeature(workshopFeatures(), botclient.FeatureWorkshop)...)
 	if peek[*workshop.Workshop](off.b, "workshop") != nil {
 		t.Error("a brain whose set lacks the workshop holds one")
 	}
@@ -148,5 +152,33 @@ func TestWorkshopNeedsOrder(t *testing.T) {
 	m, w, s := slices.Index(layerOrder, "market"), slices.Index(layerOrder, "workshop"), slices.Index(layerOrder, "store")
 	if !(m < w && w < s) {
 		t.Fatalf("layer order market %d, workshop %d, store %d, want the workshop between the market and the store", m, w, s)
+	}
+}
+
+// TestWorkshopWrapsHolds: with town spells the workshop wraps the persona's keep hook, without
+// them it leaves it alone.
+func TestWorkshopWrapsHolds(t *testing.T) {
+	rig := func(townMax int) *rig {
+		var cfg botclient.BrainConfig
+		for _, f := range workshopFeatures() {
+			cfg.Persona.Features |= 1 << f
+		}
+		cfg.Persona.Workshop.TownMax = time.Duration(townMax)
+		var table []featureEntry
+		for _, e := range features() {
+			if slices.Contains(workshopPlaces, e.place) {
+				table = append(table, e)
+			}
+		}
+		w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)
+		r := &rig{clock: newFakeClock(t0), out: newRecorder()}
+		r.b = newBrain(w, botclient.NewEvents(8), r.out, r.clock, cfg, layered(table))
+		return r
+	}
+	if rig(1).b.cfg.Persona.Holds == nil {
+		t.Error("the persona with town spells keeps the hook it was given, want the workshop's wrap")
+	}
+	if rig(0).b.cfg.Persona.Holds != nil {
+		t.Error("the persona with no town spells was wrapped")
 	}
 }
