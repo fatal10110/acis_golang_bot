@@ -150,6 +150,15 @@ type Config struct {
 	// a run that is not split. It is drawn from the account, never saved in
 	// the registry.
 	NewBrain func(preset, account string) bool
+	// BrainName names the brain a bot of a preset plays in this run, from the
+	// constructor its sessions use: the "bot starts" line and the panel's bot
+	// list (Status.Brain) carry it, so that a run is read by brain. Unlike
+	// NewBrain it is set for every run, a split one or not (a share of 0 or
+	// 1, or a brain given for the run, leaves NewBrain nil), and never reads
+	// a Brain. Nil names none. It is drawn from the account, never saved in
+	// the registry, and called on the supervisor goroutine, which List and
+	// start run on.
+	BrainName func(preset, account string) string
 	// Rand draws new bots' classes and appearances; nil is seeded at
 	// random.
 	Rand *rand.Rand
@@ -198,6 +207,10 @@ const (
 type Status struct {
 	Bot
 	Run RunState
+	// Brain is the brain the bot plays (Config.BrainName), "" when the
+	// supervisor has none. It is not part of the registry's Bot: the account
+	// draws it, so a saved list of any version names none.
+	Brain string
 	// RestartAt is when a cooling-down bot restarts.
 	RestartAt time.Time
 	// Live is the latest snapshot of the bot of its live run
@@ -550,7 +563,19 @@ func (s *Supervisor) start(account string) {
 		err := s.cfg.Run(ctx, r)
 		s.mail.post(event{account: account, err: err})
 	})
-	s.log.Info("bot starts", "account", account, "preset", b.Preset)
+	args := []any{"account", account, "preset", b.Preset}
+	if brain := s.brainOf(b); brain != "" {
+		args = append(args, "brain", brain)
+	}
+	s.log.Info("bot starts", args...)
+}
+
+// brainOf names the brain b plays (Config.BrainName), "" without the hook.
+func (s *Supervisor) brainOf(b Bot) string {
+	if s.cfg.BrainName == nil {
+		return ""
+	}
+	return s.cfg.BrainName(b.Preset, b.Account)
 }
 
 // character is the Character of b: its known name, or its derived names with
@@ -792,7 +817,7 @@ func (s *Supervisor) List(ctx context.Context) ([]Status, error) {
 	err := s.do(ctx, func() {
 		for _, b := range s.cfg.Registry.Bots() {
 			st := s.runs[b.Account]
-			v := Status{Bot: b, Run: st.state()}
+			v := Status{Bot: b, Run: st.state(), Brain: s.brainOf(b)}
 			if v.Run == RunCoolingDown {
 				v.RestartAt = st.retryAt
 			}

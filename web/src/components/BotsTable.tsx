@@ -209,7 +209,10 @@ export function BotsTable({ bots, names, onBulk }: BotsTableProps) {
                     <span className="text-slate-400">—</span>
                   )}
                 </td>
-                <td className="hidden px-3 py-2 lg:table-cell">{b.preset}</td>
+                <td className="hidden px-3 py-2 lg:table-cell">
+                  {b.preset}
+                  {b.brain && <span className="ml-1 text-xs text-slate-500" title="the brain the bot plays">{b.brain}</span>}
+                </td>
                 <td className="px-3 py-2">
                   <div className="flex flex-col items-start gap-0.5">
                     <StatusBadge status={statusOf(b)} />

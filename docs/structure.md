@@ -542,6 +542,9 @@ what:
   with no margin, which `packFits` passes without modeling;
 - whether the stay is beside a full spot, in earning mode (`spot.earning`) or at a spot under the
   bot's level window (`spot.lower`).
+- the brain the bot played the stay with (`brain`, `present` or `new`), from the constructor its
+  sessions use: the queue the bot hands its brain stamps it, so neither brain writes it, and a
+  split run's records can be split afterwards. A record of a log older than the field has none.
 
 A party member holds no spot (`spotJoinEvent` gives it up), so a party is measured through its
 leader's stay, with the party size on the record.
