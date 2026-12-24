@@ -418,7 +418,7 @@ run and the panel's preset check). `-brain present|new` overrides the preset's o
 `-brain-new-share S` plays a share of the bots on the new brain instead, drawn by account
 (`brainDraw`, `cmd/bots/brain_share.go`): the two do not combine, the same account plays the same
 brain on every start, restart and restore, and with a share above 0 every preset of the run must be one
-the new brain plays (the checks above run for every preset, whatever an account draws). There is one swim-out
+the new brain plays (the checks above run for every preset, whatever an account draws). With a share strictly between 0 and 1 the bot party organizer keeps the two halves out of each other's parties (`Candidate.NewBrain`, `docs/parties/composition.md`, "Halves of a split run"); the spots, the market and the ground stay shared. There is one swim-out
 gate for the process: the new walker takes `botclient.SwimOutGate()` (#1353).
 
 ## 3. The contracts and where each is kept (gate item 7, first point)

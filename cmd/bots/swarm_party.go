@@ -115,8 +115,9 @@ func (p partyOptions) policy() botparty.Policy {
 // swarmParties returns the bot party organizer of the swarm's bots on
 // policy, as the panel runs it (docs/parties/organizer.md), nil when
 // -no-parties turns it off or the policy's weights put every bot's preset
-// at 0 (#1008): none is ever in a party then.
-func swarmParties(off bool, policy botparty.Policy, bots []botregistry.OrganizedBot, demand botregistry.DemandSource, clock botclient.Clock, reg *botmetrics.Registry, log *slog.Logger) (*botregistry.Organizer, error) {
+// at 0 (#1008): none is ever in a party then. With a share of the bots on the new brain
+// strictly between 0 and 1 the organizer keeps the two halves apart (brainChoice.halves).
+func swarmParties(off bool, policy botparty.Policy, bots []botregistry.OrganizedBot, demand botregistry.DemandSource, clock botclient.Clock, reg *botmetrics.Registry, log *slog.Logger, brains brainChoice) (*botregistry.Organizer, error) {
 	party := slices.ContainsFunc(bots, func(b botregistry.OrganizedBot) bool {
 		return policy.Weights.Preset[b.Preset] > 0
 	})
@@ -125,7 +126,7 @@ func swarmParties(off bool, policy botparty.Policy, bots []botregistry.Organized
 	}
 	return botregistry.NewOrganizer(botregistry.OrganizerConfig{
 		Bots: bots, Policy: policy, Clock: clock, Metrics: reg, Log: log, Demand: demand,
-		PresetTraits: traitsOf(presets),
+		PresetTraits: traitsOf(presets), NewBrain: brains.halves(),
 	})
 }
 

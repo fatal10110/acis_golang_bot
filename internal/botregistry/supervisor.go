@@ -143,6 +143,13 @@ type Config struct {
 	// (composition.md, "TR1"), read on the supervisor goroutine; nil takes
 	// those of the preset's name, the support and workshop presets'.
 	PresetTraits func(name string) Traits
+	// NewBrain says whether a bot of a preset plays the new brain, in a run
+	// split between two brains (a share of the bots strictly between 0 and 1
+	// on the new one): the organizer keeps the halves out of each other's
+	// parties (Candidate.NewBrain), read on the supervisor goroutine; nil for
+	// a run that is not split. It is drawn from the account, never saved in
+	// the registry.
+	NewBrain func(preset, account string) bool
 	// Rand draws new bots' classes and appearances; nil is seeded at
 	// random.
 	Rand *rand.Rand

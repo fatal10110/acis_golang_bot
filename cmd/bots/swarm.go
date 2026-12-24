@@ -379,7 +379,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 		}
 		bots = append(bots, wb...)
 	}
-	parties, err := swarmParties(o.noParties, o.party.policy(), members, botregistry.DemandSource{Stores: sh.stores, Spots: sh.spots}, clock, reg, log)
+	parties, err := swarmParties(o.noParties, o.party.policy(), members, botregistry.DemandSource{Stores: sh.stores, Spots: sh.spots}, clock, reg, log, o.brains())
 	if err != nil {
 		fmt.Fprintf(stderr, "bots swarm: %v\n", err)
 		return 1

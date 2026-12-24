@@ -63,6 +63,11 @@ on `DefaultPolicy`. Every bot is a `NewRun` on the first pass only: a swarm bot 
 needs a Damage bot and a `support` healer, so `-support N` makes the last N bots of a `farmer` swarm
 play `support`; a swarm of one preset forms nothing. `-no-parties` runs no organizer; a swarm whose
 preset the weights put at 0 (`town`, `crafter`, `hunter`, `hunter-market`, `hunter-party`, `hunter-supplies`, `hunter-town` by default) starts none.
+With `-brain-new-share` strictly between 0 and 1 the organizer is given each bot's half
+(`OrganizerConfig.NewBrain`, `cmd/bots/brain_halves.go`) and keeps the two halves out of each
+other's parties ([composition](composition.md#halves-of-a-split-run)); the panel's supervisor
+takes the same hook (`Config.NewBrain`), and the registry saves no half: a restart draws it again
+from the account.
 
 ## Which orders arrived
 
@@ -167,6 +172,7 @@ every bot's for a dissolved pin, `DissolveParty` included), so no pass or restar
 
 Planner (unit, table-driven: `State`, candidates, fixed `now` in; `State` and orders out):
 
+- `TestOrganizerHalves`, `TestSupervisorHalves` (`organizer_brain_test.go`): a farmer and a healer of two halves get no order from the swarm's organizer or the panel's, of one half or with no hook they form; `TestBrainHalves` (`cmd/bots`): the hook is nil at a share of 0 or 1 and under `-brain`, and gives the bot's own draw otherwise.
 - `TestPlanSkipsIneligible`: `merchant`, `crafter`, `town`, mode `off`, a standing order,
   `Whispered`, a reconnecting run, a player's party.
 - `TestPlanBreaks`: each break gives `unparty`, leader first, at its timer (10, 15 or `LeaderGone`
