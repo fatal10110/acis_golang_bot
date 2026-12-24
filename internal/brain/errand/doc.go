@@ -16,9 +16,9 @@
 //   - Errand, the interface every errand implements, and Fact, which
 //     publishes the errands under way as facts.Errand.
 //
-// The approach to a player for a trade with its turn guard (ER5) belongs to
-// the market's hand-over, which is not in visit.go or giveup.go; it is not
-// here.
+// Player is ER5, the approach to a player for a trade with its turn guard (Turn): the
+// hand-over's customer, the fare's giver and the valuables round's invitation walk,
+// request and wait through it.
 //
 // Nothing here starts a goroutine or sends: Approach returns the packet a
 // decision asks for, and the kernel's one send (the frame pacer and the

@@ -183,7 +183,7 @@ func (l *logged) count(msg string) int {
 	return strings.Count(l.log.String(), `"msg":"`+msg+`"`)
 }
 
-// Features: party, trade, trip, spots.
+// Features: party, trade, trip, spots, fares.
 //
 // A fare, from its call to the trip: the leader calls the fare of the carried
 // member short of the trip's fees (what it lacks), holds its gatekeeper trip,
@@ -267,7 +267,7 @@ func pfCarried(t *testing.T, adena int32, purse int64) (*logged, *botclient.Part
 	return pfLeader(t, claims, adena, specStart), claims
 }
 
-// Features: party, trade, trip, spots.
+// Features: party, trade, trip, spots, fares.
 //
 // A leader calls, for the trip it holds, the fare each carried member lacks of
 // the trip's fees: its purse short of them by what it lacks; a member that
@@ -314,7 +314,7 @@ func TestSpecPartyFareCall(t *testing.T) {
 	}
 }
 
-// Features: party, trade, trip, spots.
+// Features: party, trade, trip, spots, fares.
 //
 // A fare that fails ends the leader's trip and holds the next for ten minutes:
 // the party takes the far walk. Each failure leaves its give-up (the errand,
@@ -381,7 +381,7 @@ func TestSpecPartyFareFails(t *testing.T) {
 	}
 }
 
-// Features: party, trade.
+// Features: party, trade, fares.
 //
 // A carried member accepts the trade request of the giver its fare was taken
 // by and of no one else, offers nothing, takes adena only (any other item
@@ -467,7 +467,7 @@ func pfGiver(t *testing.T, edit func(*botclient.UserInfo), after func(*logged)) 
 	return l, claims
 }
 
-// Features: party, trade.
+// Features: party, trade, fares.
 //
 // A giver whose party ends or that leaves it before its trade fails the debt:
 // the party's leader then falls back, and the giver asks no one for the trade.
@@ -484,7 +484,7 @@ func TestSpecPartyFareGiverLeaves(t *testing.T) {
 	}
 }
 
-// Features: party, trade.
+// Features: party, trade, fares.
 //
 // A bot takes the debt of its party's fare only when it can give it: with
 // adena to spare it asks the receiver to trade, while one with karma (the
@@ -521,7 +521,7 @@ func TestSpecPartyFareGiverGates(t *testing.T) {
 // margin of 30), a receiver that walked on after its leader.
 var pfFar = botclient.Point{X: 315}
 
-// Features: party, trade, trip, spots.
+// Features: party, trade, trip, spots, fares.
 //
 // A fare's trade confirms only within the trade's range, which the server
 // holds (a first confirm out of range cancels the whole trade,

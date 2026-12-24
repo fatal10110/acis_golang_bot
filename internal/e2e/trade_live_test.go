@@ -21,28 +21,56 @@ const stemPrice = 5
 // inventory and the adena in the bot's.
 func TestLiveTradeFromBot(t *testing.T) {
 	t.Parallel()
+	liveTradeFromBot(t, "td", armPresent)
+}
+
+// TestLiveTradeFromBotHunterTown is TestLiveTradeFromBot for the hunter with the town errands on the
+// present brain (#1163), the trade feature added to its persona.
+func TestLiveTradeFromBotHunterTown(t *testing.T) {
+	t.Parallel()
+	liveTradeFromBot(t, "td", armTownPresent)
+}
+
+// TestLiveTradeFromBotNewBrain is TestLiveTradeFromBotHunterTown on the new brain (internal/brain):
+// the same persona, character, steps and assertions, a bot of its own account.
+func TestLiveTradeFromBotNewBrain(t *testing.T) {
+	t.Parallel()
+	liveTradeFromBot(t, "td", armTownNewBrain)
+}
+
+// liveTradeFromBot is the scenario of TestLiveTradeFromBot for a bot of arm, an account of the group
+// beside the arm's suffix. The arm's persona gets the trade feature and the trade policy the preset
+// has none of (a persona default, D6), and plays partyPersona's cut.
+func liveTradeFromBot(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("td", 1)
+	account, _ := tg.Account(group+arm.suffix, 1)
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class: &botclient.HumanFighter,
 		persona: func() botclient.Persona {
-			p := partyPersona()
+			p := arm.party()
+			if arm.persona != nil {
+				suppliesOff(&p)
+				p.Loot.Ground = botclient.GroundNone
+				p.Features |= 1 << botclient.FeatureTrade
+				p.Trade = botclient.DefaultPersona().Trade
+			}
 			// Persona defaults (D6): a price for stems, and the buyer's
 			// second request taken at once.
 			p.Trade.Prices = map[int32]int32{stem: stemPrice}
 			p.Trade.Every = 0
 			return p
 		},
+		session: arm.session,
 	})
 	toTown(t, ctx, tg, gm, f)
 	if err := gm.Select(ctx, f.id); err != nil {
 		t.Fatal(err)
 	}
 	gmGive(t, ctx, gm, f, stem, 4)
-	buyerAccount, _ := tg.Account("td", 2)
+	buyerAccount, _ := tg.Account(group+arm.suffix, 2)
 	c := enter(t, ctx, tg, buyerAccount, character(t, buyerAccount, nil), nil)
 	recallClient(t, ctx, gm, c)
 	giveClient(t, ctx, gm, c, adena, 1000)
