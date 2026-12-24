@@ -55,6 +55,12 @@ hand-overs, the next-grade, project and source pieces) and forgets what the mark
 always on; the new brain's runs for a set that names the market, the only feature that publishes demand here. The
 store's own stop (its place, the board entry of its listings) comes with the store.
 
+`gradePieces` has the persona switch `DemandWornGrade` (#1500, `wornGradePieces`): off, the present brain's grade above
+the Expertise's; on, slot by slot the best grade the bot can wear (or the next, in `Gear.NextGrade`'s window) that has
+a sourced piece above what it wears there, falling to the grade below where a slot has none (see
+[demand-hunts.md](../demand-hunts.md), "Next-grade pieces"). The market's `Deps.Build` is the kernel's build fact
+(`feature_market.go`): it was left unset, so the new brain asked for a weapon and never for an armor set.
+
 Left unset, waiting for their feature (the market reads them, the answer is the off one): `Hooks.ProjectUnits`,
 `HuntScrolls`, `HuntShortfall`, `WorkshopFinds` (the workshop's and the project's `projectPieces`, `huntScrolls`,
 `huntShortfall` and `workshopFinds`), and the market's other project and workshop hooks of market-core. The trade's
