@@ -6,5 +6,5 @@ package botclient_test
 // TestSpecRestHoldsAgainstIdle carries the tags of another feature and registers
 // with it.
 func init() {
-	registerSpecs(TestSpecHunterIdleStandsUp, TestSpecHunterIdle)
+	registerSpecs(TestSpecHunterIdleStandsUp, TestSpecHunterIdle, TestSpecIdleDriftAtSpot)
 }

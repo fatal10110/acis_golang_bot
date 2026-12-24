@@ -209,7 +209,7 @@ type Brain struct {
 	// batch.
 	endErr error
 	// decodeLogged is the opcodes whose first skipped frame was logged.
-	decodeLogged map[string]bool
+	decodeLogged map[opcodeID]bool
 }
 
 // New returns the brain of a bot in world w, fed by q and writing to out. Run
@@ -291,6 +291,7 @@ func newBrain(w *botclient.World, q *botclient.Events, out botclient.Sender, clo
 	b.linkRules()
 	b.linkSend()
 	b.listEvents()
+	b.skippedInBurst(cfg.BurstSkips())
 	return b
 }
 
