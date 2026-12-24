@@ -50,10 +50,8 @@ func TestSevenSignsEntry(t *testing.T) {
 	if _, ok := on.b.sends.hooks["signsSent"]; !ok {
 		t.Error("the sent hook signsSent is not supplied")
 	}
-	for _, e := range on.b.errands {
-		if e.Name() == "signs" {
-			t.Error("the errand list holds the visit: the present brain counts it in no errand list")
-		}
+	if !slices.ContainsFunc(on.b.errands, func(e errand.Errand) bool { return e.Name() == sevensigns.ErrandName }) {
+		t.Error("the errand list does not hold the visit (#1519: it declines invitations and trades and holds a party member in town)")
 	}
 	if h := peek[*trip.Trip](on.b, "trip").Hooks(); h.SignsEnters == nil || h.SignsRefused == nil {
 		t.Errorf("the trip's dungeon hooks are not set: %+v", h)

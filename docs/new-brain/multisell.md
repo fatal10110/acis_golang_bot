@@ -33,7 +33,9 @@ hook stays off in the registered specs and none waits for group 4.
 
 ## Declared differences from the present brain
 
-- **The two visits count.** The present `onErrand` (`partymatch.go`) and `townErrandUp` (`party_town.go`) miss both;
+- **The two visits count** (the owner's decision of 2026-12-24, #1519: a rental and an exchange decline a
+  party invitation, a room invitation and a trade request; rows (a) and (b) in the spec file
+  `spec_errand_rows_test.go`). The present `onErrand` (`partymatch.go`) and `townErrandUp` (`party_town.go`) miss both;
   `townVisits` (`party_town.go:218`) already lists `shadow.v` and `exchange.v`, so `townStep` lets an open
   rental or exchange step finish, and `Visits()` here matches it. The errands are `errandCounted` in
   `internal/brain/errands.go` (names already in `errandOrder`): `Town()` is true (an NPC in town, as the gear
