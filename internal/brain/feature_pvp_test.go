@@ -93,7 +93,7 @@ func TestPvPEntry(t *testing.T) {
 			t.Errorf("pvp's own hook %s is not set by its wire", name)
 		}
 	}
-	if own.InOlympiad != nil || own.SameField != nil || own.PartyStrike != nil || own.FieldHolds != nil || own.DuelRefused != nil || own.BuffedAt != nil {
+	if own.InOlympiad != nil || own.SameField != nil || own.PartyStrike != nil || own.FieldHolds != nil || own.FieldSeen != nil || own.DuelRefused != nil || own.BuffedAt != nil {
 		t.Error("pvp's wire sets a hook of a mode")
 	}
 

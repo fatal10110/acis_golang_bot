@@ -124,6 +124,9 @@ func (h *PlayerHunting) active() bool { return h != nil && h.w != nil && h.p != 
 
 // react is when the PvP reaction to an event at now is due (D35).
 func (h *PlayerHunting) react(now time.Time) time.Time {
+	if h.rng == nil {
+		return now.Add(h.cfg.PvPReactMin)
+	}
 	return now.Add(view.Between(h.rng, h.cfg.PvPReactMin, h.cfg.PvPReactMax))
 }
 

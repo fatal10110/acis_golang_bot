@@ -82,11 +82,11 @@ func TestDuelGroundAt(t *testing.T) {
 		{"a Derby track", zones{derby: []datapack.Zone{in}}, false, false},
 		{"an arena", zones{arenas: []datapack.Zone{in}}, false, false},
 		{"a siege zone the bot saw no siege in", zones{sieges: []datapack.Zone{in}}, false, true},
-		{"the battlefield of a running siege", zones{}, true, false},
+		{"the zone of a siege the bot saw run", zones{}, true, false},
 		{"a zone beside", zones{peace: []datapack.Zone{box(500, 600, 500, 600)}}, false, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			r := newRig(t, botclient.PvPPolicy{}, tt.z, Hooks{FieldHolds: func(Point, time.Time) bool { return tt.field }})
+			r := newRig(t, botclient.PvPPolicy{}, tt.z, Hooks{FieldSeen: func(Point, time.Time) bool { return tt.field }})
 			if got := r.p.DuelGroundAt(pt, t0); got != tt.want {
 				t.Errorf("DuelGroundAt = %v, want %v", got, tt.want)
 			}

@@ -52,8 +52,9 @@ func (p *Pvp) ArenaTripActive() bool {
 
 // DuelGroundAt reports whether a duellist may stand at pt at now
 // (docs/pvp/finding.md "Where a duel is allowed"): in no peace, town, Derby
-// track, arena, no-restart or water zone, nor in the battlefield of a running
-// siege the bot stands in (Hooks.FieldHolds). Without a travel map only the
+// track, arena, no-restart or water zone, nor in the zone of a siege the bot
+// saw run, wherever it stands (Hooks.FieldSeen, not FieldHolds, which only
+// holds for the battlefield the bot stands in). Without a travel map only the
 // water and the siege hold. Off: yes.
 func (p *Pvp) DuelGroundAt(pt Point, now time.Time) bool {
 	if p == nil {
@@ -70,7 +71,7 @@ func (p *Pvp) DuelGroundAt(pt Point, now time.Time) bool {
 			}
 		}
 	}
-	return p.hooks.FieldHolds == nil || !p.hooks.FieldHolds(pt, now)
+	return p.hooks.FieldSeen == nil || !p.hooks.FieldSeen(pt, now)
 }
 
 // zonesHold reports whether a zone of set holds pt.

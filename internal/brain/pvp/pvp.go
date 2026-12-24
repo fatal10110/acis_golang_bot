@@ -106,7 +106,9 @@ type Hooks struct {
 
 	// The siege, the arena trip, the party fight, the spots and the duel ground
 	// the second third reads. FieldHolds reports whether pos lies in the
-	// running battlefield the bot stands in (siege): false. SiegeDied keeps the
+	// running battlefield the bot stands in (siege): false. FieldSeen reports
+	// whether pos lies in a siege zone of a siege the bot saw run, wherever the
+	// bot stands (the siege; the duel ground forbids it): false. SiegeDied keeps the
 	// bot's death for the siege and ArenaDied for its arena trip, which
 	// ArenaActive says is under way and ArenaEnd ends (the arena trip): nothing,
 	// no trip. PartyFight reports whether the bot is in a party and not in a
@@ -118,6 +120,7 @@ type Hooks struct {
 	// on duel opponent id, whose intention the guards keep, for the duel's
 	// ground (the last third, ground.go): false.
 	FieldHolds     func(pos Point, now time.Time) bool
+	FieldSeen      func(pos Point, now time.Time) bool
 	SiegeDied      func()
 	ArenaActive    func() bool
 	ArenaEnd       func(now time.Time)

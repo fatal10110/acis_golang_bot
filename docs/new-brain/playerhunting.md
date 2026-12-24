@@ -23,11 +23,13 @@ combat's engaged one, `Combat.EngagedOn`). Each is nil where the feature below i
 ## Choices
 
 1. **No `Hooks` of its own.** What the present rules read from the modes (`arenaTrip.active`,
-   `siegeState.fields`) are pvp's `Hooks.ArenaActive` and `Hooks.FieldHolds`, which the arena and siege
-   features set; the player hunting reads them through `pvp.ArenaTripActive` and `pvp.DuelGroundAt`, so those
+   `siegeState.fields`) are pvp's `Hooks.ArenaActive` and `Hooks.FieldSeen`, which the arena and siege
+   features set (the siege lane sets `FieldSeen`: pos lies in a siege zone of a siege the bot saw run, wherever
+   it stands, the present `siegeState.fields`; `FieldHolds` stays the flag guard's "the battlefield the bot
+   stands in"); the player hunting reads them through `pvp.ArenaTripActive` and `pvp.DuelGroundAt`, so those
    features set nothing more when they land.
 2. **The duel ground's point test is `pvp.DuelGroundAt`** (the present `duelGround`): the peace, town, Derby,
-   arena and no-restart zones, the water, and the running siege's battlefield. pvp's step ground (`groundDist`,
+   arena and no-restart zones, the water, and the zone of a siege the bot saw run. pvp's step ground (`groundDist`,
    unchanged) keeps its own math; the point test is new beside it.
 3. **`partyMayDuel` is here** (see duels.md, choice 2).
 4. **The fight rule's kind** is `pvp.Kind` (the present `fightRule` plus the record `mayFight` writes: the hunt

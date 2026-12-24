@@ -3,6 +3,9 @@ package playerhunting
 import (
 	"reflect"
 	"testing"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestNilReceivers calls each exported method of PlayerHunting on a nil receiver, with the zero
@@ -52,5 +55,14 @@ func TestBuiltWithNothing(t *testing.T) {
 	}
 	if _, ok := h.AnswerDuel(t0); ok {
 		t.Error("the answer matches with no world")
+	}
+}
+
+// TestReactWithoutChance: a hunt with no random source draws the shortest reaction delay.
+func TestReactWithoutChance(t *testing.T) {
+	r := newRig(t, botclient.PvPPolicy{}, datapack.Zones{}, nil)
+	r.h.rng = nil
+	if got, want := r.h.react(t0), t0.Add(r.cfg.PvPReactMin); !got.Equal(want) {
+		t.Errorf("react = %v, want %v", got, want)
 	}
 }
