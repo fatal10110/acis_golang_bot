@@ -166,26 +166,34 @@ func TestSpecStoreClosedByTheServer(t *testing.T) {
 		s.feed(itemGained(skin2.ObjectID, skin2.TemplateID, skin2.Count))
 	}
 	// The server closes a teleported store and sends nothing: only the
-	// teleport reaches the bot, which learns the store closed from the
-	// UserInfo that follows.
-	teleported := func(s *spec) {
+	// teleport reaches the bot, whose world takes it for the close (a
+	// teleport leaves the character out of its store), so the registry's
+	// place is back within the bot's next decisions with no UserInfo and no
+	// frame of the store's.
+	teleported := func(s *spec, reg *botclient.StoreRegistry) {
 		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 20000}})
+		if frames := s.raw(10 * time.Second); storeSome(frames) {
+			s.t.Fatalf("the bot wrote %d store frames on a teleport that closed its store", len(frames))
+		}
+		if reg.Open() != 0 {
+			s.t.Fatalf("%d stores still open in the registry 10 s after the teleport", reg.Open())
+		}
 	}
 	for _, tt := range []struct {
 		name string
-		end  func(*spec)
+		end  func(*spec, *botclient.StoreRegistry)
 		// next is what the next list holds: the budget of 800 less the
 		// 770 that sold leaves 30, four skins of 7.
 		next []botclient.Item
 		rows []botwire.StoreRow
 	}{
-		{"sold out", soldOut, []botclient.Item{skin2}, []botwire.StoreRow{{Object: 110, Count: 4, Price: 7}}},
+		{"sold out", func(s *spec, _ *botclient.StoreRegistry) { soldOut(s) }, []botclient.Item{skin2}, []botwire.StoreRow{{Object: 110, Count: 4, Price: 7}}},
 		{"a teleport", teleported, storeGoods(), storeBoth()},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := storeConfig(800, nil)
 			s := storeOpens(t, cfg, storeBoth(), storeCarried()...)
-			tt.end(s)
+			tt.end(s, cfg.Stores)
 			// Nothing of the store's goes out on the news alone: the
 			// teleport quits no store the server closed.
 			if frames := s.raw(time.Second); storeSome(frames) {
