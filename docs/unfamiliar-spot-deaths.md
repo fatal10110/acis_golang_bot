@@ -320,12 +320,16 @@ spot to pick from (4,751 and 5,232 of the first row; in D gear without a potion 
 the mean passes almost nothing there). On those same deaths the readings refuse (no potion, potions):
 reference gear, all deaths 43.6 / 54.1 % and 29.8 / 40.2 % (`ReadAdded` / `ReadSum`), 15+ below 15.9 /
 23.7 % and 14.6 / 22.2 %; D gear, all deaths 84.0 / 88.9 % and 57.1 / 65.7 %, 15+ below 64.7 / 75.1 %
-and 40.8 / 53.6 %. Against the spread of the spots a bot could pick, the deaths' spots are refused less
-than a spot at random in every row (for example 15+ below, D gear, with potions: 40.8 / 53.6 % against
-77.4 / 78.3 %), so neither reading would have prevented more deaths than a spot picked at random would
-have; in absolute terms in D gear the sums do refuse most of the deaths' spots (52 to 73 % of the 15+
-set), and they refuse 77 to 78 % of the spots a D-grade bot with potions could pick, the idle bots of
-#1425. The home run's gear decides, not this table, and the demand-spots lane reads the choice.
+and 40.8 / 53.6 %. What this measures: the deaths' spots are refused less often than the spots in the pool a bot
+could pick (for example 15+ below, D gear, with potions: 40.8 / 53.6 % against 77.4 / 78.3 %), in
+every row; in D gear the sums refuse most of the deaths' spots in absolute terms (52 to 73 % of the
+15+ set), and 77 to 78 % of the spots a D-grade bot with potions could pick (the idle bots of #1425).
+The limit: "evenly" weighs every spot the same, but the bots did not farm the spots evenly, and a spot
+farmed for more hours has more deaths at any risk; only deaths per farming hour at the refused and at
+the passed spots would show whether a reading prevents deaths, so the effect is left open until a
+home run. The "all 5,891" rows include the 570 other-floor deaths below (468 of the 2,358 refusals in
+reference gear, no potion), which no refusal by the fight model explains; the 15+ rows have none of
+them.
 
 By killer (`npc`), the 5,450 replayed deaths in reference gear: minions of the spot's own maker
 1,474 (the label's limit), neighbors 1,256, privates of neighbors 521, a monster of the spot's own
@@ -333,9 +337,14 @@ that is neither 0, another killer at a spot with neighbors 1,546, another at a s
 570 at the five spots with no aggressive monster of their own, below. Of the 3,060 deaths of the 15+
 set (reference gear): 1,092 minions of the spot's own maker, 858 neighbors, 486 privates of
 neighbors, 589 other with neighbors, 30 with none; with no potion `ReadAdded` refuses the spot of
-233, 292, 13, 98 and 0 of them, `ReadSum` 389, 334, 24, 143 and 5. The privates are the killers the
-data was added for, and they are 13 to 44 of 486 to 521: a Troop Leader's escort is not the killer
-of these deaths.
+233, 292, 13, 98 and 0 of them, `ReadSum` 389, 334, 24, 143 and 5. The privates the data was added
+for killed 486 of the 3,055 replayed 15+ deaths in reference gear and 468 of the 2,340 in D gear; with
+no potion `ReadAdded` refuses the spot of 13 of the 486 (`ReadSum` 24) and of 197 of the 468
+(`ReadSum` 279). Over all the replayed deaths they killed 521 (reference gear; `ReadAdded` refuses
+44, `ReadSum` 58) and 471 (D gear; 200 and 282). A Troop Leader's escort is a killer: in the run's
+5,899 deaths with a spot and `npc_of_spot` false, `npc` is 20768 in 386, 20769 in 494 and 20770 in
+335 (1,215), and 20767, the leader, in 456; some of them are grouped as the spot's own maker's
+minions or as "other" above, the group depending on the spot held.
 
 The five spots `rune07_azit2115_21` to `_25` (and two of `frintessa_evilate`) have no aggressive
 monster of their own and no neighbor, so the mean says not ok for them and a fit reads that as

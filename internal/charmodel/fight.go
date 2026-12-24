@@ -224,9 +224,6 @@ func PackFight(in FightInput) (Fight, bool) {
 		default:
 			dps += targetDps / targets
 		}
-		if dps <= 0 {
-			return Fight{}, false
-		}
 	}
 	fights := max(1, in.Fights)
 	d := in.Margin * kill
