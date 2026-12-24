@@ -1,0 +1,68 @@
+package market
+
+import (
+	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/inspect"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
+)
+
+// Feature is the name the market registers its wants and keeps under (its place in the
+// layer order).
+const Feature = "market"
+
+// Wants are the wants the market gives the shop through the needs list: the shot crafts'
+// ore a spawned merchant sells (the workshop tier, WorkshopOre) and the workshop chain's
+// base materials one sells (the chain tier, ChainLacks). The ones a store sells are the
+// market errand's own (marketWants). Off: none.
+func (m *Market) Wants() []needs.Want {
+	if !m.on() || m.travel() == nil {
+		return nil
+	}
+	var out []needs.Want
+	for _, r := range m.WorkshopOre() {
+		out = append(out, needs.Want{Row: r, Tier: needs.TierWorkshop})
+	}
+	for _, r := range m.chainLacks(true) {
+		out = append(out, needs.Want{Row: r, Tier: needs.TierChain})
+	}
+	return out
+}
+
+// Keeps reports whether the market keeps template id: a material of the chain (ChainKeeps).
+// Off: false.
+func (m *Market) Keeps(id int32) bool { return m.ChainKeeps(id) }
+
+// Wire sets the hooks of the packages below that the market owns, in full: gear's
+// Listings (the listing cache's prices and store-only pieces), the shots' MarketPrices,
+// multisell's MarketPrice, the warehouse's QueueChain and inspect's Market (a visit is
+// under way), and registers the market's wants and keeps in the shop's needs list at
+// layer (the market's index in the layer order). They read the market's value at call time.
+// Not set here, the customer's side (the demand lane of this package): the status'
+// Demand, the spots' demand hooks, the supply trip's DemandFound, BuyCalled and
+// DemandTripped, the trip's BuyTown and the shop's demandKept. Not set either, the shop's
+// ShopGoal: gear owns it (docs/new-brain/gear.md). A nil package is that feature off, with
+// no hook to set. Off: nothing.
+func (m *Market) Wire(g *gear.Gear, st *shots.Shots, ms *multisell.Multisell, w *warehouse.Warehouse, in *inspect.Inspect, list *needs.List, layer int) {
+	if m == nil {
+		return
+	}
+	if h := g.Hooks(); h != nil {
+		h.Listings = m.Listings
+	}
+	if h := st.Hooks(); h != nil {
+		h.MarketPrices = m.Prices
+	}
+	if h := ms.Hooks(); h != nil {
+		h.MarketPrice = m.Price
+	}
+	if h := w.Hooks(); h != nil {
+		h.QueueChain = m.QueueChain
+	}
+	if h := in.Hooks(); h != nil {
+		h.Market = m.Active
+	}
+	list.Add(needs.Provider{Feature: Feature, Layer: layer, Wants: m.Wants, Keeps: m.Keeps})
+}
