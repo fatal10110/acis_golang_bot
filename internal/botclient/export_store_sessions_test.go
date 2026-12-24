@@ -106,3 +106,23 @@ func ValuableFloorPrice(p ValuablePolicy, markup int) int64 {
 
 // ValuablePriceText is the price as a whisper names it.
 func ValuablePriceText(price int64) string { return priceText(price) }
+
+// FixtureRoundLoot is FixtureRound that also prices the animal skin of
+// SessionStoreGoods, loot a store lists (lootPrices' reference price of it).
+func FixtureRoundLoot() *TravelMap {
+	m := FixtureRound()
+	m.prices[animalSkin] = lootPrices[animalSkin]
+	return m
+}
+
+// DemandRecipe publishes customer's demand that names recipe and no item,
+// which it pays pays for, as the demand of a recipe scroll does.
+func (r *StoreRegistry) DemandRecipe(customer, recipe int32, pays int64) {
+	r.SetDemand(customer, []DemandPiece{{recipe: recipe, most: pays, pays: pays}})
+}
+
+// WithKeeper is m with a keeper of the private warehouse spawned at at.
+func (m *TravelMap) WithKeeper(at Point) *TravelMap {
+	m.keepers, m.spawns = map[int32]bool{keeperNPC: true}, map[int32][]Point{keeperNPC: {at}}
+	return m
+}

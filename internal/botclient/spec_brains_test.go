@@ -43,6 +43,24 @@ var newBrainSpecs = []func(*testing.T){
 	TestSpecSessionLostCarriesCause,
 }
 
+// newBrainWaiting are the specs whose tags are all the new brain's but that do not
+// run on it yet, each with the reason. TestBrainRegistration subtracts them from
+// what is due, and fails on an entry that is registered or not due by its tags, so
+// an entry cannot go stale: the lane that fills the missing seam registers the
+// spec and takes its entry off.
+var newBrainWaiting = map[string]string{
+	// The store of the new brain has no valuables hooks yet (docs/new-brain/store.md,
+	// "For store-sessions-port", Released valuables): its Valuable, Released,
+	// ValuablesLeft, ValuableRows, ValuablesSold and Held are unset, so no
+	// released sword reaches a store (#1164).
+	"TestSpecStoreValuables":            "the store's valuables hooks are unset",
+	"TestSpecStoreValuablesBudget":      "the store's valuables hooks are unset",
+	"TestSpecStoreValuablesNotYetOpen":  "the store's valuables hooks are unset",
+	"TestSpecStoreValuablesBudgetSpent": "the store's valuables hooks are unset",
+	"TestSpecStoreValuablesLootBudget":  "the store's valuables hooks are unset",
+	"TestSpecStoreValuablesSold":        "the store's valuables hooks are unset",
+}
+
 // registerSpecs adds specs to the list of the new brain: the init of a
 // spec_brains_<name>_test.go calls it with the specs of its feature.
 func registerSpecs(specs ...func(*testing.T)) {
@@ -163,17 +181,31 @@ func featuresOf(doc string) []string {
 func TestBrainRegistration(t *testing.T) {
 	has := append([]string{"kernel"}, brain.Tags()...)
 	var want []string
+	due := map[string]bool{}
 	for name, tags := range specTags(t) {
 		if len(tags) == 0 {
 			t.Errorf("%s has no Features line", name)
 		}
 		if len(tags) != 0 && !slices.ContainsFunc(tags, func(tag string) bool { return !slices.Contains(has, tag) }) {
-			want = append(want, name)
+			due[name] = true
 		}
 	}
 	var got []string
 	for _, spec := range newBrainSpecs {
 		got = append(got, specName(spec))
+	}
+	for name, reason := range newBrainWaiting {
+		switch {
+		case !due[name]:
+			t.Errorf("%s waits (%s) but is not due by its tags", name, reason)
+		case slices.Contains(got, name):
+			t.Errorf("%s waits (%s) but is registered: take it off the waiting list", name, reason)
+		default:
+			delete(due, name)
+		}
+	}
+	for name := range due {
+		want = append(want, name)
 	}
 	slices.Sort(want)
 	slices.Sort(got)
