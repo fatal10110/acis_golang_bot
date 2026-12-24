@@ -498,7 +498,7 @@ func TestSpecArenaTeleportEndsTheTrip(t *testing.T) {
 	}
 }
 
-// Features: arena, walk.
+// Features: arena.
 //
 // An arena the bot reaches neither on foot nor by a gatekeeper is no trip: the
 // bot stays at its spot and writes no frame of the arena's rules, however long
