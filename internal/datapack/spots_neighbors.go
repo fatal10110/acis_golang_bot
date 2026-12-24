@@ -93,6 +93,9 @@ type neighborMaker struct {
 type neighborRow struct {
 	kind  Neighbor
 	count float64
+	// privates are the minions each of its monsters brings, one entry for
+	// each <private> row of a monster template (Count 1: per master).
+	privates []Neighbor
 	// reach is how far from where they roam they see a target.
 	reach float64
 	// points are the spawn's fixed positions with their share of its count,
@@ -129,6 +132,15 @@ func newShape(t *Territory) shape {
 func (d *Datapack) newNeighborMakers() *neighborMakers {
 	nm := &neighborMakers{cells: map[[2]int32][]int32{}}
 	kinds := map[int32]*Neighbor{}
+	kind := func(id int32, n NPC) Neighbor {
+		k, ok := kinds[id]
+		if !ok {
+			c := n.Combat
+			k = &Neighbor{NPCID: id, Level: n.Level, Combat: &c}
+			kinds[id] = k
+		}
+		return *k
+	}
 	for _, m := range d.Spawnlist.Makers {
 		var shapes []shape
 		var area float64
@@ -150,13 +162,8 @@ func (d *Datapack) newNeighborMakers() *neighborMakers {
 			default:
 				continue
 			}
-			k, ok := kinds[sp.NPCID]
-			if !ok {
-				c := npc.Combat
-				k = &Neighbor{NPCID: sp.NPCID, Level: npc.Level, Combat: &c}
-				kinds[sp.NPCID] = k
-			}
-			row := neighborRow{kind: *k, count: float64(sp.Total), reach: float64(npc.AggroRange)}
+			row := neighborRow{kind: kind(sp.NPCID, npc), count: float64(sp.Total), reach: float64(npc.AggroRange)}
+			row.privates = d.neighborPrivates(sp, npc, kind)
 			if len(sp.Positions) > 0 {
 				row.points = positionShares(sp)
 				if len(shapes) == 0 {
@@ -190,6 +197,30 @@ func (d *Datapack) newNeighborMakers() *neighborMakers {
 	}
 	nm.seen = make([]uint32, len(nm.makers))
 	return nm
+}
+
+// neighborPrivates are the minions of spawn sp of template npc, one entry for
+// each <private> row of a monster template the datapack has, sp's own rows
+// replacing npc's (Spawn.Privates), as minionsOf counts a spot's own: the
+// server places one private per row for each master (CreatePrivates), and
+// the datapack says nothing of whether the master summons it. kind is the
+// shared Neighbor of a template.
+func (d *Datapack) neighborPrivates(sp Spawn, npc NPC, kind func(int32, NPC) Neighbor) []Neighbor {
+	privates := sp.Privates
+	if len(privates) == 0 {
+		privates = npc.Privates
+	}
+	var out []Neighbor
+	for _, pr := range privates {
+		mn, ok := d.NPCs[pr.NPCID]
+		if !ok || mn.Type != "Monster" {
+			continue
+		}
+		k := kind(pr.NPCID, mn)
+		k.Count = 1
+		out = append(out, k)
+	}
+	return out
 }
 
 // positionShares is the fixed positions of sp with their share of its
@@ -278,12 +309,18 @@ func newSpotSamples(s *Spot) spotSamples {
 // kind, by template id. A maker the spot's is not
 // on with is left out: one an event other than the spot's switches on, and
 // the other half of a day and night pair (IsNight).
-func (nm *neighborMakers) neighborsOf(s *Spot, owner *Maker) []Neighbor {
+//
+// privates are the minions of those neighbors: each neighbor monster a bot
+// has about it brings one of each private kind its spawn carries, so a kind's
+// Count is the sum of its masters' counts. They follow their master, so they
+// are as near the bot as it is and are not capped again by the maker's
+// MaximumNPCs (as Spot.Minions are not); a kind that is also a neighbor in its
+// own right is in both, each count its own.
+func (nm *neighborMakers) neighborsOf(s *Spot, owner *Maker) (out, privates []Neighbor) {
 	smp := newSpotSamples(s)
 	pad := int32(nm.reach)
 	nm.stamp++
-	var out []Neighbor
-	at := map[int32]int{}
+	at, atPriv := map[int32]int{}, map[int32]int{}
 	for cx := floorDiv(smp.lo.X-pad, neighborCell); cx <= floorDiv(smp.hi.X+pad, neighborCell); cx++ {
 		for cy := floorDiv(smp.lo.Y-pad, neighborCell); cy <= floorDiv(smp.hi.Y+pad, neighborCell); cy++ {
 			for _, i := range nm.cells[[2]int32{cx, cy}] {
@@ -308,12 +345,26 @@ func (nm *neighborMakers) neighborsOf(s *Spot, owner *Maker) []Neighbor {
 						out = append(out, r.kind)
 					}
 					out[j].Count += c
+					for _, p := range r.privates {
+						j, ok := atPriv[p.NPCID]
+						if !ok {
+							j = len(privates)
+							atPriv[p.NPCID] = j
+							p.Count = 0
+							privates = append(privates, p)
+						}
+						privates[j].Count += c
+					}
 				}
 			}
 		}
 	}
-	sort.Slice(out, func(a, b int) bool { return out[a].NPCID < out[b].NPCID })
-	return out
+	byID := func(l []Neighbor) func(a, b int) bool {
+		return func(a, b int) bool { return l[a].NPCID < l[b].NPCID }
+	}
+	sort.Slice(out, byID(out))
+	sort.Slice(privates, byID(privates))
+	return out, privates
 }
 
 // together reports whether makers a and b are on at once: neither is
@@ -420,4 +471,15 @@ func segDist2(p, a, b Point) float64 {
 	}
 	ex, ey := px-(ax+t*dx), py-(ay+t*dy)
 	return ex*ex + ey*ey
+}
+
+// NeighborPrivateCount is how many minions of the neighbors a bot at the spot
+// has about it on average (Spot.NeighborPrivates summed): the pack the
+// readings that sum the attackers add to NeighborCount.
+func (s *Spot) NeighborPrivateCount() float64 {
+	var n float64
+	for i := range s.NeighborPrivates {
+		n += s.NeighborPrivates[i].Count
+	}
+	return n
 }

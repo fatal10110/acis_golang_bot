@@ -52,6 +52,15 @@ type FightInput struct {
 	// zero value is 1, the whole of them, which is the unit when there are
 	// no Neighbors.
 	OwnShare float64
+	// NeighborPrivates are the minions of the Neighbors' monsters
+	// (datapack.Spot.NeighborPrivates), each kind weighed by how many of it a
+	// bot there has about it. They are read only by the readings that sum the
+	// attackers (Reading above ReadMean); the mean leaves them out, as it
+	// always has.
+	NeighborPrivates []datapack.Neighbor
+	// Reading is how the threats' damage is taken: the zero value is the
+	// mean, the shipped reading. See Reading.
+	Reading Reading
 	// Margin is how many times the kill time the bot is to last, the time
 	// its potions and heals have to restore HP in. Fights is how many fights
 	// their totals are shared over, taken as at least 1.
@@ -66,6 +75,32 @@ type FightInput struct {
 	// PotionRate the HP a second the best of them restores.
 	PotionHP, PotionRate float64
 }
+
+// Reading is how PackFight weighs the damage of the monsters that hit the
+// bot.
+type Reading int
+
+const (
+	// ReadMean is the shipped reading: the threats, the Neighbors among
+	// them, are one pack, and the bot lasts against the mean damage rate of
+	// its monsters, the Minions' on top of their masters'. A neighbor of the
+	// same kind as the spot's own changes nothing in it, and the
+	// NeighborPrivates are not in it.
+	ReadMean Reading = iota
+	// ReadAdded opts in to the neighbors as attackers beside the spot's own
+	// pack: the damage of the spot's own pack, as the mean reads it, plus the
+	// damage rate of every Neighbor and NeighborPrivates monster, each
+	// weighed by its count. A spot with neither takes the numbers of
+	// ReadMean. It also judges a spot with no threat of its own (its
+	// monsters are passive): the monster the bot attacks there hits back, so
+	// the own pack is one of the Targets at their mean hit rate, with the
+	// neighbors and their privates on top.
+	ReadAdded
+	// ReadSum opts in to the sum of the expected attackers: as ReadAdded,
+	// with the spot's own pack counted as the monsters of it a bot has about
+	// it (the Threats' counts scaled by OwnShare), at least one.
+	ReadSum
+)
 
 // CrewAttacker is a crew member who adds damage to the bot's.
 type CrewAttacker struct {
@@ -92,19 +127,23 @@ type CrewHealer struct {
 // (TimeToDie), with the Neighbors among them and their Minions' damage on
 // top (the spot's own threats and minions weighed by OwnShare, in the
 // Neighbors' unit), and it lasts its MaxHP plus what its potions and Healers restore in
-// Margin kills. MP counts the casts of Step that fit in the kill time of
+// Margin kills (with the mean, the shipped Reading; ReadAdded and ReadSum sum
+// the attackers instead, see Reading). MP counts the casts of Step that fit in the kill time of
 // each target Step is faster on, fractionally, as TimeToKill counts
 // actions. Regeneration is left out.
 //
 // Not ok when it cannot judge: Self has no P.Def, attack speed or HP (its
 // stats are not in; a P.Atk of 0 is a stat all the same), in is Unpriced, or
-// no target or no threat is a monster with HP and P.Def.
+// no target or no threat is a monster with HP and P.Def. With ReadAdded or
+// ReadSum a spot with no threat of its own is judged: the bot attacks one of
+// its Targets, which hits back at their mean hit rate, and the neighbors and
+// their privates hit it too; not ok only with no target.
 func PackFight(in FightInput) (Fight, bool) {
 	self := in.Self
 	if self.PDef <= 0 || self.PAtkSpd <= 0 || self.MaxHP <= 0 || in.Unpriced {
 		return Fight{}, false
 	}
-	var targets, kill, mp float64
+	var targets, kill, mp, targetDps float64
 	for i := range in.Targets {
 		mob, cnt, ok := packMonster(&in.Targets[i])
 		if !ok {
@@ -119,6 +158,7 @@ func PackFight(in FightInput) (Fight, bool) {
 		}
 		t = timeWithAttackers(t, in.Attackers, mob)
 		targets, kill = targets+cnt, kill+cnt*t.Seconds()
+		targetDps += hitRate(self, mob, cnt)
 		if p := period(self, in.Step); cast && p > 0 {
 			mp += cnt * (float64(t) / float64(p)) * in.Step.MPCost
 		}
@@ -127,7 +167,9 @@ func PackFight(in FightInput) (Fight, bool) {
 	if own <= 0 {
 		own = 1
 	}
-	var threats, dps float64
+	// ownDps is the damage rate of the spot's own threats, minDps of the
+	// Minions and nbDps of the Neighbors; dps is the mean's sum of them all.
+	var threats, dps, ownDps, minDps, nbDps float64
 	for i := range in.Threats {
 		mob, cnt, ok := packMonster(&in.Threats[i])
 		if !ok {
@@ -135,29 +177,74 @@ func PackFight(in FightInput) (Fight, bool) {
 		}
 		cnt *= own
 		threats += cnt
-		dps += cnt * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+		r := hitRate(self, mob, cnt)
+		dps, ownDps = dps+r, ownDps+r
 	}
-	if targets == 0 || threats == 0 {
+	summed := in.Reading != ReadMean
+	if targets == 0 || threats == 0 && !summed {
 		return Fight{}, false
 	}
+	ownN := threats
 	for i := range in.Neighbors {
-		n := &in.Neighbors[i]
-		if n.Count > 0 && n.Combat != nil && n.Combat.HP > 0 && n.Combat.PDef > 0 {
-			mob := Monster(datapack.NPC{Level: n.Level, Combat: *n.Combat})
-			threats += n.Count
-			dps += n.Count * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+		if mob, cnt, ok := neighborMonster(&in.Neighbors[i]); ok {
+			threats += cnt
+			r := hitRate(self, mob, cnt)
+			dps, nbDps = dps+r, nbDps+r
 		}
 	}
 	for i := range in.Minions {
 		if mob, cnt, ok := packMonster(&in.Minions[i]); ok {
-			dps += cnt * own * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+			r := hitRate(self, mob, cnt*own)
+			dps, minDps = dps+r, minDps+r
 		}
 	}
-	kill, mp, dps = kill/targets, mp/targets, dps/threats
+	kill, mp = kill/targets, mp/targets
+	if !summed {
+		dps /= threats
+	} else {
+		for i := range in.NeighborPrivates {
+			if mob, cnt, ok := neighborMonster(&in.NeighborPrivates[i]); ok {
+				nbDps += hitRate(self, mob, cnt)
+			}
+		}
+		// The spot's own pack: one monster of it with its minions at least,
+		// the bot being at one of them, the mean's reading of it; ReadSum
+		// weighs it by the monsters of it about the bot. A spot with no
+		// threat of its own (its monsters are passive) has the monster the
+		// bot attacks, which hits back: one of the targets, at their mean
+		// hit rate, whatever the reading.
+		dps = nbDps
+		switch {
+		case ownN > 0:
+			perOwn := (ownDps + minDps) / ownN
+			dps += perOwn
+			if in.Reading == ReadSum {
+				dps += perOwn * (max(1, ownN) - 1)
+			}
+		default:
+			dps += targetDps / targets
+		}
+	}
 	fights := max(1, in.Fights)
 	d := in.Margin * kill
 	hp := self.MaxHP + min(in.PotionHP/fights, in.PotionRate*d) + healed(in.Healers, d, fights)
 	return Fight{Kill: kill, Die: hp / dps, MP: mp, HPLost: kill * dps}, true
+}
+
+// hitRate is the HP a second cnt monsters like mob take off the bot self: its
+// MaxHP over the time one takes to kill it, cnt times (the product first, so
+// the shipped mean keeps its bits).
+func hitRate(self, mob Profile, cnt float64) float64 {
+	return cnt * self.MaxHP / max(TimeToDie(self, mob).Seconds(), 1e-3)
+}
+
+// neighborMonster is n's final stats and its count; not ok for one with no
+// count, HP or P.Def.
+func neighborMonster(n *datapack.Neighbor) (Profile, float64, bool) {
+	if n.Count <= 0 || n.Combat == nil || n.Combat.HP <= 0 || n.Combat.PDef <= 0 {
+		return Profile{}, 0, false
+	}
+	return Monster(datapack.NPC{Level: n.Level, Combat: *n.Combat}), n.Count, true
 }
 
 // packMonster is m's final stats (Monster) and its spawn count; not ok for

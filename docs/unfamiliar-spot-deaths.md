@@ -240,3 +240,121 @@ them. Sized on the shipped datapack (`TestShippedNeighborsSizing`, `TestNeighbor
   refuses most spots of every band, so it is not the one to ship before the home run shows whether
   this one moves the number. The level 6 squire of `TestPackFitShipped` stops fitting
   `gludio32_1725_30m1`, whose neighbors stand at levels 8 to 10.
+
+### The neighbors' privates and the pack readings (#1108, #1501)
+
+The mean above gives an equal neighbor no weight, and `newNeighborMakers` read spawn rows only: a
+Timak Orc Troop Leader (20767, `spawnlist/22_20.xml`, three of it, its template has no
+`<privates>`, the spawn carries 20768, 20769 and 20770) counted as a neighbor and its three privates
+did not. Shipped as data and an opt-in, used by no brain (`TestSpotNeighborPrivates`,
+`TestPackFightReadings`, `TestPackFightNoOwnThreat`, `TestSpotPackPrivatesUnset` in both brains):
+
+- `Spot.NeighborPrivates`: the privates of the neighbors' masters, a kind's `Count` the sum of its
+  masters' local counts (after the maker's `MaximumNPCs` scale: one private per `<private>` row per
+  master, the spawn's rows replacing the template's, as `Spot.Minions`). 1,694 of the 6,380 spots
+  have some (48 a Troop Leader about); a bot has 2.2 of them about it at the median, 8.3 at the 90th
+  percentile, 28.6 at most. They are in no existing number: not in `Neighbors`, `NeighborCount`,
+  `spotPack` or the mean; `TestSpotPackPrivatesUnset` holds the fight input, the fight, the fit and
+  the pack size of both brains to those of the spot without them, bit for bit.
+- `charmodel.FightInput.Reading`: the zero value `ReadMean` is the shipped mean, which ignores
+  `NeighborPrivates`. `ReadAdded` is the spot's own pack as the mean reads it, plus every neighbor
+  and private weighed by its count (an equal neighbor adds damage; a spot with neither reads as the
+  mean). `ReadSum` is the literal sum of the expected attackers: the own monsters by
+  `OwnShare` too (at least one, the bot being at one), so a spot of four own monsters is four
+  attackers. Both judge a spot with no aggressive monster of its own, where the mean says not ok, which
+  `packFits` reads as fitting: a passive monster hits back once the bot attacks it, so the own pack
+  is one of the monsters the bot kills (the caller passes `Spot.Monsters` as `Targets`) at their
+  mean hit rate, with the neighbors and their privates on top; not ok with no target. The potions' `Fights` is the caller's: the sizing adds the privates to
+  `spotPack`.
+
+Sized on the shipped datapack (`TestPackThreatsSizingShipped`, `BOT_DATAPACK_XML` set; the same
+rows, levels, gear and potion stock as the #1110 table). Passing spots lost against own monsters
+only, with the neighbors and their privates weighed by 1 and by a share of it (`added/0.5` and so
+on, an experiment, not shipped):
+
+| Band | Rows | Passing on own | Mean (shipped) | `ReadAdded` | `ReadSum` | `added/0.5` | `added/0.25` | `added/0.1` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1-19, no potion | 36 | 1,544 | 2.1 % | 73.4 % | 85.0 % | 62.1 % | 45.9 % | 26.3 % |
+| 20-39, no potion | 43 | 3,931 | 1.5 % | 45.2 % | 83.0 % | 32.3 % | 23.5 % | 13.3 % |
+| 40-75, no potion | 60 | 3,587 | 1.0 % | 87.8 % | 99.1 % | 78.0 % | 67.0 % | 54.8 % |
+| 1-19, potions | 36 | 2,184 | 10.9 % | 72.3 % | 87.2 % | 58.8 % | 43.0 % | 26.4 % |
+| 20-39, potions | 43 | 5,627 | 19.3 % | 55.7 % | 77.3 % | 47.9 % | 39.4 % | 30.6 % |
+| 40-75, potions | 60 | 5,292 | 17.2 % | 86.5 % | 98.1 % | 78.3 % | 69.4 % | 59.4 % |
+
+At level 40 to 75 neither reading is a rule for every spot: `ReadAdded` refuses 86 to 88 % of the
+spots the bot passes on its own monsters, `ReadSum` 98 to 99 %, and no weight that keeps a neighbor
+a fair share of an attacker brings it near the mean's 1 to 17 %; the home run's 300 idle bots
+(#1425) would come back. So no brain reads either, and nothing here is a default.
+
+Against the deaths of run 54a3822 (`TestPackThreatsDeathReplay`, `BOT_DATAPACK_XML` and
+`BOT_DEATHS_LOG`, the run's `ui.log.final`, 12-23 19:10 to 12-24 19:14). It reads the `bot: died`
+lines that have a `spot`; the fields it uses are `char_level`, `class`, `spot`, `z`, and of the
+hardest hitter `npc`, `npc_level`, `npc_of_spot` and `npc_aggro`. `npc_of_spot` is true only for a
+monster of the spot's own maker, so a minion of that maker reads false (the label's known limit).
+Each death is a row of the class budget at its level, with the budget's reference gear (its
+expertise grade's) and with D-grade gear, which 938 of the run's 1,000 bots wore (#1501); the first
+is the budget's default, the second what the bots had. Three sets:
+
+- every death with `npc_of_spot` false and `npc_aggro` true: 5,891 of the run's 17,695;
+- #1501's cut, `npc_of_spot` false and the `npc` 15 or more levels below the bot: 3,060, of which
+  1,092 are minions of the spot's own maker (3,059 with `npc_aggro`);
+- 355 deaths with `npc_of_spot` true at the five spots that have no aggressive monster of their own
+  (below).
+
+The deaths the shipped mean already refuses for that row are left out (the second column), and the
+rest are judged without a potion and with a stock of two bottles of HP (an assumption). "Refused" is
+the share of the deaths whose spot the reading refuses; "evenly" is the share it would refuse if the
+deaths lay evenly over the spots the row fits and the mean passes, taken over the deaths of rows that
+have such a spot (a row with none adds a share of 0, which pulls the baseline to nothing and is left
+out of it).
+
+| Deaths | Gear | Mean refuses | Replayed | Refused, `ReadAdded` / `ReadSum`, no potion | Potions | Evenly, no potion | Potions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| all 5,891 | reference | 441 | 5,450 | 43.3 / 54.0 % | 30.5 / 40.7 % | 90.2 / 97.7 % | 77.6 / 87.4 % |
+| all 5,891 | D | 2,699 | 3,192 | 68.9 / 79.4 % | 59.4 / 68.3 % | 99.0 / 100 % | 81.2 / 82.2 % |
+| 15+ levels below, 3,060 | reference | 5 | 3,055 | 20.8 / 29.3 % | 16.7 / 24.2 % | 88.9 / 97.7 % | 75.5 / 86.2 % |
+| 15+ levels below, 3,060 | D | 720 | 2,340 | 62.2 / 73.5 % | 52.0 / 63.0 % | 98.7 / 100 % | 77.4 / 78.3 % |
+
+The "Refused" columns are over all the replayed deaths; "evenly" is over the deaths of rows with a
+spot to pick from (4,751 and 5,232 of the first row; in D gear without a potion only 1,049 and 445,
+the mean passes almost nothing there). On those same deaths the readings refuse (no potion, potions):
+reference gear, all deaths 43.6 / 54.1 % and 29.8 / 40.2 % (`ReadAdded` / `ReadSum`), 15+ below 15.9 /
+23.7 % and 14.6 / 22.2 %; D gear, all deaths 84.0 / 88.9 % and 57.1 / 65.7 %, 15+ below 64.7 / 75.1 %
+and 40.8 / 53.6 %. What this measures: the deaths' spots are refused less often than the spots in the pool a bot
+could pick (for example 15+ below, D gear, with potions: 40.8 / 53.6 % against 77.4 / 78.3 %), in
+every row; in D gear the sums refuse most of the deaths' spots in absolute terms (52 to 73 % of the
+15+ set), and 77 to 78 % of the spots a D-grade bot with potions could pick (the idle bots of #1425).
+The limit: "evenly" weighs every spot the same, but the bots did not farm the spots evenly, and a spot
+farmed for more hours has more deaths at any risk; only deaths per farming hour at the refused and at
+the passed spots would show whether a reading prevents deaths, so the effect is left open until a
+home run. The "all 5,891" rows include the 570 other-floor deaths below (468 of the 2,358 refusals in
+reference gear, no potion), which no refusal by the fight model explains; the 15+ rows have none of
+them.
+
+By killer (`npc`), the 5,450 replayed deaths in reference gear: minions of the spot's own maker
+1,474 (the label's limit), neighbors 1,256, privates of neighbors 521, a monster of the spot's own
+that is neither 0, another killer at a spot with neighbors 1,546, another at a spot with none 83, and
+570 at the five spots with no aggressive monster of their own, below. Of the 3,060 deaths of the 15+
+set (reference gear): 1,092 minions of the spot's own maker, 858 neighbors, 486 privates of
+neighbors, 589 other with neighbors, 30 with none; with no potion `ReadAdded` refuses the spot of
+233, 292, 13, 98 and 0 of them, `ReadSum` 389, 334, 24, 143 and 5. The privates the data was added
+for killed 486 of the 3,055 replayed 15+ deaths in reference gear and 468 of the 2,340 in D gear; with
+no potion `ReadAdded` refuses the spot of 13 of the 486 (`ReadSum` 24) and of 197 of the 468
+(`ReadSum` 279). Over all the replayed deaths they killed 521 (reference gear; `ReadAdded` refuses
+44, `ReadSum` 58) and 471 (D gear; 200 and 282). A Troop Leader's escort is a killer: in the run's
+5,899 deaths with a spot and `npc_of_spot` false, `npc` is 20768 in 386, 20769 in 494 and 20770 in
+335 (1,215), and 20767, the leader, in 456; some of them are grouped as the spot's own maker's
+minions or as "other" above, the group depending on the spot held.
+
+The five spots `rune07_azit2115_21` to `_25` (and two of `frintessa_evilate`) have no aggressive
+monster of their own and no neighbor, so the mean says not ok for them and a fit reads that as
+fitting. 925 deaths of the run are at the five azit spots, of two kinds. 355 have `npc_of_spot` true:
+the bots died on the spots' own floor (z about -1,360, inside the spots' Z range) to the passive
+monsters 16019, 16021 and 16023 they were attacking, which hit back. With the own pack taken from the
+targets, `ReadAdded` and `ReadSum` refuse the spot of 275 of them in reference gear with no potion
+(77.5 %), 145 with potions, and of all 355 in D gear with no potion, 319 with potions (a model that
+ignores this fight cannot see a death that is the bot's own fight). 570 have `npc_of_spot` false, a
+median z of -2,456 (the Raiders of Pastureland of the makers around `rune06_2115_18m1`, a floor
+below): only these can be another floor's deaths, and no reading of the neighbors reaches them
+(#1539). The readings are for the demand spots' choice (#1501), where one spot is judged on what the
+bot would keep there, not for every spot, and what that choice uses is its lane's.
