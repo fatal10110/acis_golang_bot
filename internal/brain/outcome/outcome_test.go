@@ -314,3 +314,15 @@ func TestNoStayWithoutASpot(t *testing.T) {
 		t.Error("a stay opened with no queue and no table")
 	}
 }
+
+// TestStayEndStampsTheBrain: a stay the new brain ends carries the brain of the queue view the bot
+// hands it (botclient.OutcomeQueue.For), not one of its own.
+func TestStayEndStampsTheBrain(t *testing.T) {
+	r := newRig(t)
+	r.o.cfg.Outcomes = r.q.For("new")
+	r.o.End(at(time.Minute))
+	got := r.records()
+	if len(got) != 1 || got[0].Brain != "new" {
+		t.Errorf("records = %+v, want one of brain new", got)
+	}
+}

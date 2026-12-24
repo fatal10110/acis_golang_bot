@@ -149,6 +149,7 @@ export function BotDetail({ account, bots, ask }: { account: string; bots: Bot[]
                 {presets.data ? <PresetOptions presets={presets.data.presets} /> : <option>{b.preset}</option>}
               </Select>
             </Row>
+            <Row label="Brain">{b.brain ?? ""}</Row>
             <Row label="Party mode">
               <Select
                 aria-label="Party mode"

@@ -102,6 +102,8 @@ export interface Bot {
   class?: number;
   never_create?: boolean;
   preset: string;
+  /** The brain the bot plays, "present" or "new"; absent when the panel names none. */
+  brain?: string;
   /** "off" keeps the bot out of bot parties; absent takes part. */
   party_mode?: string;
   /** The pinned party the bot belongs to, and whether it leads it. */

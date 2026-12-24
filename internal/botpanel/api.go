@@ -220,13 +220,16 @@ func crafterOf(c *botclient.CrafterStatus) *crafterLive {
 // botView is a bot of the registry, its run state and its live snapshot.
 type botView struct {
 	botregistry.Bot
+	// Brain is the brain the bot plays, "present" or "new", from the
+	// constructor its sessions use; absent when the supervisor names none.
+	Brain     string               `json:"brain,omitempty"`
 	Run       botregistry.RunState `json:"run"`
 	RestartAt time.Time            `json:"restart_at,omitzero"`
 	Live      *live                `json:"live,omitempty"`
 }
 
 func viewOf(s botregistry.Status) botView {
-	v := botView{Bot: s.Bot, Run: s.Run, RestartAt: s.RestartAt}
+	v := botView{Bot: s.Bot, Brain: s.Brain, Run: s.Run, RestartAt: s.RestartAt}
 	if st := s.Live; st != nil {
 		l := &live{
 			At: st.At, State: st.State.String(), Character: st.Character, ClassID: st.ClassID, Level: st.Level,

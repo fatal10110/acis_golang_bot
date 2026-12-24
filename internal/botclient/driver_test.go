@@ -180,8 +180,13 @@ type Driver struct {
 }
 
 // NewDriverOf is NewDriver for a brain that is not the present one: build
-// makes each session's brain, the bot's own constructor going unused.
+// makes each session's brain, the bot's own constructor going unused. The bot
+// still names the new brain (NewSession set, never called), as the bot of a
+// session that plays it does: the records and the meter line carry that name.
 func NewDriverOf(cfg SessionConfig, account string, bot BotConfig, rng *rand.Rand, start time.Time, build func(w *World, q *Events, out Sender, clock Clock, cfg BrainConfig) Stepped) (*Driver, error) {
+	if bot.NewSession == nil {
+		bot.NewSession = stubSession
+	}
 	d, err := NewDriver(cfg, account, bot, rng, start, nil)
 	if err != nil {
 		return nil, err
