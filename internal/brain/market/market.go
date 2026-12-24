@@ -80,6 +80,12 @@ type Hooks struct {
 	// project's open record): 0 and 0, no project, so no chain is the project's and
 	// the visit's end leaves the project alone.
 	ProjectOpen func() (recipe, product int32)
+	// ProjectOn reports whether the project's option is on (the project's projectsOn): false.
+	// The open project is read ungated (ProjectOpen: its completion, its end and its next
+	// request are the book's, whatever the option), but the project's scroll and its chain
+	// are kept, withheld from a sale and from the customer chain's withdrawal, only while it
+	// plays (projectScroll, projectChain).
+	ProjectOn func() bool
 	// ProjectWorkshopOrder reports whether the open project's chain is to be ordered
 	// at one of the known workshops ws, over the carried stock inv and the stored
 	// stock (the project's projectWorkshopOrder): false.

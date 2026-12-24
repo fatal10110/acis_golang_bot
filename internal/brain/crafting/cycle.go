@@ -50,7 +50,7 @@ type cycle struct {
 	phase phase
 	// own is set for the workshop's craft step: the make loop from the bot's own stock,
 	// with no board, no clan and no warehouse step; its re-plan, breaker and end are the
-	// workshop's (Hooks.OwnReplan, OwnTrip, OwnEnd). Nothing here sets it.
+	// workshop's (Hooks.OwnReplan, OwnTrip, OwnEnd). OwnStart sets it.
 	own bool
 	// req is the warehouse request of the phase, asked once (Want), askedAt when;
 	// deadline is when the phase gives up.

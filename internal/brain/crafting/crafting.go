@@ -115,8 +115,8 @@ type Hooks struct {
 	WorkshopLearn func(last botclient.LearnResult) int32
 	// OwnReplan, OwnTrip and OwnEnd are the workshop's craft step's re-plan, breaker and
 	// end, which the make loop calls while the cycle is the workshop's own (workshop's
-	// workshopReplan, tripWorkshopCraft, endWorkshopCraft): nothing. Nothing in this
-	// package starts an own cycle: the workshop's port adds its starter.
+	// workshopReplan, tripWorkshopCraft, endWorkshopCraft): nothing. The workshop starts the
+	// own cycle (OwnStart); nothing else in this package does.
 	OwnReplan func(now time.Time)
 	OwnTrip   func(now time.Time)
 	OwnEnd    func()

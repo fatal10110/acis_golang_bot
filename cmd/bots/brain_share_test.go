@@ -42,6 +42,7 @@ func newBrainConfig(t *testing.T, cfg botclient.BotConfig, account string) bool 
 // the range, no combination with -brain, and the presets the new brain
 // refuses refused at start with the share as with -brain new.
 func TestBrainShareFlag(t *testing.T) {
+	withLackingPreset(t)
 	swarm := []string{"-secret-file", "s", "-prefix", "hz", "-bots", "4", "-datapack", "dp"}
 	ui := []string{"-secret-file", "s"}
 	for _, tt := range []struct {
@@ -61,9 +62,10 @@ func TestBrainShareFlag(t *testing.T) {
 		{"NaN", []string{"-persona", "hunter", "-brain-new-share", "NaN"}, 0, "-brain-new-share NaN: want 0 to 1", "-brain-new-share NaN: want 0 to 1", false},
 		{"with -brain new", []string{"-persona", "hunter", "-brain", "new", "-brain-new-share", "0.5"}, 0, "applies without -brain", "applies without -brain", false},
 		{"with -brain present", []string{"-persona", "hunter", "-brain", "present", "-brain-new-share", "0.5"}, 0, "applies without -brain", "applies without -brain", false},
-		{"on a farmer", []string{"-brain-new-share", "0.5"}, 0.5, "-brain-new-share 0.5: preset farmer", "", true},
-		{"on a merchant", []string{"-persona", "merchant", "-brain-new-share", "0.5"}, 0.5, "-brain-new-share 0.5: preset merchant", "", true},
-		{"workshops beside a hunter", []string{"-persona", "hunter", "-workshops", "1", "-brain-new-share", "0.5"}, 0.5, "-workshops: -brain-new-share 0.5: preset workshop", "", true},
+		{"on a farmer", []string{"-brain-new-share", "0.5"}, 0.5, "", "", false},
+		{"on a merchant", []string{"-persona", "merchant", "-brain-new-share", "0.5"}, 0.5, "", "", false},
+		{"on a preset the new brain lacks a feature of", []string{"-persona", presetLacking, "-brain-new-share", "0.5"}, 0.5, "-brain-new-share 0.5: preset lacking", "", true},
+		{"workshops beside a hunter", []string{"-persona", "hunter", "-workshops", "1", "-brain-new-share", "0.5"}, 0.5, "", "", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			so, err := parseSwarmFlags(append(append([]string{}, swarm...), tt.args...), io.Discard)
@@ -191,6 +193,7 @@ func TestBrainChoiceForAccount(t *testing.T) {
 // restored-fleet check and a panel run refuse a preset the new brain cannot
 // play whatever the account draws, and take the five it can.
 func TestBrainShareChecks(t *testing.T) {
+	withLackingPreset(t)
 	c := brainChoice{share: 0.5}
 	for _, tt := range []struct {
 		preset  string
@@ -201,8 +204,9 @@ func TestBrainShareChecks(t *testing.T) {
 		{presetHunterTown, ""},
 		{presetHunterParty, ""},
 		{presetHunterMarket, ""},
-		{"farmer", "-brain-new-share 0.5: preset farmer"},
-		{"merchant", "-brain-new-share 0.5: preset merchant"},
+		{"farmer", ""},
+		{"merchant", ""},
+		{presetLacking, "-brain-new-share 0.5: preset lacking"},
 	} {
 		t.Run(tt.preset, func(t *testing.T) {
 			err := checkPanelPreset(tt.preset, "dp", c)
@@ -238,6 +242,7 @@ func TestBrainShareChecks(t *testing.T) {
 // -brain-new-share` over a registry with a farmer marked online refuses to
 // start, naming the bot, and leaves every bot marked online.
 func TestPanelStartWithTheBrainShareKeepsTheFleetOnline(t *testing.T) {
+	withLackingPreset(t)
 	key := make([]byte, 32)
 	_, _ = rand.Read(key)
 	secret := filepath.Join(t.TempDir(), "secret")
@@ -252,7 +257,7 @@ func TestPanelStartWithTheBrainShareKeepsTheFleetOnline(t *testing.T) {
 	if err := reg.SetPanel("home", botnames.DefaultMarker); err != nil {
 		t.Fatal(err)
 	}
-	for _, preset := range []string{"hunter", "farmer", "merchant"} {
+	for _, preset := range []string{"hunter", presetLacking, "merchant"} {
 		if _, err := reg.NewBot(botregistry.Bot{Preset: preset, Online: true}); err != nil {
 			t.Fatal(err)
 		}
@@ -263,8 +268,8 @@ func TestPanelStartWithTheBrainShareKeepsTheFleetOnline(t *testing.T) {
 
 	var stderr bytes.Buffer
 	code := runUI(t.Context(), []string{"-secret-file", secret, "-data-dir", dir, "-brain-new-share", "0.5"}, &stderr)
-	if code != 1 || !strings.Contains(stderr.String(), "bot home2 is marked online") || !strings.Contains(stderr.String(), "preset farmer") {
-		t.Fatalf("exit %d, %q; want 1 and the refusal of home2's farmer preset", code, stderr.String())
+	if code != 1 || !strings.Contains(stderr.String(), "bot home2 is marked online") || !strings.Contains(stderr.String(), "preset lacking") {
+		t.Fatalf("exit %d, %q; want 1 and the refusal of home2's preset", code, stderr.String())
 	}
 	reg, err = botregistry.Open(dir)
 	if err != nil {

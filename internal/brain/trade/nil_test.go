@@ -31,6 +31,9 @@ func TestNilReceivers(t *testing.T) {
 	if tr.Hooks() != nil || tr.HandoverHanded() || tr.ClaimLive(t0) || tr.HandoverHolds(t0) {
 		t.Error("a nil Trade is on")
 	}
+	if tr.TakesHandover(Handover{}) {
+		t.Error("a nil Trade takes a hand-over")
+	}
 	if a, ok := tr.Rule(t0); ok || a.Kind() != 0 {
 		t.Errorf("Rule of a nil Trade = %v %v, want no decision", a.Kind(), ok)
 	}

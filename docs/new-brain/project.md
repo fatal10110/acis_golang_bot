@@ -1,0 +1,162 @@
+# The recipe project and the recipe scroll sale (`internal/brain/project`)
+
+Notes of the `project-port` lane (part of #1163, #1164 and #1332). `internal/brain/project` is the port of
+`internal/botclient/project.go`, `project_priority.go` and `scrollsale.go` (1,266 lines; the new package is 1,316
+non-test lines, with 111 lines of exports in four packages, a 39-line surface and a 105-line entry), the recipe project
+(`ProjectPolicy`, `docs/crafter-market.md` section 7) and its scroll sale (#903, #920, #1003, #1005). It is a port, not a
+redesign: the log lines, the verdict order, the timings and every limit are the present brain's. The project has no rule
+row, so no rule name is touched.
+
+A bot that is no crafter and carries a recipe scroll whose product interests it opens a project: it keeps the scroll and
+the base materials of the chain, deposits them in its private warehouse on each town visit, and completes the project by
+withdrawing the stock to a workshop (the market's order, or the trade's hand-over of the scroll), or, a clan member with a
+clan crafter on the board, by depositing it to the clan warehouse (M9). The bot that sells its graded scrolls
+(`ProjectPolicy.SellScrolls`) posts them to the workshops of a board town and takes a supply trip to another town for one.
+
+## The entry
+
+`feature_project.go`: the place `project` (after `workshop`, before `store`), `FeatureRecipeProject`, the tag `project`.
+No row and no errand. It supplies:
+
+- the call before the first rule `projectTick` (`Project.Tick`: the play time, the end of a project that aged out, was
+  outgrown or lost its scroll, and the start of one from the carried scrolls);
+- the handlers `projectArrival` (the derived `TownArrived`: the project's private request is due) and `projectUnlinked`
+  (the derived `ProjectUnlinked`, which the warehouse emits after a keeper whose pages link no private warehouse: the next
+  keeper at once);
+- the needs provider `project` (`Wants`: the project tier's lacks; `Keeps`).
+
+It sets every hook the project owns, each set when the feature is on and unset with it off (held by
+`TestProjectEntry`, #1446):
+
+| package | hooks |
+| --- | --- |
+| market | `ProjectOpen`, `ProjectOn`, `ProjectWorkshopOrder`, `ProjectKeepSet`, `ProjectLacks`, `ProjectShare`, `Unsaved`, `ProjectMore`, `EndProject`, `ProjectUnits` |
+| shop | `Unsaved` |
+| trade | `ProjectsOn`, `ProjectRecipe`, `ProjectScroll`, `ProjectComplete`, `ProjectOrderable`, `HandoverOrder`, `PostScrollSale` |
+| clan | `ProjectRows`, `ProjectTo`, `ProjectOpen` (an adapter: the clan reads the recipe only) |
+| trip | `SaleTown` |
+| warehouse | `QueueProject` |
+| orders | `AbandonProject` |
+| status | `Project` |
+| inspect | `Project` |
+| spots | `ProjectHunt` |
+| valuables | `ProjectKeeps` |
+
+The trade's `BuysScroll` is not set here: it reads the workshop's own state and belongs to the workshop's port
+(`workshop-port`, landed).
+
+## The Bot's book, and what dies with the session
+
+The open project and the recipes abandoned in this process are the Bot's (`botclient.ProjectBook`, the present
+`projectBook`): the Bot outlives a session, restores the project from its config and publishes it between sessions
+(`Bot.publish`). The package works on that value through `surface_project.go` (names and accessors, no logic of their own;
+PQ11). A brain given no book (a `BrainConfig` built outside a `Bot`) makes one with `NewProjectBook` and keeps it in its
+own configuration, as `wireValuables` does. What dies with the session is the package's: the keep set, the verdicts and
+when they were judged, the plan (which workshop covers which step, what the chain lacks), the due request, whether steps
+are still due (`more`), and what a clan deposit moved (`clanMoved`).
+
+## Reads and the order of the layers
+
+The project reads market (`Board`, `StoredOf`, `StepShares`, `ChainStock`, `SaleScroll`, `KnownWorkshops`), trade
+(`BoardTown`, `Hand`, `HandoverHanded`, `DropHandover`), warehouse (`Running`, `Private`, `Queue`), gear, shop, clan, trip,
+spots, party and shots, all peeked and nil when off. The market already owns the recipe book, the stored stock and the
+sale scroll test; the project keeps its own `recipeScrolls` (scroll to recipes) for its two readers.
+
+Exports added to packages below (names only, each nil-safe and off by `on()`):
+
+- gear: `ProjectBeats(product)`, `SlotOfTemplate(id)` (the project's gear beats and the slot it saves);
+- market: `ItemSaleOn`, `SaleItems`, `ItemBuyers`, `MerchantPays` (the customer sale's reads that the sale town counts);
+- trade: `HandoverTarget(town, inv, stock, now)`;
+- clan: `DepositProject()` (the recipe the visit asked to deposit, set in `want` and read inside `ProjectTo`) and
+  `MemberDue()` (the project's withdrawal ended; the member's deposit carries the stock).
+
+## Decisions and declared differences
+
+1. **`BuysScroll` is the workshop's.** See above.
+2. **`Open()` is not gated by `On()`, the market's reads of the scroll and the chain are.** The present `endOrders`,
+   the status and the clan use the open project whatever the option says, and so does `Open()` (the market's `ProjectOpen`:
+   its completion, its end and its next request). The present `projectScroll()` and `projectChain()` are gated by
+   `projectsOn()`: with the option off and a project kept in the book from an earlier session, its scroll is a sale scroll
+   (it goes to a workshop with the others) and its chain is the customer's to withdraw. The market's `projectScroll` and
+   `projectChain` read the new hook `ProjectOn` (the entry sets it to `Project.On`) for that, and `TestKeptProjectOptionOff`,
+   `TestSaleScroll` and `TestQueueChainKeptProject` hold both answers. (The first draft of this note said the kept
+   project's scroll stays kept: it did not, a review found it.)
+3. **The sale depends on the market.** `PostScrollSale` and `SaleTown` read the board through the market (`Board`,
+   `Market.SaleScroll`); with the market off there is none. The scroll sale is gated by `view.ScrollSaleOn`, not by
+   `ProjectsOn`: `SellScrolls` works with the project off.
+4. **A project needs the market to complete.** `StoredOf`, `StepShares` and `ChainStock` are the market's, so a persona
+   with the project and without the market never completes. No preset has that combination.
+5. **No `Hooks` type.** Nothing above the project (the store) reads anything of it.
+6. **Constants copied.** `warehouseFee` 30, `warehouseMaxRows` 80 and `replan` 30 s are the present values, copied beside
+   their readers as the warehouse's own are.
+7. **The needs.** The project tier's wants come from `Lacks(true)` (the lacks a spawned merchant sells) and the keeps from
+   `Keeps`, as `budget.go` has them: no `Ingredient` flag.
+9. **The customer item sale's trip town (declared difference, #1163).** `saleTown` serves two features: the scroll sale
+   and the customer item sale (DH6, `Market.ItemSaleOn`: a board and a travel map, no project needed). In the present brain
+   it runs for any bot. Here the only setter of the trip's `SaleTown` is this entry, so a persona with the market and
+   without the project (`HunterMarketPersona`) gets no goal town for a found item sale: its trip ends in its own town, where
+   no one may buy the item. It happens when a run has a board, which `-workshops` builds, and `-brain new` accepts that flag since this PR (the table has every feature): `hunter-market` with `-workshops 1 -brain new` has a board and no project. Moving the item half into the market is not this
+   lane's; it is recorded on #1163 and the PR's gap audit names it.
+8. **`PostScrollSale` checks the option before it reads the trade.** The present code reads `h.Post` first; a nil project
+   must answer false (found by the nil test), so the order is the other way. The answer is the same.
+
+## Pacing and ownership
+
+The project sends nothing itself and starts no goroutine. Every frame it causes is another errand's, under that errand's
+limit: the warehouse's (one open per `MinOpenGap`, one request per open, links through the bypass gate), the trade's (one
+trade request per claim, one add and one confirm per side), the supply trip's and the gatekeeper trip's (their gap,
+`Travel.Gap`, `MaxPrice`). The brain's goroutine owns the `Project` value and runs every hook.
+
+## Specs registered
+
+`TestSpecProjectAbandoned`, `Deposits`, `MaxAge`, `Outgrown`, `Played`, `Replace`, `Restored`, `ScrollLost`, `Start`,
+`Withdraws`; `TestSpecScrollSalePostWaits`, `Posts`, `Trade`, `TradeCancels`, `Want`; `TestSpecShopKeepsForRecipes`. They
+pass unchanged. `projectLogged` (a builder of `spec_project_test.go`) takes the new brain's `newLogged` shape under
+`onNewBrain`, as the other spec builders do; the assertions are untouched. `TestSpecInspection` (tags inspect, kernel,
+valuables, workshop, project) and `TestSpecSwitchFeatureOff` carry the `workshop` tag; the workshop landed (#1524), so this PR
+registers both. `TestSpecInspection`'s builder is moved to `newSpecBuilt(specPlain)`.
+
+## Tests and the mutation pass
+
+The package's tests build a real shop, warehouse, gear, market and trade under the project (`harness_test.go`); the
+clan, the trip, the status and the shots are real where a test names them, and `queue_gates_test.go` builds the real shop
+visit, supply trip, spots (on the split navigation), valuables and party the project's queue and sale gates read. They pin
+each branch of `Tick`, the keeps, the completion, the queue and its gates, the clan rows and deposit, the plan, the lacks,
+the sale and the sale town. `nil_test.go` calls every exported method on a nil project (it found the one dereference
+`PostScrollSale` had). `feature_project_test.go` holds every hook the entry sets (set with the feature on, unset with it off;
+#1446) and `feature_project_wire_test.go` what the entry does with them: the project is given the value each place holds
+(`Project.Deps`), its tick plans and its wants and keeps reach the kernel's list, a town arrival and the warehouse's way back
+reach the project, and the clan's hook answers the recipe. The new exports of gear, market, trade and clan are pinned from
+the project's tests; their packages' own nil tests call them on nil.
+
+The mutation pass broke 206 branches of the package one at a time (a condition forced, a clause removed, an operand
+changed) and ran its tests, then about thirty more after the review (the entry's lines and each of its Deps, the market's
+two gates, the queue and sale gates). Every one is killed but the list below (the list of killed ones is in the lane
+worklog and the PR). Survivors:
+
+- Equivalent, the same observable behavior: the `cur = score{}` after a project ended in `Tick` (the next candidate is
+  taken at `best == 0` whatever `cur` is); the `id == best` guard alone (a recipe that ranks equal does not replace itself;
+  the `Dropped` guard alone is killed by `TestTickDropped`); `Keeps` and `Complete` re-checking what `keepSet` and `need`
+  answer anyway; `ClanRows` with no rows and the clan tally counted (the stepping flag already holds them); `Queue`'s
+  keeper test and the row cap (the warehouse refuses the same request and caps its rows itself); `ClanTo`'s `st == 0` (an
+  open project has a recipe); `Lacks`' `planFor == 0`; the market's own `scrollSaleOn` that `scrollSale` repeats;
+  `SaleTown`'s early return and its home-town skip; the workshop plan's manufacture and seen-workshop tests (the known
+  workshops hold the same rows); the own-listing test of `saleOwners` (the second pass tests it again); and
+  `HandoverOrder`'s `Item() == 0` (a hand-over with items is built from unexported rows). The empty withdrawal's `return` in
+  `Queue` was equivalent (the warehouse refuses an empty request) and is removed; `TestQueueEmptyWithdrawal` holds the result.
+- Untested, not equivalent: `Exhausted` in `margin`, `need` and `plan` (the planner's work bound; no test builds a chain
+  large enough to exhaust it). Tracked on #1525.
+- Killed after the review's first round (they were listed here as equivalent or deferred): `PostScrollSale`'s `BoardTown`
+  answer (`outside every board town`), `workable`'s `Complete` (`TestQueueIncomplete`), the town tests of `saleOwners`'
+  first pass and of `scrollSale`'s want (`a roster workshop whose listing is in another town` and its want), and the seven
+  queue and sale gates `Ahead`, `Shop.Active`, `SupplyTrip.Preparing`, `atSpot`, the valuables' fees and `CraftAside`
+  (`TestQueueGates`, `TestQueueValuablesFees`, `TestSaleScrollsAside`), each against the real package.
+
+## The last missing feature (CI round 1)
+
+The recipe project is the last feature the new brain lacked: `brain.Supports` now takes every preset of
+the catalog (farmer, merchant, workshop and the rest). The tests of `cmd/bots` that held the refusal at
+start with a real preset (`farmer`, `merchant`, `workshop`) now hold it with `withLackingPreset`
+(`cmd/bots/brain_lacking_test.go`), a test-only preset whose persona names a feature bit no feature has;
+the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so, and that the workshop's own stores (manufacture, buy, products) do not open on the new brain until its store sessions land (#1164): `-workshops 1 -brain new` is accepted and the workshop crafts without opening a store. No default changes:
+every preset still plays the present brain unless a flag says otherwise (#1165).

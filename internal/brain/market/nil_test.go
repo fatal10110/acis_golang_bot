@@ -33,6 +33,9 @@ func TestNilReceivers(t *testing.T) {
 	if m.Active() || m.Visiting() != 0 || m.Errand(nil) != nil || m.Hooks() != nil || m.Wants() != nil || m.Keeps(chainX) {
 		t.Error("a nil Market is on")
 	}
+	if m.ScrollTracked(chainX) {
+		t.Error("a nil Market tracks a scroll")
+	}
 	if a, ok := m.Rule(t0); ok || a.Kind() != 0 {
 		t.Errorf("Rule of a nil Market = %v %v, want no match", a.Kind(), ok)
 	}
@@ -160,4 +163,16 @@ func TestErrandInFlight(t *testing.T) {
 			t.Fatalf("Visits = %v after the visit ended, want none", vs)
 		}
 	})
+}
+
+// TestWorkshopExportsNoBoard: with no market board the workshop's reads answer as nothing tracked,
+// and a find is noted nowhere.
+func TestWorkshopExportsNoBoard(t *testing.T) {
+	w, _ := botclient.NewWorld(botclient.Self{ObjectID: 0x10000001}, t0)
+	p := botclient.DefaultPersona()
+	m := New(Deps{World: w, Persona: &p, Cfg: &botclient.BrainConfig{}})
+	if m.ScrollTracked(chainX) {
+		t.Error("a scroll is tracked with no board")
+	}
+	m.NoteFound(chainX, t0)
 }
