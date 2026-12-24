@@ -57,6 +57,8 @@ func TestGradePiecesWornGrade(t *testing.T) {
 		expertise int32 // its Expertise skill level
 		max       int32 // GearPolicy.MaxGrade, 5 when 0
 		noSource  int32 // the grade whose pieces no monster drops
+		noArmor   int32 // the grade whose armor set no monster drops, its sword still dropped (A in the datapack)
+		fullAt    int32 // the grade whose set is a full armor and no legs
 		wears     []botclient.Item
 		want      []int32 // by item
 	}{
@@ -76,7 +78,14 @@ func TestGradePiecesWornGrade(t *testing.T) {
 		{name: "a lower grade piece does not cover the slot", level: 63, expertise: 4, wears: []botclient.Item{equipped(wornChest(3), partChest), equipped(wornLegs(4), partLegs), equipped(wornSword(4), partRHand)}, want: []int32{wornChest(4)}},
 		{name: "a full armor of the grade covers the legs", level: 63, expertise: 4, wears: []botclient.Item{equipped(wornFullA, partFullArm), equipped(wornSword(4), partRHand)}},
 		{name: "the persona's top grade bounds the grade", level: 63, expertise: 4, max: 3, wears: wearSet(1), want: wornAll(3)},
-		{name: "a grade with no source asks nothing, not the grade below", level: 63, expertise: 4, noSource: 4, wears: wearSet(1)},
+		{name: "a grade with no source asks the grade below", level: 63, expertise: 4, noSource: 4, wears: wearSet(1), want: wornAll(3)},
+		{name: "the datapack's A: a sword and no armor set, so the A sword and the B armor", level: 63, expertise: 4, noArmor: 4, wears: wearSet(1), want: []int32{wornSword(4), wornChest(3), wornLegs(3)}},
+		{name: "wearing the B armor it asks the A sword and no C", level: 63, expertise: 4, noArmor: 4, wears: []botclient.Item{equipped(wornChest(3), partChest), equipped(wornLegs(3), partLegs), equipped(wornSword(1), partRHand)}, want: []int32{wornSword(4)}},
+		{name: "wearing the A sword and the B armor it asks nothing", level: 63, expertise: 4, noArmor: 4, wears: []botclient.Item{equipped(wornChest(3), partChest), equipped(wornLegs(3), partLegs), equipped(wornSword(4), partRHand)}},
+		{name: "a full armor asked at B adds no C chest or legs", level: 63, expertise: 4, noArmor: 4, fullAt: 3, wears: []botclient.Item{equipped(wornSword(4), partRHand)}, want: []int32{wornChest(3)}},
+		{name: "a full armor worn at B covers the legs for the C set", level: 63, expertise: 4, noArmor: 4, fullAt: 3, wears: []botclient.Item{equipped(wornChest(3), partFullArm), equipped(wornSword(4), partRHand)}},
+		{name: "the chest worn at C, the legs asked at C", level: 63, expertise: 4, noSource: 4, max: 4, wears: []botclient.Item{equipped(wornChest(3), partChest), equipped(wornSword(3), partRHand)}, want: []int32{wornLegs(3)}},
+		{name: "nothing hunted above what it wears asks nothing", level: 63, expertise: 4, noArmor: 4, wears: []botclient.Item{equipped(wornChest(3), partChest), equipped(wornLegs(3), partLegs), equipped(wornSword(4), partRHand)}},
 		{name: "a level 19 bot in the D window asks D", level: 19, expertise: 0, want: wornAll(1)},
 		{name: "a level 10 bot with no grade asks nothing, not the no-grade gear", level: 10, expertise: 0},
 	}
@@ -89,15 +98,21 @@ func TestGradePiecesWornGrade(t *testing.T) {
 				add := func(id int32, typ, part, kind string) {
 					dp.Items[id] = datapack.Item{ID: id, Type: typ, BodyPart: part, Kind: kind, Grade: int(grade), Price: price, Weight: 1}
 					dp.Prices[id] = price
-					if tt.noSource == 0 || grade != tt.noSource {
+					if (tt.noSource == 0 || grade != tt.noSource) && (typ == "Weapon" || tt.noArmor == 0 || grade != tt.noArmor) {
 						drops = append(drops, datapack.Drop{ItemID: id, Min: 1, Max: 1, Chance: 100})
 					}
 				}
-				add(wornChest(grade), "Armor", "chest", "LIGHT")
-				add(wornLegs(grade), "Armor", "legs", "LIGHT")
+				chestPart, set := "chest", datapack.ArmorSet{Name: "S", Chest: wornChest(grade), Legs: wornLegs(grade)}
+				if grade == tt.fullAt {
+					chestPart, set.Legs = "fullarmor", 0
+				}
+				add(wornChest(grade), "Armor", chestPart, "LIGHT")
+				if set.Legs != 0 {
+					add(wornLegs(grade), "Armor", "legs", "LIGHT")
+				}
 				add(wornSword(grade), "Weapon", "rhand", "SWORD")
 				dp.ArmorSets = nilOr(dp.ArmorSets)
-				dp.ArmorSets[wornChest(grade)] = datapack.ArmorSet{Name: "S", Chest: wornChest(grade), Legs: wornLegs(grade)}
+				dp.ArmorSets[wornChest(grade)] = set
 			}
 			dp.Items[wornFullA] = datapack.Item{ID: wornFullA, Type: "Armor", BodyPart: "fullarmor", Kind: "LIGHT", Grade: 4, Price: 9000, Weight: 1}
 			dp.NPCs[wornMob] = datapack.NPC{ID: wornMob, Type: "Monster", Drops: []datapack.DropCategory{{Kind: datapack.DropKindDrop, Chance: 100, Drops: drops}}}

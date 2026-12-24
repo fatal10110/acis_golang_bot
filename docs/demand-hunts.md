@@ -306,17 +306,28 @@ ledger and every reader takes that as empty.
   next-grade D pieces never stop a workshop crystallizing D gear.
 
   With `Persona.DemandWornGrade` (`-demand-worn-grade-share`, #1500; the new brain only, off by
-  default and unread by the present brain) the customer asks for the best grade it can wear
-  instead: its Expertise's grade within `GearPolicy.MaxGrade`, so a level 63 bot of Expertise A
-  asks the A set and weapon, not the S ones it is 13 levels short of; the next grade only in the
-  grade jump's window (`Gear.NextGrade`: `GearPolicy.SaveBefore` levels below the level that
-  grade's Expertise comes at, S at 74 and 75), from which it asks that one alone. The selector is
-  the same, and the pieces are those of it the bot does not wear at that grade or above, slot by
-  slot (a worn full armor covers the legs): a bot wearing the set and weapon of its grade asks for
-  nothing, and never for a grade below. A grade with no hunted piece asks for nothing, not for the
-  grade below. One grade, the highest: the recipe scrolls of every S weapon of the run
-  `54a3822` have no source (`none`, 518 customers asked for them), where the A and B pieces have
-  one to six monsters, and the lower grades are outgrown quickly.
+  default and unread by the present brain) the customer asks for the best it can wear instead,
+  slot by slot. The top grade is its Expertise's within `GearPolicy.MaxGrade`, so a level 63 bot
+  of Expertise A starts at A, not at the S set and weapon it is 13 levels short of; in the grade
+  jump's window (`Gear.NextGrade`: `GearPolicy.SaveBefore` levels below the level that grade's
+  Expertise comes at, S at 74 and 75) the top is the next grade. From the top down to D, each
+  slot takes the first piece the selector offers (the same selector, so only a piece with a
+  source) that is above what the bot wears there: a slot asked at a higher grade is not asked
+  again, a full armor asked or worn covers the legs, and a bot wearing the set and weapon of its
+  grade, or with nothing hunted above what it wears, asks for nothing.
+
+  Why per slot and not one grade (the ledger's numbers, run `54a3822`, `demand-final.json`, and
+  `GradeGoal` over the datapack for every class of `defaultGearClasses`): the grades are not
+  alike. A has sourced weapons (the sword scrolls of the classes, hunted from one to six
+  monsters: Tallum Blade 5470 spoiled by 6, Spell Breaker 8310 dropped by 1) and no sourced set
+  armor: every piece of every A set (Dark Crystal, Tallum, Nightmare, Majestic) has source
+  `none`, and the dual wielders' weapon and class 55's have none either. B and C have sourced
+  armor, each crafted from a recipe scroll with a drop or spoil source (Avadon Robe 4951 and
+  Leather 4952 are B). S has none: the recipe scrolls of every S weapon (6899, 6881, 6891, 6895;
+  518 customers in the run) have no source, which is the head of the panel's list. So one grade
+  would leave 798 of the 856 bots of levels 61 to 75, who wear a D chest, asking for no armor at
+  all: they ask the A weapon and the B armor instead, and the grades they have outgrown are
+  asked only where no better piece has a source.
 - **The ledger.** Per item: its source, the bots wanting it (`Customers`), `Units`, `Supply`,
   `Outstanding` and `Worth` a unit (the highest price posted, else the reference price), its
   recipe when crafted and its monsters. The posted demand is supplied first by the workshops'
@@ -352,8 +363,10 @@ ledger and every reader takes that as empty.
   move no version, reach the ledger's input and go with the bot; the stock and project pieces.
 - `TestGradePiecesWornGrade`, `TestSpecDemandGradeAsksTheWearableGrade`: with the switch on, the
   grade it can wear, the window at 74 and 75 and not at 73, the pieces not worn slot by slot (a
-  full armor covers the legs), nothing of a grade worn or below it, the persona's top grade and a
-  grade with no source; with it off the grade above the Expertise's, on both brains.
+  full armor covers the legs), nothing of a grade worn or below it, the persona's top grade, the
+  datapack's shape (the A weapon sourced, the A armor not: the A weapon and the B armor) and the
+  fall to the grade below where a slot has no source above; with it off the grade above the
+  Expertise's, on both brains.
 - `TestLedgerNextGrade`: a level 38 fighter's next-grade pieces are the C set's and a C sword,
   reach the ledger, and leave `workshopGear`, the crystallize skip and `askedShot` unchanged; a
   no-grade customer's D pieces do not stop crystallizing D gear.
