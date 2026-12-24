@@ -605,8 +605,8 @@ var plOtherTown = botclient.Point{X: 50000}
 // ended and its hand-over failed (the workshop out of sight), keeps the ore it
 // gained aside, and then runs out of potions: its supply trip walks to the
 // gatekeeper and lands in the town of board, with the workshop listed there
-// with the workshops of listed listed there. The potions' stack and the gatekeeper's are those of
-// arrivesByGatekeeper.
+// next to the workshops of listed. The potions' stack and the gatekeeper's
+// are those of arrivesByGatekeeper.
 func plBoardMember(t *testing.T, board *botclient.StoreRegistry, listed ...plListed) (*logged, *botclient.GroundClaims) {
 	t.Helper()
 	const potion, coin int32 = 0x30000001, 0x30000002

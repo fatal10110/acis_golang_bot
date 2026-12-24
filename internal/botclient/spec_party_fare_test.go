@@ -271,20 +271,28 @@ func pfCarried(t *testing.T, adena int32, purse int64) (*logged, *botclient.Part
 //
 // A leader calls, for the trip it holds, the fare each carried member lacks of
 // the trip's fees: its purse short of them by what it lacks; a member that
-// holds them is called for nothing and the leader walks on to the gatekeeper
-// at once. A held trip walks nowhere before its members hold the fees.
+// holds them, or is dead, is called for nothing and the leader walks on to the
+// gatekeeper at once. A held trip walks nowhere before its members hold the fees.
 func TestSpecPartyFareCall(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		purse int64
 		short int64
+		// dead is Abel's window row at no HP.
+		dead bool
 	}{
 		{name: "none held", purse: 0, short: pfPrice},
 		{name: "part held", purse: 400, short: pfPrice - 400},
 		{name: "the fees held", purse: pfPrice},
+		{name: "a dead member lacking them", purse: 0, dead: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			l, claims := pfCarried(t, 5000, tt.purse)
+			if tt.dead {
+				abel := psAbel(20)
+				abel.HP = 0
+				l.feed(plOwn(abel))
+			}
 			fs := l.plPlay(10 * time.Second)
 			calls := l.records("party fare: calling a carried member's fare")
 			if tt.short == 0 {
