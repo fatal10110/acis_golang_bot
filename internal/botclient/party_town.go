@@ -215,7 +215,7 @@ func (b *Brain) ownTrip() bool {
 // townVisits are the NPC visits of the errands a member of a player's
 // party runs in town.
 func (b *Brain) townVisits() []*npcVisit {
-	return []*npcVisit{&b.train.v, &b.train.walk, &b.shop.v, &b.market.v, &b.shadow.v, &b.exchange.v, &b.dyes.v, &b.wh.v, &b.class.v}
+	return []*npcVisit{&b.train.v, &b.train.walk, &b.shop.v, &b.shadow.v, &b.exchange.v, &b.dyes.v, &b.wh.v, &b.class.v}
 }
 
 // townStep reports whether a step of a town errand is in flight at now: a
@@ -230,6 +230,9 @@ func (b *Brain) townStep(now time.Time) bool {
 		return true
 	}
 	if t, v := &b.supplyTrip, &b.trip.v; t.active() && (!t.escapeAt.IsZero() || v.active() && (v.opened || now.Before(v.waitUntil))) {
+		return true
+	}
+	if m := &b.market; m.active() && now.Before(m.waitUntil) {
 		return true
 	}
 	for _, v := range b.townVisits() {
@@ -276,7 +279,7 @@ func (b *Brain) dropTownErrands(now time.Time) {
 		t.reset()
 	}
 	b.shop.teleported(now, false)
-	if b.market.v.active() {
+	if b.market.active() {
 		b.market.end(now, 0)
 	}
 	if b.shadow.v.active() {
