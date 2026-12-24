@@ -259,7 +259,7 @@ func storeWornWeapon() botclient.Item {
 // workshop's title. The gear row is the rule's work alone: the store does
 // not open when the workshop holds Crystal D, when a customer asks for the
 // gear, when only an enchanted piece is held, when the crystals are worth
-// less than the price, when the price is not over the merchant's buy-back, or
+// less than the gear or than the price, when the price is not over the merchant's buy-back, or
 // when the adena past the reserve floor covers no unit. A piece the adena
 // left after the materials does not cover is not listed.
 func TestSpecStoreBuysGear(t *testing.T) {
@@ -370,8 +370,14 @@ func TestSpecStoreBuysGear(t *testing.T) {
 		worn.Enchant = 3
 		never(t, storeCrystalEff, nil, adena(1000000), worn)
 	})
-	t.Run("crystals worth less than the price", func(t *testing.T) {
+	t.Run("gear whose crystals are worth less than it", func(t *testing.T) {
 		never(t, 100, nil, adena(1000000), storeWornWeapon())
+	})
+	t.Run("a price over what its crystals are worth", func(t *testing.T) {
+		// 150 percent of 644000 is over the 760500 of its 1170 Crystal D.
+		never(t, storeCrystalEff, func(c *botclient.BrainConfig) {
+			c.Persona.Workshop.BuyMarkupMin, c.Persona.Workshop.BuyMarkupMax = 150, 150
+		}, adena(2000000), storeWornWeapon())
 	})
 	t.Run("a price not over the merchant's buy-back", func(t *testing.T) {
 		never(t, storeCrystalEff, func(c *botclient.BrainConfig) {
