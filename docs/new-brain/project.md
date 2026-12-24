@@ -105,10 +105,29 @@ pass unchanged. `projectLogged` (a builder of `spec_project_test.go`) takes the 
 valuables, workshop, project) and `TestSpecSwitchFeatureOff` carry the `workshop` tag, which is not on main: the lane that
 lands second registers them. `TestSpecInspection`'s builder is moved to `newSpecBuilt(specPlain)` so it is ready.
 
-## Tests
+## Tests and the mutation pass
 
 The package's tests build a real shop, warehouse, gear, market and trade under the project (`harness_test.go`); the clan,
-the trip and the shots are real where a test names them. They pin each branch of `Tick`, the keeps, the completion, the
-queue, the clan rows and deposit, the plan, the lacks, the sale and the sale town; the mutation list is in the PR.
-`nil_test.go` calls every exported method on a nil project. The new exports are pinned from the project's tests (their
-packages' own nil tests call them on nil).
+the trip, the status and the shots are real where a test names them. They pin each branch of `Tick`, the keeps, the
+completion, the queue, the clan rows and deposit, the plan, the lacks, the sale and the sale town. `nil_test.go` calls
+every exported method on a nil project (it found the one dereference `PostScrollSale` had). `feature_project_test.go`
+holds every hook the entry sets (set with the feature on, unset with it off; #1446). The new exports of gear, market,
+trade and clan are pinned from the project's tests; their packages' own nil tests call them on nil.
+
+The mutation pass broke 206 branches one at a time (a condition forced, a clause removed, an operand changed) and ran
+the package's tests: 172 are killed. The 34 left are of two kinds.
+
+- Equivalent, the same observable behavior: the `cur = score{}` after a project ended in `Tick` (the next candidate is
+  taken at `best == 0` whatever `cur` is); the `Dropped` and `id == best` guards, each alone (a recipe that ranks equal does
+  not replace itself); `Exhausted` in `margin`, `need` and `plan` (the planner's work bound the cast never reaches);
+  `Keeps` and `Complete` re-checking what `keepSet` and `need` answer anyway; `ClanRows` with no rows and the clan tally
+  counted (the stepping flag already holds them); `Queue`'s keeper test and the row cap (the warehouse refuses the same
+  request and caps its rows itself); `ClanTo`'s `st == 0` (an open project has a recipe); `Lacks`' `planFor == 0`;
+  the market's own `scrollSaleOn` that `scrollSaleOn` repeats; `PostScrollSale`'s `BoardTown` answer (no town, no
+  owners); `SaleTown`'s early return and its home-town skip; the workshop plan's manufacture and seen-workshop tests
+  (the known workshops hold the same rows); the own listing and other-town listing tests of `saleOwners` (the second
+  pass tests them again); the want's town test; and `HandoverOrder`'s `Item() == 0` (a hand-over with items is built
+  from unexported rows).
+- Gates no unit test reaches yet, #1525: `Queue`'s `Ahead`, `Shop.Active`, `SupplyTrip.Preparing`, `atSpot` and the
+  valuables' fees, the empty withdrawal's return, and the party's `CraftAside` in `saleScrolls`. They are ports; the present
+  brain's tests pin them.
