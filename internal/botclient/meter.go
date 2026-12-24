@@ -128,8 +128,9 @@ func adenaNamed(m SystemMessage) int64 {
 
 // logSession reports the figures of a session that ended: one line per
 // session, so a run's numbers can be taken per bot (the log carries the
-// account). It ends with the FE2 rest switches the bot has on, so the figures
-// can be grouped by switch.
+// account). It names the bot's brain (brainName) after the figures, so a run
+// with both brains can be grouped by brain, and ends with the FE2 rest
+// switches the bot has on, so the figures can be grouped by switch.
 func (b *Bot) logSession(f SessionFigures) {
 	fields := []any{
 		"played_s", int64(f.Played / time.Second),
@@ -137,6 +138,7 @@ func (b *Bot) logSession(f SessionFigures) {
 		"entry_deaths", f.EntryDeaths,
 		"exp", f.Exp,
 		"adena", f.Adena,
+		"brain", b.brainName(),
 	}
 	if on := restSwitchesOn(&b.brain.Persona); on != "" {
 		fields = append(fields, "switches", on)
