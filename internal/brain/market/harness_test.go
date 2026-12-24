@@ -113,11 +113,9 @@ type rig struct {
 	reg     *botmetrics.Registry
 	metrics *botmetrics.Bot
 	gear    *gear.Gear
-	// shield is set by a test whose gear class wears a shield (useGear).
-	shield bool
-	wh     *warehouse.Warehouse
-	sent   []Action
-	log    bytes.Buffer
+	wh      *warehouse.Warehouse
+	sent    []Action
+	log     bytes.Buffer
 }
 
 // newRig is a rig carrying items. mod edits the persona.
@@ -265,7 +263,7 @@ func (r *rig) useGear() {
 	r.gear = gear.New(gear.Deps{
 		World: r.w, Persona: r.p, Cfg: r.cfg, Shop: r.shop, Meter: r.meter,
 		Build: func() facts.Build {
-			return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}, Shield: r.shield}}, Role: r.p.Role}}
+			return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}}}, Role: r.p.Role}}
 		},
 	})
 	r.rebuild()

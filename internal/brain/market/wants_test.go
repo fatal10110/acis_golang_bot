@@ -107,7 +107,7 @@ const (
 )
 
 // newSetRig is a rig whose grocer sells the armor set, the bot wearing the old pieces,
-// carrying adena and playing the gear that wears a shield and buys the set.
+// carrying adena and playing the gear that buys the set.
 func newSetRig(t *testing.T, adenaN int32) *rig {
 	t.Helper()
 	dp := datapackOf()
