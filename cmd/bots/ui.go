@@ -172,6 +172,9 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	if err := o.brains().validate(); err != nil {
 		return o, err
 	}
+	if err := o.rest.checkBrains(o.brains()); err != nil {
+		return o, err
+	}
 	if err := validateSpotDryShare(o.spotDryShare); err != nil {
 		return o, err
 	}
@@ -326,6 +329,10 @@ func (u uiRunner) brain(p preset, r botregistry.Run) botclient.BrainConfig {
 	cfg := p.brain(sh)
 	cfg.Metrics, cfg.Branch = r.Metrics, r.Branch
 	u.rest.apply(&cfg.Persona, r.Account)
+	if p.newBrain() {
+		// p went through brainChoice.forAccount (botConfig).
+		u.rest.applyNewBrain(&cfg.Persona, r.Account)
+	}
 	if m := r.PvP; m != nil {
 		v := &cfg.Persona.PvP
 		v.Duels, v.Hunt, v.Arenas, v.ForceAttack, v.FightWar, v.Olympiad, v.Siege = m.Duels, m.Hunt, m.Arenas, m.PK, m.War, m.Olympiad, m.Siege
