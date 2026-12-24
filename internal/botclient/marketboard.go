@@ -66,8 +66,9 @@ type marketBoard struct {
 	// when none; a reader of its version waits for it.
 	building *viewBuild
 	// nextExpiry is no later than the first end of a hand-over or claim
-	// held (expireLocked); zero when none is held. Every write of an end
-	// lowers it (putHandover, putClaim).
+	// held (expireLocked); it may be earlier, after a release or Leave, and
+	// is zero while no end was written since the last scan found none.
+	// Every write of an end lowers it (putHandover, putClaim).
 	nextExpiry time.Time
 }
 
@@ -736,16 +737,29 @@ func (r *StoreRegistry) viewAndUnlock() *MarketView {
 		<-f.done
 		return f.view
 	}
-	f := &viewBuild{version: b.version, done: make(chan struct{})}
-	b.building = f
-	snap := b.copyLocked()
+	f, snap := b.beginBuildLocked()
 	r.mu.Unlock()
 	f.view = new(snap.build())
+	r.endBuild(f)
+	return f.view
+}
+
+// beginBuildLocked registers a build of the board's version as the one in
+// flight and returns it with the copy of the board it builds from. r.mu must
+// be held.
+func (b *marketBoard) beginBuildLocked() (*viewBuild, marketBoard) {
+	f := &viewBuild{version: b.version, done: make(chan struct{})}
+	b.building = f
+	return f, b.copyLocked()
+}
+
+// endBuild ends f, whose view is set: the board keeps it, and the readers
+// that joined it are released. r.mu must not be held.
+func (r *StoreRegistry) endBuild(f *viewBuild) {
 	r.mu.Lock()
 	r.finishBuildLocked(f)
 	r.mu.Unlock()
 	close(f.done)
-	return f.view
 }
 
 // finishBuildLocked keeps f's view as the board's when no newer one is,
@@ -882,7 +896,7 @@ func putPieces[T any](m map[int32][]T, owner int32, pieces []T) {
 func (r *StoreRegistry) expireLocked(now time.Time) {
 	b := &r.board
 	n := len(b.handovers) + len(b.claims)
-	if n == 0 || !b.nextExpiry.IsZero() && now.Before(b.nextExpiry) {
+	if now.Before(b.nextExpiry) {
 		return
 	}
 	var next time.Time

@@ -57,16 +57,14 @@ func TestMarketBoardViewBuildOutside(t *testing.T) {
 func TestMarketBoardViewBuildStale(t *testing.T) {
 	r := viewBoard(t)
 	r.mu.Lock()
-	old := &viewBuild{version: r.board.version, done: make(chan struct{})}
-	r.board.building = old
-	snap := r.board.copyLocked()
+	old, snap := r.board.beginBuildLocked()
 	r.mu.Unlock()
 	r.SetWants(4, []WantPiece{{item: animalSkin, units: 6, price: 8}})
 	newer, _ := r.Snapshot(0, t0)
 
 	old.view = new(snap.build())
+	r.endBuild(old)
 	r.mu.Lock()
-	r.finishBuildLocked(old)
 	kept := r.board.view
 	r.mu.Unlock()
 	if kept == nil || kept.version != newer.version || !sameStorage(kept.wants, newer.wants) {
@@ -77,14 +75,82 @@ func TestMarketBoardViewBuildStale(t *testing.T) {
 	// one is, and it ends the build in flight.
 	r2 := viewBoard(t)
 	r2.mu.Lock()
-	snap2 := r2.board.copyLocked()
-	f := &viewBuild{version: r2.board.version, done: make(chan struct{}), view: new(snap2.build())}
-	r2.board.building = f
-	r2.finishBuildLocked(f)
+	f, snap2 := r2.board.beginBuildLocked()
+	r2.mu.Unlock()
+	f.view = new(snap2.build())
+	r2.endBuild(f)
+	r2.mu.Lock()
 	kept2, building := r2.board.view, r2.board.building
 	r2.mu.Unlock()
 	if kept2 != f.view || building != nil {
 		t.Errorf("a first build was kept %v, build in flight %v", kept2 == f.view, building)
+	}
+
+	// An older build that ends while a newer one is in flight leaves it.
+	r3 := viewBoard(t)
+	r3.mu.Lock()
+	first, snap3 := r3.board.beginBuildLocked()
+	r3.mu.Unlock()
+	r3.SetWants(4, []WantPiece{{item: animalSkin, units: 6, price: 8}})
+	r3.mu.Lock()
+	second, snap4 := r3.board.beginBuildLocked()
+	r3.mu.Unlock()
+	first.view = new(snap3.build())
+	r3.endBuild(first)
+	r3.mu.Lock()
+	inFlight := r3.board.building
+	r3.mu.Unlock()
+	if inFlight != second {
+		t.Errorf("the end of the build of version %d cleared the build of version %d in flight", first.version, second.version)
+	}
+	second.view = new(snap4.build())
+	r3.endBuild(second)
+	r3.mu.Lock()
+	inFlight, kept3 := r3.board.building, r3.board.view
+	r3.mu.Unlock()
+	if inFlight != nil || kept3 != second.view {
+		t.Errorf("after the newer build ended: in flight %v, kept its view %v", inFlight, kept3 == second.view)
+	}
+}
+
+// TestMarketBoardViewBuildLifecycle (#1475): the build the first reader
+// starts is the one in flight and its copy is the board's version; its end
+// keeps its view, clears the flight and releases the readers that joined
+// it, who then get that view and no other.
+func TestMarketBoardViewBuildLifecycle(t *testing.T) {
+	r := viewBoard(t)
+	r.mu.Lock()
+	f, snap := r.board.beginBuildLocked()
+	inFlight, version := r.board.building, r.board.version
+	r.mu.Unlock()
+	if inFlight != f || f.version != version || snap.version != version {
+		t.Fatalf("build begun: in flight %v, version %d, its copy %d, board %d", inFlight == f, f.version, snap.version, version)
+	}
+	joined := make(chan MarketView)
+	go func() {
+		v, _ := r.Snapshot(0, t0)
+		joined <- v
+	}()
+	f.view = new(snap.build())
+	r.endBuild(f)
+	select {
+	case <-f.done:
+	default:
+		t.Fatal("the end of a build left its done open: a reader that joined it would wait forever")
+	}
+	r.mu.Lock()
+	inFlight, kept := r.board.building, r.board.view
+	r.mu.Unlock()
+	if inFlight != nil || kept != f.view {
+		t.Errorf("after the end: in flight %v, kept its view %v", inFlight, kept == f.view)
+	}
+	select {
+	case v := <-joined:
+		if !sameStorage(v.listings, f.view.listings) {
+			t.Error("a reader of the version built a view beside the build")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a reader of the build's version was not released by its end")
 	}
 }
 
@@ -182,4 +248,54 @@ func TestMarketBoardExpiryWatermark(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestMarketBoardExpiryWatermarkHolds (#1475): a look before nextExpiry does
+// not scan, and a later end written after an earlier one leaves nextExpiry
+// at the earlier, so the earlier entry still ends on its day.
+func TestMarketBoardExpiryWatermarkHolds(t *testing.T) {
+	t.Run("no scan before it", func(t *testing.T) {
+		r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
+		r.SetWants(2, []WantPiece{{item: animalSkin, units: 20, price: 9}})
+		r.ClaimWant(6, animalSkin, false, time.Hour, t0)
+		before := r.boardVersion(t0)
+		// An entry that ended, put where no end was counted: only a scan
+		// would drop it.
+		r.mu.Lock()
+		r.board.handovers[99] = MarketHandover{id: 99, expires: t0.Add(-time.Minute)}
+		r.mu.Unlock()
+		if v := r.boardVersion(t0); v != before {
+			t.Errorf("a look before the next end moved the board from version %d to %d", before, v)
+		}
+		r.mu.Lock()
+		_, held := r.board.handovers[99]
+		r.mu.Unlock()
+		if !held {
+			t.Error("a look before the next end scanned the board")
+		}
+	})
+	t.Run("later end", func(t *testing.T) {
+		later := []struct {
+			name string
+			put  func(r *StoreRegistry)
+		}{
+			{"claim", func(r *StoreRegistry) { r.ClaimWant(71, animalSkin, false, 2*time.Hour, t0) }},
+			{"post", func(r *StoreRegistry) { r.PostHandoverFor(30, 5, 0, []int32{2}, 1, 2*time.Hour, t0) }},
+		}
+		for _, l := range later {
+			t.Run(l.name, func(t *testing.T) {
+				r := NewStoreRegistry([]Point{{}}, nil, 5, 150)
+				r.SetWants(2, []WantPiece{{item: animalSkin, units: 20, price: 9}})
+				r.ClaimWant(70, animalSkin, false, time.Minute, t0)
+				l.put(r)
+				first := r.boardVersion(t0)
+				r.mu.Lock()
+				n := len(r.board.handovers) + len(r.board.claims)
+				r.mu.Unlock()
+				if got := r.boardVersion(t0.Add(time.Minute)); got == first {
+					t.Errorf("the entry ending at %v stayed after a later end was written (%d entries)", time.Minute, n)
+				}
+			})
+		}
+	})
 }
