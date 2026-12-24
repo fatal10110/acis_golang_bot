@@ -46,7 +46,7 @@ var cmpBrains = []struct {
 }
 
 // cmpPersonas are the personas compared, by the name the benchmark prints: the
-// hunter's (#1157) and the hunter with supplies (#1160), the hunter with the town errands (#1161), the hunter in a party (#1162) and the hunter at the market (#1163).
+// hunter's (#1157) and the hunter with supplies (#1160), the hunter with the town errands (#1161), the hunter in a party (#1162), the hunter at the market (#1163) and the farmer preset's (#1165).
 var cmpPersonas = []struct {
 	name    string
 	persona func() botclient.Persona
@@ -56,6 +56,16 @@ var cmpPersonas = []struct {
 	{"town", botclient.HunterTownPersona},
 	{"party", botclient.HunterPartyPersona},
 	{"market", botclient.HunterMarketPersona},
+	{"farmer", cmpFarmerPersona},
+}
+
+// cmpFarmerPersona is the farmer preset's persona as cmd/bots builds it (damagePersona, which
+// botclient cannot import): the default persona in the Damage role, picking up any ground item.
+func cmpFarmerPersona() botclient.Persona {
+	p := botclient.DefaultPersona()
+	p.Role = botclient.RoleDamage
+	p.Loot.Ground = botclient.GroundAny
+	return p
 }
 
 // cmpDriver is a bot of persona that entered healthy at cmpStart with mobs
