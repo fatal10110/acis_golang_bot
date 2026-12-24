@@ -127,6 +127,52 @@ func (s *Spots) fightOdds(sp *datapack.Spot, now time.Time) (margin, kill, die f
 	return margin, kill, die, ok
 }
 
+// demandReading is the pack reading a lower demand spot is judged by when the persona
+// takes the demand near its level (Persona.DemandNearLevel, #1501): the neighbors added
+// as attackers beside the spot's own pack (charmodel.ReadAdded), their privates among
+// them. ReadSum would refuse 98-99 % of the spots a bot passes on its own monsters
+// (docs/unfamiliar-spot-deaths.md), ReadAdded 86-88 %: the pool of demand spots is
+// small, and what it leaves out is what killed.
+const demandReading = charmodel.ReadAdded
+
+// readOdds is PackOdds's terms read as demandReading, for a lower demand spot: the
+// spot's neighbors and their privates hit the bot, and a spot with no aggressive monster
+// of its own is judged by the monsters the bot kills there (sp.Monsters). The running
+// pick's memo keeps them in a map of their own (fightMemo.read): the mean's odds of the
+// same spot are not these.
+func (s *Spots) readOdds(sp *datapack.Spot, now time.Time) (margin, kill, die float64, ok bool) {
+	m := s.memo(now)
+	if m != nil {
+		if o, hit := m.read[sp]; hit {
+			return o.margin, o.kill, o.die, o.ok
+		}
+		m.computed++
+	}
+	bd := s.built()
+	if margin = s.fitMargin(&bd, sp); margin > 0 {
+		in := s.spotInput(sp, &bd, margin, s.crew(now))
+		in.Reading, in.NeighborPrivates = demandReading, sp.NeighborPrivates
+		if len(sp.Mobs) == 0 {
+			in.Targets = sp.Monsters
+		}
+		f, fok := charmodel.PackFight(in)
+		kill, die, ok = f.Kill, f.Die, fok
+	}
+	if m != nil {
+		if m.read == nil {
+			m.read = make(map[*datapack.Spot]spotOdds)
+		}
+		m.read[sp] = spotOdds{margin: margin, kill: kill, die: die, ok: ok}
+	}
+	return margin, kill, die, ok
+}
+
+// readFits is packFits by readOdds.
+func (s *Spots) readFits(sp *datapack.Spot, now time.Time) bool {
+	margin, kill, die, ok := s.readOdds(sp, now)
+	return !ok || die >= margin*kill
+}
+
 // FitMargin is the margin the bot fits spot sp by (PackOdds): its row's
 // (SpotMargin), widened to marginSoloHealer for a support healer in no party
 // (soloSupportHealer) on a spot that is not undead. The healer no party seats
