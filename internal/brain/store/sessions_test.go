@@ -191,8 +191,8 @@ func TestSessionPublish(t *testing.T) {
 	}
 }
 
-// TestSessionHooksAreTheSessions: the hooks the entry sets are these methods; a store with none of
-// them set answers each as its feature off.
+// TestListedKey: the open store lists a released valuable by its template and enchant at its row's
+// price while units of its object are left.
 func TestListedKey(t *testing.T) {
 	r := newRig(t, 1000, adena(1000))
 	r.s.valuables = []listedRow{{row: Row{Object: 200, Count: 1, Price: 150}, item: 9999, enchant: 2, atList: 1}}

@@ -71,7 +71,9 @@ func sessionsRig(t *testing.T, fs ...botclient.Feature) *rig {
 	w.Skills[ssCreateItem] = botclient.KnownSkill{ID: ssCreateItem, Level: 1}
 	w.Apply(botclient.ItemList{Items: []botclient.Item{
 		{ObjectID: 5001, TemplateID: 57, Count: 100000, SubCategory: 5},
-		{ObjectID: 5002, TemplateID: ssSword, Count: 1}, {ObjectID: 5003, TemplateID: ssOre, Count: 1}, {ObjectID: 5004, TemplateID: ssGem, Count: 1},
+		{ObjectID: 5002, TemplateID: ssSword, Count: 1},
+		{ObjectID: 5003, TemplateID: ssOre, Count: 1},
+		{ObjectID: 5004, TemplateID: ssGem, Count: 1},
 	}}, t0)
 	r := &rig{clock: newFakeClock(t0), out: newRecorder()}
 	r.b = newBrain(w, botclient.NewEvents(8), r.out, r.clock, cfg, layered(table))

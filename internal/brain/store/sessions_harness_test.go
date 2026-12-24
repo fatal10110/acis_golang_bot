@@ -1,6 +1,7 @@
 package store
 
 import (
+	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang/shared/model/restart"
@@ -8,7 +9,6 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/crafting"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
-	"testing"
 )
 
 // The sessions' fixture, the workshop's of the present brain (wsSword and the rest): a sword made
@@ -145,21 +145,6 @@ func (s *srig) hook() {
 // pick picks kind k at now as the workshop's town spell does, the next decision being the opening.
 func (s *srig) pick(k Kind) {
 	s.rig.s.Pick(k)
-}
-
-// openFrames takes the session picked to the manage request, then hands the manage list over and
-// takes the title and the list frames (two for each, the title the first); it returns the frames of
-// the opening in order.
-func (s *srig) frames(now time.Time) []Action {
-	var out []Action
-	for range 3 {
-		a, ok := s.decide(now)
-		if !ok || a.Kind() == 0 {
-			break
-		}
-		out = append(out, a)
-	}
-	return out
 }
 
 // snapshot takes the board's copy at t0 as the market's would, into the rig's board.

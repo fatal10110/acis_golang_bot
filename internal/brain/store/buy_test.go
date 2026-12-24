@@ -131,7 +131,8 @@ func sells(t int32) func(dp *datapack.Datapack) {
 // cover take none.
 func TestBuyListGearRows(t *testing.T) {
 	cands := append([]botwire.BuyStoreItem{
-		{TemplateID: swordT, Count: 1, ReferencePrice: 50000}, {TemplateID: helmT, Count: 1, ReferencePrice: 3000},
+		{TemplateID: swordT, Count: 1, ReferencePrice: 50000},
+		{TemplateID: helmT, Count: 1, ReferencePrice: 3000},
 		{TemplateID: shieldT, Count: 1, ReferencePrice: 9000, Enchant: 1},
 	}, buyCands...)
 	mats := []botwire.BuyListRow{buyRow(gemT, 2, 280), buyRow(oreT, 1, 210)}
