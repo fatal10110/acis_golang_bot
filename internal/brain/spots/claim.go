@@ -42,7 +42,7 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 		all = slices.Concat(cands, low)
 	}
 	isLow := func(i int) bool { return slices.ContainsFunc(low, func(c Cand) bool { return c.I == i }) }
-	order, n := s.claimOrder(all, now)
+	order, n := s.claimOrderWants(all, s.wantSpots(low), now)
 	i, ok := r.ClaimN(order[:n], w)
 	if !ok {
 		i, ok = r.ClaimN(order[n:], w)
@@ -226,6 +226,47 @@ func (s *Spots) carrying() bool { return view.Carrying(s.w, s.cfg) }
 // none of them the walk's alone), the n within MaxTravel in straight line before
 // those beyond.
 func (s *Spots) claimOrder(cands []Cand, now time.Time) (order []int, n int) {
+	return s.claimOrderWants(cands, nil, now)
+}
+
+// wantSpots are the indexes of the demand cands low as the claim orders them by their
+// level (nearerWants): none unless the persona takes the demand near its level
+// (Persona.DemandNearLevel, #1501).
+func (s *Spots) wantSpots(low []Cand) map[int]bool {
+	if !s.p.DemandNearLevel || len(low) == 0 {
+		return nil
+	}
+	want := make(map[int]bool, len(low))
+	for _, c := range low {
+		want[c.I] = true
+	}
+	return want
+}
+
+// nearerWants puts each run of consecutive want spots of cands, which the order has
+// ranked, nearest the bot's level first (the gap to the highest monster, the order the value
+// gave kept between spots as near). A plain spot is no want spot and
+// keeps its place: no want spot passes one, which outranked it on the adena an hour.
+func (s *Spots) nearerWants(cands []Cand, want map[int]bool) {
+	level := int(s.w.Self.Level)
+	gap := func(c Cand) int { return level - s.spotAt(c.I).MaxLevel }
+	for i := 0; i < len(cands); {
+		if !want[cands[i].I] {
+			i++
+			continue
+		}
+		j := i
+		for j < len(cands) && want[cands[j].I] {
+			j++
+		}
+		slices.SortStableFunc(cands[i:j], func(x, y Cand) int { return cmp.Compare(gap(x), gap(y)) })
+		i = j
+	}
+}
+
+// claimOrderWants is claimOrder with the cands that are want spots (nearerWants), none
+// for nil.
+func (s *Spots) claimOrderWants(cands []Cand, want map[int]bool, now time.Time) (order []int, n int) {
 	hunt, undead := s.claimHunt(cands, now), s.undeadSpots(cands)
 	var exp map[int]float64
 	if s.leadsWide() && !s.huntLeads(hunt) && s.hooks.PartyExpRates != nil {
@@ -236,6 +277,9 @@ func (s *Spots) claimOrder(cands []Cand, now time.Time) (order []int, n int) {
 	slices.SortStableFunc(cands, func(x, y Cand) int {
 		return cmp.Or(boolCmp(undead[y.I], undead[x.I]), cmp.Compare(exp[y.I], exp[x.I]), cmp.Compare(hunt[y.I], hunt[x.I]), cmp.Compare(x.D, y.D))
 	})
+	if len(want) > 0 {
+		s.nearerWants(cands, want)
+	}
 	order = make([]int, 0, len(cands))
 	var beyond []int
 	for _, c := range cands {

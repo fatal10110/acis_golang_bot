@@ -17,6 +17,9 @@ import (
 type fightMemo struct {
 	now  time.Time
 	odds map[*datapack.Spot]spotOdds
+	// read is the odds of the lower demand spots by demandReading (readOdds), apart
+	// from odds: a pick that asks a spot both ways gets each its own.
+	read map[*datapack.Spot]spotOdds
 	die  map[lowKey]lowOdds
 	// computed counts the fights the memo has run: the ones it did not serve.
 	computed int
