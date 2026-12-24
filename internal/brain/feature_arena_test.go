@@ -76,9 +76,8 @@ func TestArenaEntry(t *testing.T) {
 }
 
 // TestSupportsTheArenaAndTheSiege: the brain no longer lacks the arena or the siege, which kept
-// DefaultPersona from being accepted. The persona still names features no entry has (the valuables
-// and the ones around the workshop: other lanes'), so Supports still refuses it, and for none of the
-// two.
+// DefaultPersona from being accepted. The persona still names the workshop and the recipe project (other
+// lanes'), so Supports still refuses it, and for neither of these two.
 func TestSupportsTheArenaAndTheSiege(t *testing.T) {
 	have := map[botclient.Feature]bool{}
 	for _, e := range features() {
