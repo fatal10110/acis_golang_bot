@@ -346,7 +346,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveValuablesTradeSale` | GM, datapack | #402 a merchant-preset mystic given a Sword of Watershadow says a Trade line the unmarked buyer hears; the buyer's offer gets a counter, the counter an agreement and the merchant's TradeRequest, which the buyer accepts and pays: settled at that price (both inventories); private links at Rolfe only, the sword never worn |
 | `TestLiveValuablesWarehouse` | GM, datapack | #402 with `RoundGap` lowered, the merchant (its cap off, so what earlier runs left goes in too) deposits the unsold sword at Rolfe after its round (30 adena a row), the GM gives it Tears of Eva, and its next round withdraws the sword at Rolfe before one Trade line naming both; no `_DepositP`/`_WithdrawP` names Rant |
 | `TestLiveValuablesRelease` | GM, datapack | #402 with `HoldRows` 1, a round with both valuables releases them: no deposit, the store lists only released valuables at their floor, and the buyer buys them there at the listed prices (what earlier runs left listed too) |
-| `TestLivePvPDuel` | GM, datapack | #420 (X5) GM, client, `pvp` bot on open ground west of Gludin: the bot accepts the client's duel and fights it, the duel ends without a death and both get their CP, HP and MP back |
+| `TestLivePvPDuel`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X5) GM, client, `pvp` bot on open ground west of Gludin: the bot accepts the client's duel and fights it, the duel ends without a death and both get their CP, HP and MP back |
 | `TestLivePvPFightBack` | GM, datapack | #420 (X4) GM, client, `pvp` bot: the client force-attacks the bot, which fights back; the client stops, its flag runs out, and the bot leaves it be |
 | `TestLivePvPArena` | GM, datapack | #420 (X4b, X5, X11) GM, client, two `pvp` fighter bots sent on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back into the arena |
 | `TestLivePvPHealer` | GM, datapack, class master | #420 (X9, M11) GM, client, an M11 bot party of a `farmer` leader and a `support` Cleric (`SupportFlagged`): the GM attacks the leader and the client heals the GM (flagging itself); the leader fights back and targets the client, and the Cleric heals the flagged leader |
@@ -468,6 +468,47 @@ Not played on the preset, each with its reason (waiting for the ports of the nex
 (the bot's own store), `TestLiveCrafter` and the workshop scenarios (the workshop and crafting), and the scroll sale
 steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` (the present brain's Scavenger plays them on every
 arm, so they run, but not on the new brain).
+
+The scenarios of the hunter at the PvP modes (part of #1164; `botclient.HunterPvPPersona`, no preset: the hunter in a
+party and the duels, the Olympiad, the party's PvP, the arena, the siege and the player hunting) are the
+`...HunterPvP` (present brain) and `...PvPNewBrain` (new brain) functions of the PvP scenarios, built as the party arms
+are (`armPvPPresent` and `armPvPNewBrain`, `internal/e2e/pvp_arms_live_test.go`; the bot's account group beside the
+arm's suffix, `pvdh`, `pvdn`, ...), the original test unchanged on its own persona:
+
+| Scenarios (`TestLive` and the suffixes `HunterPvP`, `PvPNewBrain`) | The rows it plays | What it holds |
+| --- | --- | --- |
+| `PvPDuel` | `duel` | #420 (X5) the client challenges the bot, which accepts and fights it; the duel ends without a death and both get their CP, HP and MP back |
+| `PvPChallenge` | `challenge` | the client whispers `duel` to the bot, which challenges it (the client reads the ask naming the bot), the client accepts, the duel starts and ends without a death: the bot-challenges-client direction |
+| `PvPFightBack` | the fight rules | #420 (X4) the client force-attacks the bot, which fights back; its flag runs out and the bot leaves it be |
+| `PvPArena` | `arena`, `arena fight`, `arena leave` | #420 (X4b, X5, X11) two bots on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back in |
+| `PvPHealer` | `party fight`, `party buff` | #420 (X9) the party's PvP: a leader and a Cleric (`SupportFlagged`) attacked by the GM; the leader turns on the enemy healer and the Cleric heals the flagged leader |
+| `OlympiadRegister` | `olympiad`, `olympiad wait`, `olympiad entry` | a third-profession bot takes noblesse, registers at the manager (1503) and unregisters after its wait (1505); inside the competition window only |
+
+What the PvP arms change beside the persona, and why:
+
+- The bot plays the arm's leader persona (`supplyArm.pvp`: the arm's persona cut as `partyPersona` is, in the Damage
+  role, the supplies off) with the scenario's own PvP policy (`pvpScenarioPolicy`, the pvp preset's modes as the
+  scenarios had them; a persona default, D6). The healer's leader is `supplyArm.leader`, its Cleric `supplyArm.member`
+  with the scenario's class change build and `SupportFlagged`; the Olympiad's bot is the arm's base persona with the
+  scenario's cuts.
+- The client is the scenario's own account on every arm (the group of the zero arm, number 2): the candidate names of
+  `pvpNames` are few (a character name is taken once server-wide), so the three arms and the challenge scenario share
+  the duel's, fight back's and healer's clients, which run one at a time (`pvpField`, with the class master's lock
+  `townNPCs` taken first by the healer). The arena scenario's arms run one at a time too (`pvpArena`); each arm's client
+  there is its own.
+- The Olympiad scenario takes `townNPCs` and checks the window again once it has it.
+
+Not played on the preset, each with its reason:
+
+- `TestLivePvPHunt` does not exist: the hunt and the bot's own challenge gate on the engage estimate against the
+  reference opponent of the player's class at the bot's level, which two fighters of one level and class never pass
+  (an even fight against the margin 2.0), and a pairing that passes it cannot be shown without the stack (#1520).
+  The whispered `duel` (`PvPChallenge`) skips the estimate and plays the row `challenge`.
+- `TestLivePvPSiege` stays skipped (`siegeUnsafe`: the GM filter has no `//siege`, #735 waits on #5).
+- `TestLivePvPCPStore`: its buyer's CP buy is the market errand, which the persona has no part for; it is the market
+  arms' business.
+- Not run here: no stack is reachable from the lane's machine (`BOT_E2E_LOGIN` unset), so none of the arms ran; the
+  Olympiad arms need the window besides (18:00 to 23:30 UTC).
 
 CharCreateFail 2 is exercised on the run that creates `e2ec6`'s character; later runs adopt it.
 

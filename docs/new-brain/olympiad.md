@@ -56,11 +56,14 @@ Registering and unregistering are bypasses through the bypass gate, at most `Oly
 day; a visit follows at most four links and spends at most the visit's clicks; the walk is the walker's, under
 the frame pacer; the fight is `combat.Fight`. No sender is new.
 
-## Not played live yet
+## Played live
 
-The persona the specs and `TestLiveOlympiadRegister` use, `DefaultPersona`, names the arena and the siege too,
-so `brain.Supports` still refuses it: the field modes lane owns those. No live scenario of the Olympiad runs on
-the new brain here.
+`TestLiveOlympiadRegister` has arms for the hunter at the PvP modes (`botclient.HunterPvPPersona`) on both brains
+(`...HunterPvP`, `...PvPNewBrain`, `internal/e2e/olympiad_live_test.go`; the pvp-live lane, part of #1164): the
+persona's `Olympiad` policy is the PvP part's (`defaultOlympiadPolicy`), the scenario shortens its `Wait`. They run
+only inside the competition window (18:00 to 23:30 UTC, no GM command opens it, D42) and none ran on the lane's
+machine (no stack): see `docs/new-brain/live-pvp.md`. `DefaultPersona` is accepted by `brain.Supports` since the
+field modes lane (arena, siege).
 
 ## Rewrite rate
 

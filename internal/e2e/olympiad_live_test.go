@@ -58,22 +58,46 @@ func olympiadWindowOpen(now time.Time) (bool, string) {
 // shortened OlympiadWait (1505). It runs only inside the competition
 // window; outside it, it skips with the reason.
 func TestLiveOlympiadRegister(t *testing.T) {
+	liveOlympiadRegister(t, armPresent)
+}
+
+// TestLiveOlympiadRegisterHunterPvP is TestLiveOlympiadRegister for the hunter at the PvP modes
+// on the present brain (part of #1164).
+func TestLiveOlympiadRegisterHunterPvP(t *testing.T) {
+	liveOlympiadRegister(t, armPvPPresent)
+}
+
+// TestLiveOlympiadRegisterPvPNewBrain is TestLiveOlympiadRegisterHunterPvP on the new brain
+// (internal/brain): the same persona, character, steps and assertions, a bot of an account of
+// its own.
+func TestLiveOlympiadRegisterPvPNewBrain(t *testing.T) {
+	liveOlympiadRegister(t, armPvPNewBrain)
+}
+
+// liveOlympiadRegister is the scenario of TestLiveOlympiadRegister for the bot of arm. The three
+// arms run one at a time (townNPCs), each inside the window: it checks the window again once it
+// has the lock, which an earlier arm may have held until the window was too short for this one.
+func liveOlympiadRegister(t *testing.T, arm supplyArm) {
 	if ok, why := olympiadWindowOpen(time.Now()); !ok {
 		t.Skip(why)
 	}
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
+	if ok, why := olympiadWindowOpen(time.Now()); !ok {
+		t.Skip(why)
+	}
 	ctx := scenarioCtx(t, 30*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
 	masterAt(t, ctx, gm)
 
-	account := freshAccount(tg, "ol")
+	account := freshAccount(tg, "ol"+arm.suffix)
 	f := runWatched(t, ctx, tg, account, botSetup{
-		class: &botclient.HumanMystic,
+		class:   &botclient.HumanMystic,
+		session: arm.session,
 		persona: func() botclient.Persona {
-			p := botclient.DefaultPersona()
+			p := arm.base()
 			p.IdleChance = 0
 			errandsOff(&p)
 			// The visit for noblesse alone: no profession is due.

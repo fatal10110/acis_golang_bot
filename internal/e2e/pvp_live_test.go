@@ -100,7 +100,7 @@ func duelRefused(id int32) bool {
 // them (botclient's pvpPolicy, the registry's "pvp" preset).
 func pvpPersona() botclient.Persona {
 	p := bpLeaderPersona()
-	p.PvP = botclient.PvPPolicy{FightFlagged: true, Duels: true, Hunt: true, Arenas: true, SupportFlagged: true}
+	p.PvP = pvpScenarioPolicy()
 	return p
 }
 
@@ -217,13 +217,33 @@ func keepAlive(t *testing.T, ctx context.Context, gm *GMClient, c *Client, s *pv
 // started it with.
 func TestLivePvPDuel(t *testing.T) {
 	t.Parallel()
+	livePvPDuel(t, armPresent)
+}
+
+// TestLivePvPDuelHunterPvP is TestLivePvPDuel for the hunter at the PvP modes on the present brain
+// (part of #1164).
+func TestLivePvPDuelHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPDuel(t, armPvPPresent)
+}
+
+// TestLivePvPDuelPvPNewBrain is TestLivePvPDuelHunterPvP on the new brain (internal/brain): the
+// same persona, character, steps and assertions, a bot of an account of its own.
+func TestLivePvPDuelPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPDuel(t, armPvPNewBrain)
+}
+
+// livePvPDuel is the scenario of TestLivePvPDuel for the bot of arm.
+func livePvPDuel(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &pvpField)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pvd", n); return a }
-	c := enter(t, ctx, tg, acc(2), unmarkedCharacter(t, acc(2), pvpNames), nil)
-	bot := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, pvpPersona, withTravel(travel))
+	acc, client := pvpAccounts(tg, "pvd", arm)
+	c := enter(t, ctx, tg, client, unmarkedCharacter(t, client, pvpNames), nil)
+	bot := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, arm.pvp(), withTravel(travel))
 	pvpMeet(t, ctx, tg, gm, c, bot)
 	waitForBy(t, ctx, bot.name+" healed", time.Now().Add(time.Minute), func() bool {
 		s := bot.bot.Status()
@@ -324,13 +344,34 @@ func TestLivePvPDuel(t *testing.T) {
 // it first.
 func TestLivePvPFightBack(t *testing.T) {
 	t.Parallel()
+	livePvPFightBack(t, armPresent)
+}
+
+// TestLivePvPFightBackHunterPvP is TestLivePvPFightBack for the hunter at the PvP modes on the
+// present brain (part of #1164).
+func TestLivePvPFightBackHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPFightBack(t, armPvPPresent)
+}
+
+// TestLivePvPFightBackPvPNewBrain is TestLivePvPFightBackHunterPvP on the new brain
+// (internal/brain): the same persona, character, steps and assertions, a bot of an account of
+// its own.
+func TestLivePvPFightBackPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPFightBack(t, armPvPNewBrain)
+}
+
+// livePvPFightBack is the scenario of TestLivePvPFightBack for the bot of arm.
+func livePvPFightBack(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &pvpField)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pvf", n); return a }
-	c := enter(t, ctx, tg, acc(2), unmarkedCharacter(t, acc(2), pvpNames), nil)
-	bot := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, pvpPersona, withTravel(travel))
+	acc, client := pvpAccounts(tg, "pvf", arm)
+	c := enter(t, ctx, tg, client, unmarkedCharacter(t, client, pvpNames), nil)
+	bot := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, arm.pvp(), withTravel(travel))
 	pvpMeet(t, ctx, tg, gm, c, bot)
 
 	self := &pvpSelf{id: c.Self.ObjectID}
@@ -429,7 +470,27 @@ func arenaSpot(name string, at botclient.Point) *botclient.SpotRegistry {
 // in Gludin village and walks back into the arena (arenaDied).
 func TestLivePvPArena(t *testing.T) {
 	t.Parallel()
+	livePvPArena(t, armPresent)
+}
+
+// TestLivePvPArenaHunterPvP is TestLivePvPArena for the hunter at the PvP modes on the present
+// brain (part of #1164).
+func TestLivePvPArenaHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPArena(t, armPvPPresent)
+}
+
+// TestLivePvPArenaPvPNewBrain is TestLivePvPArenaHunterPvP on the new brain (internal/brain): the
+// same persona, characters, steps and assertions, bots of accounts of their own.
+func TestLivePvPArenaPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPArena(t, armPvPNewBrain)
+}
+
+// livePvPArena is the scenario of TestLivePvPArena for the bots of arm.
+func livePvPArena(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &pvpArena)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	travel := travelMap(t, tg)
 	mid := arenaFloor(t, tg, gludinArenaMiddle)
@@ -438,9 +499,9 @@ func TestLivePvPArena(t *testing.T) {
 	}
 	town := arenaFloor(t, tg, gludinTown)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pva", n); return a }
+	acc := func(n int) string { a, _ := tg.Account("pva"+arm.suffix, n); return a }
 	persona := func() botclient.Persona {
-		p := pvpPersona()
+		p := arm.pvp()()
 		// The GM stands at the spot to recall the bot: never too crowded.
 		p.Spots.Crowd = 0
 		// No raise comes: the restart need not wait for one.
@@ -450,7 +511,7 @@ func TestLivePvPArena(t *testing.T) {
 	spots := []botclient.Point{arenaFloor(t, tg, gludinArenaWest), arenaFloor(t, tg, gludinArenaEast)}
 	run := func(n int) *farmer {
 		own := arenaSpot(fmt.Sprintf("e2e_gludin_arena_%d", n), spots[n-1])
-		return bpRun(t, ctx, tg, acc(n), &botclient.HumanFighter, persona, func(cfg *botclient.BrainConfig) {
+		return bpRunOn(t, ctx, tg, arm, acc(n), &botclient.HumanFighter, persona, func(cfg *botclient.BrainConfig) {
 			cfg.Travel, cfg.Spots, cfg.ArenaFirst = travel, own, time.Second
 		})
 	}
@@ -578,18 +639,39 @@ func TestLivePvPArena(t *testing.T) {
 // the GM gives it its heals, as //set level gives no SP to learn them.
 func TestLivePvPHealer(t *testing.T) {
 	t.Parallel()
+	livePvPHealer(t, armPresent)
+}
+
+// TestLivePvPHealerHunterPvP is TestLivePvPHealer for the hunter at the PvP modes on the present
+// brain (part of #1164): the party's PvP, the rows "party fight" and "party buff".
+func TestLivePvPHealerHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPHealer(t, armPvPPresent)
+}
+
+// TestLivePvPHealerPvPNewBrain is TestLivePvPHealerHunterPvP on the new brain (internal/brain):
+// the same personas, characters, steps and assertions, bots of accounts of their own.
+func TestLivePvPHealerPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPHealer(t, armPvPNewBrain)
+}
+
+// livePvPHealer is the scenario of TestLivePvPHealer for the bots of arm.
+func livePvPHealer(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	// The class master's lock, then the field's: every scenario takes them in this order.
 	alone(t, &townNPCs)
+	alone(t, &pvpField)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pvh", n); return a }
+	acc, client := pvpAccounts(tg, "pvh", arm)
 	// The leader reads skill types from the travel map's skill table
 	// (Brain.skillAt): without it, no cast is a heal and the client never
 	// becomes the enemy healer (the fourth live run).
-	leader := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, bpLeaderPersona, withTravel(travel))
-	cleric := bpRun(t, ctx, tg, freshAccount(tg, "pvhc"), &botclient.HumanMystic, func() botclient.Persona {
-		p := partyPersona()
+	leader := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, arm.leader(), withTravel(travel))
+	cleric := bpRunOn(t, ctx, tg, arm, freshAccount(tg, "pvhc"+arm.suffix), &botclient.HumanMystic, func() botclient.Persona {
+		p := arm.member()()
 		errandsOff(&p)
 		p.ClassChange = botclient.DefaultPersona().ClassChange
 		p.ClassChange.Builds = map[int32]int32{botclient.HumanMystic.ID: bpCleric}
@@ -611,9 +693,9 @@ func TestLivePvPHealer(t *testing.T) {
 	// The client enters once the class change is done, and reads on
 	// through every later wait (pump): a client that read nothing for
 	// minutes cast no heal in the second live run.
-	ch := unmarkedCharacter(t, acc(2), pvpNames)
+	ch := unmarkedCharacter(t, client, pvpNames)
 	ch.Class = botclient.HumanMystic
-	c := enter(t, ctx, tg, acc(2), ch, nil)
+	c := enter(t, ctx, tg, client, ch, nil)
 	pvpMeet(t, ctx, tg, gm, c, leader, cleric)
 	if err := gm.Select(ctx, c.Self.ObjectID); err != nil {
 		t.Fatal(err)
