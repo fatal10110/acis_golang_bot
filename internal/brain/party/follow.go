@@ -214,7 +214,7 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 	id := p.orders.Followed()
 	// On its leader's gatekeeper trip the member walks to that gatekeeper under
 	// rule "travel" (PartyTrip).
-	if pol.MaxDist <= 0 || id == 0 || id == w.Self.ObjectID || p.PartyTrip() {
+	if !p.followsLeader() {
 		f.leader = 0
 		return Action{}, false
 	}
@@ -275,6 +275,14 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 		f.traveling, f.stuck = false, true
 	}
 	return a, true
+}
+
+// followsLeader reports whether rule "follow" has a leader to follow: a follow
+// distance, a leader other than the bot, and no gatekeeper trip of its leader's
+// (rule "travel" walks that).
+func (p *Party) followsLeader() bool {
+	id := p.orders.Followed()
+	return p.p.Follow.MaxDist > 0 && id != 0 && id != p.w.Self.ObjectID && !p.PartyTrip()
 }
 
 // leaderOf is where the leader is: in sight, or at its last reported position;

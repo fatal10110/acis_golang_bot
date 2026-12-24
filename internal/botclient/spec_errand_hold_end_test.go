@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 // holdEnd is one way the hold of a visit ends: what happens to the member's
@@ -16,6 +17,10 @@ type holdEnd struct {
 	// leaves is set for the leader's leaving: the member walks to no slot behind a
 	// leader out of reach, so the visit's silence is what shows the hold ended.
 	leaves bool
+	// fresh is set when the visit is over and the leader is back in town: what the
+	// visit writes next starts a visit (a click on the NPC), it does not carry on
+	// with a page of the one that ended.
+	fresh bool
 }
 
 // specErrandHoldEnds is the hold of an errand that runs below rule "follow" ending
@@ -40,6 +45,19 @@ func specErrandHoldEnds(t *testing.T, row errandRow, ends []holdEnd) {
 				rules := s.rulesFor(time.Minute)
 				if rules[row.name] != 0 {
 					t.Errorf("the visit wrote %d frames after the leader left town, want it dropped", rules[row.name])
+				}
+				return
+			}
+			if tc.fresh {
+				for _, f := range s.played(time.Minute) {
+					if f.Rule != row.name {
+						continue
+					}
+					p, err := botwire.DecodeClientPacket(f.Frame)
+					if _, click := p.(botwire.ClientAction); err != nil || !click {
+						t.Errorf("the visit's first frame after the leader came back is %T (%v), want a click that starts a visit: its page outlived the leader's leaving", p, err)
+					}
+					break
 				}
 				return
 			}
@@ -79,10 +97,17 @@ func karmic(self botclient.UserInfo) botclient.UserInfo {
 // karma.
 func TestSpecErrandHoldEndsNewbie(t *testing.T) {
 	specErrandHoldEnds(t, newbieRow, []holdEnd{
-		{"buff link", func(s *spec) { s.feed(guidePageOf(guideID)) }, false},
-		{"given up", func(*spec) {}, false},
-		{"leader leaves", func(s *spec) { s.leaderLeaves() }, true},
-		{"karma", func(s *spec) { s.feed(karmic(me(0, 8, 0))) }, false},
+		{"buff link", func(s *spec) { s.feed(guidePageOf(guideID)) }, false, false},
+		{"given up", func(*spec) {}, false, false},
+		{"leader leaves", func(s *spec) { s.leaderLeaves() }, true, false},
+		{"page opens after the leader left", func(s *spec) {
+			s.leaderLeaves()
+			s.rulesFor(2 * time.Second)
+			s.feed(guidePageOf(guideID))
+			s.rulesFor(2 * time.Second)
+			s.leaderReturns(botclient.Point{X: 600})
+		}, false, true},
+		{"karma", func(s *spec) { s.feed(karmic(me(0, 8, 0))) }, false, false},
 	})
 }
 
@@ -93,9 +118,50 @@ func TestSpecErrandHoldEndsNewbie(t *testing.T) {
 // with karma.
 func TestSpecErrandHoldEndsSigns(t *testing.T) {
 	specErrandHoldEnds(t, signsRow, []holdEnd{
-		{"given up", func(*spec) {}, false},
-		{"link unanswered", func(s *spec) { s.priestPage(botclient.SignsGreetingPage) }, false},
-		{"leader leaves", func(s *spec) { s.leaderLeaves() }, true},
-		{"karma", func(s *spec) { s.feed(karmic(me(1, 40, 0))) }, false},
+		{"given up", func(*spec) {}, false, false},
+		{"link unanswered", func(s *spec) { s.priestPage(botclient.SignsGreetingPage) }, false, false},
+		{"leader leaves", func(s *spec) { s.leaderLeaves() }, true, false},
+		{"page opens after the leader left", func(s *spec) {
+			s.leaderLeaves()
+			s.rulesFor(2 * time.Second)
+			s.priestPage(botclient.SignsGreetingPage)
+			s.rulesFor(2 * time.Second)
+			s.leaderReturns(botclient.Point{X: 600})
+		}, false, true},
+		{"karma", func(s *spec) { s.feed(karmic(me(1, 40, 0))) }, false, false},
 	})
+}
+
+// Features: kernel, newbie, sevensigns, party.
+//
+// While a visit below rule "follow" holds a member of a player's party in its
+// leader's town, only the visit's rule and rule "follow" write frames, the
+// decision in which the visit gives up included: no rule below follow (idle, with
+// a persona that always drifts, the spots, the farm, the trip, the goal, the other
+// visit) takes the turn and walks the member off before the visit is over. On the
+// new brain; the present brain ends the visit and the member follows at once.
+func TestSpecErrandHoldKeepsTheRowsBelow(t *testing.T) {
+	for _, row := range []errandRow{newbieRow, signsRow} {
+		t.Run(row.name, func(t *testing.T) {
+			if !onNewBrain(t) {
+				t.Skip("the present brain ends the visit of a member of a player's party")
+			}
+			held := row
+			held.config = func(t *testing.T) botclient.BrainConfig {
+				cfg := row.config(t)
+				cfg.Persona.IdleChance = 1
+				return cfg
+			}
+			s := held.asMember(t, botclient.Point{X: 600})
+			var after map[string]int
+			for range 4 * 12 {
+				after = s.rulesFor(5 * time.Second)
+				for rule, n := range after {
+					if rule != row.name && rule != "follow" && n > 0 {
+						t.Fatalf("rule %q wrote %d frames while the visit held the member", rule, n)
+					}
+				}
+			}
+		})
+	}
 }

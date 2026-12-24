@@ -36,9 +36,11 @@ player's party at once (`endOwnVisits`). The owner decided that the Newbie Guide
 member in its leader's town: `Town()` is `Active()`, and `Party.Follow` holds no slot but leaves
 the turn to rule `newbie` (it runs below `follow`; holding the turn would freeze the member,
 `belowOnly`). The hold ends with the visit, a visit given up included (a give-up shuns the guide and
-ends the visit, so `Active` is false): the buff link ends it, a leader that left town makes
-`TownTick` drop it, and a member with karma, or one that is not in its leader's town, has it ended
-by `endOwnVisits`. The visit's own limits (`TalkWait`, `ReplyWait`, the clicks) end it whenever its
+ends the visit, so `Active` is false): the buff link ends it, and a member with karma, or one that is not in its leader's town (a leader
+that left it, a page open or a click awaited included: the rule no longer runs), has it ended by
+`endOwnVisits` at once. While it holds the member, `Party.BelowHold` keeps the rows below `follow`
+(`signs`, `travel`, `spot`, `farm`, `goal`, `idle`) from the turn, the decision in which the visit
+gives up included (the filter `playerTown`). The visit's own limits (`TalkWait`, `ReplyWait`, the clicks) end it whenever its
 rule runs. A difference by decision: `TestSpecErrandHoldsInTownNewbie` asserts it on the new
 brain and today's answer on the present one. No persona switch: the guide is for low levels, the
 hold is for a player's party, and the split run does not see it. Every exported method is safe on a nil `*Newbie`; `TestNilReceivers` calls each.

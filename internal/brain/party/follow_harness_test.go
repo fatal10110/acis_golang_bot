@@ -50,9 +50,9 @@ type fakeErrand struct {
 
 func (e *fakeErrand) Name() string            { return e.name }
 func (e *fakeErrand) Active() bool            { return e.active }
-func (e *fakeErrand) Town() bool              { return e.town }
+func (e *fakeErrand) Town() bool              { return e.town && e.active }
 func (e *fakeErrand) Visits() []*errand.Visit { return e.visits }
-func (e *fakeErrand) Drop()                   { e.dropped++; e.active = false }
+func (e *fakeErrand) Drop()                   { e.dropped++; e.active, e.visits = false, nil }
 
 // fakeVisit is a visit errand whose rule runs below "follow" (errand.Below), as the
 // Newbie Guide's and Seven Signs'.

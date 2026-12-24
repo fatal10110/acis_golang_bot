@@ -21,7 +21,7 @@ func (s *SevenSigns) Errand() errand.Errand {
 // declines invitations and trades (the kernel's fact), and holds a member of a
 // player's party in its leader's town until it ends. Its rule runs below
 // "follow" (errand.Below), so Party.Follow leaves the turn to it. The hold ends with the visit: its links done, a give-up (shun), a rest,
-// a leader that left (Drop by TownTick) or a bot that cannot be held (endOwnVisits).
+// a leader that left or a bot that cannot be held (Drop by endOwnVisits).
 // The present brain counts the visit in no errand list.
 type signsErrand struct{ s *SevenSigns }
 

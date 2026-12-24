@@ -241,6 +241,26 @@ func (p *Party) belowOnly() bool {
 	return below
 }
 
+// BelowHold names the visits below "follow" (the Newbie Guide's, Seven Signs')
+// that hold a member of a player's party in its leader's town at now: the rows of
+// their errands, empty when the member follows, or another town errand has the
+// turn. While it names a visit, rule "follow" leaves the turn to that visit's rule,
+// and the rows below it (the other visit, travel, spot, farm, goal, idle) are kept
+// from the turn, the decision in which the visit gives up included: the member
+// stays in town until the visit is over and walks after its leader then.
+func (p *Party) BelowHold(now time.Time) []string {
+	if !p.active() || p.follow.d.Walker == nil || !p.followsLeader() || !p.townErrand(now) || !p.belowOnly() {
+		return nil
+	}
+	var rows []string
+	for _, e := range p.follow.d.Errands() {
+		if e != nil && e.Active() && e.Town() {
+			rows = append(rows, e.Name())
+		}
+	}
+	return rows
+}
+
 // townErrandUp reports whether a town errand runs, no gatekeeper trip with it: the
 // kernel's errand fact (Town is never set while a gatekeeper trip is under way) or
 // the arena trip, which the same gatekeeper trip excludes. The Newbie Guide's and
@@ -254,19 +274,20 @@ func (p *Party) townErrandUp() bool {
 // endOwnVisits ends what a bot that became a member of a player's party
 // (playerLed) started on its own under a rule below "follow" and cannot hold: a
 // Newbie Guide or Seven Signs visit when the bot is not in its leader's town (the
-// leash is none: rule "follow" takes the turn from now on, the visit's rule does
-// not run) or has karma (the rows are skipped, so a visit left up would hold the
+// leash is none or left: rule "follow" takes the turn from now on, the visit's rule
+// does not run, so a click or an open page in flight would never be answered or
+// closed) or has karma (the rows are skipped, so a visit left up would hold the
 // member in town for nothing), and a gatekeeper trip that is neither its
 // leader's (Trip.Follow) nor one a rule above "follow" owns (a supply or arena
 // trip, or the trainer errand's hop). Left on, a stale trip would also bar its
 // leader's trip and the trip to its leader's town (tripToLeaderTown). No NPC is
 // shunned for it. A visit in the leader's town stays: it holds the member there
-// until it ends (a leader that left drops it, TownTick). Present twin:
-// botclient's party_town.go endOwnVisits ends a Newbie Guide visit always (#1519).
+// until it ends. Present twin: botclient's party_town.go endOwnVisits ends a
+// Newbie Guide visit always (#1519).
 func (p *Party) endOwnVisits(now time.Time) {
-	if d := &p.follow.d; d.Errands != nil && (p.w.Self.Karma > 0 || p.TownLeash(now) == errand.LeashNone) {
+	if d := &p.follow.d; d.Errands != nil && (p.w.Self.Karma > 0 || p.TownLeash(now) != errand.LeashTown) {
 		for _, e := range d.Errands() {
-			if e != nil && errand.RunsBelow(e) {
+			if e != nil && e.Active() && errand.RunsBelow(e) {
 				e.Drop()
 			}
 		}

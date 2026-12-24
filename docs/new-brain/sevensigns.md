@@ -68,9 +68,11 @@ the hold is for a player's party.
 The rule runs below `follow`, so `Party.Follow` does not hold the turn for it (that would freeze
 the member): it holds no slot and returns no match while the visit is the only town errand under
 way (`belowOnly`), and rule `signs` takes the turn. The hold ends with the visit, a visit given up
-included (it is no longer `Active`): a give-up shuns the priestess and ends it, a leader that left
-town makes `TownTick` drop it (`townStep` lets a click in flight finish first), and a member with
-karma, or that is not in its leader's town, has it ended by `endOwnVisits`. The visit's own time
+included (it is no longer `Active`): a give-up shuns the priestess and ends it, and a member with
+karma, or that is not in its leader's town (a leader that left it, a page open or a click awaited
+included: the rule no longer runs), has it ended by `endOwnVisits` at once. While it holds the
+member, `Party.BelowHold` keeps the rows below `follow` (`newbie`, `travel`, `spot`, `farm`, `goal`,
+`idle`) from the turn, the decision in which the visit gives up included (the filter `playerTown`). The visit's own time
 limits (`TalkWait`, `ReplyWait`, the clicks, `signsBypasses`) end it whenever its rule runs.
 
 ## The multisell trip helper

@@ -71,9 +71,10 @@ func TestTownLeashAndSpawnWalk(t *testing.T) {
 }
 
 // TestTownTickDropsTheErrandsOfALeaderThatLeft: a member whose leader left its town
-// finishes the step in flight, then drops every town errand (the Newbie Guide's
-// visit with them, #1519) and the turn goes to rule "follow"; with its leader in
-// town nothing is dropped.
+// finishes the step in flight, then drops every town errand, and the turn goes to
+// rule "follow"; the Newbie Guide's visit (#1519) is ended at once, as its rule no
+// longer runs (TestTownTickEndsAVisitBelowOfALeaderThatLeft); with its leader in town
+// nothing is dropped.
 func TestTownTickDropsTheErrandsOfALeaderThatLeft(t *testing.T) {
 	far := Point{X: townGK.X + 50000, Y: townGK.Y}
 	shop := &fakeErrand{name: "shop", active: true, town: true}

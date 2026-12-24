@@ -1,6 +1,7 @@
 package brain
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -140,7 +141,11 @@ func wireParty(b *Brain) {
 		if pt.TownTick(now) {
 			return staysRows
 		}
-		return nil
+		holding := pt.BelowHold(now)
+		if len(holding) == 0 {
+			return nil
+		}
+		return slices.DeleteFunc(slices.Clone(belowRows), func(r string) bool { return slices.Contains(holding, r) })
 	})
 	b.supplyCall("tripToBotLeader", pt.TripToBotLeader)
 

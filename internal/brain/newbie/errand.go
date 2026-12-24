@@ -17,8 +17,8 @@ func (n *Newbie) Errand() errand.Errand {
 // its leader's town until it ends, a visit given up included (a given-up visit
 // is no longer Active). Its rule runs below "follow" (errand.Below), so
 // Party.Follow leaves the turn to it. The hold ends with the
-// visit: the buff link, a give-up (shun), a leader that left (Drop by TownTick)
-// and a bot that cannot be held (endOwnVisits). The present brain ends the visit
+// visit: the buff link, a give-up (shun), a leader that left (Drop by endOwnVisits,
+// an open page included) and a bot that cannot be held (endOwnVisits). The present brain ends the visit
 // of a member at once (botclient's party_town.go endOwnVisits).
 type newbieErrand struct{ n *Newbie }
 

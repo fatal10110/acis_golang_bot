@@ -26,7 +26,8 @@ reads the same value (#1360, #1092; NB5 and NB6 of `docs/new-brain.md`).
   Signs visit ("signs", #1519) are counted too, and are town errands whose rule runs below "follow":
   they implement `errand.Below`, hold a member of a player's party in its leader's town, and
   `Party.Follow` leaves the turn to them instead of holding it (`belowOnly`); `endOwnVisits` ends them
-  for a member it cannot hold.
+  for a member it cannot hold (karma, no leash, the leader left), and `Party.BelowHold` keeps the rows
+  below "follow" from the turn while one holds the member.
   `errandGate` is the gatekeeper trip. An errand the present `onErrand` counts and `statusErrand`
   does not (warehouse, market, gear, enchant, clan, craft and the like, as their features come)
   takes `errandCounted`: showing it in `Status.Errand` would make `botparty/compose.go` hand that
