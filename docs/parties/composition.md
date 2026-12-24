@@ -53,6 +53,41 @@ ships in P5b, and a bot that trains later counts from the next pass (inside a bo
   other break.
 - **Location:** members share the leader's town (`Status.Town`) within `MaxTravel` (20000, straight
   line), the farmer's own reach for a spot.
+- **Half:** in a split run (below) a group takes no bot of the other half than its bot members'.
+
+### Halves of a split run
+
+With `-brain-new-share S` and `0 < S < 1` the run plays two brains side by side, and the two
+halves share spots, parties, the market and the ground (docs/composition.md, NB10), so a half that
+takes the better spots lowers the other. The organizer keeps the halves out of each other's
+parties where it forms them: `Candidate.NewBrain` is the half of a bot (the swarm's `Organizer`
+and the panel's supervisor set it from `OrganizerConfig.NewBrain` and `Config.NewBrain`, which
+`cmd/bots` builds from the same draw the bot's own config uses, `brainChoice.halves`), and `joins`
+refuses a candidate whose half differs from that of any bot member of the group. Every path that
+takes a member goes through `joins`: a leader's healer, the fill, a carried bot, the surplus
+healer, a healer from another town (`away`, and `awayWhy`, so the reasons stay those of the same
+planning), a demand party and the fill of a live party. A healer or a filler left out for its
+half gets the reasons it gets for any other refusal (`seat none`, `no trip`); no reason is added.
+With a share of 0 or 1, under `-brain`, or with no hook, every candidate has the zero value and
+the plans are the same as with no split (`TestPlanHalvesIdentical`).
+
+What still mixes the halves:
+
+- **Parties led by players.** A bot that follows a player's party (`playerLed`,
+  [players](players.md)) and a player's `join` or `invite me` whisper (D28) take a bot of either
+  half: the organizer plans bot parties only.
+- **Party rooms.** A support bot volunteers for a room of any player ([rooms](rooms.md)); the
+  room's leader is not a bot, so no half is asked.
+- **Pinned parties and `Form`.** A pin is formed whatever band and composition say (`pins`), the
+  half too, and a party formed before the split, or kept from before a restart, stays as it is: a
+  live party that already holds both halves is neither broken nor filled further.
+- **The market.** Both halves read and write the process's shared market registries (D53).
+- **The ground.** Items dropped on it are taken by whichever bot reaches them first, and what bots
+  pick up is the owner's decision (#1391).
+- **The spots.** The spot registry and its claims are shared, so one half's party can hold the
+  spot the other's wanted. That is no party matter, and the organizer does nothing about it.
+
+The result of a split run is read with these limits named.
 
 ## Grouping
 
@@ -197,6 +232,7 @@ relaxes. Grouping never fills a demand party, and every break above applies to i
   with H2 and F1 gets no third; with two free supports F1 takes the nearer; with H2 free, no S and
   `FormPerPass` 1, F2's group waits and F2 is not F1's third.
 - `TestPlanSameTown`: bots of two towns, or beyond `MaxTravel`, never share a party.
+- `TestPlanHalves`, `TestPlanHalvesDemand`, `TestPlanHalvesIdentical`: in a split run no group takes a bot of the other half (new party, fill, carried bot, surplus healer, another town, live party, demand party), the bots of one half form as they do without a split, and every bot on one half, whichever, plans exactly as today.
 - `TestPlanFormPerPass`: six ready groups form two parties a pass.
 - `TestPlanFillsSlot`: a short party gains one fitting free support per pass.
 - `TestPlanHealerSeat` (#977): 3 farmers and 5 healers of one town and band end with every healer

@@ -1669,7 +1669,11 @@ pass; and the split run shows the new half no worse.
 - The two halves are not independent: they share spots, parties, the market and the ground, so
   a half that takes the better spots lowers the other. The organizer keeps the halves out of
   each other's parties in the judged run where it can, and the limit is named with the
-  result.
+  result. It does so for the parties it forms and fills (`Candidate.NewBrain`, active with a share
+  strictly between 0 and 1: `docs/parties/composition.md`, "Halves of a split run"). The limit is
+  what still mixes: parties led by players and what players ask of bots, party rooms, pinned
+  parties and parties formed before the split or a restart, the market, the items on the ground
+  and the spots.
 
 **NB11, work on two brains.** Until the feature groups are being rebuilt, the present brain
 is the only one that matters: a new feature is written for it, with specs, and the new brain
@@ -1933,7 +1937,8 @@ lane's at a time.
   meter, SH7) and not reviewed again.
 - **Adena earned has no definition outside the brain yet** (ME5).
 - **The split run's halves disturb each other** (NB10). The margin of PQ13 comes from halves
-  that share a world too, so part of that is in it; how much is not known.
+  that share a world too, so part of that is in it; how much is not known. The organizer keeps the
+  parties apart only (NB10).
 - **The server was read for section 7 only.** FE2 (regeneration) and GD1 (the restart point, and
   whether race or karma changes it) still read the server before they are written.
 - **The server issues carry their own unknowns.** Four of them list what was not checked; the

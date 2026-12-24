@@ -211,6 +211,12 @@ type Candidate struct {
 	Mode  string
 	Group string
 	Lead  bool
+	// NewBrain is the half of a split run the bot plays: true on the new brain, false on the
+	// preset's own. The caller sets it only when the run is split (a share of the bots strictly
+	// between 0 and 1 on the new brain), and false everywhere else, so that a run that is not
+	// split plans as it did before. Grouping takes no two bots of different halves into one
+	// party (joins).
+	NewBrain bool
 }
 
 // PartyState is where a party stands.
