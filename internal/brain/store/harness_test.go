@@ -86,7 +86,7 @@ func newRig(t testing.TB, budget int64, items ...botclient.Item) *rig {
 	r.cfg = &botclient.BrainConfig{Persona: p, Travel: travel(), Stores: botclient.NewStoreRegistry([]Point{{}}, nil, 5, 150)}
 	r.s = New(Deps{
 		World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Rand: rand.New(rand.NewPCG(1, 2)),
-		Errand:  func() bool { return r.errand },
+		Visits:  func() bool { return r.errand },
 		Cast:    func(time.Time) bool { return r.cast },
 		StoodAt: func() time.Time { return r.stoodAt },
 	})

@@ -86,9 +86,10 @@ type Deps struct {
 	// the bot's party leader only). Trade holds the hand-over's claim; nil: the trade off.
 	Orders *orders.Orders
 	Trade  *trade.Trade
-	// Errand is the kernel's errand fact: whether an errand or a trip runs (the present tradeReady's
-	// shop, trip, newbie, class, dyes and train visits). Nil: none does.
-	Errand func() bool
+	// Visits reports whether one of the shop, gatekeeper trip, newbie guide, class change, dyes and
+	// training visits runs (the present tradeReady's six; the other errands do not hold the
+	// store). Nil: none does.
+	Visits func() bool
 	// Cast reports whether a cast the bot asked for still waits for its answer (combat's
 	// CastPending); nil: none does.
 	Cast func(now time.Time) bool
@@ -526,6 +527,10 @@ func (s *Store) called() bool {
 	p := &s.d.World.Party
 	return p.In() && p.LeaderID != self
 }
+
+// Called is called for the valuables and the workshop, which hold their errands while the bot is called
+// away. Off: false.
+func (s *Store) Called() bool { return s.on() && s.called() }
 
 // leave takes the store down at now for a bot called away (called): an opening under way or an
 // open store quits, counting what it sold, and so does a store the server shows that the bot did

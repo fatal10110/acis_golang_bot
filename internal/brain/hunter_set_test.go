@@ -2,6 +2,7 @@ package brain
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -30,7 +31,23 @@ func TestNewAcceptsTheHunterSet(t *testing.T) {
 		t.Errorf("Session(hunter) = %v, %v, want a brain", sb, err)
 	}
 
-	missing := botclient.Persona{Features: 1 << botclient.FeatureStore}
+	// A feature the table has no entry for yet: the first one of the list, so a lane that adds an entry
+	// moves this to the next and breaks nothing here.
+	have := map[botclient.Feature]bool{}
+	for _, e := range features() {
+		have[e.feature] = true
+	}
+	var absent botclient.Feature
+	for f := botclient.Feature(1); f < 64 && !strings.HasPrefix(f.String(), "Feature("); f++ {
+		if !have[f] {
+			absent = f
+			break
+		}
+	}
+	if absent == 0 {
+		t.Skip("every feature has an entry: no persona can name one the brain lacks")
+	}
+	missing := botclient.Persona{Features: 1 << absent}
 	if err := Supports(missing); !errors.Is(err, ErrMissingFeature) {
 		t.Errorf("Supports(missing) = %v, want ErrMissingFeature", err)
 	}

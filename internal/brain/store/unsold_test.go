@@ -126,8 +126,8 @@ func TestExpire(t *testing.T) {
 func TestHandedOff(t *testing.T) {
 	r := newRig(t, 1000, adena(1000), skinLoot)
 	r.s.unsold = map[int32]unsoldLoot{skinID: {markup: 111, sessions: storeUnsoldSessions}}
-	if !r.s.HandedOff(skinID) || r.s.HandedOff(swordID) {
-		t.Fatal("HandedOff is not the third unsold session's")
+	if !r.s.handedOff(skinID) || r.s.handedOff(swordID) {
+		t.Fatal("handedOff is not the third unsold session's")
 	}
 	if r.s.sells(skinLoot) {
 		t.Error("the store sells loot it gave up")

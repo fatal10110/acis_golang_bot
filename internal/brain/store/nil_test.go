@@ -31,7 +31,7 @@ func TestNilReceivers(t *testing.T) {
 	if s.Hooks() != nil || s.Fact() != nil || s.Errand() != nil {
 		t.Error("a nil Store holds hooks, a fact or an errand")
 	}
-	if s.Active() || s.Stands() || s.Products() || s.Counting() || s.HandedOff(skinID) || s.Loot(skinLoot) || s.Kind() != Sell {
+	if s.Active() || s.Stands() || s.Products() || s.Counting() || s.Loot(skinLoot) || s.Kind() != Sell {
 		t.Error("a nil Store is on")
 	}
 	if a, ok := s.Rule(t0); ok || a.Kind() != 0 {

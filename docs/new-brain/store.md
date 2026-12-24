@@ -43,14 +43,27 @@ not open differ:
    count a shown store, so a party invitation is answered by the party's own checks (`Self.StoreType`).
 4. **`Shop.KeepsItem` is false with the shop off**, as trade's is (trade.md choice 4), and the panel orders off leave
    `Orders` nil: `called` is then the party leader alone (the present `followed`/`assisted` without a panel order).
-5. **`tradeReady` reads the kernel's errand fact** (any errand or trip under way), for the present
-   `shop, trip, newbie, class, dyes, train` visits, as trade's `Errand` does (brief; new-brain.md section 5). A
-   bot on the gear, warehouse, enchant or other errand opens no store; the present one did.
-6. **The casting test is combat's `CastPending`** (time-bounded) for the present `!b.castAt.IsZero()`.
+5. **The casting test is combat's `CastPending`** (time-bounded) for the present `!b.castAt.IsZero()`.
 
 ## Hooks (what the store reads from the features it does not hold), off answers
 
 `Store.Hooks()` is nil on a nil `Store`; each nil field answers as the present brain with that feature off.
+
+The six visits that hold an opening (`Deps.Visits`) are the present `tradeReady`'s `shop, trip, newbie, class, dyes,
+train` and no other errand (gear, warehouse, enchant, supply, market and the rest do not hold the store, as before).
+The kernel hands them in as `Brain.storeVisits`: the errands of those six packages in the kernel's list, by
+`ErrandName`, each under way by its own `Active` (every one of those errands' `Active` is the package's own `Active`),
+so a package that is off holds none. This is the read of new-brain.md section 5 (the store reads trip, newbie,
+training, classchange and dyes; the shop is an import) by the list the packages already register, which a kernel test
+can drive (`TestStoreVisits`: each of the six alone holds, six other errands do not); the packages' own
+activation takes setups of their own that this entry's test cannot make.
+
+A hook is set by the feature that owns its answer, but the layer order decides who can reach whom: valuables and
+workshop are below the store (`... < valuables < workshop < project < store`, new-brain.md:75), so their wire runs
+before the store's value exists and cannot `peek` it (a peek of a later place panics). The fields of the table below
+are therefore set by the **store's own wire** (`wireStore`), from `peek` of the valuables and the workshop (the table
+row of new-brain.md: store calls valuables and workshop), or the feature reads the store as a `Deps` func the kernel
+builds; `store-sessions-port` chooses one per seam. The calls the other way are listed below.
 
 | Seam | Fields | Off answer |
 | --- | --- | --- |
@@ -62,6 +75,21 @@ not open differ:
 `storeListed`, by object). The store's `kind` is the present `storeKind`; the buy and manufacture state
 (`storeState.buy`, `.craft`, `.bought`, `.spent`, `.productMarkup`) lives with those stores, which hold it
 themselves, and the packets by kind are `Hooks.Packets` (the present `storeKinds`).
+
+### What those features call on the store (new-brain.md:1389-1390)
+
+| Caller | Present name | Store export |
+| --- | --- | --- |
+| valuables | `Brain.called` | `Store.Called()` |
+| valuables | `Brain.tradeReady` | `Store.TradeReady(now)` |
+| valuables | `Brain.storePrice` | `Store.Price(template)` |
+| valuables | `Brain.storeListed` | `Store.ListedPrice(object)` |
+| valuables, workshop | `storeState.active` | `Store.Active()` |
+| workshop | `Brain.called` | `Store.Called()` |
+| workshop | `storeState.kind`, `storeState.products` | `Store.Kind()`, `Store.Products()` |
+| workshop | `Brain.pickSession` | `Store.Open(now, kind)` and `SetProducts` |
+
+`Called` and `TradeReady` are exported for them (nil-safe, off: false), held by `TestExportedReadings`.
 
 ### For `store-sessions-port` (the seams to fill, with the present name)
 
@@ -135,7 +163,15 @@ forgetting removed, `TestSpecStoreForgetsASoldTemplatesPrice` fails on the new b
 | a party leader is no call for itself | `TestLeaderDoesNotCallItself` |
 | the price of a template gone, the sold row's run, the third session, the lowered markup, only an open store | `TestExpire`, `TestHandedOff`, `TestLowerMarkup` |
 | a summon and a customer are no threat; a flagged or karma player is | `TestThreat` |
-| the opening's gates: cast, errand, trade pending, called, held, stand-up settle, room, travel map, registry | `TestStartGates`, `TestOpensOnlyWithRoom`, `TestHeldKeepsTheStoreClosed` |
+| the opening's gates: dead, combat, PvP flag, cast asked for, a visit, trade pending, called, held, stand-up settle, room, travel map, registry | `TestStartGates`, `TestOpensOnlyWithRoom`, `TestHeldKeepsTheStoreClosed` |
+| the opening's gates of the state: `Self.Moving`, `Self.Casting`, `Trade.Open()`, `Shop.KeepsItem` | `TestStartGatesOfTheState` |
+| a manage frame the pacer dropped: `!s.claimed &&` before `HasRoom`, the release when no longer ready | `TestADroppedManageFrameKeepsItsPlace` |
+| `attacked`: the `Attackers` loop | `TestAttackedByAnAttacker` |
+| `leave`: `step == stand`, `step == open && StoreType == 0`; `called`: `Orders.Assisted`, `Orders.Followed` | `TestCalledAfterTheQuitForAnAttackStillStands`, `TestCalledAfterTheStoreClosed`, `TestCalledByAPanelOrder` |
+| `standUp`: `s.stand != nil` (no toggle wired) | `TestStandUpWithNoToggle` |
+| `end` resets `standing` | `TestAnAttackOnTheOpeningDoesNotStandALaterStore` |
+| `Stop`: `Market.Leave` | `TestStopLeavesTheMarket` |
+| the metrics: `MarketStoreSession` on a shown store, `MarketStoreSell` for each listed row that sold | `TestMetrics` |
 | the budget, the adena room and `MaxRows` bound the rows | `TestRowsBudget`, `TestRowsCaps` |
 | loot: quest, equipped, augmented, shop item, gear, valuable | `TestRowsAreLoot` |
 | the title's 29 units | `TestTitleFits` |
@@ -144,10 +180,18 @@ forgetting removed, `TestSpecStoreForgetsASoldTemplatesPrice` fails on the new b
 | the valuables' split of the sales, the products' sales | `TestValuableSeam`, `TestSales` |
 | the bot's own death closes | `TestDiedClosesTheStore` |
 | a shown store is an errand | `TestErrand`, `TestSpecStateStore` |
-| the stop: the place, the market | `TestStop` |
+| the stop: the place back | `TestStop` |
 | the other kinds' packets, deadline, start, idle | `TestProductsTitleAndList`, `TestOtherKindsSeam` |
 | the listing's units left; the reopen wait clears out of town | `TestPublishes`, `TestAwayFromTownEnds` |
-| the entry: trade's, partyrooms', enchant's hooks, the errand, the stop, the sent hook | `TestStoreEntry` |
+| the entry: trade's, partyrooms', party's, enchant's hooks, the errand, the stop, the sent hook | `TestStoreEntry` |
+| the entry's Deps: shop, gear's two, orders, trade, cast, visits, metrics | `TestStoreDepsAreWired` |
+| the six visits hold the opening, six other errands do not | `TestStoreVisits` |
+| the threat handler takes only a creature walking up to the bot | `TestStoreThreatHandler` |
+
+**No test, and why.** `Trade.HandoverHolds` in `Rule` (the idle step) has none here: the claim it reads is made by the
+workshop's sessions (`Hooks.WorkshopSessions` of trade, set by the workshop), which this lane does not port, so a store
+test cannot build a live claim; trade's own `TestHandoverHolds*` hold the answer, and `store-sessions-port` adds the
+store-side test with the workshop. `Deps.Trade` is held to be set by `TestStoreDepsAreWired`.
 
 ## Rewrite rate
 

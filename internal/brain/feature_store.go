@@ -1,18 +1,25 @@
 package brain
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/classchange"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/dyes"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/enchant"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/newbie"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/partyrooms"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/store"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trade"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/training"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 )
 
 // The store's entry (docs/new-brain.md sections 1 and 5, docs/new-brain/store.md): the private
@@ -34,19 +41,36 @@ func init() {
 
 // storeOf is the value of the place: built by the always part for every set, and found by wire.
 func storeOf(b *Brain) *store.Store {
-	return valueOf(b, "store", func() *store.Store {
-		var wears, keeps func(botclient.Item) bool
-		if g := peek[*gear.Gear](b, "gear"); g != nil {
-			wears, keeps = g.WearsNext, g.KeepsForSet
-		}
-		return store.New(store.Deps{
-			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log, Metrics: b.metrics, Rand: b.rng,
-			Shop: peek[*shop.Shop](b, "shop"), WearsNext: wears, KeepsForSet: keeps,
-			Orders: peek[*orders.Orders](b, "orders"), Trade: peek[*trade.Trade](b, "trade"),
-			Errand:  func() bool { return b.errandFact().Active },
-			Cast:    peek[*combat.Combat](b, "combat").CastPending,
-			StoodAt: b.stoodAt,
-		})
+	return valueOf(b, "store", func() *store.Store { return store.New(storeDeps(b)) })
+}
+
+// storeDeps is what the store reads of the packages below it, each by peek: a package that is off
+// is a nil, which the store reads as that feature off.
+func storeDeps(b *Brain) store.Deps {
+	var wears, keeps func(botclient.Item) bool
+	if g := peek[*gear.Gear](b, "gear"); g != nil {
+		wears, keeps = g.WearsNext, g.KeepsForSet
+	}
+	return store.Deps{
+		World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log, Metrics: b.metrics, Rand: b.rng,
+		Shop: peek[*shop.Shop](b, "shop"), WearsNext: wears, KeepsForSet: keeps,
+		Orders: peek[*orders.Orders](b, "orders"), Trade: peek[*trade.Trade](b, "trade"),
+		Visits:  b.storeVisits,
+		Cast:    peek[*combat.Combat](b, "combat").CastPending,
+		StoodAt: b.stoodAt,
+	}
+}
+
+// storeVisitNames are the errands whose visit holds the store's opening (the present tradeReady's
+// shop, trip, newbie, class, dyes and train visits); the gear, warehouse, enchant and other
+// errands do not.
+var storeVisitNames = []string{shop.ErrandName, trip.ErrandName, newbie.ErrandName, classchange.ErrandName, dyes.ErrandName, training.ErrandName}
+
+// storeVisits reports whether one of the six visits runs: each package's errand is its own
+// Active call, held in the kernel's list when the package is on (a package off holds none).
+func (b *Brain) storeVisits() bool {
+	return slices.ContainsFunc(b.errands, func(e errand.Errand) bool {
+		return e.Active() && slices.Contains(storeVisitNames, e.Name())
 	})
 }
 

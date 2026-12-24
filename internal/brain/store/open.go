@@ -107,9 +107,8 @@ func (s *Store) valuable(it Item) bool {
 
 // tradeReady holds the state checks a store opening and the valuables errands share
 // (docs/valuables/round.md "Start"): a registry and travel map, alive, out of combat and PvP
-// flag, not casting, still, no trade prompt or window, no errand or trip under way, and not
-// called away. The present test names the shop, trip, newbie, class, dyes and train visits; the
-// kernel's errand fact is all of them and the other errands too.
+// flag, not casting, still, no trade prompt or window, none of the shop, trip, newbie, class,
+// dyes and train visits under way (Deps.Visits), and not called away.
 func (s *Store) tradeReady(now time.Time) bool {
 	self, w := &s.d.World.Self, s.d.World
 	if s.d.Cfg.Stores == nil || s.d.Cfg.Travel == nil {
@@ -121,11 +120,14 @@ func (s *Store) tradeReady(now time.Time) bool {
 	if w.Prompts.Trade.Pending(now) || w.Trade.Open() {
 		return false
 	}
-	if s.d.Errand != nil && s.d.Errand() {
+	if s.d.Visits != nil && s.d.Visits() {
 		return false
 	}
 	return !s.called()
 }
+
+// TradeReady is tradeReady for the valuables errands, which share the opening's state checks. Off: false.
+func (s *Store) TradeReady(now time.Time) bool { return s.on() && s.tradeReady(now) }
 
 // sells reports whether the bot's store sells it: a released valuable, or loot (Loot) the store
 // has not given up to the NPC shop errand (handedOff) with a store price, the one its store's

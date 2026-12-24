@@ -38,8 +38,10 @@ type Packets struct {
 }
 
 // Hooks are the answers and the work of the features the store does not hold: the buy,
-// products and manufacture stores, the released valuables and the market. Each is set by that
-// feature's own wire call (store-sessions-port); each nil one is that feature off, with the answer written on its field.
+// products and manufacture stores and the released valuables. Valuables and workshop sit below the store in the
+// layer order, so their wire cannot peek it: the store's own wire sets these fields from peek of them, or they
+// read the store through Deps (store-sessions-port, docs/new-brain/store.md "Hooks"). Each nil one is that feature
+// off, with the answer written on its field.
 type Hooks struct {
 	// Valuable reports whether carried item it is a valuable (valuable): false with the valuables
 	// off. Released reports whether it is a valuable of a released entry (releasedValuable), which

@@ -21,9 +21,6 @@ func (s *Store) handedOff(id int32) bool {
 	return s.unsold[id].sessions >= storeUnsoldSessions
 }
 
-// HandedOff is handedOff for the shop errand's junk test. Off: false.
-func (s *Store) HandedOff(id int32) bool { return s.on() && s.handedOff(id) }
-
 // LootPrice is the store's unit price of loot template id whose reference price is ref: at its
 // lowered markup once a store listed it unsold (unsoldLoot), else at the session's (price); 0
 // sells it not. It is trade's LootPrice. Off: 0.
