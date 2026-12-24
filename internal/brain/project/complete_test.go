@@ -99,8 +99,11 @@ func TestQueueHolds(t *testing.T) {
 			r.keeperInSight()
 			r.pj.Arrived()
 			tt.setup(r)
-			from, running := r.wh.From(), r.wh.Running()
+			from, running, was := r.wh.From(), r.wh.Running(), r.pj.due
 			r.pj.Queue(at(time.Hour + 5*time.Second))
+			if want := was && !tt.spent; r.pj.due != want {
+				t.Fatalf("due %v after the hold, want %v: a hold keeps the open for the next try", r.pj.due, want)
+			}
 			if r.wh.Running() != running || r.wh.From() != from || r.wh.Running() && r.wh.From() == warehouse.SourceProject {
 				t.Fatalf("the project's request started: running %v from %v", r.wh.Running(), r.wh.From())
 			}
@@ -390,6 +393,10 @@ func TestQueueForTheClan(t *testing.T) {
 	}
 	if rows := r.memberVisit(at(time.Hour)); len(rows.Deposit) != 0 || len(rows.Withdraw) != 0 {
 		t.Fatalf("the member's visit asked %+v before the withdrawal ended", rows)
+	}
+	r.tick(at(time.Hour + time.Second))
+	if !r.pj.clanStep {
+		t.Fatal("the clan step ended with the withdrawal still under way")
 	}
 	r.drive(at(time.Hour), stored(900, scProd, 1), stored(901, matA, 1), stored(902, matB, 1), stored(903, gem, 2))
 	r.wh.CancelPrivate()
