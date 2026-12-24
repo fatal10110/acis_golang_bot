@@ -393,7 +393,8 @@ func TestLiveDemandPartyMarketNewBrain(t *testing.T) {
 }
 
 // liveDemandParty is the scenario of TestLiveDemandParty for a healer of arm, an account of the
-// group beside the arm's suffix; the workshop's and the Scavenger's are the same on every arm.
+// group beside the arm's suffix; the workshop's and the Scavenger's too (an arm's Scavenger fights,
+// and its account is refused a logout for a while after: the next arm cannot strip it at once).
 func liveDemandParty(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
@@ -418,8 +419,8 @@ func liveDemandParty(t *testing.T, group string, arm supplyArm) {
 	board := marketBoard(travel)
 	runLedger(t, board)
 	gm := enterGM(t, ctx, tg)
-	wsAcc, _ := tg.Account(group, 1)
-	scavAcc, _ := tg.Account(group, 2)
+	wsAcc, _ := tg.Account(group+arm.suffix, 1)
+	scavAcc, _ := tg.Account(group+arm.suffix, 2)
 	healAcc, _ := tg.Account(group+arm.suffix, 3)
 
 	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, gludioLanding, travel, board)
@@ -651,8 +652,9 @@ func TestLiveDemandScrollShotsMarketNewBrain(t *testing.T) {
 }
 
 // liveDemandScrollShots is the scenario of TestLiveDemandScrollShots for a customer of arm, an
-// account of the group beside the arm's suffix; the workshop's and the Scavenger's are the same on
-// every arm.
+// account of the group beside the arm's suffix; the workshop's and the Scavenger's too (an arm's
+// Scavenger fights, and its account is refused a logout for a while after: the next arm cannot
+// strip it at once).
 func liveDemandScrollShots(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
@@ -663,8 +665,8 @@ func liveDemandScrollShots(t *testing.T, group string, arm supplyArm) {
 	board := marketBoard(travel)
 	runLedger(t, board)
 	gm := enterGM(t, ctx, tg)
-	wsAcc, _ := tg.Account(group, 1)
-	scavAcc, _ := tg.Account(group, 2)
+	wsAcc, _ := tg.Account(group+arm.suffix, 1)
+	scavAcc, _ := tg.Account(group+arm.suffix, 2)
 	custAcc, _ := tg.Account(group+arm.suffix, 3)
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, soulshotScroll)...), custAcc, &botclient.HumanFighter,
 		stripEnd{adena: demandCustAdena, level: demandCustLevel}, saber, squiresShirt, squiresPants)
