@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"runtime/debug"
+	"runtime/pprof"
 	"sync"
 	"syscall"
 	"time"
@@ -300,6 +301,11 @@ func (b *Bot) Run(ctx context.Context) (err error) {
 		b.publish(StateStopped, cmp.Or(err, ctx.Err()))
 		b.stop()
 	}()
+	// The CPU profile splits by brain: one label, set once on this goroutine,
+	// which the session's reader inherits when play starts it. It is given
+	// back on return, for the caller's goroutine.
+	pprof.SetGoroutineLabels(pprof.WithLabels(ctx, pprof.Labels(profileLabelBrain, b.brainName())))
+	defer pprof.SetGoroutineLabels(ctx)
 	for {
 		entered, played, err := b.attempt(ctx)
 		if ctx.Err() != nil {
@@ -484,6 +490,24 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 	b.setInSession(true)
 	defer b.setInSession(false)
 	return brain.Run(done, logout)
+}
+
+// The brain names of the pprof label and the session meter line: the strings
+// of cmd/bots' -brain (brain_choice.go), which this package cannot import.
+const (
+	profileLabelBrain = "brain"
+	brainNamePresent  = "present"
+	brainNameNew      = "new"
+)
+
+// brainName names the brain the bot's sessions play, from the constructor
+// buildBrain calls (never from a Brain): NewSession is the new brain's way in,
+// NewBrain the present brain's.
+func (b *Bot) brainName() string {
+	if b.newSession != nil {
+		return brainNameNew
+	}
+	return brainNamePresent
 }
 
 // buildBrain builds the session's brain: the bot's NewSession when it has one,
