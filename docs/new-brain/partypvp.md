@@ -24,10 +24,9 @@ are combat's and the buffs'). It sets:
 
 1. **The state is the value's.** `hits` (the party's hits by attacker) and `struck` (what the bot or a member
    hit) are `PartyPvP` fields, no longer pvp's: `Forget` drops both of an object that left sight, `ForgetAll` the
-   bot's own warp, as the present `DeleteObject` and `TeleportToLocation` did. `ForgetPet` drops the hits of an
-   object announced as a non-summon: the present brain keeps them, but a hit of an object that is no player and no
-   summon never counts as an enemy (the enemy set takes players), so no decision changes; the hook is the free
-   place pvp left, and a re-announced id carries no stale hit.
+   bot's own warp, as the present `DeleteObject` and `TeleportToLocation` did. `ForgetPet` is set and does nothing: the present `NPCInfo` branch drops only what pvp keeps of a
+   summon (its owner and heals, which pvp's `Keep` still drops itself) and keeps the hits and strikes,
+   which expire with the attacker window.
 2. **`assisted()`** is `Orders.Assisting()`, else the party's leader when that is another: the present
    `b.assisted()`, kept in the package so a set without the orders feature still follows the leader (the
    present brain has no such set).

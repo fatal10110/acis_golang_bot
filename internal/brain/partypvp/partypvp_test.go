@@ -64,7 +64,7 @@ func TestStrike(t *testing.T) {
 }
 
 // TestForget: what left sight is dropped, the bot's own warp drops all of it, and a summon
-// announced as a non-summon drops its hits.
+// announced as a non-summon drops nothing (the present brain keeps its hits).
 func TestForget(t *testing.T) {
 	r := newRig(t, 10, nukeKit)
 	r.hit(foe1, knID, t0)
@@ -83,8 +83,8 @@ func TestForget(t *testing.T) {
 	}
 	r.hit(foe2, knID, at(3*time.Second))
 	r.p.Hooks().ForgetPet(foe2)
-	if len(r.pp.hits) != 0 {
-		t.Error("ForgetPet kept the hits of the object")
+	if _, ok := r.pp.hits[foe2]; !ok {
+		t.Error("ForgetPet dropped the hits of the object, which the present brain keeps")
 	}
 }
 

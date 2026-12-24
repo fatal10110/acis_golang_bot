@@ -177,16 +177,12 @@ func (p *PartyPvP) Forget(id int32) {
 	delete(p.struck, id)
 }
 
-// ForgetPet drops what it holds of id, which pvp saw announced as a non-summon
-// (Hooks.ForgetPet). The present brain keeps its hits then: a hit of an object that
-// is no player and no summon never counts as an enemy, so dropping it changes no
-// decision, and the hook is the free place pvp left for it. Off: nothing.
-func (p *PartyPvP) ForgetPet(id int32) {
-	if p == nil {
-		return
-	}
-	delete(p.hits, id)
-}
+// ForgetPet is pvp's Hooks.ForgetPet, an object announced as a non-summon: the party's
+// PvP holds nothing to drop. The present brain's NPCInfo branch drops only what pvp
+// itself keeps of a summon (its owner and heals), and keeps the hits and strikes, which
+// expire with the attacker window; the hook is set so that every hook the feature owns is,
+// and does nothing. Off: nothing.
+func (p *PartyPvP) ForgetPet(int32) {}
 
 // ForgetAll drops everything, the bot's own warp behind a loading screen
 // (Hooks.ForgetAll). Off: nothing.
