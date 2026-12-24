@@ -59,6 +59,7 @@ var errandOrder = []errandSlot{
 	{"enchant", errandCounted},
 	{"shadow", errandCounted},
 	{"exchange", errandCounted},
+	{"market", errandCounted},
 	{trip.ErrandName, errandGate},
 }
 

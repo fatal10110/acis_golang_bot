@@ -271,26 +271,27 @@ func TestSpecMarketChainWithdraw(t *testing.T) {
 //
 // A customer home from a supply trip, with no withdrawal to make, writes
 // nothing at the keeper: the private warehouse was never looked at (it is
-// unknown), or what it carries covers every step of the chain.
+// unknown).
 func TestSpecMarketChainWithdrawNone(t *testing.T) {
-	tests := []struct {
-		name string
-		with withdrawSetup
-	}{
-		{name: "the warehouse unknown", with: withdrawSetup{noLook: true}},
-		{name: "the carried stock covers every step", with: withdrawSetup{stored: withdrawStored, carried: []botclient.Item{chainCarriedX, chainCarriedY, chainCarriedZ}}},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			s := withdrawBot(t, tc.with)
-			if n := s.rulesFor(2 * time.Minute)["warehouse"]; n != 0 {
-				t.Fatalf("the warehouse rule wrote %d frames, want none", n)
-			}
-		})
+	s := withdrawBot(t, withdrawSetup{noLook: true})
+	if n := s.rulesFor(2 * time.Minute)["warehouse"]; n != 0 {
+		t.Fatalf("the warehouse rule wrote %d frames, want none", n)
 	}
 }
 
-// Features: market, warehouse, supplytrip.
+// Features: market, warehouse, supplytrip, valuables.
+//
+// A customer home from a supply trip, with no withdrawal to make, writes
+// nothing at the keeper: what it carries covers every step of the chain. The
+// session's look at the private warehouse that sets it up is the valuables'.
+func TestSpecMarketChainWithdrawNoneCarried(t *testing.T) {
+	s := withdrawBot(t, withdrawSetup{stored: withdrawStored, carried: []botclient.Item{chainCarriedX, chainCarriedY, chainCarriedZ}})
+	if n := s.rulesFor(2 * time.Minute)["warehouse"]; n != 0 {
+		t.Fatalf("the warehouse rule wrote %d frames, want none", n)
+	}
+}
+
+// Features: market, warehouse, supplytrip, valuables.
 //
 // A customer whose first step's material is stored withdraws it, the market
 // writing nothing meanwhile, and once it is carried walks to the workshop the
