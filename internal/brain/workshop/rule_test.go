@@ -44,9 +44,12 @@ func TestWalkBack(t *testing.T) {
 	}{
 		{name: "out of every town, to an anchor in one", walk: true},
 		{name: "in a town already", edit: func(r *rig) {
-			r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: 4300}}, t0)
+			r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: 4300 + botclient.StoreTownRadius - 500}}, t0)
 		}},
-		{name: "an anchor out of every town", edit: func(r *rig) { r.ws.anchor = Point{X: 4300 + 5*botclient.StoreTownRadius} }},
+		{name: "an anchor out of every town", edit: func(r *rig) {
+			r.ws.anchor = Point{X: 4300 + botclient.StoreTownRadius + 300}
+			r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: 100}}, t0)
+		}},
 		{name: "no store registry", edit: func(r *rig) { r.cfg.Stores = nil }},
 		{name: "no walker", edit: func(r *rig) { r.ws.d.Walker = nil }},
 		{name: "a store active", edit: func(r *rig) { r.ws.Hooks().Active = func() bool { return true } }},
@@ -178,5 +181,16 @@ func TestKeeperReach(t *testing.T) {
 	r.ws.anchor = Point{X: 4300 + 101}
 	if r.ws.keeper(t0) {
 		t.Error("a keeper 101 away is within a reach of 100")
+	}
+}
+
+// TestWalkBackUnreachable: a walk the walker could not make ends the walk back for the spell: the
+// deadline is now, and the sessions go on where the bot stands.
+func TestWalkBackUnreachable(t *testing.T) {
+	r := leaving(t)
+	r.ws.d.Walker = walk.New(r.w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), nil, walk.Hooks{})
+	r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: 4300 + botclient.StoreTownRadius + 500}}, t0)
+	if _, ok := r.ws.walkBack(t0); ok || !r.ws.backBy.Equal(t0) {
+		t.Fatalf("an unreachable walk: held %v by %v, want it ended at once", ok, r.ws.backBy)
 	}
 }

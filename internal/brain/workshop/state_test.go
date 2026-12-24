@@ -126,7 +126,15 @@ const (
 	soulshotD             int32 = 1463
 )
 
-func stockFixture(dp *datapack.Datapack) {
+func stockFixture(dp *datapack.Datapack) { stockFixtureShot(100000)(dp) }
+
+// stockFixtureShot is the fixture with the shot recipe's product worth price: a high one puts the
+// shot first among the targets, a low one last.
+func stockFixtureShot(price int32) func(dp *datapack.Datapack) {
+	return func(dp *datapack.Datapack) { stockFixtureOf(dp, price) }
+}
+
+func stockFixtureOf(dp *datapack.Datapack, shotPrice int32) {
 	recipes := maps.Clone(dp.Recipes)
 	for i, id := range []int32{axe, bow, staff} {
 		rcp := []int32{axeRcp, bowRcp, stfRc}[i]
@@ -143,7 +151,7 @@ func stockFixture(dp *datapack.Datapack) {
 		Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 1}}, Product: datapack.Ingredient{ItemID: soulshotD, Count: 100},
 	}
 	dp.Recipes = recipes
-	dp.Prices[soulshotD] = 100000
+	dp.Prices[soulshotD] = shotPrice
 	dp.EtcItems = map[int32]datapack.EtcItem{soulshotD: {ID: soulshotD, Name: "Soulshot D", Kind: datapack.EtcSoulshot, Sellable: true}}
 }
 
@@ -162,6 +170,7 @@ func TestStockRequestPicks(t *testing.T) {
 	book := []int32{wsSwordRcp, wsHelmRcp, axeRcp, bowRcp, stfRc}
 	tests := []struct {
 		name  string
+		shot  int32
 		book  []int32
 		carry []Item
 		ore   int32
@@ -169,7 +178,9 @@ func TestStockRequestPicks(t *testing.T) {
 		want  []Row
 	}{
 		{name: "three crafts, the fourth left", book: book, ore: 20, gems: 20, want: []Row{{TemplateID: wsOre, Count: 6}, {TemplateID: wsGem, Count: 1}}},
-		{name: "a shot beside the three", book: append(slices.Clone(book), shotRcp), ore: 20, gems: 20, want: []Row{{TemplateID: wsOre, Count: 7}, {TemplateID: wsGem, Count: 1}}},
+		{name: "a shot first, then three crafts", book: append(slices.Clone(book), shotRcp), ore: 20, gems: 20, want: []Row{{TemplateID: wsOre, Count: 7}, {TemplateID: wsGem, Count: 1}}},
+		{name: "a shot after the three", shot: 1, book: append(slices.Clone(book), shotRcp), ore: 20, gems: 20, want: []Row{{TemplateID: wsOre, Count: 7}, {TemplateID: wsGem, Count: 1}}},
+		{name: "carried covers the first, the stock the next", book: []int32{wsSwordRcp, axeRcp}, carry: []Item{stack(200, wsOre, 2)}, ore: 1},
 		{name: "a target not learned", book: []int32{wsHelmRcp}, ore: 20, gems: 0, want: nil},
 		{name: "a craft the stock does not cover", book: []int32{wsSwordRcp, axeRcp}, ore: 3, want: []Row{{TemplateID: wsOre, Count: 2}}},
 		{name: "what is carried counts first", book: []int32{wsSwordRcp}, carry: []Item{stack(200, wsOre, 1)}, ore: 5, want: []Row{{TemplateID: wsOre, Count: 1}}},
@@ -177,7 +188,11 @@ func TestStockRequestPicks(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := newRigWith(t, stockFixture, tt.carry...)
+			shot := tt.shot
+			if shot == 0 {
+				shot = 100000
+			}
+			r := newRigWith(t, stockFixtureShot(shot), tt.carry...)
 			r.stocked(tt.book, tt.ore, tt.gems)
 			got := r.ws.stockRequest(t0)
 			if !slices.Equal(got.Withdraw, tt.want) {
@@ -207,5 +222,26 @@ func TestStockRequestCarriedBase(t *testing.T) {
 	r.stocked([]int32{wsSwordRcp}, 5, 0)
 	if got := r.ws.stockRequest(t0); len(got.Withdraw) != 0 || len(got.Deposit) != 0 {
 		t.Fatalf("stock = %+v, want nothing: the chain's ore is carried", got)
+	}
+}
+
+// TestStockRequestDeposit: what the spell does not take and nothing keeps goes back to the private
+// warehouse: a craft item that is no material of a learned chain is deposited; a product that is
+// also a material (the blade's sword) is kept.
+func TestStockRequestDeposit(t *testing.T) {
+	const blade, bladeRcp int32 = 9107, 9127 + 1
+	r := newRigWith(t, func(dp *datapack.Datapack) {
+		stockFixture(dp)
+		dp.Recipes[bladeRcp] = datapack.Recipe{
+			ID: bladeRcp, ScrollID: bladeRcp + 10, Level: 1, SuccessRate: 100, Dwarven: true,
+			Materials: []datapack.Ingredient{{ItemID: wsSword, Count: 1}}, Product: datapack.Ingredient{ItemID: blade, Count: 1},
+		}
+		dp.Items[blade] = datapack.Item{ID: blade, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD", Price: 9000}
+		dp.Prices[blade] = 9000
+	}, stack(200, wsSword, 2), stack(201, wsShield, 1))
+	r.stocked([]int32{wsSwordRcp, bladeRcp}, 0, 0)
+	got := r.ws.stockRequest(t0)
+	if len(got.Deposit) != 0 || len(got.Withdraw) != 0 {
+		t.Fatalf("stock = %+v, want nothing deposited: the sword is the blade's material and the shield no learned chain's", got)
 	}
 }
