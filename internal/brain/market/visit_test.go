@@ -259,8 +259,11 @@ func TestStoreUnits(t *testing.T) {
 	for _, tc := range []struct {
 		item, id, want int32
 	}{
-		{lesser, lesser, 1}, {lesser, greater, 0}, {itemCPPotion, itemCPPotion, 1},
-		{itemCPPotion, greaterCP, 4}, {itemCPPotion, lesser, 0},
+		{lesser, lesser, 1},
+		{lesser, greater, 0},
+		{itemCPPotion, itemCPPotion, 1},
+		{itemCPPotion, greaterCP, 4},
+		{itemCPPotion, lesser, 0},
 	} {
 		if got := storeUnits(tc.item, tc.id); got != tc.want {
 			t.Errorf("storeUnits(%d, %d) = %d, want %d", tc.item, tc.id, got, tc.want)

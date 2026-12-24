@@ -245,7 +245,8 @@ func TestWorkshopInventory(t *testing.T) {
 		r.reply(at(3200*time.Millisecond), botclient.SystemMessage{ID: botclient.MsgS1CreatedS2ForS3Adena}, info(chainLow, 300))
 		wantHeld(t, r, 4*time.Second) // the gate is over, the update is not in
 		r.reply(at(4100*time.Millisecond), botclient.InventoryUpdate{Changes: []botclient.ItemChange{
-			{State: botclient.ItemAdded, Item: madeA}, {State: botclient.ItemRemoved, Item: carriedX}}})
+			{State: botclient.ItemAdded, Item: madeA}, {State: botclient.ItemRemoved, Item: carriedX},
+		}})
 		wantOrder(t, r, 4100*time.Millisecond, chainMid)
 	})
 	t.Run("no update ends the visit", func(t *testing.T) {
