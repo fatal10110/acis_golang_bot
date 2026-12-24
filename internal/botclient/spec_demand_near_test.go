@@ -14,7 +14,7 @@ func init() {
 
 // demandNear is a Scavenger of level self over the near-level demand's spots (band toads of
 // level band, the Turek of 24 and, for a bLevel over 0, the B monster of that level), both
-// scrolls wanted at one price, the demand near its level on or off.
+// scrolls wanted, the D one at ten times the B one's price, the demand near its level on or off.
 func demandNear(t *testing.T, self int32, band, bLevel int, near bool) (*spec, *botclient.StoreRegistry) {
 	t.Helper()
 	m := botclient.DemandNearTravel()
@@ -46,8 +46,7 @@ func claimed(r *botclient.StoreRegistry, s *spec) []int32 {
 // switch on) it takes the spot of the B scroll, the D monster giving it a tenth of its
 // drops (dropShare under half, #1365), and with only the D spot there is none: it plays the
 // spot of its own. A bot of the scroll's own level takes the Turek spot as it does with the
-// switch off, which is the same with the D and the B spot in reach, whichever the switch
-// says: the D one, the nearer.
+// switch off, whichever the switch says.
 func TestSpecMarketDemandNearLevel(t *testing.T) {
 	type row struct {
 		name         string

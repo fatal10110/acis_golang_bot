@@ -117,6 +117,55 @@ func TestNearerWants(t *testing.T) {
 	}
 }
 
+// TestNearerWantsRunsEndAtTheClaimParts holds that a want spot is ordered among the want spots of
+// its own claim part: a plain spot beyond MaxTravel splits no run of the in-reach ones (it is
+// claimed after them whatever the order), and where the undead tier changes a run ends, an
+// undead hunter's undead spots staying first (#1501).
+func TestNearerWantsRunsEndAtTheClaimParts(t *testing.T) {
+	spotsOf := []datapack.Spot{farmSpot("far-level", 1, 3, 8), farmSpot("plain", 2, 18, 22), farmSpot("near-level", 3, 12, 16)}
+	newS := func() *Spots {
+		s := claimer(t, splitNav(t), botclient.NewSpotRegistry(spotsOf, 1), 20)
+		s.p.DemandNearLevel = true
+		return s
+	}
+	t.Run("a plain spot beyond reach splits no run", func(t *testing.T) {
+		s := newS()
+		s.p.Spots.MaxTravel = 1000
+		cands := []Cand{{I: 0, D: 10, Line: 10}, {I: 1, D: 20, Line: 5000}, {I: 2, D: 30, Line: 30}}
+		order, n := s.claimOrderWants(cands, map[int]bool{0: true, 2: true}, at(0))
+		if want := []int{2, 0, 1}; !slices.Equal(order, want) || n != 2 {
+			t.Errorf("order %v, n %d, want %v, n 2: the near-level want spot first among the two in reach", order, n, want)
+		}
+	})
+	t.Run("a want spot beyond reach stays beyond", func(t *testing.T) {
+		s := newS()
+		s.p.Spots.MaxTravel = 1000
+		cands := []Cand{{I: 0, D: 10, Line: 10}, {I: 1, D: 20, Line: 20}, {I: 2, D: 30, Line: 5000}}
+		order, n := s.claimOrderWants(cands, map[int]bool{0: true, 2: true}, at(0))
+		if want := []int{0, 1, 2}; !slices.Equal(order, want) || n != 2 {
+			t.Errorf("order %v, n %d, want %v, n 2", order, n, want)
+		}
+	})
+	for _, tt := range []struct {
+		name   string
+		undead map[int]bool
+		want   []int
+	}{
+		{"no undead spot: nearer first", nil, []int{2, 0}},
+		{"the undead spot stays first", map[int]bool{0: true}, []int{0, 2}},
+		{"both undead: nearer first", map[int]bool{0: true, 2: true}, []int{2, 0}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newS()
+			cands := []Cand{{I: 0}, {I: 2}}
+			s.nearerWants(cands, map[int]bool{0: true, 2: true}, tt.undead)
+			if got := []int{cands[0].I, cands[1].I}; !slices.Equal(got, tt.want) {
+				t.Errorf("order %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestDemandClaimTakesTheNearerWantSpot holds claimSpot over two lower want spots: with the
 // switch on the one nearer the bot's level is claimed, off the one nearer by the walk.
 func TestDemandClaimTakesTheNearerWantSpot(t *testing.T) {

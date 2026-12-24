@@ -247,7 +247,10 @@ func (s *Spots) wantSpots(low []Cand) map[int]bool {
 // ranked, nearest the bot's level first (the gap to the highest monster, the order the value
 // gave kept between spots as near). A plain spot is no want spot and
 // keeps its place: no want spot passes one, which outranked it on the adena an hour.
-func (s *Spots) nearerWants(cands []Cand, want map[int]bool) {
+// A run ends where the undead tier changes (undead), whose spots stay first. cands are
+// the spots of one claim part (within MaxTravel, or beyond it): the parts are claimed
+// apart, so a spot of the other part splits no run.
+func (s *Spots) nearerWants(cands []Cand, want, undead map[int]bool) {
 	level := int(s.w.Self.Level)
 	gap := func(c Cand) int { return level - s.spotAt(c.I).MaxLevel }
 	for i := 0; i < len(cands); {
@@ -256,7 +259,7 @@ func (s *Spots) nearerWants(cands []Cand, want map[int]bool) {
 			continue
 		}
 		j := i
-		for j < len(cands) && want[cands[j].I] {
+		for j < len(cands) && want[cands[j].I] && undead[cands[j].I] == undead[cands[i].I] {
 			j++
 		}
 		slices.SortStableFunc(cands[i:j], func(x, y Cand) int { return cmp.Compare(gap(x), gap(y)) })
@@ -277,19 +280,25 @@ func (s *Spots) claimOrderWants(cands []Cand, want map[int]bool, now time.Time) 
 	slices.SortStableFunc(cands, func(x, y Cand) int {
 		return cmp.Or(boolCmp(undead[y.I], undead[x.I]), cmp.Compare(exp[y.I], exp[x.I]), cmp.Compare(hunt[y.I], hunt[x.I]), cmp.Compare(x.D, y.D))
 	})
-	if len(want) > 0 {
-		s.nearerWants(cands, want)
-	}
-	order = make([]int, 0, len(cands))
-	var beyond []int
+	var reach, beyond []Cand
 	for _, c := range cands {
 		if c.Line <= float64(s.p.Spots.MaxTravel) {
-			order = append(order, c.I)
+			reach = append(reach, c)
 		} else {
-			beyond = append(beyond, c.I)
+			beyond = append(beyond, c)
 		}
 	}
-	return append(order, beyond...), len(order)
+	if len(want) > 0 {
+		s.nearerWants(reach, want, undead)
+		s.nearerWants(beyond, want, undead)
+	}
+	order = make([]int, 0, len(cands))
+	for _, part := range [][]Cand{reach, beyond} {
+		for _, c := range part {
+			order = append(order, c.I)
+		}
+	}
+	return order, len(reach)
 }
 
 // claimHunt is claimOrder's spot value: a workshop leading its bot party values
