@@ -250,7 +250,11 @@ GOMEMLIMIT=1GiB bots swarm \
   only.
 - `-metrics` serves live counters on loopback only (`docs/hetzner.md`, section 8, still applies).
 - `-pprof 127.0.0.1:6061` serves Go profiles on loopback, off by default; recipes and the
-  server's `-debug-addr` are in `docs/hetzner.md`, "Profiling". `bots ui` takes it too.
+  server's `-debug-addr` are in `docs/hetzner.md`, "Profiling". `bots ui` takes it too. A CPU
+  profile is split by brain: each bot's goroutine, and its reader, carry the pprof label
+  `brain=present` or `brain=new`. `go tool pprof -tags FILE` lists the labels and their samples;
+  `go tool pprof -tagfocus=brain=new FILE` keeps one brain's samples. Heap profiles cannot be
+  split that way.
 - A Go runtime crash is also written to `crash.log` in `acis-bots` under the user's config
   directory (`-crash-file` names another file), as `bots ui` does (section 8). A swarm and a panel
   on one host share the default file: each start appends its own header line.
@@ -260,7 +264,8 @@ GOMEMLIMIT=1GiB bots swarm \
   `bots ui` takes it too.
 - Each session that ends logs one `session meter` line (stderr, so keep it: section 7), with the
   account, `played_s` (bot-seconds in the world), `deaths`, `entry_deaths` (entered dead), `exp`
-  (net) and `adena` earned. The figures come from the server's packets and no brain
+  (net) and `adena` earned, then `brain=present` or `brain=new`, the brain the bot's session
+  played (the constructor the session used, as `-brain` names it). The figures come from the server's packets and no brain
   (`internal/botclient/meter.go`, which states adena's known error). A session still running, or a
   process that was killed, has no line: stop the bots before reading a run's numbers.
 - A bot with more than 500 items on the ground in sight logs one `ground pile in sight` line
@@ -278,7 +283,7 @@ GOMEMLIMIT=1GiB bots swarm \
   turns it off). To try another on part of the fleet, give it a share of the bots, for example
   `-rest-plain-hit-share 0.5` ([`cli.md`](cli.md), Rest switches; `bots ui` takes these flags
   too). An account stays in its group across restarts. The bot's `session meter` line ends with
-  `switches=` and the names it has on, none without the key:
+  `switches=` and the names it has on (after `brain=`), none without the key:
   group the lines by it, among the bots of one preset, and keep the same shares through the runs
   you compare.
 
