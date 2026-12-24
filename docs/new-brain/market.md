@@ -1,0 +1,111 @@
+# The market on the new brain: visits, sales, orders and the chain
+
+`internal/brain/market/` is the port of the present brain's market (#1163, first half): the visit at another
+player's store or workshop (`market.go`), the listing cache (`market_listing.go`), the trip (`market_trip.go`
+lines 1-310), the peek (`market_peek.go`), the sale (`market_sell.go`), the orders (`market_order.go`) and the
+chain's withdrawal (`chain_withdraw.go`). It is a port, not a redesign: rule order, gaps, waits and give-ups are
+the present ones. This lane has no entry: no `register(...)`, so no `market` tag in `brain.Tags()` and the
+market-tagged specs stay unregistered. The demand lane (`publishDemand`, `demandhunt.go`, `demandparty.go`,
+`customersale.go`, `feature_market.go`, the specs, `events.go`) wires the package and registers them.
+
+## What the package owns
+
+| Piece | Where | Exports |
+| --- | --- | --- |
+| the visit (select, talk, one request per window the server opened) | `visit.go`, `peek.go`, `sale.go` | `Rule`, `Sent`, `Event`, `Active`, `Visiting`, `End` |
+| the listing cache and the board's copy | `listing.go`, `board.go` | `Listing`, `ListingsTick`, `Price`, `Prices`, `Listings`, `Board` |
+| the workshop orders | `order.go` | `Order`, `OrderSent` |
+| the customer chain and the seen workshops | `chain.go`, `withdraw.go` | `ChainTick`, `ChainRecipe`, `ChainKeeps`, `ChainLacks`, `Arrived`, `QueueChain`, `Unlinked`, `KnownWorkshops`, `BoardWorkshop`, `WorkshopNeed`, `ChainStock`, `StoredOf`, `StepShares` |
+| the workshop's own buys | `workshop.go` | `WorkshopOre`, `WorkshopWants` |
+| the shop's wants of the market | `wire.go` | `Wants`, `Keeps` |
+| the errand | `errand.go` | `Errand` |
+
+The market owns `workshopBuys` (the present `b.ws.buys`), `recipeBook`, `StoredOf` and `StepShares`; the project,
+the workshop and the trade read them through the exports. The project's own state stays the project's, reached
+through the hooks.
+
+## Hooks (what the market reads from above), off answers
+
+Each is set by the kernel when that feature is on; a nil one is the present brain with that feature off.
+
+| Hook | Off answer |
+| --- | --- |
+| `ProjectOpen` | no project (0, 0) |
+| `ProjectWorkshopOrder` | false |
+| `ProjectKeepSet` | none |
+| `ProjectLacks` | none |
+| `ProjectShare` | 0 |
+| `Unsaved` | the goal as it is |
+| `ProjectMore` | false (the owner is left alone for the cooldown) |
+| `EndProject` | nothing ended |
+| `WorkshopGear` | none (a workshop plans no buy of its own) |
+| `PublishDemand` | nothing |
+
+Everything below the market is a `Deps` field: shop, usemeter, pvp, gear, multisell, warehouse, supplytrip,
+spots, errand's visitor and recorder. The package imports no package above it and not `internal/brain/trade`.
+
+## Wire
+
+```go
+func (m *Market) Wire(g *gear.Gear, st *shots.Shots, ms *multisell.Multisell, w *warehouse.Warehouse,
+	in *inspect.Inspect, list *needs.List, layer int)
+```
+
+Sets gear `Listings`, shots `MarketPrices`, multisell `MarketPrice`, warehouse `QueueChain`, inspect `Market`,
+and registers the provider `market` (`Wants`: the shot crafts' ore at the workshop tier and the chain's base
+materials at the chain tier; `Keeps`: the chain's materials) at `layer`. A nil package is that feature off. It
+does not set the shop's `ShopGoal`: gear owns it (docs/new-brain/gear.md). Left to the demand lane: the status'
+`Demand`, the spots' demand hooks, the supply trip's `DemandFound`, `BuyCalled` and `DemandTripped`, the trip's
+`BuyTown`, the shop's `demandKept`, and `Hooks.PublishDemand`. The needs list must put the crystal gear's wants
+before `WorkshopOre` (#981).
+
+## Pacing (docs/agents: a new sender states which limit bounds it)
+
+The package builds `Action`s only; the kernel's one writer sends them.
+
+| Sender | Bound |
+| --- | --- |
+| select and talk at a store or workshop | the kernel's frame pacer; at most 6 clicks a visit; the owner left alone for `MarketPolicy.Cooldown` (10 min) |
+| `RequestPrivateStoreBuy` / `Sell` | one per window the server opened, a 5 s wait for the answer |
+| `RequestRecipeShopMakeItem` | `CraftGap` plus 200-400 ms, 400 ms settle after the answer, at most `MaxOrders` (40) a visit |
+| `RequestRecipeShopMakeInfo` | one per 10 s, within `MPWait` (3 min) |
+| the peek | one per `PeekGap` (2 min) |
+| the chain's warehouse request | the warehouse's own: opens a minute apart, one request per open |
+
+## Decisions
+
+1. **The visit.** `errand.Visit` serves the legs only (`Visitor.WalkTo`, and the new `Visitor.CloseIn`); the
+   market keeps its own `ReplyWait` (5 s) and click counter, and never calls `Visit.Sent`. A visit is active
+   while its object is set.
+2. **The errand is a town errand** (`Town()` true), as the present brain counts it since #1491 fixed #1465
+   (`townErrandUp` through `errandRunning`, `townStep`, `dropTownErrands`). `Visits()` is the running visit while
+   one runs, and its wait is the market's own: `visit.await` sets `waitUntil` and the errand visit's `Await` in one
+   place, so a list, a deal or an order awaited is `Visit.InFlight` for the party. `Drop()` ends a visit under way
+   with a cooldown of 0, as `dropTownErrands` does. The entry gives the name `market` the kind `errandCounted` in
+   `errandOrder` (errand.md: it counts in the fact, the status does not name it, as the present `statusErrand`
+   does not). `TestSpecErrandPartyCallMarket` (tags kernel, market, party) becomes due with the entry.
+3. **Listings are stable.** `Listings()` and `Prices()` return maps rebuilt on every change, never mutated after
+   return: gear's plan cache compares them by value.
+4. **The board copy is read-only** and read through its accessors.
+5. **Small exports outside the lane's listed paths:** `errand/market.go` (`Visitor.CloseIn`, `Visit.SetWhy`;
+   a new file, as trade-handover owns `errand/player.go`) and `warehouse/queued.go` (`Warehouse.Queued`, which
+   `Ahead` cannot answer for the chain's own source), and the `botclient/surface_market.go` constants.
+6. **A fix over the present code:** `StepShares` copes with a nil inventory map.
+
+## Specs the demand lane must register with its entry
+
+`spec_market_test.go` (16), `spec_market_board_test.go` (8), `spec_market_orders_test.go` (10),
+`spec_market_withdraw_test.go` (3), `TestSpecSignsFarms` (`sevensigns`, `market`), `spec_market_demand_test.go`,
+and the `market` tags in `spec_handover`, `spec_project`, `spec_workshop` and `spec_party_loot`. The handlers it
+names are the ones the kernel already reserves: `inventoryArm` (`market`, `order`), `PrivateStoreListSell`
+(`market`, `listing`), `PrivateStoreListBuy`, `RecipeShopSellList` and `RecipeShopItemInfo` (`order`),
+`SystemMessage` (`order`), `chainArrival` on `facts.TownArrived`, `chainUnlinked` on `facts.ChainUnlinked`, the
+sent hooks `marketSent` and `orderSent`, and the calls before the first rule `listingsTick`, `chainTick` and
+`demandTick`.
+
+## Tests
+
+Package tests only, no entry and so no e2e: `visit_test.go`, `sale_test.go`, `listing_test.go`, `gear_test.go`
+(over the real gear), `order_test.go`, `chain_test.go` (over the real warehouse), `workshop_test.go`,
+`wire_test.go`, `nil_test.go` (every exported method on a nil `Market`; a `Market` built with `New(Deps{})`
+is off) and `internal/botclient/surface_market_test.go`.
