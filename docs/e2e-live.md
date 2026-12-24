@@ -348,6 +348,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveValuablesRelease`, `...NewBrain` | GM, datapack | #402 with `HoldRows` 1, a round with both valuables releases them: no deposit, the store lists only released valuables at their floor, and the buyer buys them there at the listed prices (what earlier runs left listed too) |
 | `TestLivePvPDuel`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X5) GM, client, `pvp` bot on open ground west of Gludin: the bot accepts the client's duel and fights it, the duel ends without a death (a death before `ExDuelEnd`, a hit leaving under 0.5 HP, is the server's own case: #1527, the duel is played once more) and both get their CP, HP and MP back |
 | `TestLivePvPChallenge`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | the client whispers `duel` to the `pvp` bot, which challenges it (the client reads the ask naming the bot; a refusal reads on the bot's watch), the client accepts, the duel starts and ends with no death (the #1527 case ends the scenario as passed) |
+| `TestLivePvPOwnChallengeHunterPvP`, `...PvPNewBrain` | GM, datapack, geodata | #1520 the bot of the hunter at the PvP modes holds a level 1 to 3 spot of no monster at `pvpGround` (`pvpOwnSpot`, so `roams` holds), wears the Falchion, and is healed; the client, which logs in at `pvpGround` in the bot's sight, is first recalled to Gludin's town and healed there before the bot starts, then recalled into its sight and never whispers (no 1927 on the bot's watch before that recall): the bot's own `challenge` row asks it (the client reads the ask naming the bot; a refusal reads on the bot's watch), the client accepts, the duel starts and ends with no death (the #1527 case ends the scenario as passed). No zero arm: the scenario is new |
 | `TestLivePvPHunt`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | the GM gives the `pvp` bot a Falchion (68) and waits until it is worn, then sets the client's karma: the bot's rule `hunt` hits the client, which never attacked |
 | `TestLivePvPFightBack`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X4) GM, client, `pvp` bot: the client force-attacks the bot, which fights back; the client stops, its flag runs out, and the bot leaves it be |
 | `TestLivePvPArena`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X4b, X5, X11) GM, client, two `pvp` fighter bots sent on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back into the arena |
@@ -544,10 +545,6 @@ What the PvP arms change beside the persona, and why:
 
 Not played, each with its reason:
 
-- The bot's own challenge (no whisper): it needs the engage estimate to pass and `roams`, a held spot (#1520); the whispered
-  `duel` (`PvPChallenge`) skips both and plays the row `challenge`. Two fresh fighters of one class and level do pass the
-  estimate when the bot wears a no-grade weapon better than its starter's (below level 20 the reference opponent is
-  bare, `PvPHunt` does that), but the scenario has no held spot.
 - `TestLivePvPSiege` stays skipped (`siegeUnsafe`: the GM filter has no `//siege`, #735 waits on #5).
 - `TestLivePvPCPStore`: its buyer's CP buy is the market errand, which the PvP persona has no part for; it plays on the
   store arms below, the scenario's own persona on the new brain.
