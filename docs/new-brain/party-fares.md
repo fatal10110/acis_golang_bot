@@ -78,8 +78,9 @@ Trade is above the party in the layer order, so the trade's wire sets its own ho
 `TestSpecPartyCarryTrip` (whole again: the retag of the party lane's split `TestSpecPartyNoCarryTrip` stays, both
 registered) and the new `TestSpecPartyFareGiverUnseenReceiver`. Every one passes the limits check
 (`TestNewBrainSpecs`). With the crafting on main (#1497), seven of the crafting loot's specs (`spec_party_loot_test.go`, tags party, trade,
-crafting, fares) are due and registered, unchanged; the others (workshop, market, shop) are not due; the keeper, the aside and the board leg have the package tests of `party/loot_test.go` (ported from
-`party_craft_loot_test.go` and `party_craft_fallback_test.go`) and `party/fare_test.go` until those features land.
+crafting, fares) are due and registered, unchanged; the workshop's (`spec_brains_workshop_test.go`) and the market's board specs (`spec_brains_market_test.go`) were registered with their features; the keeper, the aside and the board leg
+have the package tests of `party/loot_test.go` (ported from
+`party_craft_loot_test.go` and `party_craft_fallback_test.go`) and `party/fare_test.go` as well.
 `feature_party_fares_test.go` holds every hook to its wire.
 
 The weight cases (`loadFits`: `KeeperFits`, `TakesCraft`, the keeper's confirm) read gear's `LoadFits`, which is

@@ -14,8 +14,8 @@ import (
 // The feature table's form (docs/new-brain.md, "A feature that is off" and
 // "Registration per brain"): an entry per package, in the layer order whatever
 // order the files registered them in, and an always part that runs for every
-// set. The real table is empty until the first feature lands, so these tests
-// use entries of their own, with real places.
+// set. These tests use entries of their own, with real places, so that they
+// hold the form of the table and not what a feature registered.
 
 func placed(place string, f botclient.Feature) featureEntry {
 	return featureEntry{place: place, feature: f, wire: func(*Brain) {}}

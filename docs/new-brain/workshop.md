@@ -81,7 +81,7 @@ Every exported method is nil-safe and called on nil in `TestNilReceivers`; every
 3. **`BuysScroll` is set here, not by the project.** The brief assigned the hook to the project; the sale's price
    check in `trade.takesHandover` needs it for a priced sale, `TestSpecWorkshopSaleCalls` fails without it, and the
    present `buysScroll` reads only the workshop's own state (the refused scrolls and the recipes' scrolls). The
-   project, when it lands, keeps its own `Hooks` on its own scrolls.
+   project (on main, #1526) keeps its own `Hooks` on its own scrolls.
 4. **Crafting's own cycle.** The workshop runs the clan crafter's make loop on crafting's cycle with `own` set.
    `crafting/own.go` adds the starter and the entries the workshop calls (`Own`, `OwnBook`, `OwnStart`, `OwnPlan`,
    `OwnNext`, `OwnReset`, `ClearShopGear`); the three callbacks (`OwnReplan`, `OwnTrip`, `OwnEnd`) were already

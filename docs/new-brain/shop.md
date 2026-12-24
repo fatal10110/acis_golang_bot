@@ -167,7 +167,7 @@ left out, without it the click bound would count talks alone.
 `TestSpecShopDue` is split by its two rows that depend on the supply trip's `loadSendsHome`
 (the half-speed band and the load past `ReturnLoad`, with the two rows beside them): the rows moved,
 unchanged, to `TestSpecShopDueLoad` (`Features: shop, supplytrip`), so the present brain plays
-every row as before and the new brain plays them when the supply trip lands.
+every row as before and the new brain plays them with the supply trip (registered in `spec_brains_supplytrip_test.go`).
 
 ## Rewrite rate
 

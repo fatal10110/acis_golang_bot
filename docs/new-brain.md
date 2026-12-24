@@ -1621,18 +1621,39 @@ does not change).
   `SpawnedSold()` and the world: first needed by spots (`hunt.go`) and inspect
   (`inspect_market.go`), then workshop and market. `spotPoint` (the cache's reader) goes with
   spots' `spotpoints.go`.
-- **Left on #1332, by name, for the feature that needs it.** `projectBook.open` and a
-  constructor of `projectBook` (project: the `ProjectOpen` hook of market is not wired yet;
-  `BrainConfig.SetProjects` takes a book, `restoreProject` builds one) and `projectScroll`
-  (a `Brain` method over `projectBook.open`, project); a constructor of `botLink` and a
-  `BrainConfig` setter for it (a test outside botclient cannot give a brain a party slot
-  without a session); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
-  Already exported or ported, and no longer listed: `ChatLog.JoinAllows`, `Full` and `Count`;
-  `weapon`'s accessors (`surface_shots.go`), `shotsFor` (`internal/brain/shots`: `Shots.ShotsFor`), `firstShotRate` and
-  `attackPeriod` (`internal/brain/usemeter`: `Meter.FirstShotRate`); the `valuables` ledger (`surface_valuables.go`),
-  `valuableUnit` and `valuablesByScore` (`internal/brain/valuables`: `Unit`, `ByScore`),
-  `agreedDeal` (`internal/brain/trade`); `buyRow` (`botwire.BuyRow`), `supply`
-  (`usemeter.Supply`), `stepShare` (`StepShare`, `NewStepShare`); `botLink`'s setters.
+- **Every name of #1332 is exported or recorded here** (the issue's body and its three comments, name by name; the
+  frozen list was 7e34b1b's):
+  - *Exported (#1396 and the feature lanes):* `TravelMap.IsDance` and `SpotTable.Factors` (the methods); `Reagent`,
+    `ShotItem`/`BuiltinShots`, `ItemDrop`, `PotionHeal`, `ChatLog` (`Allows`, `Record`, `JoinAllows`, `Full`,
+    `Count`), `GearItem` (`Part`, `Kind`, `Grade`, `Tmpl`), `Worn`, `ProfessionKit`, `LineKits`, `SpotPoints` with
+    `SpotPointKey` and `SpotPointHit` (`NewSpotPointHit`); the weapon accessors (`surface_shots.go`) and `shotsFor`,
+    `firstShotRate`, `attackPeriod` (`internal/brain/shots`: `Shots.ShotsFor`; `internal/brain/usemeter`:
+    `Meter.FirstShotRate`); the valuables ledger (`surface_valuables.go`), `valuableUnit` and `valuablesByScore`
+    (`internal/brain/valuables`: `Unit`, `ByScore`), `agreedDeal` (`internal/brain/trade`); `shopList`
+    (`ID`, `Products`, `Sells`) and `crystalYield.Count` (`surface_shop.go`); `buyRow` and `sellRow`
+    (`botwire.BuyRow`, `SellRow`), `supply` (`usemeter.Supply`), `projectShare` and `reaches` (`view.ProjectShare`,
+    `Reaches`), `stepShare` (`StepShare`, `NewStepShare`); the project's book (`ProjectBook`, `NewProjectBook`,
+    `Open`, `SetOpen`, `AddPlayed`: `surface_project.go`, which `feature_project.go` and the market's `ProjectOpen`
+    hook read); `botLink` (`BrainConfig.AttachLink` builds the panel link a test gives a brain, `Link` reads it, and
+    its setters, `Stand` among them); the gear slot (`GearSlot`, `SlotOf` and the `Slot*` constants,
+    `surface_gear.go`: `shop` and `gear` each alias them; `shop` sits below `gear` in the layer order, so it cannot
+    call the gear's own `slotOf`, and the alias is not a copy of the logic).
+  - *Stays in `botclient`, no brain user:* the `SpotTable` fields `cells`, `pools` and `price` (the table's own
+    state under `mu`; `Feed`, `Cell`, `Rate` and `Factors` are the exported methods the brain's `outcome` and `spots`
+    call, and `stayFeed` and `stayDeathEvent`, which read `price`, stay with the stay record). No code under
+    `internal/brain` names one: `rg` finds none.
+  - *Stays kernel-internal, the guard under the session's sender:* `frameBurst`, `gateGaps`, the constants `gateNone`,
+    `gateEmote`, `gateBypass`, `gateCraft`, `gateMultiSell`, `gateCount` and the `gate` type. Their users are
+    `guard.go` (`guardBucket`, `guardGap`: the send guard the session owns), `harness.go` and the `Pacer`
+    (`pacing.go`). The brain only hands the value of `Action.Gate()` to `Pacer.Allow` and `Sent`, which needs no
+    name for the type; the gates a brain sets itself are exported (`GateChat`, `GateDrop`, `CraftGap`) with
+    `FrameRate`, `KeepaliveAfter`, `NewPacer` and `WriteInstant`. `internal/brain/pvp` names none of them: its
+    guards (`guards.go`) are the karma guards, not the sender's. The issue's open question, "the `gate` type is
+    #1330's decision", is answered: it stays unexported.
+  - *Nothing to export:* `projectScroll`, a method of the present brain over `projectBook.open` (the new brain has
+    `Project.Scroll` and the market's own `projectScroll` over the `ProjectOn` and `ProjectOpen` hooks); `giveUp`,
+    `penaltyLog`, `releaseCraftBoard`, `releasePartyClaim`, `partyClaimEvent`, `inviteSent` and `gatherHold` (impure,
+    above).
 - **The kernel's exports of #1360 (`surface_kernel.go`).** `NewConnLost(err)` builds a `ConnLost`
   with its cause, `NewDecodeSkipped(raw, err)` a `DecodeSkipped`, `opcodeKey.Op` and `Sub` read a
   key, `burstSkip.Count`, `Length` and `Err` read one opcode's burst skips and

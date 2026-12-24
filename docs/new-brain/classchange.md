@@ -20,23 +20,20 @@ visit is due at once. The new package knows nothing of training (training is bel
 order and cannot be imported from it). It calls `Deps.Changed(now)`, which the entry sets to
 `b.emit(facts.ClassChanged{}, now)`, from the rule at the same point the present code writes the
 fields (before `train`'s row in the same decision). The derived list is in `derivedKinds`
-(`internal/brain/events.go`) and names the handler **`trainClassChanged`**. Until training lands
-no handler of that name is registered and the list is empty.
-
-For the town-training lane: register `handleKind(b, "trainClassChanged", func(facts.ClassChanged,
-time.Time) {...})` and set `doneLevel = 0` and `needSP = 0` in it. The declaration test holds the
-handler to the list. `TestSpecClassChangeTransfer` (tagged `classchange, training`) becomes due
-when training lands.
+(`internal/brain/events.go`) and names the handler **`trainClassChanged`**, which training
+registers (`feature_training.go`: `Training.ClassChanged` resets `doneLevel` and `needSP`). The declaration test
+holds the handler to the list; `TestSpecClassChangeTransfer` (tagged `classchange, training`) is registered with
+training (`spec_brains_training_test.go`).
 
 ## The olympiad's `nobleDue` is a hook that stays off
 
 `Hooks.NobleDue func() bool` is the whole of the present `Brain.nobleDue` (object id set, not
 noble, noblesse not asked, Olympiad on). Off (nil) is false: no noblesse is asked and no visit is
-due for it. Olympiad, when it lands, sets it in its own wire
+due for it. Olympiad sets it in its own wire (`feature_olympiad.go`)
 (`peek[*classchange.ClassChange](b, "classchange").Hooks().NobleDue`) and reads `NobleAsked()`
 back. Four specs play Olympiad and cannot pass with the hook off: `TestSpecClassChangeNoble`,
 `...NobleBeforeProfession`, `...NobleDue` and `...GMSetClass` (it ends at the noble link). They
-are retagged `classchange, olympiad` (a comment change only) and register when olympiad does. The
+are tagged `classchange, olympiad` and registered with olympiad (`spec_brains_olympiad_test.go`). The
 GM-set-class logic (`now.Before(retryAt) && ClassID == from`) is the same; the package test
 `TestBackOff` ("a new class ends the wait") covers it meanwhile.
 
