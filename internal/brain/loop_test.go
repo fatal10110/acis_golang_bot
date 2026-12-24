@@ -390,34 +390,11 @@ func TestLoopDecodeSkipped(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if !r.b.decodeLogged["0x00"] || len(r.b.decodeLogged) != 1 {
+	if !r.b.decodeLogged[opcodeID{}] || len(r.b.decodeLogged) != 1 {
 		t.Errorf("decodeLogged = %v", r.b.decodeLogged)
 	}
 	if !r.b.reactAt.IsZero() {
 		t.Error("a skipped frame armed a reaction")
-	}
-}
-
-func TestParseOpcode(t *testing.T) {
-	tests := []struct {
-		key string
-		op  byte
-		sub uint16
-		ok  bool
-	}{
-		{"0x04", 0x04, 0, true},
-		{"0xfe", 0xfe, 0, true},
-		{"0xfe:0x0021", 0xfe, 0x21, true},
-		{"0xd0:0x1234", 0xd0, 0x1234, true},
-		{"", 0, 0, false},
-		{"0x1ff", 0, 0, false},
-		{"0xfe:zz", 0, 0, false},
-	}
-	for _, tc := range tests {
-		op, sub, ok := parseOpcode(tc.key)
-		if op != tc.op || sub != tc.sub || ok != tc.ok {
-			t.Errorf("parseOpcode(%q) = %#x %#x %v, want %#x %#x %v", tc.key, op, sub, ok, tc.op, tc.sub, tc.ok)
-		}
 	}
 }
 

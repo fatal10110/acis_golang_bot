@@ -52,7 +52,7 @@ func readEvents(src frameSource, q *Events, done <-chan struct{}) error {
 			// D45): the brain logs and counts it. ServerClose and
 			// LeaveWorld still end the session: both layouts are empty, so
 			// the opcode alone is the event.
-			if !q.push(DecodeSkipped{key: frameKey(raw), length: len(raw), err: err}, done) {
+			if !q.push(NewDecodeSkipped(raw, err), done) {
 				return nil
 			}
 			switch raw[0] {

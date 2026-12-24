@@ -41,9 +41,9 @@ orders of `decide` and `send` (the spike tried 4 of 36 orders that matter, all o
 | `internal/brain` | The kernel: `Run`, the loop, the event lists (section 4), the rule tables, the `decide` and `send` lists, the per-event record, the wiring of features and of the D71 interfaces (section 5), the constructor NB9 hands the session | every package below |
 | `internal/brain/<feature>` | One package for each FM4 feature, plus the always-on ones (below); one Go type holding that feature's state | the packages below it in the layer order, and the base packages |
 | `internal/brain/facts` | The fact types, the derived events and the per-event record's type: values, no behavior beyond reading them | `internal/botclient` only |
-| `internal/brain/kit` | What features take from today's kernel files: `holds[K]`, `alarm`, the build of a bot (a fact the kernel computes), the skill toggles, `stepState` | `botclient`, `facts` |
+| `internal/brain/kit` | What features take from today's kernel files: `holds[K]`, `alarm`, the build of a bot (a fact the kernel computes), the skill toggles, `stepState`, the worn kind (`wornKind`: `StepFeed.Worn`, `BuffWeapon(buffs, worn)`) | `botclient`, `botwire`, `charmodel`, `datapack`, `facts` |
 | `internal/brain/view` | Functions with no state of their own that read the world model, the configuration, game data and facts: the calls the estimate below finds pure | `botclient`, `facts` |
-| `internal/brain/walk` | The walker and the escape breaker (`walker*.go`, `water_escape.go`, `escape.go`) | `botclient`, `facts`, `kit`, `view` |
+| `internal/brain/walk` | The walker and the escape breaker (`walker*.go`, `water_escape.go`, `escape.go`), the swim-out (`swim_out.go`: `Walker.SwimOut`, `SwimFor`, `NavPoint`, `Locate`) and `EdgeCross`, the arena opponent's walk into the swing margin, which pvp wires as the kernel's `Brain.edge` | `botclient`, `botmetrics`, `botwire`, `nav`, `view` |
 | `internal/brain/errand` | NB6's helpers: the approach to an NPC, the wait for an answer, `giveUp` (`visit.go`, `giveup.go`) and the errand interface | `botclient`, `facts`, `kit`, `view`, `walk` |
 | `internal/brain/needs` | NB7's list of what the bot wants (a want: row, tier, whole, keep, most, ingredient, rider, the feature that asked) and keeps, from providers the features register on wiring and the readers read when they decide (`needs.go`) | nothing |
 
@@ -1088,7 +1088,8 @@ them there:
   the handlers `lootFailed` (`Failed`) and `lootRefused` (`Refused`), the send hook `lootSent` (`Sent`, every
   kind: any frame that is no pickup ends the answer a click waits for) and the call `groundLogTick`, a new
   slot of `beforeFirstRule` after `karmaTick` (the ground-pile line of #1391: the present brain writes it
-  for every set, the new one only for a set that names loot). The entry sets combat's `Hooks.LootQueued`
+  at every decision of every set, and so does the new one: every set names loot, because every persona is
+  composed from the hunting part, which holds it; `TestEverySetNamesLoot`, #1421). The entry sets combat's `Hooks.LootQueued`
   (`Queued`) and orders' `Hooks.StayLeavesMateDrops`. The per-object forgetting is the handler's own, on
   DeleteObject, GetItem and the warp: pvp's `Forget`, `ForgetPet` and `ForgetAll` are not used (and with
   pvp off they would never fire). Rule names, `GroundLoot`, `LootPolicy`, the claims (`GroundClaims`) and
@@ -1624,10 +1625,17 @@ does not change).
   `valuables` ledger's entries, `agreedDeal`, `valuableUnit`, `valuablesByScore` (valuables);
   `buyRow`, `supply`, `stepShare` (supply, project); `botLink`'s setter and constructors (the
   kernel's); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
-- **Left on #1360, by name (the kernel and the driver, not a hunter feature).** `ConnLost` with
-  its cause and `Mail` with its reply channel built outside the package, `opcodeKey`'s Op and
-  Sub, a reader for `BurstSkips`. `BotConfig.NewBrain` is no longer on this list: the first session on
-  the new brain (hunter-live, #1157) declared the smallest seam it needs, above (section 2).
+- **The kernel's exports of #1360 (`surface_kernel.go`).** `NewConnLost(err)` builds a `ConnLost`
+  with its cause, `NewDecodeSkipped(raw, err)` a `DecodeSkipped`, `opcodeKey.Op` and `Sub` read a
+  key, `burstSkip.Count`, `Length` and `Err` read one opcode's burst skips and
+  `BrainConfig.SetBurstSkips` sets them (a session's `Bot.sessionBrain` does; the kernel's
+  `newBrain` logs and counts each opcode once, `skippedInBurst`, sharing `decodeLogged` with the
+  world's skips; held by `TestBurstSkips`). A `Mail` was never missing a constructor: `CommandMail`
+  and `InspectMail` build one, and the accessors `Answer`, `Cmd`, `Deadline`, `Inspect` and
+  `Queued` read it. `BotConfig.NewBrain` is no longer on the list: the first session on the new
+  brain (hunter-live, #1157) declared the smallest seam it needs, above (section 2). The idle
+  anchor on a spot's arrival and the earn give-up is `Idle.Anchor`, set by `wireIdle` as
+  spots' `Hooks.Anchor` (`TestIdleAnchorHook`).
 
 The 60 names whose only user is the kernel are in the export list too: the new kernel needs them.
 

@@ -64,8 +64,8 @@ type Idle struct {
 	combat *combat.Combat
 	hooks  Hooks
 
-	// anchor is where the idle drift stays around: where the bot logged in or
-	// landed from a teleport.
+	// anchor is where the idle drift stays around: where the bot logged in, landed from a
+	// teleport or arrived at its spot.
 	anchor botclient.Point
 }
 
@@ -92,9 +92,13 @@ func (i *Idle) Start(now time.Time) {
 
 // Warped is the handler "anchor" of the bot's own teleport: the drift stays
 // around where the server put it, a correction in place too. Off: nothing.
-func (i *Idle) Warped(e facts.OwnWarp) {
+func (i *Idle) Warped(e facts.OwnWarp) { i.Anchor(e.Pos) }
+
+// Anchor moves the anchor to p: where the bot arrived at its spot, or was held
+// in town after the earn give-up (spots' Hooks.Anchor). Off: nothing.
+func (i *Idle) Anchor(p botclient.Point) {
 	if i != nil {
-		i.anchor = e.Pos
+		i.anchor = p
 	}
 }
 

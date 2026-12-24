@@ -29,8 +29,10 @@ import (
 // Requeue down. The per-object forgetting the loot does is its own handler's:
 // pvp's Forget hooks are not used.
 //
-// The ground-pile line is written at every decision of a set that names loot:
-// the present brain writes it for every set.
+// The ground-pile line is written at every decision of a set that names loot,
+// which is every set: every persona is composed from the hunting part, which
+// holds Loot (TestEverySetNamesLoot, #1421), so the new brain writes it where
+// the present one does.
 
 func init() {
 	register(featureEntry{place: "loot", feature: botclient.FeatureLoot, tags: []string{"loot"}, wire: wireLoot})
