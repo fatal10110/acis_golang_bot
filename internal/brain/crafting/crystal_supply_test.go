@@ -80,7 +80,9 @@ func csData(t testing.TB, withCheap bool) func(dp *datapack.Datapack) {
 			Name: botclient.DualList, NPCs: []int32{csSmith},
 			Rows: []datapack.MultisellRow{{
 				Ingredients: []datapack.MultisellItem{
-					{ItemID: csArtisan, Count: 1}, {ItemID: csArtisan, Count: 1}, {ItemID: botclient.CrystalD, Count: 54},
+					{ItemID: csArtisan, Count: 1},
+					{ItemID: csArtisan, Count: 1},
+					{ItemID: botclient.CrystalD, Count: 54},
 					{ItemID: adenaItem, Count: 94250, TaxIngredient: true},
 				},
 				Products: []datapack.MultisellItem{{ItemID: csDualC, Count: 1}},
@@ -118,15 +120,15 @@ func stackOf(obj, id, n int32) Item { return Item{ObjectID: obj, TemplateID: id,
 // Crystallize, buys none.
 func TestCrystalGearWants(t *testing.T) {
 	tests := []struct {
-		name    string
-		level   int32
-		cheap   bool
-		need    int64
-		items   []Item
-		stored  []WhItem
-		budget  int64
-		noLoot  int32
-		want    []botwire.BuyRow
+		name   string
+		level  int32
+		cheap  bool
+		need   int64
+		items  []Item
+		stored []WhItem
+		budget int64
+		noLoot int32
+		want   []botwire.BuyRow
 	}{
 		{name: "no Crystal D", level: 1, need: 2, want: []botwire.BuyRow{{Item: csBoots, Count: 1}}},
 		{name: "one Crystal D short", level: 1, need: 2, items: []Item{stackOf(900, botclient.CrystalD, 1)}, want: []botwire.BuyRow{{Item: csBoots, Count: 1}}},
@@ -297,7 +299,9 @@ func TestCrystalExchange(t *testing.T) {
 		mod   func(r *rig)
 	}{
 		{"Crystallize 1 reaches no C", 1, nil},
-		{"Crystal C held", 2, func(r *rig) { r.w.Apply(botclient.ItemList{Items: []Item{adena(5_000_000), stackOf(900, botclient.CrystalC, 1000)}}, t0) }},
+		{"Crystal C held", 2, func(r *rig) {
+			r.w.Apply(botclient.ItemList{Items: []Item{adena(5_000_000), stackOf(900, botclient.CrystalC, 1000)}}, t0)
+		}},
 		{"adena short", 2, func(r *rig) { r.c.d.Floor = func() int64 { return 5_000_000 } }},
 		{"the row refused", 2, func(r *rig) {
 			src := r.cfg.Travel.MultisellSources(csDualC)[0]

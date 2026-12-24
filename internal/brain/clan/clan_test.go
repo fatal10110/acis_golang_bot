@@ -79,7 +79,7 @@ func newRig(t testing.TB, items ...botclient.Item) *rig {
 		Restarts: &restart.Table{}, Spawnlist: &datapack.Spawnlist{},
 		Recipes: map[int32]datapack.Recipe{soulRecipe: shotRecipe, ironRecipe: iron},
 		Items: map[int32]datapack.Item{
-			dSword: {ID: dSword, Type: "Weapon", Grade: 1, CrystalCount: 100, Price: 100000, Weight: 1500},
+			dSword:  {ID: dSword, Type: "Weapon", Grade: 1, CrystalCount: 100, Price: 100000, Weight: 1500},
 			ironOre: {ID: ironOre, Weight: 20}, ironScroll: {ID: ironScroll, Weight: 30},
 		},
 		Prices: map[int32]int32{crystalD: 650, dSword: 100000},
@@ -103,7 +103,9 @@ func newRig(t testing.TB, items ...botclient.Item) *rig {
 	return r
 }
 
-func stack(obj, id, n int32) botclient.Item { return botclient.Item{ObjectID: obj, TemplateID: id, Count: n} }
+func stack(obj, id, n int32) botclient.Item {
+	return botclient.Item{ObjectID: obj, TemplateID: id, Count: n}
+}
 
 // TestHold checks the member's keep hook per carried item: recipe scrolls and the materials of the
 // crafters' recipes are kept, graded gear the bot would not wear is kept and never worn, and
