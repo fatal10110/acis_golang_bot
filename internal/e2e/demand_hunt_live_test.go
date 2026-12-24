@@ -264,6 +264,11 @@ func demandHealerPersona() botclient.Persona {
 func runScavenger(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, persona func() botclient.Persona, end stripEnd, items map[int32]datapack.Item, travel *botclient.TravelMap, board *botclient.StoreRegistry, spots *botclient.SpotRegistry) *farmer {
 	t.Helper()
 	end.level = demandScavLevel
+	// The strip ends in town: a Scavenger left on its farming spot is hit there when it logs in,
+	// and the server refuses a logout in the attack stance. Both scenarios recall it to its spot.
+	if end.at == (botclient.Point{}) {
+		end.at = gludinCentre
+	}
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, brigandineTunic, soulshotScroll)...), account, &botclient.DwarvenFighter,
 		end, saber, brigandineTunic, squiresPants)
 	f := bpRun(t, ctx, tg, account, &botclient.DwarvenFighter, persona, func(cfg *botclient.BrainConfig) {
@@ -393,8 +398,8 @@ func TestLiveDemandPartyMarketNewBrain(t *testing.T) {
 }
 
 // liveDemandParty is the scenario of TestLiveDemandParty for a healer of arm, an account of the
-// group beside the arm's suffix; the workshop's and the Scavenger's too (an arm's Scavenger fights,
-// and its account is refused a logout for a while after: the next arm cannot strip it at once).
+// group beside the arm's suffix; the workshop's and the Scavenger's too (the arms share no character:
+// an arm's Scavenger ends its run on its farming spot, and the next arm would start from what it left).
 func liveDemandParty(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
@@ -652,9 +657,9 @@ func TestLiveDemandScrollShotsMarketNewBrain(t *testing.T) {
 }
 
 // liveDemandScrollShots is the scenario of TestLiveDemandScrollShots for a customer of arm, an
-// account of the group beside the arm's suffix; the workshop's and the Scavenger's too (an arm's
-// Scavenger fights, and its account is refused a logout for a while after: the next arm cannot
-// strip it at once).
+// account of the group beside the arm's suffix; the workshop's and the Scavenger's too (the arms
+// share no character: an arm's Scavenger ends its run on its farming spot, and the next arm would
+// start from what it left).
 func liveDemandScrollShots(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)

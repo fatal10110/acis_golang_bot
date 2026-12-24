@@ -446,7 +446,10 @@ What the market arms change beside the persona, and why:
 - The workshop of every scenario stays the present brain's `WorkshopPersona`, on every arm: the workshop is not
   ported (next wave). The gear and workshop scenarios play the same workshop account on the three arms, which run
   one at a time; the demand scenarios give the workshop, the Scavenger and the customer an account each per arm (the
-  Scavenger fights, and a server refuses its account a logout for a while after, so the next arm could not strip it).
+  arms share no character: a Scavenger ends its run on its farming spot, and the next arm would start from what it
+  left). The strip of a Scavenger ends in town (`runScavenger`, `stripEnd.at`) and leaves by `Client.Leave`, which asks
+  for the logout again after the attack stance: a character that logs in on its old spot is hit there, and the server
+  refuses a logout in the stance.
 - `DemandParty` and `DemandScrollShots` play the healer and the customer on the arm. The Scavenger, the party's
   leader and the seller of the scroll, stays the zero arm's on every arm, on the present brain: the organizer seats
   a bot as the party's receiver by `Status.Sells`, which the scroll sale (`Project.SellScrolls`, the recipe
