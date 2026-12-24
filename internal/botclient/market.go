@@ -12,10 +12,14 @@ import (
 
 // Store buying timing and reach (docs/items.md section 8).
 const (
-	// marketArrive is how close to a seller the bot walks before it clicks:
-	// inside the server's interact approach offset (100, plus both
-	// collision radii), so the server walks it nowhere, and well inside the
-	// trade interaction distance (150 in 3D) a purchase needs
+	// marketArrive is the distance within which the bot needs no walk before it
+	// clicks a seller (with an open straight line to it: closeIn): inside the
+	// server's interact approach offset (100, plus both collision radii), so
+	// the server walks it nowhere. From farther, or with the line closed,
+	// closeIn walks it first to a stand point within visitTalkRange (150), and
+	// the click goes out from there, up to that range; the server then walks
+	// the bot the rest of the way to the offset, and the purchase needs it
+	// within the trade interaction distance (150 in 3D)
 	// (network/targeting.go interactApproachOffset, network/trade.go
 	// tradeInteractionDistance).
 	marketArrive = 100
