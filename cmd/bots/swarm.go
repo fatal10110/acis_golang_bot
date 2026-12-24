@@ -208,6 +208,9 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	if err := o.brains().check(p); err != nil {
 		return o, err
 	}
+	if err := o.rest.checkBrains(o.brains()); err != nil {
+		return o, err
+	}
 	if !p.has(store) && flagSet(fs, "store-budget") {
 		return o, fmt.Errorf("-store-budget applies to -persona merchant, not %s", o.persona)
 	}
@@ -596,8 +599,12 @@ func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig,
 // brain it draws from brains.
 func swarmBotConfig(p preset, brain botclient.BrainConfig, rest restShares, brains brainChoice, account string) botclient.BotConfig {
 	bot := botclient.BotConfig{Brain: brain, Preset: p.name}
-	brains.forAccount(p, account).forBrain(&bot)
+	own := brains.forAccount(p, account)
+	own.forBrain(&bot)
 	rest.apply(&bot.Brain.Persona, account)
+	if own.newBrain() {
+		rest.applyNewBrain(&bot.Brain.Persona, account)
+	}
 	return bot
 }
 
