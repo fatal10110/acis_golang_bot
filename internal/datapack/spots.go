@@ -52,6 +52,14 @@ type Spot struct {
 	// it takes and count in the pack size; a bot does not choose to kill
 	// them, so they are in neither Mobs nor Monsters (#1110).
 	Neighbors []Neighbor
+	// NeighborPrivates are the minions of the Neighbors' monsters (<private>
+	// rows), each kind with how many a bot at the spot has about it: its
+	// masters' counts summed, as Spot.Minions are the spot's own. A Troop
+	// Leader counts in Neighbors and its three privates here. They hit a bot
+	// as the neighbors do, but are not in Neighbors, NeighborCount or the
+	// pack size, whose numbers they leave as they are: a reading of the pack
+	// opts in to them (charmodel.FightInput.NeighborPrivates).
+	NeighborPrivates []Neighbor
 	// Monsters are all its monsters, aggressive or not, one per spawn: what
 	// a bot weighs the spot's earnings with (#527).
 	Monsters []Mob
@@ -88,7 +96,7 @@ func (d *Datapack) Spots() []Spot {
 	}
 	nm := d.newNeighborMakers()
 	for i := range spots {
-		spots[i].Neighbors = nm.neighborsOf(&spots[i], owners[i])
+		spots[i].Neighbors, spots[i].NeighborPrivates = nm.neighborsOf(&spots[i], owners[i])
 	}
 	return spots
 }
