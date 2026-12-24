@@ -77,7 +77,7 @@ func (l *logged) plKeep(ground *botclient.GroundClaims, d time.Duration, gaveUp 
 // plOre is n ore in the bot's pack.
 func plOre(n int32) botclient.Event { return itemGained(plOreObj, botclient.WorkshopOre, n) }
 
-// Features: party, trade, crafting, loot.
+// Features: party, trade, crafting, loot, fares.
 //
 // A member of a finders keepers party whose mate is a workshop leaves the
 // crafting drops lying near that workshop for it, and takes any other item
@@ -192,7 +192,7 @@ func plHandsOver(t *testing.T, ground *botclient.GroundClaims) (*logged, plFrame
 	return l, fs
 }
 
-// Features: party, trade, crafting.
+// Features: party, trade, crafting, fares.
 //
 // A member that gained crafting items while its workshop mate was in the party
 // hands over the gain alone (not what it held when it met the workshop) by one
@@ -235,7 +235,7 @@ func TestSpecPartyLootHandsOverToWorkshop(t *testing.T) {
 	}
 }
 
-// Features: party, trade, crafting.
+// Features: party, trade, crafting, fares.
 //
 // A giver cancels its hand-over's trade when its partner offers anything: it
 // hands over and takes nothing.
@@ -247,7 +247,7 @@ func TestSpecPartyLootGiverCancels(t *testing.T) {
 	l.want(5*time.Second, "prompt", botwire.ClientTradeDone{Confirm: false})
 }
 
-// Features: party, trade, crafting.
+// Features: party, trade, crafting, fares.
 //
 // A giver's hand-over confirms only within the trade's range, which the server
 // holds: its workshop out of range after it accepted, the giver adds its rows,
@@ -283,7 +283,7 @@ func TestSpecPartyLootGiverCloses(t *testing.T) {
 	l.want(5*time.Second, "prompt", botwire.ClientTradeDone{Confirm: true})
 }
 
-// Features: party, trade, crafting.
+// Features: party, trade, crafting, fares.
 //
 // A hand-over that does not settle (two requests the workshop does not answer
 // or decline, or two trades that end unsettled) sets what the member still
@@ -483,7 +483,7 @@ func TestSpecPartyLootWorkshopTakes(t *testing.T) {
 	}
 }
 
-// Features: party, trade, crafting.
+// Features: party, trade, crafting, fares.
 //
 // A hand-over that fails keeps what is owed aside, whatever failed: a workshop
 // the member lost sight of (no request goes out), or trades the workshop does
@@ -537,7 +537,7 @@ func TestSpecPartyLootHandOverFails(t *testing.T) {
 	}
 }
 
-// Features: party, trade, crafting, shop.
+// Features: party, trade, crafting, shop, fares.
 //
 // What a failed hand-over keeps aside is no junk: the merchant visit that
 // sells the bot's other junk leaves the kept ore in its pack, where the same

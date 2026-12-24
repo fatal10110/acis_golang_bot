@@ -7,6 +7,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 )
 
 // restLead is a damage dealer with the party switch on, told to lead Abel and
@@ -488,16 +489,23 @@ func TestSpecRestPartyGapReachesNobody(t *testing.T) {
 func TestSpecRestPartyCraftRest(t *testing.T) {
 	cfg := partyRogue()
 	cfg.Persona.Buffs = nil
-	var brain *botclient.Brain
+	// keep starts the rest crafting starts short of a recipe's MP, on the brain the spec runs on.
+	var keep func()
 	cfg.Nav = botclient.FixtureNav(t)
-	s := newSpecOf(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig) *botclient.Brain {
-		brain = botclient.NewBrain(w, q, out, clock, cfg)
-		return brain
+	s := newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, _ func(botclient.Sender) botclient.Stepped) botclient.Stepped {
+		if onNewBrain(t) {
+			b := brain.NewPartial(w, q, out, clock, cfg)
+			keep = b.KeepRest
+			return b
+		}
+		b := botclient.NewBrain(w, q, out, clock, cfg)
+		keep = func() { botclient.CraftRest(b) }
+		return botclient.Stepping(b)
 	})
 	s.enter(rogueSelf(), botclient.CharInfo{ObjectID: abelID, Name: "Abel", Pos: botclient.Point{X: 50}})
 	s.slot(botclient.CommandJoin, "Abel")
 	s.feed(botclient.PartySmallWindowAll{LeaderID: abelID, Members: []botclient.PartyMember{member(abelID, "Abel")}}, vitals(100, 50))
-	botclient.CraftRest(brain)
+	keep()
 	s.sits()
 	s.keepsPosture(8 * time.Second)
 	s.feed(vitals(100, rogueRowStand))
