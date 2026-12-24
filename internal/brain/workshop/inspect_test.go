@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestInspect holds the workshop's state in the inspection: the book's pages and rooms, the
@@ -83,5 +85,51 @@ func TestInspectStore(t *testing.T) {
 				t.Fatalf("store %q gain %d, want %q with the gain only while open", got.Store, got.Gain, tt.want)
 			}
 		})
+	}
+}
+
+// TestInspectSources: an unlearned target lists the monsters that drop its scroll, the best chance
+// first and at most inspectSources of them; a learned target lists none. The spots' hunt wants
+// (the ore the chain lacks, the scrolls worth hunting) are listed by template.
+func TestInspectSources(t *testing.T) {
+	r := newRigWith(t, func(dp *datapack.Datapack) {
+		for i := range 5 {
+			id := int32(8000 + i)
+			dp.NPCs[id] = datapack.NPC{
+				ID: id, Name: "mob", Type: "Monster", Level: 10 + i,
+				Drops: []datapack.DropCategory{{Kind: datapack.DropKindDrop, Chance: 100, Drops: []datapack.Drop{
+					{ItemID: wsHelmScroll, Min: 1, Max: 1, Chance: float64(10 + i)},
+					{ItemID: wsSwordScroll, Min: 1, Max: 1, Chance: 50},
+				}}},
+			}
+		}
+	})
+	r.w.Recipes.Dwarven = []int32{wsSwordRcp}
+	r.cfg.Persona.Spots.HuntWeight, r.cfg.Persona.Spots.RecipeValueMax = 1, 100000
+	r.ws.d.Spots = spots.New(spots.Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg})
+	r.ws.d.Spots.Hooks().WorkshopGear = r.ws.Gear
+	got, _ := r.ws.Inspect(t0)
+	var helm, sword *botclient.WorkshopTarget
+	for i := range got.Targets {
+		switch got.Targets[i].Product {
+		case wsHelm:
+			helm = &got.Targets[i]
+		case wsSword:
+			sword = &got.Targets[i]
+		}
+	}
+	if helm == nil || sword == nil {
+		t.Fatalf("targets %+v, want the helm and the sword", got.Targets)
+	}
+	if len(helm.Sources) != inspectSources || helm.Sources[0].NPC != 8004 || helm.Sources[1].NPC != 8003 || helm.Sources[2].NPC != 8002 {
+		t.Errorf("sources of the helm scroll %+v, want the %d best chances first", helm.Sources, inspectSources)
+	}
+	if len(sword.Sources) != 0 {
+		t.Errorf("a learned target lists sources %+v", sword.Sources)
+	}
+	// By template: the sword chain's ore the bot lacks (its price) and the helm's scroll (the
+	// recipe's worth).
+	if want := []botclient.HuntWant{{Item: wsOre, Worth: 10}, {Item: wsHelmScroll, Worth: 3000}}; !slices.Equal(got.HuntWants, want) {
+		t.Errorf("hunt wants %+v, want %+v", got.HuntWants, want)
 	}
 }

@@ -272,9 +272,6 @@ func (w *Workshop) workshops() bool {
 	return w.on() && view.Workshops(w.d.Persona, w.d.Cfg.Travel)
 }
 
-// Plays reports whether the brain plays the workshop. Off: false.
-func (w *Workshop) Plays() bool { return w.workshops() }
-
 func (w *Workshop) now() time.Time {
 	if w.d.Now == nil {
 		return time.Time{}

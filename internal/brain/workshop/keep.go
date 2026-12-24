@@ -108,15 +108,6 @@ func (w *Workshop) recipeScroll(t int32) bool {
 	return ok
 }
 
-// RecipeScrolls is the recipe scrolls by the scroll they register (market's
-// Hooks.RecipeScrolls reads the clan's; the workshop's own is for its sessions). Off: none.
-func (w *Workshop) RecipeScrolls() map[int32][]int32 {
-	if !w.workshops() || w.d.Cfg.Travel.Recipes() == nil {
-		return nil
-	}
-	return w.scrollsOf()
-}
-
 // keptHold is the workshop's keep hook's answer for item it but for the gear it keeps to
 // crystallize (crystalLoot): the persona's own hook's (holds), kept as well by hold.
 func (w *Workshop) keptHold(world *botclient.World, it Item) Hold {

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -311,5 +313,41 @@ func TestStampProducts(t *testing.T) {
 	r.ws.StampProducts(at(6 * time.Hour))
 	if r.ws.Bought(90) {
 		t.Error("a bought mark outlived its object")
+	}
+}
+
+// TestUnwantedGearWornNext: a looted piece no target makes, which the gear errand wears next, is
+// never crystallized; without that errand it is unwanted.
+func TestUnwantedGearWornNext(t *testing.T) {
+	r := newRigWith(t, func(dp *datapack.Datapack) {
+		dGear(dp)
+		it := dp.Items[wsSword]
+		it.Stats = datapack.Stats{PAtk: 50}
+		dp.Items[wsSword] = it
+	})
+	r.w.Skills[248] = botclient.KnownSkill{ID: 248, Level: 1}
+	r.w.Skills[botclient.ExpertiseSkill] = botclient.KnownSkill{ID: botclient.ExpertiseSkill, Level: 1}
+	r.cfg.Persona.Gear = botclient.GearPolicy{Equip: true, MaxGrade: 5}
+	gi, ok := r.cfg.Travel.Gear()[wsSword]
+	if !ok {
+		t.Fatal("fixture: the sword is no gear")
+	}
+	sword := Item{ObjectID: 40, TemplateID: wsSword, Count: 1, BodySlot: gi.Part()}
+	r.w.Apply(botclient.ItemList{Items: []Item{sword}}, t0)
+	r.w.Recipes.Dwarven = []int32{wsHelmRcp}
+	if !r.ws.unwantedGear(sword) {
+		t.Fatal("fixture: a looted sword no target makes, with no gear errand, is kept")
+	}
+	r.ws.d.Gear = gear.New(gear.Deps{
+		World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg,
+		Build: func() facts.Build {
+			return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Weapons: []string{"SWORD"}}}}}
+		},
+	})
+	if !r.ws.d.Gear.WearsNext(sword) {
+		t.Fatal("fixture: the gear errand does not wear the sword next")
+	}
+	if r.ws.unwantedGear(sword) {
+		t.Error("the sword the gear errand wears next is unwanted")
 	}
 }

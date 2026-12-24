@@ -29,7 +29,7 @@ func (w *Workshop) Inspect(now time.Time) (botclient.WorkshopInspection, bool) {
 	}
 	out.DwarvenRoom, out.CommonRoom = view.BookRoom(w.d.World)
 	carried, stock := view.CraftStock(w.d.World, w.d.Persona, m), make(map[int32]int64)
-	for _, r := range w.d.Warehouse.Private().Contents {
+	for _, r := range w.errand().Private().Contents {
 		stock[r.TemplateID] += int64(r.Count)
 	}
 	for _, t := range craftplan.Targets(w.input(carried, stock), w.Gear()) {

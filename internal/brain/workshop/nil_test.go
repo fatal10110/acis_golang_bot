@@ -37,7 +37,7 @@ func TestNilReceivers(t *testing.T) {
 	var s *Sessions
 	callAll(t, w)
 	callAll(t, s)
-	if w.Plays() || w.Rotate(t0) || w.HuntOver(t0) || w.Call(t0) || w.Farms(t0) || w.WorkshopSessions() || w.Hooks() != nil || w.Sessions() != nil {
+	if w.workshops() || w.Rotate(t0) || w.HuntOver(t0) || w.Call(t0) || w.Farms(t0) || w.WorkshopSessions() || w.Hooks() != nil || w.Sessions() != nil {
 		t.Error("a nil Workshop is on")
 	}
 	if w.Learn(botclient.LearnResult{}) != 0 || w.Learnable(1) || w.ScrollRefused(1) || w.BuysScroll(1) || w.Aged(1) || w.Bought(1) {
@@ -66,10 +66,16 @@ func TestOffReceivers(t *testing.T) {
 	callAll(t, &Workshop{})
 	r := newRig(t)
 	r.cfg.Persona.Workshop.TownMax, r.cfg.Persona.Workshop.TownMin = 0, 0
-	if r.ws.Plays() || r.ws.Rotate(t0) || r.ws.Call(t0) || r.ws.HuntOver(t0) {
+	if r.ws.workshops() || r.ws.Rotate(t0) || r.ws.Call(t0) || r.ws.HuntOver(t0) {
 		t.Error("a workshop with no town spell plays")
 	}
 	if a, ok := r.ws.Rule(t0); ok || a.Kind() != botclient.ActHold {
 		t.Errorf("Rule with no town spell = %d %v, want no match", a.Kind(), ok)
+	}
+	// A workshop of a brain with the warehouse off reads its private store as empty.
+	r = newRig(t)
+	r.ws.d.Warehouse = nil
+	if _, ok := r.ws.Inspect(t0); !ok {
+		t.Error("a workshop with no warehouse has no inspection")
 	}
 }

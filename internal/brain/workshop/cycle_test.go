@@ -322,8 +322,21 @@ func TestCraftStep(t *testing.T) {
 	if _, ok := r.ws.craftStep(at(2 * time.Second)); !ok {
 		t.Fatal("the craft step let the turn go while its answer is awaited")
 	}
-	r.cr.CraftMade(botclient.RecipeItemMakeInfo{RecipeID: wsSwordRcp, Dwarven: true, MP: 60, MaxMP: 100, Status: botclient.RecipeMadeSuccess}, at(2*time.Second))
-	r.cr.CraftMade(botclient.RecipeItemMakeInfo{RecipeID: wsSwordRcp, Dwarven: true, MP: 60, MaxMP: 100, Status: botclient.RecipeMadeSuccess}, at(3*time.Second))
+	made := botclient.RecipeItemMakeInfo{RecipeID: wsSwordRcp, Dwarven: true, MP: 60, MaxMP: 100, Status: botclient.RecipeMadeSuccess}
+	r.cr.CraftMade(made, at(2*time.Second))
+	// Four ore make two swords: the second craft goes out once the gate allows it.
+	a, ok = r.ws.craftStep(at(time.Minute))
+	if !ok || a.Kind() != botclient.ActCraft {
+		t.Fatalf("second craft step = %d %v, want a craft of the second sword", a.Kind(), ok)
+	}
+	r.cr.CraftSent(a, at(time.Minute))
+	r.cr.CraftMade(made, at(time.Minute+time.Second))
+	// The step that ends gives the turn back (the decision goes on to the walk back and the
+	// session pick): crafting answers (Action{}, true) once the plan is done, and the step reads
+	// the end from Own, not from that answer.
+	if _, held := r.ws.craftStep(at(2 * time.Minute)); held || r.ws.step != stepSessions || r.cr.Own() {
+		t.Fatalf("ended craft step: held %v step %d own %v, want the turn given back on the sessions step", held, r.ws.step, r.cr.Own())
+	}
 }
 
 // TestCraftStepNothing: no ore, nothing to make or crystallize: the step ends on the first try and

@@ -108,6 +108,11 @@ func TestSaleCutsTheHuntingSpell(t *testing.T) {
 	if r.ws.town || !r.ws.until.Equal(t0) || !r.ws.HuntOver(t0) {
 		t.Fatalf("town %v until %v, want the hunting spell cut now", r.ws.town, r.ws.until)
 	}
+	// The cut is once: the spell is over, so a later decision in town (the sale still posted)
+	// starts the town spell that claims it, instead of cutting the spell again.
+	if town := r.ws.Rotate(at(time.Second)); !town {
+		t.Fatal("the decision after the cut did not start the town spell the sale came for")
+	}
 }
 
 // TestFarmsKeepsToASale: a posted hand-over the workshop would claim keeps it off the farm path,

@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/crafting"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/inspect"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/store"
@@ -145,13 +146,28 @@ func TestWorkshopKindsMatchStore(t *testing.T) {
 	}
 }
 
-// TestWorkshopNeedsOrder holds the order of the workshop tier (#981): crafting's provider of the
-// D-grade gear to crystallize is on a layer below the market's, whose layer holds the workshop's
-// ore; the workshop's own place is above the market's and below the store's.
+// TestWorkshopNeedsOrder holds the order of the workshop tier (#981): the D-grade gear to
+// crystallize that crafting's provider asks for comes before the ore the market's layer holds,
+// in the brain's needs list of a workshop lacking Crystal D; the workshop's own place is above
+// the market's and below the store's.
 func TestWorkshopNeedsOrder(t *testing.T) {
 	m, w, s := slices.Index(layerOrder, "market"), slices.Index(layerOrder, "workshop"), slices.Index(layerOrder, "store")
 	if !(m < w && w < s) {
 		t.Fatalf("layer order market %d, workshop %d, store %d, want the workshop between the market and the store", m, w, s)
+	}
+	r := gearRig(t)
+	// The market's own ore is planned on a visit; a row at its layer stands for it.
+	r.b.needsAdd("market", needs.Provider{Wants: func() []needs.Want {
+		return []needs.Want{{Row: needs.Row{Item: gearOre, Count: 4}, Tier: needs.TierWorkshop}}
+	}})
+	var got []string
+	for _, w := range r.b.needsList().Wants() {
+		if w.Tier == needs.TierWorkshop {
+			got = append(got, w.Feature)
+		}
+	}
+	if !slices.Equal(got, []string{"crafting", "market"}) {
+		t.Fatalf("the workshop tier's wants come from %v, want the crystal gear (crafting) before the ore (market)", got)
 	}
 }
 

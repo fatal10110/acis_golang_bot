@@ -7,6 +7,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // steelInput is the planner's input of the steel recipe over what the workshop carries.
@@ -160,5 +161,34 @@ func TestOwnPlanResets(t *testing.T) {
 	}
 	if y := &r.c.c; y.pending || y.replan || y.done != 0 || y.chain != 0 {
 		t.Fatalf("cycle after the plan: pending %v replan %v done %d chain %d, want them cleared", y.pending, y.replan, y.done, y.chain)
+	}
+}
+
+// TestOwnPlanCrystalsDue: the plan counts the crystals the crafts' own crystallizing will give:
+// a chain that takes a Crystal D is planned from the unwanted D-grade weapon carried, with no
+// Crystal D in the bag, and not without the weapon.
+func TestOwnPlanCrystalsDue(t *testing.T) {
+	tests := []struct {
+		name  string
+		items []botclient.Item
+		want  bool
+	}{
+		{name: "a weapon to crystallize", items: []botclient.Item{adena(1000), ownWeapon}, want: true},
+		{name: "no weapon", items: []botclient.Item{adena(1000)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRigWith(t, rigOpts{dp: func(dp *datapack.Datapack) {
+				czData(dp)
+				dp.Prices[steel] = 100000
+			}}, tt.items...)
+			r.w.Skills[skillCrystallize] = botclient.KnownSkill{ID: skillCrystallize, Level: 1}
+			r.w.Recipes.Dwarven = append(r.w.Recipes.Dwarven, 9010)
+			r.c.Hooks().Workshop.Unwanted = func(it botclient.Item) bool { return it.TemplateID == czWeapon }
+			r.c.OwnStart(t0, r.steelInput)
+			if _, made := r.c.c.current(); made != tt.want {
+				t.Fatalf("the plan holds a craft: %v, want %v", made, tt.want)
+			}
+		})
 	}
 }
