@@ -8,7 +8,6 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
-	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // A member of a player's party in town (#941, docs/parties/players.md, "A player's
@@ -91,45 +90,15 @@ func (p *Party) nearestTown(at Point) *Point {
 	return &t
 }
 
-// TownOf is the town at lies in: the town of the travel map (a gatekeeper's place)
-// whose town zone (zones/TownZone.xml) holds at's ground plan, else the one
-// nearest to at within botclient.StoreTownRadius; false outside every town. The
-// zone carries a town past the circle where it reaches farther (Gludio's west
-// part: its gates stand 4,000 and more from its gatekeeper, #974); the circle
-// still holds where it reaches past the zone, and for a town with no zone or a map
-// loaded with none. It is the one test of being in town for the bot and for a
-// party member's place, and partybuffer's Hooks.TownOf. Off, or with no travel
-// map: false.
+// TownOf is the town at lies in (view.TownOf: the town zone of the travel map, then
+// the circle of botclient.StoreTownRadius); false outside every town. It is the one
+// test of being in town for the bot and for a party member's place, and partybuffer's
+// Hooks.TownOf. Off, or with no travel map: false.
 func (p *Party) TownOf(at Point) (Point, bool) {
 	if !p.active() || p.cfg.Travel == nil {
 		return Point{}, false
 	}
-	for _, z := range p.cfg.Travel.Zones().Towns {
-		if !z.HoldsXY(at.X, at.Y) {
-			continue
-		}
-		if t, ok := zoneTown(z, p.travelTowns(), at); ok {
-			return t, true
-		}
-	}
-	t := p.nearestTown(at)
-	if t == nil || botclient.Dist2D(at, *t) > botclient.StoreTownRadius {
-		return Point{}, false
-	}
-	return *t, true
-}
-
-// zoneTown is the town of towns that zone z holds nearest to at; false for a zone
-// that holds none (a town zone with no gatekeeper).
-func zoneTown(z datapack.Zone, towns []Point, at Point) (Point, bool) {
-	var best Point
-	found := false
-	for _, t := range towns {
-		if z.HoldsXY(t.X, t.Y) && (!found || botclient.Dist2D(at, t) < botclient.Dist2D(at, best)) {
-			best, found = t, true
-		}
-	}
-	return best, found
+	return view.TownOf(p.cfg.Travel, p.travelTowns(), at)
 }
 
 // inTown reports whether the bot stands in a town at now.

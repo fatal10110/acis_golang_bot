@@ -284,6 +284,8 @@ func newBrain(w *botclient.World, q *botclient.Events, out botclient.Sender, clo
 			b.doors = botclient.NewDoorReporter(nav.Doors)
 		}
 	}
+	// How the weapon held swings: the world asks it for every swing of the bot's own.
+	w.SetHeldSwing(b.heldSwing)
 	b.wire(table)
 	b.wireErrands()
 	b.linkRules()

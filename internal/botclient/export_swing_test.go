@@ -37,3 +37,11 @@ func SwingTravel() *TravelMap {
 	gear, shopGear := indexGear(items, nil)
 	return &TravelMap{gear: gear, shopGear: shopGear, weapons: indexWeapons(items)}
 }
+
+// SwingFixtureTravel is FixtureTravelMap (a gatekeeper, the trainers) with the weapons of
+// SwingTravel: the hunter's game data for a weapon of every swing kind.
+func SwingFixtureTravel() *TravelMap {
+	m := FixtureTravelMap()
+	m.weapons = SwingTravel().weapons
+	return m
+}

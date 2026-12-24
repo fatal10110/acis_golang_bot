@@ -205,24 +205,12 @@ func slotLeader(c botclient.Command) string {
 	return name
 }
 
-// inTown reports whether the bot stands in a town at now: the town zone of the travel
-// map (a gatekeeper's place) holding its ground plan, else the town nearest within
-// StoreTownRadius. The zone carries a town past the circle where it reaches farther
-// (Gludio's west part, #974).
+// inTown reports whether the bot stands in a town at now (view.TownOf: the town zone
+// of the travel map, then the circle of botclient.StoreTownRadius).
 func (s *SupplyTrip) inTown(now time.Time) bool {
-	at := s.d.World.Self.Position(now)
-	if s.d.Cfg != nil && s.d.Cfg.Travel != nil {
-		for _, z := range s.d.Cfg.Travel.Zones().Towns {
-			if !z.HoldsXY(at.X, at.Y) {
-				continue
-			}
-			for _, t := range s.travelTowns() {
-				if z.HoldsXY(t.X, t.Y) {
-					return true
-				}
-			}
-		}
+	if s.d.Cfg == nil {
+		return false
 	}
-	t := s.nearestTown(at)
-	return t != nil && botclient.Dist2D(at, *t) <= botclient.StoreTownRadius
+	_, ok := view.TownOf(s.d.Cfg.Travel, s.travelTowns(), s.d.World.Self.Position(now))
+	return ok
 }

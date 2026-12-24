@@ -348,7 +348,7 @@ func (s *Spots) claimOwn(here walk.NavPoint, now time.Time) bool {
 	}
 	s.endOnward()
 	s.leaveSpot()
-	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
+	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), w, false
 	return true
 }
 
@@ -486,7 +486,7 @@ func (s *Spots) takeStarter(cands []Cand) bool {
 	}
 	s.endOnward()
 	s.leaveSpot()
-	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), 1
+	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), 1, false
 	return true
 }
 

@@ -1419,12 +1419,11 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
   (#1446, in the warehouse lane's change; `TestTownHopsFarmOverIsTheSupplyTrips`, and the split spec
   `TestSpecSupplyCauseTownSpell` registered with supplytrip, townhops and spots), which supersedes the
   gap noted here and in `townhops.md`.
-- **`supplytrip | enchant`, `partybuffer | enchant`, `party | enchant` (`Brain.inTown`)**: `inTown` has
-  no home in `view` yet: the supply trip, townhops and enchant each hold a private copy of the
-  zone-then-circle test (`Enchant.InTown`; the shop keeps a fourth that returns the town point), and #1469
-  consolidates the four. Enchant's lane did not replace the others: they are lower layers. A lane that
-  reads `peek[*enchant.Enchant]`'s `InTown` must not read it on a persona without enchant (party,
-  partybuffer): it keeps its own copy or `view`'s once it exists.
+- **`supplytrip | enchant`, `partybuffer | enchant`, `party | enchant` (`Brain.inTown`)**: `inTown` is
+  `view.TownOf` (#1469), the one zone-then-circle test that returns the town point: the supply trip,
+  townhops, the shop, enchant (`Enchant.InTown`) and party (`Party.TownOf`, which is partybuffer's
+  `Hooks.TownOf`) read it. A lane never reads `peek[*enchant.Enchant]`'s `InTown` for another feature:
+  enchant may be off on its persona.
 - **The arrival of the supply trip is the derived event `facts.TownArrived`**, with the reserved
   hook names `stashArrival`, `projectArrival`, `chainArrival`, `gearArrival` and `handoverArrival` (rows
   `supplytrip | trade`, `market`, `gear`, `project`); the hooks of the same rows are `DemandFound`,
@@ -1462,8 +1461,9 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
   Party's `ownTrip` also reads `!b.train.hop.driving()`, which the new package does not export: when
   party lands it needs a nil-safe `Training.HopDriving`, or a bot that joins a player's party mid-hop has
   its trip ended.
-- **The shop's `townOf`** is a private copy of party's (the town zone that holds the point and a
-  gatekeeper, else the nearest town within `StoreTownRadius`), replaced when party lands.
+- **The shop's town** is `view.TownOf` (#1469), the one in-town test shared with supplytrip, townhops,
+  enchant and party: the town zone that holds the point and a gatekeeper, else the nearest town within
+  `StoreTownRadius`.
 - **Section 6 additions** (`internal/botclient/surface_shop.go`): `shopList.ID`, `Products`, `Sells`,
   `crystalYield.Count` and the function `EnchantScroll`; `buyRow` and `sellRow` are `botwire.BuyRow` and
   `SellRow`, `supply` is `usemeter.Supply`.
@@ -1483,8 +1483,8 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
     ported. The register of the gear tier's wants uses `needsList().Add` with `Layer: index("gear")` (the
     dyes use `needsAdd`), so the order inside the tier is exchange, gear, dyes, as the tier-order bullet above
     says. `Gear.Until` and `InFlight` are what the party's `townStep` and the enchant read. The take-off guard
-    is ported as it is (#1444 is the owner's), and a dual weapon's swing is `Gear.HeldSwing`, set only for a
-    persona that names gear (#1463).
+    is ported as it is (#1444 is the owner's), and a dual weapon's swing is the kernel's `Brain.heldSwing`, set
+    for every persona (#1463).
   - **`warehouse`**: the hooks of the stash (`Upgrade`, `FallsBack`, `KeepsForSet`, `SpareSetPiece`,
     `Valuable`, `ValuableFees`, `MarkDeposited`, `SaleScroll`, `CraftAside`, `Crafting`, `CrafterWant`, and the
     three `Queue*`) are set by the features that own them in their own wire, off answers false or nothing: with
