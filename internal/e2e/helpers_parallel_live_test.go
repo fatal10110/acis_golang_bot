@@ -17,6 +17,13 @@ var (
 	// townNPCs: bots sent to the village's grocer, stores, trainers and
 	// merchants, who would crowd each other there.
 	townNPCs sync.Mutex
+	// partyRooms: the party rooms are one list on the server, so a room one
+	// scenario opens is in the list of another's bot and leader.
+	partyRooms sync.Mutex
+	// supportField: the support scenarios' orc, which GMClient.Spawn takes
+	// from any of its npc id in reach, so two scenarios of the group would
+	// fight over one.
+	supportField sync.Mutex
 )
 
 // alone waits while another scenario of group runs, then keeps the group

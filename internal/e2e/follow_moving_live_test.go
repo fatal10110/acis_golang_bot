@@ -47,11 +47,29 @@ const (
 // leaves out). No gap exceeds movingGapMax and every walker answer matches.
 func TestLiveFollowMovingLeader(t *testing.T) {
 	t.Parallel()
+	liveFollowMovingLeader(t, armPresent)
+}
+
+// TestLiveFollowMovingLeaderHunterParty is TestLiveFollowMovingLeader for the hunter in a party on
+// the present brain (#1162).
+func TestLiveFollowMovingLeaderHunterParty(t *testing.T) {
+	t.Parallel()
+	liveFollowMovingLeader(t, armPartyPresent)
+}
+
+// TestLiveFollowMovingLeaderNewBrain is TestLiveFollowMovingLeaderHunterParty on the new brain.
+func TestLiveFollowMovingLeaderNewBrain(t *testing.T) {
+	t.Parallel()
+	liveFollowMovingLeader(t, armPartyNewBrain)
+}
+
+// liveFollowMovingLeader is the scenario of TestLiveFollowMovingLeader for the bot of arm.
+func liveFollowMovingLeader(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	tg.Nav(t)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("wm", 1)
+	account, _ := tg.Account("wm"+arm.suffix, 1)
 	r := walkRoutes[1]
 	r.from = movingStart(t, tg, r)
 
@@ -60,8 +78,9 @@ func TestLiveFollowMovingLeader(t *testing.T) {
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class:   &botclient.HumanFighter,
 		metrics: reg.NewBot(),
+		session: arm.session,
 		persona: func() botclient.Persona {
-			p := partyPersona()
+			p := arm.member()()
 			p.Follow.MinDist, p.Follow.MaxDist, p.Follow.Repath = walkFollowMin, walkFollowMax, 120
 			p.Follow.DelayMin, p.Follow.DelayMax = movingDelay, movingDelay
 			return p
