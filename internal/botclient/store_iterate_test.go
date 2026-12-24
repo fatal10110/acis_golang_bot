@@ -69,7 +69,7 @@ func TestStoreExpire(t *testing.T) {
 			setup:      sold(ItemChange{State: ItemRemoved, Item: swordLoot}),
 			unsold:     map[int32]unsoldLoot{stoneSword: {markup: 126, sessions: 1}},
 			want:       map[int32]unsoldLoot{animalSkin: {markup: 126, sessions: 1}},
-			wantPrices: map[int32]int32{stoneSword: 700},
+			wantPrices: map[int32]int32{},
 			wantAway:   true,
 		},
 		{
