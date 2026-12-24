@@ -12,7 +12,7 @@
 # and one of the CI job's packages takes longer than all the others together).
 # The flags then come first and the package patterns after a "--", so the
 # script can take the sharded package out of them:
-#   GOTEST_SHARD=./internal/botclient=4 gotest.sh -race -timeout 20m -- ./...
+#   GOTEST_SHARD=./internal/botclient=6 gotest.sh -race -timeout 20m -- ./...
 # GOTEST_SHARD_PROCS sets GOMAXPROCS of the shards' processes, so that shards
 # and the other packages' processes, which a -p flag bounds, fit the cores.
 # Every process gets the same flags. The tests of the sharded package are

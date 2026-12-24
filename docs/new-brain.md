@@ -289,7 +289,7 @@ brain and never skipped by it (`docs/agents/test-strategy.md`).
 
 The suite runs every `TestSpec` on the present brain. For the new brain it runs the specs
 registered in `internal/botclient/spec_brains_test.go` (the kernel's) and the
-`spec_brains_<name>_test.go` of each feature (`TestNewBrainSpecs1` to `4`, a quarter each, so that
+`spec_brains_<name>_test.go` of each feature (`TestNewBrainSpecs1` to `6`, a sixth each, so that
 CI runs them in processes of their own): a spec whose tags are each
 `kernel` or a tag of `brain.Tags()`, the tags of the features in the brain's table. A spec
 whose feature the brain lacks is not in the list, so it does not run and is not counted as
