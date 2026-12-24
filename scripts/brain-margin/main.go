@@ -4,6 +4,10 @@
 // bots, for deaths, exp and adena per bot-hour, and the least bot-hours at
 // which that quantile is smaller than an effect worth catching.
 //
+// Of a split run (`brain=` on the meter lines, the preset on `bot starts`) it
+// prints the verdict too: each half, each preset, and the new half's
+// difference from the present half beside the margin of the present half.
+//
 // It prints aggregates only: no account or character name leaves memory.
 package main
 
@@ -22,6 +26,7 @@ type config struct {
 	Seed    uint64
 	Reps    int
 	Effects []float64
+	Profile string // a CPU profile to split by brain label, or empty
 }
 
 func main() {
@@ -30,6 +35,7 @@ func main() {
 	flag.Uint64Var(&cfg.Seed, "seed", 1, "seed of the random splits")
 	flag.IntVar(&cfg.Reps, "n", 2000, "random splits per sample size")
 	flag.StringVar(&effects, "effects", "4,8,13,40", "effects to catch, in percent, comma separated")
+	flag.StringVar(&cfg.Profile, "profile", "", "a CPU profile (pprof, gzipped or not) to split by its brain label")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "usage: brain-margin [flags] ui.log\n")
 		flag.PrintDefaults()
@@ -62,16 +68,60 @@ func parseEffects(s string) ([]float64, error) {
 }
 
 func runFile(w io.Writer, path string, cfg config) error {
+	l, err := readLog(path)
+	if err != nil {
+		return err
+	}
+	var prof *cpuProfile
+	if cfg.Profile != "" {
+		if prof, err = readProfileFile(cfg.Profile); err != nil {
+			return err
+		}
+	}
+	return run(w, l, prof, cfg)
+}
+
+func readLog(path string) (*runLog, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer f.Close()
-	l, err := parseLog(f)
+	return parseLog(f)
+}
+
+func readProfileFile(path string) (*cpuProfile, error) {
+	f, err := os.Open(path)
 	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return readProfile(f)
+}
+
+// run prints the margin of the run (of its present half when it holds both
+// brains), the halves by brain with the verdict, and the CPU by brain when a
+// profile is given.
+func run(w io.Writer, l *runLog, prof *cpuProfile, cfg config) error {
+	h := groupByBrain(l)
+	if h.Brain[brainPresent] == nil {
+		return fmt.Errorf("no account on the present brain: the margin needs a run of it")
+	}
+	judged := l
+	if h.split() {
+		judged = onlyBrain(l, brainPresent)
+		fmt.Fprintln(w, "split run: the margin below is of the present half")
+	}
+	if err := report(w, judged, cfg); err != nil {
 		return err
 	}
-	return report(w, l, cfg)
+	if err := verdict(w, l, cfg); err != nil {
+		return err
+	}
+	if prof != nil {
+		cpuReport(w, prof, h)
+	}
+	return nil
 }
 
 func report(w io.Writer, l *runLog, cfg config) error {
