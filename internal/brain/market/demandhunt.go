@@ -178,15 +178,27 @@ func (m *Market) DemandWants(now time.Time) map[int32]int64 {
 	return out
 }
 
+// nearLevel reports whether the bot takes its demand near its level (Persona.DemandNearLevel,
+// #1501, #1365): a solo bot's rule, as DemandCands is, so a demand party's hunt (DH5) stays as
+// it is. Off: false.
+func (m *Market) nearLevel() bool {
+	return m.on() && m.d.Persona.DemandNearLevel && !m.inBotParty() && !m.leadsBotMembers()
+}
+
 // wantSources are the items of wants spot s's monsters give the bot, by template: a DROP
-// category's, a SPOIL one's for a bot that spoils.
+// category's, a SPOIL one's for a bot that spoils. With the demand near the bot's level
+// (nearLevel) a monster that would give it under half its drops (dropShare, #1365) is no
+// source: DemandCands and ClaimWantsAt, which ask here, agree.
 func (m *Market) wantSources(s *datapack.Spot, wants map[int32]int64) []int32 {
 	if len(wants) == 0 {
 		return nil
 	}
-	spoils := m.d.Spots.Spoils()
+	spoils, near := m.d.Spots.Spoils(), m.nearLevel()
 	var out []int32
 	for _, mob := range s.Monsters {
+		if near && !m.d.Spots.DemandShareOK(mob.Level) {
+			continue
+		}
 		for _, d := range m.travel().Drops()[mob.NPCID] {
 			if _, ok := wants[d.Item()]; ok && (!d.Spoil() || spoils) && !slices.Contains(out, d.Item()) {
 				out = append(out, d.Item())
@@ -210,6 +222,14 @@ func (m *Market) DemandCands(here walk.NavPoint, now time.Time) []spots.Cand {
 		return nil
 	}
 	sp := m.d.Spots
+	if m.nearLevel() {
+		// The sources first, which are map lookups; the fight model last, read with
+		// the neighbors as attackers (DemandFits), the same reading DemandHolds holds the
+		// spot by.
+		return sp.CandsNear(here, now, func(s *datapack.Spot, now time.Time) bool {
+			return len(m.wantSources(s, wants)) > 0 && sp.DemandFits(s, now)
+		})
+	}
 	return sp.CandsNear(here, now, func(s *datapack.Spot, now time.Time) bool {
 		return sp.LowerFits(s, now) && len(m.wantSources(s, wants)) > 0
 	})
@@ -254,15 +274,38 @@ func (m *Market) ClaimWantsAt(i int, lower bool, now time.Time) bool {
 // passes over it until the claim's hold ends (wantChecks) or the bot finds the item. It is
 // the spots' Hooks.DemandHolds. Off: false.
 func (m *Market) DemandHolds() bool {
-	if !m.on() || !m.d.Spots.Farm().Demand {
+	if !m.on() {
+		return false
+	}
+	f := m.d.Spots.Farm()
+	if !f.Demand {
 		return false
 	}
 	for _, h := range m.hunt.claims {
 		if h.lower && !h.found {
-			return true
+			return !m.nearLevel() || m.heldNear(f.Spot)
 		}
 	}
 	return false
+}
+
+// heldNear reports whether the lower spot i the bot holds still passes what took it
+// there with the demand near its level: a monster of it that gives a hunting claim's item
+// at half its drops or more (a level gained can take it under, wantSources) and the
+// pack read as DemandCands read it (DemandReadFits). Else the re-pick, not the hold, moves
+// the bot, as it would have refused the spot from where it stands.
+func (m *Market) heldNear(i int) bool {
+	sp := m.d.Spots.Spot(i)
+	if sp == nil {
+		return false
+	}
+	items := make(map[int32]int64)
+	for item, h := range m.hunt.claims {
+		if h.lower && !h.found {
+			items[item] = 0
+		}
+	}
+	return len(m.wantSources(sp, items)) > 0 && m.d.Spots.DemandReadFits(sp, m.now())
 }
 
 // ReleaseWants gives back the want claims of the hunt the bot leaves with its spot; a found
