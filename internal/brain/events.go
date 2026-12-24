@@ -65,7 +65,7 @@ func (k kindLists) after() []string {
 // declares all four and reads which one it has.
 var inventoryArm = []string{
 	"inspect", "listGear", "shadowSeen", "signsInventory", "shadowInventory", "exchangeInventory",
-	"buyInventory", "changeGear", "dyeSettled", "shop", "market", "order", "warehouse",
+	"buyInventory", "noteShopGear", "changeGear", "dyeSettled", "shop", "market", "order", "warehouse",
 }
 
 // eventKinds are the kinds with entries of their own, in the order of

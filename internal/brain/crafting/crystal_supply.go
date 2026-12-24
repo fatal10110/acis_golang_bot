@@ -300,7 +300,7 @@ func (c *Crafting) NoteBuy(rows []botwire.BuyRow) {
 // the bot did not carry when it sent it (Hooks.Workshop.MarkBought): the craft step
 // crystallizes them (Released) even when their template is a product, and the gear errand
 // never wears them. The note ends once it marked some. Its inventory events are the
-// workshop's to handle: inventoryArm holds no name for it yet. Off: nothing.
+// workshop's to handle: the brain's handler noteShopGear (the inventory arm) calls it. Off: nothing.
 func (c *Crafting) NoteShopGear() {
 	if !c.workshops() {
 		return

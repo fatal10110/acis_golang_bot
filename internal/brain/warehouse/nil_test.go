@@ -29,6 +29,9 @@ func TestNilReceivers(t *testing.T) {
 	if w.Running() || w.Pending() || w.Ahead(SourceStash) || w.OpenDue(t0) || w.StashOpen(t0) || w.HasStash() || w.NoPrivate(1) || w.CancelPrivate() {
 		t.Error("a nil Warehouse answers true")
 	}
+	if w.Shunned(1, t0) {
+		t.Error("a nil Warehouse shuns a keeper")
+	}
 	if w.Errand(nil) != nil || w.Hooks() != nil || w.StashRows() != nil || w.Stored() != nil {
 		t.Error("a nil Warehouse holds an errand, hooks or rows")
 	}
