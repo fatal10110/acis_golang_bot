@@ -127,7 +127,7 @@ func TestNewBrainPlaysTheHunter(t *testing.T) {
 // brain cannot play ends at once with the refusal, with no bot started, and
 // the panel's preset check refuses it too.
 func TestPanelRunRefusesTheNewBrainBeforeItDials(t *testing.T) {
-	u := uiRunner{brainFlag: brainNew, shared: shared{claims: botclient.NewPartyClaims()}}
+	u := uiRunner{brains: brainChoice{flag: brainNew}, shared: shared{claims: botclient.NewPartyClaims()}}
 	err := u.run(context.Background(), botregistry.Run{Preset: "farmer"})
 	if !errors.Is(err, brain.ErrMissingFeature) {
 		t.Fatalf("run = %v, want ErrMissingFeature", err)

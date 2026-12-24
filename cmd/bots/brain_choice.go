@@ -19,7 +19,7 @@ const (
 
 // addBrainFlag adds -brain, the one-run override of every preset's brain.
 func addBrainFlag(fs *flag.FlagSet, name *string) {
-	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. The new brain plays only the presets whose features it has (today the hunter, hunter-supplies, hunter-town, hunter-party and hunter-market); the others are refused at start. Default: each preset's own, which is the present brain for every preset")
+	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. The new brain plays only the presets whose features it has (today the hunter, hunter-supplies, hunter-town, hunter-party and hunter-market); the others are refused at start. Default: each preset's own, which is the present brain for every preset. -brain-new-share splits a fleet instead and does not combine with this flag")
 }
 
 // validateBrain checks a -brain value: empty (each preset's own), present or
@@ -34,7 +34,8 @@ func validateBrain(name string) error {
 
 // withBrain returns p playing the brain override names, p's own when override
 // is empty. The preset's own is the present brain until a preset names its
-// brain (preset.brainName): no preset does yet.
+// brain (preset.brainName): no preset does yet. A share of a fleet on the new
+// brain is brainChoice's.
 func (p preset) withBrain(override string) preset {
 	p.brainName = cmp.Or(override, p.brainName)
 	return p
@@ -71,13 +72,13 @@ func (p preset) forBrain(cfg *botclient.BotConfig) {
 
 // checkPanelPreset is the panel's preset check (botregistry.Config.
 // CheckPreset): the preset runs with the datapack the panel loaded and plays
-// the brain the flag names.
-func checkPanelPreset(name, datapack, brainFlag string) error {
+// the brain the setting names (brainChoice.check).
+func checkPanelPreset(name, datapack string, choice brainChoice) error {
 	if err := validatePersona(name, datapack); err != nil {
 		return err
 	}
 	p, _ := findPreset(name)
-	return checkBrain(p.withBrain(brainFlag))
+	return choice.check(p)
 }
 
 // checkRestoredBrains refuses a panel start in which a bot marked online
@@ -86,7 +87,7 @@ func checkPanelPreset(name, datapack, brainFlag string) error {
 // offline in the registry for good: one start with -brain new must not take
 // the fleet offline on disk (#1157 asks for the override for one run). It runs
 // before the supervisor, so the registry stays as it was.
-func checkRestoredBrains(bots []botregistry.Bot, brainFlag string) error {
+func checkRestoredBrains(bots []botregistry.Bot, choice brainChoice) error {
 	for _, b := range bots {
 		if !b.Online {
 			continue
@@ -95,7 +96,7 @@ func checkRestoredBrains(bots []botregistry.Bot, brainFlag string) error {
 		if !ok {
 			continue // the run reports an unknown preset
 		}
-		if err := checkBrain(p.withBrain(brainFlag)); err != nil {
+		if err := choice.check(p); err != nil {
 			return fmt.Errorf("bot %s is marked online: %w", b.Account, err)
 		}
 	}
