@@ -969,7 +969,7 @@ func (b *Brain) claimOwn(here navPoint, now time.Time) bool {
 	}
 	b.trip.onward = 0
 	b.leaveSpot()
-	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), w
+	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), w, false
 	return true
 }
 
