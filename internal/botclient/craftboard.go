@@ -146,10 +146,8 @@ type ClanBoard struct {
 	crafters   map[int32]CrafterEntry
 	orders     map[OrderID]CraftOrder
 	// members are the warehouse counts per item id that belong to each
-	// member (delivered products); chains the intermediates each crafter
-	// reserved for its chains. The rest of the warehouse is the clan's.
+	// member (delivered products). The rest of the warehouse is the clan's.
 	members map[string]map[int32]int64
-	chains  map[int32]map[int32]int64
 	// heard are the clan chat lines a crafter took, by speaker and text,
 	// until when (Heard).
 	heard map[string]time.Time
@@ -171,7 +169,6 @@ func (b *CraftBoard) clan(id int32) *ClanBoard {
 			crafters: make(map[int32]CrafterEntry),
 			orders:   make(map[OrderID]CraftOrder),
 			members:  make(map[string]map[int32]int64),
-			chains:   make(map[int32]map[int32]int64),
 			heard:    make(map[string]time.Time),
 		}
 		b.clans[id] = c
@@ -474,30 +471,9 @@ func (b *CraftBoard) Take(clan int32, member string, item int32, count int64) in
 	return took
 }
 
-// Reserve holds count of intermediate item in clan's warehouse for crafter
-// bot's chains.
-func (b *CraftBoard) Reserve(clan, bot, item int32, count int64) {
-	if clan == 0 || bot == 0 || count <= 0 {
-		return
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	addCount(b.clan(clan).chains, bot, item, count)
-}
-
-// Unreserve gives back up to count of item crafter bot reserved in clan.
-func (b *CraftBoard) Unreserve(clan, bot, item int32, count int64) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if c, ok := b.clans[clan]; ok && count > 0 {
-		addCount(c.chains, bot, item, -min(count, c.chains[bot][item]))
-	}
-}
-
 // Reserved returns the counts per item id of clan's warehouse the planner
 // of crafter must leave alone (craftplan.Input.Reserved): every member's
-// counts and the chain reservations of the other crafters. Crafter's own
-// reservations stay in its pool.
+// counts.
 func (b *CraftBoard) Reserved(clan, crafter int32) map[int32]int64 {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -511,20 +487,12 @@ func (b *CraftBoard) Reserved(clan, crafter int32) map[int32]int64 {
 			out[item] += n
 		}
 	}
-	for bot, counts := range c.chains {
-		if bot == crafter {
-			continue
-		}
-		for item, n := range counts {
-			out[item] += n
-		}
-	}
 	return out
 }
 
 // ReleaseBot gives back everything bot holds in every clan, when it stops:
-// the warehouse lease, its crafter entry, its claims (their orders back to
-// materials deposited) and its chain reservations (their items the clan's).
+// the warehouse lease, its crafter entry and its claims (their orders back to
+// materials deposited).
 // An order it crafted keeps it as Crafter: it carries the products.
 func (b *CraftBoard) ReleaseBot(bot int32) {
 	if bot == 0 {
@@ -537,7 +505,6 @@ func (b *CraftBoard) ReleaseBot(bot int32) {
 			c.leaseBot, c.leaseUntil = 0, time.Time{}
 		}
 		delete(c.crafters, bot)
-		delete(c.chains, bot)
 		for id, o := range c.orders {
 			if o.State == OrderClaimed && o.Crafter == bot {
 				c.orders[id] = unclaimed(o)

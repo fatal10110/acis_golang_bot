@@ -264,7 +264,7 @@ func TestCraftBoardPlanOrders(t *testing.T) {
 
 // TestCraftBoardLedger: delivered products count as their member's, a
 // member takes only its own, and the planner's reservations are every
-// member's counts plus the other crafters' chain reservations.
+// member's counts, the same for every crafter.
 func TestCraftBoardLedger(t *testing.T) {
 	b := NewCraftBoard()
 	deliver := func(member string, product int32, count int64) {
@@ -279,12 +279,14 @@ func TestCraftBoardLedger(t *testing.T) {
 	deliver("Alice", 1463, 1000)
 	deliver("Alice", 1463, 500)
 	deliver("Bob", 1464, 300)
-	b.Reserve(boardClan, boardBotA, 1890, 4)
-	b.Reserve(boardClan, boardBotB, 1890, 6)
-	b.Reserve(boardClan, boardBotB, 1463, 7)
 
 	if got, want := b.Owned(boardClan, "Alice"), map[int32]int64{1463: 1500}; !maps.Equal(got, want) {
 		t.Errorf("Owned(Alice) = %v, want %v", got, want)
+	}
+	for _, crafter := range []int32{boardBotA, boardBotB, 0} {
+		if got, want := b.Reserved(boardClan, crafter), (map[int32]int64{1463: 1500, 1464: 300}); !maps.Equal(got, want) {
+			t.Errorf("Reserved(%x) = %v, want %v", crafter, got, want)
+		}
 	}
 	if got := b.Take(boardClan, "Bob", 1463, 10); got != 0 {
 		t.Errorf("Bob took %d of Alice's 1463, want 0", got)
@@ -296,23 +298,8 @@ func TestCraftBoardLedger(t *testing.T) {
 		t.Errorf("Owned(Alice) after taking all = %v, want none", got)
 	}
 
-	tests := []struct {
-		crafter int32
-		want    map[int32]int64
-	}{
-		{boardBotA, map[int32]int64{1464: 300, 1890: 6, 1463: 7}},
-		{boardBotB, map[int32]int64{1464: 300, 1890: 4}},
-		{0, map[int32]int64{1464: 300, 1890: 10, 1463: 7}},
-	}
-	for _, tt := range tests {
-		if got := b.Reserved(boardClan, tt.crafter); !maps.Equal(got, tt.want) {
-			t.Errorf("Reserved(%x) = %v, want %v", tt.crafter, got, tt.want)
-		}
-	}
-	b.Unreserve(boardClan, boardBotB, 1890, 100)
-	b.Unreserve(boardClan, boardBotB, 1463, 2)
-	if got, want := b.Reserved(boardClan, boardBotA), map[int32]int64{1464: 300, 1463: 5}; !maps.Equal(got, want) {
-		t.Errorf("Reserved after Unreserve = %v, want %v", got, want)
+	if got, want := b.Reserved(boardClan, boardBotA), map[int32]int64{1464: 300}; !maps.Equal(got, want) {
+		t.Errorf("Reserved after Alice took hers = %v, want %v", got, want)
 	}
 	if got := b.Reserved(boardOther, boardBotA); len(got) != 0 {
 		t.Errorf("Reserved of another clan = %v, want none", got)
@@ -320,15 +307,13 @@ func TestCraftBoardLedger(t *testing.T) {
 }
 
 // TestCraftBoardReleaseBot: a stopping bot gives back its lease, crafter
-// entry, claims and chain reservations; the products of an order it
-// crafted stay its to deliver, and another bot keeps what it holds.
+// entry and claims; the products of an order it crafted stay its to
+// deliver, and another bot keeps what it holds.
 func TestCraftBoardReleaseBot(t *testing.T) {
 	b := NewCraftBoard()
 	b.TakeLease(boardClan, boardBotA, t0)
 	b.Publish(boardClan, CrafterEntry{Bot: boardBotA, Name: "A", Recipes: []int32{20}})
 	b.Publish(boardClan, CrafterEntry{Bot: boardBotB, Name: "B"})
-	b.Reserve(boardClan, boardBotA, 1890, 4)
-	b.Reserve(boardClan, boardBotB, 1891, 2)
 	claimed := func(bot int32) OrderID {
 		id, _ := b.Post(boardClan, "M", 1463, 10)
 		b.MaterialsIn(boardClan, id)
@@ -345,9 +330,6 @@ func TestCraftBoardReleaseBot(t *testing.T) {
 	}
 	if got := b.Crafters(boardClan); len(got) != 1 || got[0].Bot != boardBotB {
 		t.Errorf("crafters %+v, want only B", got)
-	}
-	if got, want := b.Reserved(boardClan, 0), map[int32]int64{1891: 2}; !maps.Equal(got, want) {
-		t.Errorf("Reserved = %v, want %v", got, want)
 	}
 	states := map[OrderID]CraftOrder{}
 	for _, o := range b.Orders(boardClan, t0) {
@@ -382,15 +364,14 @@ func TestCraftBoardCopies(t *testing.T) {
 		t.Errorf("order %+v changed through a returned copy", o)
 	}
 
-	b.Reserve(boardClan, boardBotA, 1890, 4)
-	b.Reserved(boardClan, 0)[1890] = 100
-	if got := b.Reserved(boardClan, 0)[1890]; got != 4 {
-		t.Errorf("reserved %d after a caller's write, want 4", got)
-	}
 	b.MaterialsIn(boardClan, id)
 	b.Claim(boardClan, id, boardBotA, t0)
 	b.Crafted(boardClan, id, boardBotA, t0)
 	b.Deliver(boardClan, id, boardBotA, 10)
+	b.Reserved(boardClan, 0)[1463] = 100
+	if got := b.Reserved(boardClan, 0)[1463]; got != 10 {
+		t.Errorf("reserved %d after a caller's write, want 10", got)
+	}
 	b.Owned(boardClan, "M")[1463] = 100
 	if got := b.Owned(boardClan, "M")[1463]; got != 10 {
 		t.Errorf("owned %d after a caller's write, want 10", got)

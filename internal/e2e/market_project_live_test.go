@@ -74,6 +74,13 @@ func projectFarmerPersona() botclient.Persona {
 // makes it a twenty-minute scenario.
 func TestLiveMarketProject(t *testing.T) {
 	t.Parallel()
+	liveMarketProject(t, armPresent)
+}
+
+// liveMarketProject is the scenario of TestLiveMarketProject with the workshop and the farmer on
+// the arm's brain (the arm's session; its persona is the scenario's own), the farmer an account
+// of the group beside the arm's suffix.
+func liveMarketProject(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketTI)
 	alone(t, &newbieSpots)
@@ -83,14 +90,14 @@ func TestLiveMarketProject(t *testing.T) {
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
 	wsAcc, _ := tg.Account("mkp", 1)
-	farmAcc, _ := tg.Account("mkp", 2)
+	farmAcc, _ := tg.Account("mkp"+arm.suffix, 2)
 	mats := []int32{shirtScroll, shirtTexture, animalSkin, animalBone, hardShirt}
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), mats...)...), farmAcc, &botclient.HumanFighter,
 		stripEnd{at: nearKeeper, adena: projectAdena, level: customerLevel}, falchion, boneShield, squiresShirt, squiresPants)
 	capCarried(t, ctx, tg, farmAcc, &botclient.HumanFighter, map[int32]int32{adena: projectAdena, shirtScroll: 0, shirtTexture: 0, animalSkin: 0, animalBone: 0})
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: nearKeeper, session: projectSession,
+		travel: travel, board: board, at: nearKeeper, session: projectSession, sessionBrain: arm.session,
 		level: workshopLevel, createItem: 1, adena: workshopAdena,
 		recipes: []workshopRecipe{{gaitersRecipe, gaitersScroll}}, forget: []int32{shirtRecipe},
 		trim: map[int32]int{hardShirt: 0, hardGaiters: 0, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0, shirtScroll: 0, gaitersScroll: 0},
@@ -102,6 +109,7 @@ func TestLiveMarketProject(t *testing.T) {
 	f := runWatched(t, ctx, tg, farmAcc, botSetup{
 		class:   &botclient.HumanFighter,
 		persona: projectFarmerPersona,
+		session: arm.session,
 		brain: func(cfg *botclient.BrainConfig) {
 			onBoard(travel, board)(cfg)
 			cfg.Spots = spots
