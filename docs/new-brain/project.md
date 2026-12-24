@@ -151,3 +151,12 @@ worklog and the PR). Survivors:
   first pass and of `scrollSale`'s want (`a roster workshop whose listing is in another town` and its want), and the seven
   queue and sale gates `Ahead`, `Shop.Active`, `SupplyTrip.Preparing`, `atSpot`, the valuables' fees and `CraftAside`
   (`TestQueueGates`, `TestQueueValuablesFees`, `TestSaleScrollsAside`), each against the real package.
+
+## The last missing feature (CI round 1)
+
+The recipe project is the last feature the new brain lacked: `brain.Supports` now takes every preset of
+the catalog (farmer, merchant, workshop and the rest). The tests of `cmd/bots` that held the refusal at
+start with a real preset (`farmer`, `merchant`, `workshop`) now hold it with `withLackingPreset`
+(`cmd/bots/brain_lacking_test.go`), a test-only preset whose persona names a feature bit no feature has;
+the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so. No default changes:
+every preset still plays the present brain unless a flag says otherwise (#1165).
