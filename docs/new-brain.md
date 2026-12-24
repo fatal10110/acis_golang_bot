@@ -377,39 +377,31 @@ store; the market board (`BrainConfig.Market`) is the run's store registry, whic
 `-brain new` refuses that, so on the new brain it reads the stores in sight and no board.
 No preset names the new brain: it is reached by `-brain new`. Every spec whose tags
 the table covers runs on the new brain (`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the
-limits check on each as on the present brain). 107 more carry a tag the table covers together with one of a
+limits check on each as on the present brain). 106 more carry a tag the table covers together with one of a
 feature the new brain does not have, and are not registered; each waits for the lane of the features it
-lacks, and none changed for the new brain. What the hunter at the market lacks is the store, the workshop, the
-crafting, the recipe project, the valuables, the duels, the olympiad, the arena, the siege and the player hunt:
-#1162's and #1163's rows hold for the specs of the party's, the trade's and the market's features, which the
-716 registered include (the fares' and the crafting hand-over's `trade` specs and the market's demand specs
-among them). Each by the features it lacks (names without `TestSpec`):
+lacks, and none changed for the new brain. The features it lacks are the arena, the recipe project, the siege and
+the workshop (the hunter at the market has none of them either, nor the store, the crafting or the valuables
+as personas: a persona's features are not the brain's tags): #1162's and #1163's rows hold for the specs of the
+party's, the trade's and the market's features, which the 821 registered include (the fares' and the crafting
+hand-over's `trade` specs and the market's demand specs among them). Each by the features it lacks (names without `TestSpec`):
 
- `arena`: `ArenaAttackedFightsBackByItsOwnRule`, `ArenaByGatekeeperNeedsTheWayBack`, `ArenaDeathsKeepTheTripUntilTheFifth`, `ArenaDoesNotFightBelowItsStandLevels`, `ArenaFightsPlayersOfItsTierInside`, `ArenaFightsTheNearestPlayer`, `ArenaLeaveEscapesACastInFlight`, `ArenaMysticTakesTheGateToTheDeepestArena`, `ArenaOutOfTheMapTakesTheGateOnce`, `ArenaSitsBelowItsStandLevelsAndStandsToFight`, `ArenaStepsInBeforeItSits`, `ArenaTripReleasesTheSpot`, `ErrandHoldsInTownArena`, `ErrandPartyInvitationArena`, `ErrandStatusArena`, `ErrandTradeRequestArena`, `PartyChannelMateIsSparedInTheArena`, `PartyChannelRefreshesInAnArena`.
- `duels`: `DuelPartyLeaderAnswers`, `DuelPartyMemberDefeated`, `DuelPartyMemberFightsTheOtherSide`, `HunterDeclinesADuel`, `StateDuel`.
- `olympiad`: `ClassChangeGMSetClass`, `ClassChangeNoble`, `ClassChangeNobleBeforeProfession`, `ClassChangeNobleDue`, `OlympiadControlFlaggedAttackerOutsideAMatch`, `OlympiadFightsTheDrawnOpponent`.
- `playerhunting`: `HuntAttacksFlaggedAndKarmaPlayersOfItsTier`, `HuntAvoidsItsKillerForHalfAnHour`, `HuntHoldsBack`, `HuntNeedsItsModes`, `HuntPKModeTakesOneVictimAnHour`, `HuntPicksTheNearestPlayer`, `HuntTakesAWarEnemy`, `HuntWaitsForTheFightAndTheStandLevels`, `OrderPvPAfterApply`.
- `playerhunting, duels`: `ChallengeLeaderChallengesAPartyDuel`, `ChallengeWhisperDroppedWhenReachedLate`.
- `project`: `ProjectDeposits`, `ProjectScrollLost`, `ProjectWithdraws`, `ScrollSalePostWaits`, `ScrollSalePosts`, `ScrollSaleTrade`, `ScrollSaleTradeCancels`, `ScrollSaleWant`, `ShopKeepsForRecipes`.
- `siege`: `GateHoldsWhenTheWriteIsLate`, `SiegeCarriedBotAsksNoList`, `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeFightsTheOtherSide`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeavingBotFightsBack`, `SiegeListsKeepTheBypassGate`, `SiegeNeverFightsItsOwnSideBack`, `SiegeNoWayOutLetsTheLaterRulesRun`, `SiegeTakesNoPartWithoutAWayToItsBattlefield`, `SiegeWalkGoesRoundARunningBattlefield`.
- `store`: `ErrandPartyInvitationStore`, `ErrandStatusStore`, `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`, `StateStore`, `StoreAttacked`, `StoreAttackedAfterItClosed`, `StoreLeavesOnACall`, `TradeStorePrice`.
- `valuables`: `BrainMetrics`, `ErrandPartyInvitationValuables`, `ErrandStatusValuables`, `ErrandTradeRequestValuables`, `MarketChainWithdraw`, `MarketChainWithdrawNoneCarried`, `MarketChainWithdrawThenOrder`, `OrderValuableSaleBeforeApply`, `ValuablesInvite`, `ValuablesTradeBudget`, `ValuablesTradeConfirm`.
- `valuables, workshop, project`: `Inspection`.
- `workshop`: `CrafterCrystalCBuysSwords`, `CrafterCrystalCExchange`, `CrafterCrystalCNone`, `CrafterCrystalDBoots`, `HandoverCrafterCancels`, `HandoverCrafterClaimExpires`, `HandoverCrafterRetried`, `HandoverCrafterTrade`, `MarketDemandWorkshopWants`, `PartyLootWorkshopClaimsCraftHandOver`, `PartyLootWorkshopKeeps`, `PartyLootWorkshopTakes`, `PartyLootWorkshopTakesCraftHandOver`, `SupplyCauseSpell`, `WorkshopRoster`, `WorkshopRotates`, `WorkshopSaleCalls`, `WorkshopStock`, `WorkshopStockGear`.
- `workshop, project, duels, store`: `SwitchFeatureOff`.
- `workshop, store`: `HandoverClaimEndsTheStore`, `HandoverCrafterClaims`, `HandoverCrafterRegisters`, `HandoverCrafterWaits`.
- `workshop, valuables`: `StatusLater`.
+- `arena`: `ArenaAttackedFightsBackByItsOwnRule`, `ArenaByGatekeeperNeedsTheWayBack`, `ArenaDeathsKeepTheTripUntilTheFifth`, `ArenaDoesNotFightBelowItsStandLevels`, `ArenaFightsPlayersOfItsTierInside`, `ArenaFightsTheNearestPlayer`, `ArenaFirstTripWaitsForItsDelay`, `ArenaGoesToTheNearestArena`, `ArenaLeaveEscapesACastInFlight`, `ArenaLeaveWalksBackAndRearms`, `ArenaLeavesAfterBeingAlone`, `ArenaLeavesAfterTheStay`, `ArenaMysticTakesTheGateToTheDeepestArena`, `ArenaNeedsTheBotFreeAndTheMode`, `ArenaOutOfTheMapTakesTheGateOnce`, `ArenaPicksByRow`, `ArenaSitsBelowItsStandLevelsAndStandsToFight`, `ArenaStaysWithCompany`, `ArenaStepsInBeforeItSits`, `ArenaTeleportEndsTheTrip`, `ArenaTripReleasesTheSpot`, `ErrandHoldsInTownArena`, `ErrandPartyInvitationArena`, `ErrandStatusArena`, `ErrandTradeRequestArena`, `PartyChannelMateIsSparedInTheArena`, `PartyChannelRefreshesInAnArena`.
+- `arena, walk`: `ArenaOutOfReachIsNoTrip`.
+- `project`: `ProjectAbandoned`, `ProjectDeposits`, `ProjectMaxAge`, `ProjectOutgrown`, `ProjectPlayed`, `ProjectReplace`, `ProjectRestored`, `ProjectScrollLost`, `ProjectStart`, `ProjectWithdraws`, `ScrollSalePostWaits`, `ScrollSalePosts`, `ScrollSaleTradeCancels`, `ScrollSaleTrade`, `ScrollSaleWant`, `ShopKeepsForRecipes`.
+- `siege`: `GateHoldsWhenTheWriteIsLate`, `SiegeAsksTheListOfItsSide`, `SiegeBlockLapsesAfterTwoHours`, `SiegeCarriedBotAsksNoList`, `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeEndOpensTheBattlefield`, `SiegeFightsTheOtherSide`, `SiegeFindsItsCastleInTheLists`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeaveWalksOutOfARunningBattlefield`, `SiegeLeavesWhenNoListHoldsItsClan`, `SiegeLeavingBotFightsBack`, `SiegeLeftNoticeOpensTheBattlefield`, `SiegeListsKeepTheBypassGate`, `SiegeNeverFightsItsOwnSideBack`, `SiegeNoWayOutLetsTheLaterRulesRun`, `SiegeTakesNoPartWithoutAWayToItsBattlefield`, `SiegeTakingPartLeavesAClanHall`, `SiegeWaitsFiveSecondsForTheLastList`, `SiegeWalkGoesRoundARunningBattlefield`.
+- `walk`: `BrainMetrics`.
+- `workshop`: `CrafterCrystalCBuysSwords`, `CrafterCrystalCExchange`, `CrafterCrystalCNone`, `CrafterCrystalDBoots`, `HandoverClaimEndsTheStore`, `HandoverCrafterCancels`, `HandoverCrafterClaimExpires`, `HandoverCrafterClaims`, `HandoverCrafterRegisters`, `HandoverCrafterRetried`, `HandoverCrafterTrade`, `HandoverCrafterWaits`, `MarketDemandWorkshopWants`, `PartyLootWorkshopClaimsCraftHandOver`, `PartyLootWorkshopKeeps`, `PartyLootWorkshopTakesCraftHandOver`, `PartyLootWorkshopTakes`, `StatusLater`, `StoreBuys`, `StoreManufactureIdle`, `StoreManufactureOpens`, `StoreSellsProducts`, `SupplyCauseSpell`, `WorkshopBookNeverComes`, `WorkshopBreakerOutlivesSession`, `WorkshopBreaker`, `WorkshopCrafts`, `WorkshopCrystallizes`, `WorkshopFarms`, `WorkshopKeeper`, `WorkshopLearns`, `WorkshopMissingMaterial`, `WorkshopOpensBook`, `WorkshopRoster`, `WorkshopRotates`, `WorkshopSaleCalls`, `WorkshopStockGear`, `WorkshopStock`.
+- `workshop, project`: `Inspection`, `SwitchFeatureOff`.
 
 The errand tables of `spec_errands_test.go` are one test for each errand (the trainer with the bot of no
 errand, the supply trip, the store, the shop, the hunter), so a row registers with its own errand's feature:
-`ErrandStatusShop`, `ErrandStatusSupply` and `ErrandStatusTrainer` are registered, `ErrandStatusStore` waits
-for `store`. The hunter's `ErrandPartyInvitationHunter`, `ErrandStatusHunter` and `ErrandTradeRequestHunter` are
+`ErrandStatusShop`, `ErrandStatusSupply`, `ErrandStatusTrainer` and `ErrandStatusStore` are registered. The hunter's `ErrandPartyInvitationHunter`, `ErrandStatusHunter` and `ErrandTradeRequestHunter` are
 registered with `trip` (`spec_brains_trip_test.go`) and `trade`.
 
-The `walk` tag of `BrainMetrics` names a package, not a feature (the walker is the kernel's): it is not a
-reason the spec is unregistered, `valuables` is, and the tag stays as written. The list is regenerated by reading
-the `Features:` lines against `brain.Tags()`, as `TestBrainRegistration` does; its numbers (716 registered by tags
-in a count of 926 `TestSpec` functions, 107 unregistered with a tag the table covers) are the figures at the PR
+The `walk` tag of `BrainMetrics` names a package, not a feature (the walker is the kernel's): it stays as
+written, and it is the tag that keeps the spec unregistered. The list is regenerated by reading
+the `Features:` lines against `brain.Tags()`, as `TestBrainRegistration` does; its numbers (821 registered by tags
+in a count of 927 `TestSpec` functions, 106 unregistered with a tag the table covers) are the figures at the PR
 that wrote this (#1163, the market-live lane).
 
 The seam of a session on the new brain is `botclient.SessionBrain` (the one method, `Run`) and

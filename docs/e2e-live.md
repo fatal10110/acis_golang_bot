@@ -427,7 +427,7 @@ persona:
 | --- | --- | --- |
 | `TradeFromBot` | the trading hunter | #34, #82 a second client buys its stems by trade: the bot's accept, offer, add, confirm and cancel |
 | `StoreBuy` | the buyer | #177 the bot buys the shots it wants from a second client's store at the listed price, not the scroll over its cap |
-| `MarketGear` | the customer | #799 a level 40 fighter reads the board, buys the C-grade shield at a present-brain workshop's store and wears it; the new-brain arm fails today: its gear plan's goal is a D-grade bow, not the shield (#1507) |
+| `MarketGear` | the customer | #799 a level 40 fighter reads the board, buys the C-grade shield at a present-brain workshop's store and wears it; the arms' customer plays branch 1 of its class (a Warrior line, which wears a shield: an unpinned account could draw the Rogue and Hawkeye line, whose gear plan asks for a bow, #1507) |
 | `MarketWorkshop` | the customer | a level 15 fighter buys a shirt at the workshop's sell store, sells it textures at its buy store and orders its gaiters at its workshop |
 | `StrandedCarry` | the mystic and its leader | #956, #1045 the stranded mystic is carried by the leader, which hands it its fare by a trade (the party's fares of #1162) |
 | `DemandParty` | the healer | #1060 the healer takes part in the demand party the Scavenger leads |
@@ -454,7 +454,10 @@ What the market arms change beside the persona, and why:
   brain only (the present brain's `scrollSaleOn` reads the policy, not the feature), so it is not played.
 
 A scenario that fails on the new brain stays as an arm and gates nothing (as the party arms' `LeaderDeath` and `Support`
-do): `TestLiveMarketGearMarketNewBrain` fails on #1507, which the gear's port owns.
+do). The market arms' customer plays branch 1 of its class (`BrainConfig.Branch`, `marketCustomerOn`; the zero arm
+unpinned, as it was): an account of no pin draws the Rogue and Hawkeye line from the hash of the account and the
+role (`CompileBuild`), whose gear plan asks for a bow and no shield, which is that line's gear and not a difference
+of the brains (#1507 was filed on that reading).
 
 Not played on the preset, each with its reason (waiting for the ports of the next wave, #1163, #1164):
 `TestLiveMarketProject`, `TestLiveMarketScrollSale` (the recipe project and the scroll sale),

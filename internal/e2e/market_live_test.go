@@ -547,12 +547,21 @@ func capCarried(t *testing.T, ctx context.Context, tg *Target, account string, c
 // keeps its class, recalled next to the workshop ws. The GM runs cmds on it
 // first, where it logged in, out of the store's sight.
 // Its persona is the arm's customer (supplyArm.customer) and its brain the arm's.
+// An arm's customer plays the branch 1 of its class: an unpinned base class draws its line from the
+// hash of the account and the role (CompileBuild), so a new account could draw the Rogue and the
+// Hawkeye line, which wears a bow and no shield, and the gear scenario would then ask for what the
+// customer's line does not wear; the zero arm stays as it was.
 func marketCustomerOn(t *testing.T, ctx context.Context, tg *Target, arm supplyArm, gm *GMClient, account string, travel *botclient.TravelMap, board *botclient.StoreRegistry, ws *farmer, cmds ...string) *farmer {
 	t.Helper()
 	f := runWatched(t, ctx, tg, account, botSetup{
 		class:   &botclient.HumanFighter,
 		persona: arm.customer(),
-		brain:   onBoard(travel, board),
+		brain: func(cfg *botclient.BrainConfig) {
+			onBoard(travel, board)(cfg)
+			if arm.persona != nil {
+				cfg.Branch = 1
+			}
+		},
 		session: arm.session,
 	})
 	t.Cleanup(func() {

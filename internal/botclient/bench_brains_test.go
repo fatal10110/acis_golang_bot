@@ -46,7 +46,7 @@ var cmpBrains = []struct {
 }
 
 // cmpPersonas are the personas compared, by the name the benchmark prints: the
-// hunter's (#1157) and the hunter with supplies (#1160), the hunter with the town errands (#1161) the hunter in a party (#1162) and the hunter at the market (#1163).
+// hunter's (#1157) and the hunter with supplies (#1160), the hunter with the town errands (#1161), the hunter in a party (#1162) and the hunter at the market (#1163).
 var cmpPersonas = []struct {
 	name    string
 	persona func() botclient.Persona
