@@ -81,10 +81,29 @@ func crafterPersona() botclient.Persona {
 // temporary one: its d7.bin is the recorded RecipeItemMakeInfo fixture.
 func TestLiveCrafter(t *testing.T) {
 	t.Parallel()
+	liveCrafter(t, "crf", armPresent)
+}
+
+// TestLiveCrafterHunterCraft is TestLiveCrafter with the crafter the hunter at the clan's crafting
+// on the present brain (#1164).
+func TestLiveCrafterHunterCraft(t *testing.T) {
+	t.Parallel()
+	liveCrafter(t, "crf", armCraftPresent)
+}
+
+// TestLiveCrafterNewBrain is TestLiveCrafterHunterCraft with the crafter on the new brain.
+func TestLiveCrafterNewBrain(t *testing.T) {
+	t.Parallel()
+	liveCrafter(t, "crf", armCraftNewBrain)
+}
+
+// liveCrafter is the scenario of TestLiveCrafter for a crafter of arm: an account of the group
+// beside the arm's suffix, the recorded frames of a directory beside it.
+func liveCrafter(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 14*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	dir := filepath.Join(cmp.Or(os.Getenv("BOT_E2E_RECORD"), t.TempDir()), "crafter")
+	dir := filepath.Join(cmp.Or(os.Getenv("BOT_E2E_RECORD"), t.TempDir()), "crafter"+arm.suffix)
 	rec, err := botclient.NewRecorder(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -93,9 +112,9 @@ func TestLiveCrafter(t *testing.T) {
 	travel := travelMap(t, tg)
 	board := botclient.NewCraftBoard()
 	class := botclient.DwarvenFighter
-	botAcc, _ := tg.Account("crf", 1)
+	botAcc, _ := tg.Account(group+arm.suffix, 1)
 	said := withClanSaid(tap)
-	b := runBotWith(t, ctx, tg, botAcc, botSetup{tap: said, class: &class, persona: crafterPersona, brain: func(cfg *botclient.BrainConfig) {
+	b := runBotWith(t, ctx, tg, botAcc, botSetup{tap: said, class: &class, persona: arm.crafter(), session: arm.session, brain: func(cfg *botclient.BrainConfig) {
 		withTravel(travel)(cfg)
 		cfg.CraftBoard = board
 	}})

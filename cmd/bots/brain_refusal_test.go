@@ -75,7 +75,7 @@ func TestCheckPanelPreset(t *testing.T) {
 		{"unknown", "bogus", "dp", "new", "-persona"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			err := checkPanelPreset(tt.preset, tt.datapack, tt.flag)
+			err := checkPanelPreset(tt.preset, tt.datapack, brainChoice{flag: tt.flag})
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("err = %v, want nil", err)
@@ -138,7 +138,7 @@ func TestPanelStartWithTheNewBrainKeepsTheFleetOnline(t *testing.T) {
 		}
 	}
 	// The hunter alone passes the check.
-	if err := checkRestoredBrains(reg.Bots()[:1], "new"); err != nil {
+	if err := checkRestoredBrains(reg.Bots()[:1], brainChoice{flag: brainNew}); err != nil {
 		t.Errorf("hunter alone: %v", err)
 	}
 }

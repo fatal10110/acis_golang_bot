@@ -465,9 +465,20 @@ of the brains (#1507 was filed on that reading).
 Not played on the preset, each with its reason (waiting for the ports of the next wave, #1163, #1164):
 `TestLiveMarketProject`, `TestLiveMarketScrollSale` (the recipe project and the scroll sale),
 `TestLiveStoreSale`, `TestLiveBuyStoreSale`, `TestLiveStoreClosesOnFollow`, `TestLiveMerchantSwarm`, the CP store
-(the bot's own store), `TestLiveCrafter` and the workshop scenarios (the workshop and crafting), and the scroll sale
+(the bot's own store), the workshop scenarios (the workshop), and the scroll sale
 steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` (the present brain's Scavenger plays them on every
 arm, so they run, but not on the new brain).
+
+The crafter and the clan member (#1164; `botclient.HunterCraftPersona`: the hunter with the town errands and the clan
+member's and the crafting's two features, `docs/new-brain/live-craft.md`) play three scenarios on both brains, each a
+function over an arm with the zero arm's test unchanged, an account of the scenario's group beside the arm's suffix
+(`h`, `n`) each:
+
+| Scenarios | Needs | What |
+| --- | --- | --- |
+| `TestLiveCrafterHunterCraft`, `TestLiveCrafterNewBrain` | GM | #1164 `TestLiveCrafter` with the crafter of the arm's persona (cut as `partyPersona` is, the cycle's checks a minute apart): the steel craft from the clan warehouse's materials and the order delivered |
+| `TestLiveCrystallizeHunterCraft`, `TestLiveCrystallizeNewBrain` | GM | #1164 `TestLiveCrystallize` with the crafter of the arm's persona: the Saber crystallized, the Soulshots D crafted and deposited |
+| `TestLiveClanMemberHunterCraft`, `TestLiveClanMemberNewBrain` | GM, datapack | #1164 `TestLiveClanMember` with the crafter and the member of the arm's persona (the leader a scripted client): the member's visit, the order, the delivery and the withdrawal; the three arms run one at a time (`newbieSpots`) |
 
 The scenarios of the hunter at the PvP modes (part of #1164; `botclient.HunterPvPPersona`, no preset: the hunter in a
 party and the duels, the Olympiad, the party's PvP, the arena, the siege and the player hunting) are the
