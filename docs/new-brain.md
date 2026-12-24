@@ -1482,8 +1482,8 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
     ported. The register of the gear tier's wants uses `needsList().Add` with `Layer: index("gear")` (the
     dyes use `needsAdd`), so the order inside the tier is exchange, gear, dyes, as the tier-order bullet above
     says. `Gear.Until` and `InFlight` are what the party's `townStep` and the enchant read. The take-off guard
-    is ported as it is (#1444 is the owner's), and a dual weapon's swing is `Gear.HeldSwing`, set only for a
-    persona that names gear (#1463).
+    is ported as it is (#1444 is the owner's), and a dual weapon's swing is the kernel's `Brain.heldSwing`, set
+    for every persona (#1463).
   - **`warehouse`**: the hooks of the stash (`Upgrade`, `FallsBack`, `KeepsForSet`, `SpareSetPiece`,
     `Valuable`, `ValuableFees`, `MarkDeposited`, `SaleScroll`, `CraftAside`, `Crafting`, `CrafterWant`, and the
     three `Queue*`) are set by the features that own them in their own wire, off answers false or nothing: with

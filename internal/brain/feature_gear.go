@@ -57,8 +57,6 @@ func wireGear(b *Brain) {
 	if wh != nil {
 		g.Hooks().Warehouse = wh.Private
 	}
-	// How the weapon held swings: the world asks it for every swing of the bot's own.
-	b.world.SetHeldSwing(g.HeldSwing)
 	b.addErrand(g.Errand())
 	b.supplyRule(botclient.FeatureGear, "gear", rule{run: g.Rule})
 	handleKind(b, "gearArrival", func(facts.TownArrived, time.Time) { g.Arrival() })
