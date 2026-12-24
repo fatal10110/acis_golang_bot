@@ -16,7 +16,7 @@ import (
 
 // TestBrainFlagOnTheHunterAndTheWorkshops: -brain new parses beside every
 // preset of the catalog (#1165) and beside -workshops, whose workshop preset
-// the new brain takes; the flag's refusals are TestBrainLacking's.
+// the new brain takes; the flag's refusals are TestBrainFlag's (brain_flag_test.go) and TestCheckPanelPreset's.
 func TestBrainFlagOnTheHunterAndTheWorkshops(t *testing.T) {
 	base := []string{"-secret-file", "s", "-prefix", "hz", "-bots", "4", "-datapack", "dp"}
 	for _, tt := range []struct {

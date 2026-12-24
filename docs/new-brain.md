@@ -377,9 +377,9 @@ party's and the trade's hooks of the fares set. Its persona has no store, worksh
 it sells no recipe scroll (the new brain sets none of `Hooks.PostScrollSale`, `SaleTown`, `ProjectOpen`) and opens no
 store; the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`; the
 new brain takes `-workshops` now (the workshop preset is one it plays, #1165), and what it reads of the board is
-`docs/new-brain/market.md`'s.
+`StoreRegistry.Snapshot` and `StoreRegistry.Town` (read in `internal/brain/market/board.go`; `docs/new-brain/market.md`).
 The hunter at the clan's crafting is the town hunter and the clan member's and the crafting's two features (`clanCraftPart`:
-`craftingPart` without the recipe project and the workshop, which have no entry): `botclient.HunterCraftPersona()`, a
+`craftingPart` without the recipe project and the workshop, which have entries now and are not in this set): `botclient.HunterCraftPersona()`, a
 persona with no preset (the crafter's cycle, the clan invitation and the member option are the scenario's: the
 crafter's and the clan member's live scenarios, `docs/new-brain/live-craft.md`), and `TestNewAcceptsTheHunterCraftSet`.
 **The seven presets (#1165).** `brain.Supports` accepts the persona of every preset of the catalog: the
@@ -730,7 +730,7 @@ them there:
   `StoodAt`, `Dry`) are late bound: the feature that owns the fact sets its field of `walkHooks`
   in its own `wire`. `combat`'s own upward facts are `combat.Hooks`, which each feature above sets
   for its fields through `Combat.Hooks()` in its `wire`; a nil field is that feature off, and the
-  comment on the field gives the answer. Until `pvp` lands, `combat` answers `mayFight` for a
+  comment on the field gives the answer. With `pvp` wired it sets `Hooks.Fight = pvp.Fight` (`feature_pvp.go`); in a set without `pvp`, `combat` answers `mayFight` for a
   player by the party, channel and bot-marker rules and the flagged-player rule of its persona.
   That fallback leaves out what the present `fightRule` adds with the PvP modes on: it does not
   refuse a clan mate or ally (`Object` carries no clan ids), does not fight a player of the bot's
@@ -789,7 +789,7 @@ them there:
   registered, so a persona with chat and no panel orders gets no whisper reply on the new brain
   (the present brain runs `heard` for every persona), and a party without panel orders sends no
   withdrawal or reply either (`peek` answers nil to the party's `Reply` and `Withdraw`; the present
-  rows run for every persona): the party lane decides whether that stays. The panel's lead and join
+  rows run for every persona): the party has landed and left it so (`feature_orders.go`), a difference of the brains. The panel's lead and join
   drop the standing order in the orders (stay, roam, follow, assist, the pending follow, the link's
   order; the reply and the withdrawal are kept) before `SetSlot`, which sets the slot, the leader or
   members it names and the spot's reweigh and clears none of that. `go` is `spots.GoTo`, the claim and the visit
@@ -1432,7 +1432,7 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
   each save the hook they find and call it after their own. The errand veto of `Town` is kept (`errand.md`).
 - **D71 row 5 (`errand | party`, `Brain.spawnWalk`)**: `errand.Visitor.SpawnWalk` is exported and
   `errand.Config.Party` is the one seam that restricts the shop's spawns too; the shop builds its own
-  `Visitor`, and the party lane sets `Config.Party` on each.
+  `Visitor`, and `Brain.visitor` (`feature_party.go`) sets `Config.Party` on each visitor it builds when the party is wired.
 - **D71 rows 15 to 19 and `shop | *` (rows 1326 to 1335 of the pairs)** are hooks of the shop, each with
   its off answer: `LoadSendsHome` (supplytrip, row 19: false), `ShopGoal` (market, row 17: none),
   `MerchantGoal` and `ExchangeKeeps` (multisell; row 18 `ShadowNext`), `JumpGoal` (gear), `GearGoal`,
@@ -1456,9 +1456,8 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
   is no visit); the trainer is the one errand that keeps the walk to a spawn apart from its visit, so the
   errand package has seven small exports for it (`Visitor.WalkTo`, `NewVisitOf`, `Visit.SetWalkAt`,
   `Visit.SetStand`, `Visitor.Leash`, `TalkRange`, `TalkReach`) and the surface has `ToggleNeverCovered`.
-  Party's `ownTrip` also reads `!b.train.hop.driving()`, which the new package does not export: when
-  party lands it needs a nil-safe `Training.HopDriving`, or a bot that joins a player's party mid-hop has
-  its trip ended.
+  Party's `ownTrip` also reads `!b.train.hop.driving()`: the new party reads the nil-safe `Training.HopDriving`
+  (`training/hop.go`, `party/town.go`), so a bot that joins a player's party mid-hop keeps its trip.
 - **The shop's town** is `view.TownOf` (#1469), the one in-town test shared with supplytrip, townhops,
   enchant and party: the town zone that holds the point and a gatekeeper, else the nearest town within
   `StoreTownRadius`.
@@ -1509,27 +1508,9 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
     pvp's CP stock and the shop's `Floor(TierSupplies)` (each off answers as the feature off: no pvp, no priest
     stop; no shop, a floor of 0, where the present brain read the persona's `KeepAdena`), and counts in no
     errand: the present brain's `onErrand`, `townErrandUp`, `townVisits`, `endOwnVisits` and `statusErrand` do not
-    name it. `SignsFarms` waits for the market.
+    name it. `SignsFarms` is set by the sevensigns entry, and the market has landed.
   - **`partybuffer`**: the notes of `partybuffer.md` that call it the future owner of hooks and list eight specs
     as unregistered are done: the eight are registered (the one that waited on the party registered with it).
-- **Folded by the presets lane (#1165), from the notes of the lanes that left `docs/new-brain.md` unedited
-  so as not to serialize them.** `workshop.md`: the tags `workshop` and `workshop, project` and the specs of
-  `store, workshop` in section 2's old waiting list are registered (`Inspection` and `SwitchFeatureOff` with the
-  project, #1526; `StatusLater` with the workshop, `spec_brains_workshop_test.go`; the store's with
-  #1530), and `TestBrainRegistration` is the list that holds, not the prose. `warehouse.md`: the wire of the
-  keeper's marks landed with #1446's test, so "whichever of the two PRs lands second" and "set nowhere on main yet"
-  in `townhops.md` and in the tables above are done; the private warehouse's contents need no setter (the
-  present look reads `private.Contents` and `Known` and never writes them; only `Warehouse.AdoptNoPrivate` was
-  new). `party.md`: its upward-call count for row 4 (65) and section 5's notes that name the party as the owner of
-  hooks are done by the party lane, and three specs tagged `walk` were retagged `kernel` (comment only).
-  `supplytrip.md`: four specs lost the tag `walk` the same way. `sevensigns.md`: the `Visitor`'s `Party` the
-  party lane was to set is set, so "until the party lane lands" in the corrections of #1160 is done. `shop.md`:
-  `surface_shop.go` exports what section 6 lists; `stepShare` is `StepShare` and `NewStepShare` (below), and the
-  gear types are read through `GearItem.Part`. `valuables.md`: row 6's sizes are the table's (2,507 lines, one
-  interface). `crafting.md`, `enchant.md`, `dyes.md` and `training.md`: their tables "What replaces each upward
-  call" are the record of section 5's rows for those features and are not folded here. `storesessions.md`: the
-  four figures `Fees`, `Orders`, `Spent` and `Bought` the workshop's entry left at 0 are fed by the store's totals
-  since #1530. The copies of `arena.md` and `siege.md` are #1469's to fold.
 - **The preset has no Town policy and no Seven Signs members.** `errandsPart` sets neither, so `hunter-town`
   hops through no gatekeeper (`hops()` needs `Town.HopMax`) and signs up with no one (`-sevensigns-members` is
   the `pvp` preset's); `TestLiveTownErrands` and `TestLiveSevenSignsJoin` give the policy and play it on both
