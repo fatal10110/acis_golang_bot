@@ -93,7 +93,11 @@ brains, with `Limits` installed on each.
 Retags and splits (explained in the PR): `TestSpecMarketChainWithdrawThenOrder` is retagged `market, warehouse,
 supplytrip, valuables` and `TestSpecMarketChainWithdrawNone` split into itself (the warehouse unknown) and
 `TestSpecMarketChainWithdrawNoneCarried` (`valuables`), because their setup (`withdrawBot`) plays the session's look at
-the private warehouse, which is the present rule `valuables`; no assertion changed. Two specs build with
+the private warehouse, which is the present rule `valuables`; no assertion changed. The four `TestSpecPartyLoot{BoardHandOverCancels,BoardHandOverTrade,BoardPostLapses,PostsTheKeptOre}`
+(`party, trade, crafting, market, trip`) fall due with this entry once the crafting entry (#1497) is on main, but they
+need the party's crafting-loot hooks of the trade (`PostCraft`, `CraftHandStep`, ...), which the party-fares lane
+(#1496) sets: they are retagged `..., fares` as the trade lane did the fare specs, and register with the party's entry
+when it adds the tag `fares`. Two specs build with
 `newSpecLogged` in place of `newSpecOf(... LoggingBrain ...)` (`TestSpecMarketDemandPartyRefused`,
 `TestSpecOrderHandoverBeforeApply`): the builder only, so the new brain gets the log the present one does.
 
