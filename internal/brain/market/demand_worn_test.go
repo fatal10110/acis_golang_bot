@@ -10,7 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// The worn-grade fixture: a light set (chest and legs) and a sword of each grade D to S, ids
+// The worn-grade fixture: a light set (chest and legs) and a sword of each grade, no grade (0) and D to S, ids
 // wornBase + grade*10 + 1 to 3, all dropped by one monster, and an A full armor.
 const (
 	wornBase    = int32(93000)
@@ -25,6 +25,10 @@ const (
 func wornChest(grade int32) int32 { return wornBase + grade*10 + 1 }
 func wornLegs(grade int32) int32  { return wornBase + grade*10 + 2 }
 func wornSword(grade int32) int32 { return wornBase + grade*10 + 3 }
+
+// wornPrice is the reference price of a piece of grade: 1000 a grade, 500 for the no-grade
+// gear a level 10 bot's selector must not ask for.
+func wornPrice(grade int32) int32 { return max(1000*grade, 500) }
 
 // wornSet is the chest and legs of grade; wornAll adds its sword.
 func wornSet(grade int32) []int32 { return []int32{wornChest(grade), wornLegs(grade)} }
@@ -74,18 +78,18 @@ func TestGradePiecesWornGrade(t *testing.T) {
 		{name: "the persona's top grade bounds the grade", level: 63, expertise: 4, max: 3, wears: wearSet(1), want: wornAll(3)},
 		{name: "a grade with no source asks nothing, not the grade below", level: 63, expertise: 4, noSource: 4, wears: wearSet(1)},
 		{name: "a level 19 bot in the D window asks D", level: 19, expertise: 0, want: wornAll(1)},
-		{name: "a level 10 bot with no grade asks nothing", level: 10, expertise: 0},
+		{name: "a level 10 bot with no grade asks nothing, not the no-grade gear", level: 10, expertise: 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dp := datapackOf()
 			var drops []datapack.Drop
-			for grade := int32(1); grade <= 5; grade++ {
-				price := 1000 * grade
+			for grade := int32(0); grade <= 5; grade++ {
+				price := wornPrice(grade)
 				add := func(id int32, typ, part, kind string) {
 					dp.Items[id] = datapack.Item{ID: id, Type: typ, BodyPart: part, Kind: kind, Grade: int(grade), Price: price, Weight: 1}
 					dp.Prices[id] = price
-					if grade != tt.noSource {
+					if tt.noSource == 0 || grade != tt.noSource {
 						drops = append(drops, datapack.Drop{ItemID: id, Min: 1, Max: 1, Chance: 100})
 					}
 				}
@@ -111,7 +115,7 @@ func TestGradePiecesWornGrade(t *testing.T) {
 			// Each at its reference price, 1000 a grade, which the adena carried pays.
 			var want []botclient.GradePiece
 			for _, id := range slices.Sorted(slices.Values(tt.want)) {
-				price := int64(1000 * ((id - wornBase) / 10))
+				price := int64(wornPrice((id - wornBase) / 10))
 				want = append(want, gradePiece(id, price, price))
 			}
 			if got := r.m.gradePieces(); !reflect.DeepEqual(got, want) {

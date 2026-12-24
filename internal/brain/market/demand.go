@@ -133,9 +133,10 @@ func (m *Market) gradePieces() []botclient.GradePiece {
 // window (GearPolicy.SaveBefore levels below the level that grade comes at, Gear.NextGrade),
 // the next one. It is the one grade: the pieces of the selector (gradeGoal) of that grade
 // the bot does not wear at that grade or above, slot by slot (wornAtGrade). A bot wearing the
-// set and weapon of its grade asks for nothing, and never for a grade below it. Nothing
-// below the first grade, and nothing when the grade's pieces have no source: the lower grades
-// are the ones the bot has outgrown.
+// set and weapon of its grade asks for nothing, and never for a grade below it. A bot with no
+// grade (level 0 of the skill, outside the first window) asks for nothing, as every slot is
+// worn at grade 0 or above (the no-grade gear is not asked for), and so does one whose
+// grade's pieces have no source: the lower grades are the ones the bot has outgrown.
 func (m *Market) wornGradePieces() []botclient.GradePiece {
 	r, t := m.registry(), m.travel()
 	if r == nil || t == nil {
@@ -144,9 +145,6 @@ func (m *Market) wornGradePieces() []botclient.GradePiece {
 	grade := min(m.d.World.Skills[botclient.ExpertiseSkill].Level, m.d.Persona.Gear.MaxGrade)
 	if next, ok := m.d.Gear.NextGrade(); ok {
 		grade = next
-	}
-	if grade < 1 || int(grade) > len(botclient.ExpertiseLevels()) {
-		return nil
 	}
 	worn, gear := m.d.Gear.Worn(), t.Gear()
 	return m.gradeGoal(r, t, grade, func(id int32) bool {

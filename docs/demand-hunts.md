@@ -304,6 +304,19 @@ ledger and every reader takes that as empty.
   gear tier's floor (DH6's customer sale sells by it, see [DH6](#dh6-routing-and-fulfillment)). `workshopGear`, the crystallize and buy-gear skips,
   `askedShot` and the manufacture rows read only the demand pieces, so a no-grade customer's
   next-grade D pieces never stop a workshop crystallizing D gear.
+
+  With `Persona.DemandWornGrade` (`-demand-worn-grade-share`, #1500; the new brain only, off by
+  default and unread by the present brain) the customer asks for the best grade it can wear
+  instead: its Expertise's grade within `GearPolicy.MaxGrade`, so a level 63 bot of Expertise A
+  asks the A set and weapon, not the S ones it is 13 levels short of; the next grade only in the
+  grade jump's window (`Gear.NextGrade`: `GearPolicy.SaveBefore` levels below the level that
+  grade's Expertise comes at, S at 74 and 75), from which it asks that one alone. The selector is
+  the same, and the pieces are those of it the bot does not wear at that grade or above, slot by
+  slot (a worn full armor covers the legs): a bot wearing the set and weapon of its grade asks for
+  nothing, and never for a grade below. A grade with no hunted piece asks for nothing, not for the
+  grade below. One grade, the highest: the recipe scrolls of every S weapon of the run
+  `54a3822` have no source (`none`, 518 customers asked for them), where the A and B pieces have
+  one to six monsters, and the lower grades are outgrown quickly.
 - **The ledger.** Per item: its source, the bots wanting it (`Customers`), `Units`, `Supply`,
   `Outstanding` and `Worth` a unit (the highest price posted, else the reference price), its
   recipe when crafted and its monsters. The posted demand is supplied first by the workshops'
@@ -337,6 +350,10 @@ ledger and every reader takes that as empty.
   not on a board change, and stops with its context; the wiring's stop joins it.
 - `TestLedgerBoard`, `TestLedgerPublishStock`, `TestLedgerProjectPieces`: the ledger-only fields
   move no version, reach the ledger's input and go with the bot; the stock and project pieces.
+- `TestGradePiecesWornGrade`, `TestSpecDemandGradeAsksTheWearableGrade`: with the switch on, the
+  grade it can wear, the window at 74 and 75 and not at 73, the pieces not worn slot by slot (a
+  full armor covers the legs), nothing of a grade worn or below it, the persona's top grade and a
+  grade with no source; with it off the grade above the Expertise's, on both brains.
 - `TestLedgerNextGrade`: a level 38 fighter's next-grade pieces are the C set's and a C sword,
   reach the ledger, and leave `workshopGear`, the crystallize skip and `askedShot` unchanged; a
   no-grade customer's D pieces do not stop crystallizing D gear.
