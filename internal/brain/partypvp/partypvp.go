@@ -58,8 +58,7 @@ type hit struct {
 
 // Deps is what New takes.
 type Deps struct {
-	World   *botclient.World
-	Persona *botclient.Persona
+	World *botclient.World
 	// Cfg is the brain's configuration: the travel map the skills are read from, and
 	// the navigation whose absence has a healer walk in a straight line.
 	Cfg *botclient.BrainConfig

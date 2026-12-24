@@ -30,7 +30,7 @@ func wirePartyPvP(b *Brain) {
 	p := peek[*pvp.Pvp](b, "pvp")
 	pp := valueOf(b, "partypvp", func() *partypvp.PartyPvP {
 		return partypvp.New(partypvp.Deps{
-			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Build: func() facts.Build { return b.built },
+			World: b.world, Cfg: &b.cfg, Build: func() facts.Build { return b.built },
 			Combat: c, Pvp: p, Orders: peek[*orders.Orders](b, "orders"), Buffer: peek[*partybuffer.PartyBuffer](b, "partybuffer"),
 			Buffs: peek[*buffs.Buffs](b, "buffs"), Walker: b.walker(), Stand: b.sitStand(),
 		})

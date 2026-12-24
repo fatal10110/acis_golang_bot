@@ -106,7 +106,7 @@ func newRig(t testing.TB, class int32, k botclient.ClassKit) *rig {
 	})
 	r.p = pvp.New(pvp.Deps{World: w, Persona: persona, Cfg: cfg, Combat: r.c, Walker: walker, Rand: rand.New(rand.NewPCG(3, 4)), Build: func() facts.Build { return r.build }})
 	r.pp = New(Deps{
-		World: w, Persona: persona, Cfg: cfg, Build: func() facts.Build { return r.build },
+		World: w, Cfg: cfg, Build: func() facts.Build { return r.build },
 		Combat: r.c, Pvp: r.p, Walker: walker, Stand: stand,
 	})
 	h := r.c.Hooks()
@@ -139,4 +139,21 @@ func (r *rig) feed(ev botclient.Event, now time.Time) {
 func (r *rig) hit(attacker, target int32, now time.Time) {
 	r.t.Helper()
 	r.feed(botclient.Attack{AttackerID: attacker, Hits: []botclient.AttackHit{{TargetID: target, Damage: 10}}}, now)
+}
+
+// withNav gives the rig's healer a walker over n and the configuration that says
+// there is navigation, as the home bots always have.
+func (r *rig) withNav(n *botclient.Nav) {
+	r.t.Helper()
+	r.pp.d.Cfg.Nav = n
+	r.pp.d.Walker = walk.New(r.w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), n, walk.Hooks{Stand: r.pp.d.Stand.Action})
+}
+
+// place puts the bot at self, the leader at lead and the two foes at a and b, at now.
+func (r *rig) place(self, lead, a, b Point, now time.Time) {
+	r.t.Helper()
+	r.w.Apply(botclient.StopMove{ObjectID: selfID, Pos: self}, now)
+	r.feed(botclient.CharInfo{ObjectID: leaderID, Name: "GM", ClassID: 88, Pos: lead}, now)
+	r.feed(botclient.CharInfo{ObjectID: foe1, Name: "foe1", ClassID: 0, Pos: a, PvPFlag: 1}, now)
+	r.feed(botclient.CharInfo{ObjectID: foe2, Name: "foe2", ClassID: 10, Pos: b, PvPFlag: 1}, now)
 }

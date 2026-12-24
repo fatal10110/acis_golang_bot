@@ -292,7 +292,7 @@ func TestSleeps(t *testing.T) {
 }
 
 // TestBuffRule: a self buff gated by archetype goes on the bot while an enemy of that archetype
-// is in the set, once per buffRetry.
+// is in the set (TestBuffRuleRetry holds the retry).
 func TestBuffRule(t *testing.T) {
 	k := botclient.ClassKit{PvP: []botclient.Step{{Skill: deflectSkil, Target: botclient.TargetSelf, Vs: []charmodel.Archetype{charmodel.Archer}}}}
 	r := newRig(t, 4, k)

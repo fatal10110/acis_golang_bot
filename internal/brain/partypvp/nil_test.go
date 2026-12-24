@@ -69,7 +69,7 @@ func TestBuiltWithNothing(t *testing.T) {
 // off (nil) decides nothing and never panics: no enemy can be fought without combat.
 func TestOffNeighbours(t *testing.T) {
 	r := newRig(t, 10, botclient.ClassKit{Rotation: []botclient.Step{{Skill: nukeSkill}}})
-	p := New(Deps{World: r.w, Persona: r.persona})
+	p := New(Deps{World: r.w})
 	for _, now := range []int{0, 1} {
 		at := at(0)
 		if now == 1 {
