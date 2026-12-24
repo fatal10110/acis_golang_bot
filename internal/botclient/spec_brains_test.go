@@ -20,6 +20,7 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -58,25 +59,40 @@ func TestRegisterSpecs(t *testing.T) {
 	}
 }
 
-// The registered specs run on the new brain in newBrainParts tests, each
-// taking every fourth spec: CI deals the top-level tests out over as many
+// The registered specs run on the new brain in newBrainParts tests, dealt out
+// one by one: CI deals the top-level tests out over as many
 // processes one by one (.github/scripts/gotest.sh), so the parts, declared one
 // after another, run in one process each. -run TestNewBrainSpecs/<spec> finds
 // a spec in whichever part has it.
 const newBrainParts = 4
 
-func TestNewBrainSpecs1(t *testing.T) { runNewBrainSpecs(t, 0) }
-func TestNewBrainSpecs2(t *testing.T) { runNewBrainSpecs(t, 1) }
-func TestNewBrainSpecs3(t *testing.T) { runNewBrainSpecs(t, 2) }
-func TestNewBrainSpecs4(t *testing.T) { runNewBrainSpecs(t, 3) }
+func TestNewBrainSpecs1(t *testing.T) { runNewBrainSpecs(t) }
+func TestNewBrainSpecs2(t *testing.T) { runNewBrainSpecs(t) }
+func TestNewBrainSpecs3(t *testing.T) { runNewBrainSpecs(t) }
+func TestNewBrainSpecs4(t *testing.T) { runNewBrainSpecs(t) }
 
-// runNewBrainSpecs runs the specs of one part on the new brain, in the order
-// of their names whichever file listed them. A spec finds its brain by the
-// name of the test that calls this (newBrainRun).
-func runNewBrainSpecs(t *testing.T, part int) {
+// TestNewBrainPartsRun holds the tests above to newBrainParts: a part without
+// one would leave its specs out of the run.
+func TestNewBrainPartsRun(t *testing.T) {
+	parts := [newBrainParts]func(*testing.T){TestNewBrainSpecs1, TestNewBrainSpecs2, TestNewBrainSpecs3, TestNewBrainSpecs4}
+	for i, part := range parts {
+		if want := newBrainRun + strconv.Itoa(i+1); part == nil || specName(part) != want {
+			t.Errorf("part %d of %d has no test %s", i+1, newBrainParts, want)
+		}
+	}
+}
+
+// runNewBrainSpecs runs the specs of the part whose number ends the name of
+// t, in the order of their names whichever file listed them. A spec finds its
+// brain by that name too (newBrainRun).
+func runNewBrainSpecs(t *testing.T) {
+	part, err := strconv.Atoi(strings.TrimPrefix(t.Name(), newBrainRun))
+	if err != nil || part < 1 || part > newBrainParts {
+		t.Fatalf("%s names no part from 1 to %d", t.Name(), newBrainParts)
+	}
 	specs := slices.Clone(newBrainSpecs)
 	slices.SortFunc(specs, func(a, b func(*testing.T)) int { return strings.Compare(specName(a), specName(b)) })
-	for i := part; i < len(specs); i += newBrainParts {
+	for i := part - 1; i < len(specs); i += newBrainParts {
 		t.Run(specName(specs[i]), specs[i])
 	}
 }
