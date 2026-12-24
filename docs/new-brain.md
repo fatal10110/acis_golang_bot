@@ -307,11 +307,13 @@ table the persona names, without the refusal `New` makes for a set that names a 
 table lacks, which no spec's configuration (every feature) could pass.
 
 A tag says which features a spec needs, and `kernel` is its subject. Nine specs tagged `kernel`
-alone assert a frame that a rule writes, or a registry a feature holds, so they cannot pass on a
-brain without it; their tags name the feature they need and they register when it lands:
+alone assert a frame that a rule writes, or a registry a feature holds, so they could not pass on a
+brain without it; their tags name the feature they need and each registered when it landed:
 `TestSpecFirstDecision` (rest), `TestSpecSiegeListsKeepTheBypassGate` (siege),
-`TestSpecSwitchFeatureOff` (the features of its rows), `TestSpecBrainMetrics` (rest, walk, spots,
-prompts, party, partybuffer, valuables, pvp), `TestSpecSessionEndsWith` (orders: a GM's logout),
+`TestSpecSwitchFeatureOff` (the features of its rows, with the project last), `TestSpecBrainMetrics`
+(kernel, rest, spots, prompts, party, partybuffer, valuables, pvp: it was tagged `walk` as well, a package of
+the kernel and no feature, so the tag was dropped, comment only, in the presets lane, #1165, and it registers
+in `spec_brains_metrics_test.go`), `TestSpecSessionEndsWith` (orders: a GM's logout),
 `TestSpecSessionEnter` (prompts, status), `TestSpecSessionLogoutRefused` (prompts),
 `TestSpecSessionReleasesAtEachEnd` (prompts, inspect, orders, partyclaim, spots, store, market,
 crafting) and `TestSpecSessionRunReleasesBeforeItReturns` (the same without orders). The kernel's own proof of each row they share is in `internal/brain/contracts_test.go`.
@@ -373,40 +375,35 @@ hand-overs and the party's fares): `botclient.HunterMarketPersona()`, the preset
 Damage role and weight 0), and `TestNewAcceptsTheHunterMarketSet`, which finds the market and the trade wired with the
 party's and the trade's hooks of the fares set. Its persona has no store, workshop, crafting, project or valuables, so
 it sells no recipe scroll (the new brain sets none of `Hooks.PostScrollSale`, `SaleTown`, `ProjectOpen`) and opens no
-store; the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`, and
-`-brain new` refuses that, so on the new brain it reads the stores in sight and no board.
+store; the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`; the
+new brain takes `-workshops` now (the workshop preset is one it plays, #1165), and what it reads of the board is
+`docs/new-brain/market.md`'s.
 The hunter at the clan's crafting is the town hunter and the clan member's and the crafting's two features (`clanCraftPart`:
 `craftingPart` without the recipe project and the workshop, which have no entry): `botclient.HunterCraftPersona()`, a
 persona with no preset (the crafter's cycle, the clan invitation and the member option are the scenario's: the
 crafter's and the clan member's live scenarios, `docs/new-brain/live-craft.md`), and `TestNewAcceptsTheHunterCraftSet`.
-No preset names the new brain: it is reached by `-brain new` or by a share of the bots (`-brain-new-share`). Every spec whose tags
-the table covers runs on the new brain (`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the
-limits check on each as on the present brain). 106 more carry a tag the table covers together with one of a
-feature the new brain does not have, and are not registered; each waits for the lane of the features it
-lacks, and none changed for the new brain. The features it lacks are the arena, the recipe project, the siege and
-the workshop (the hunter at the market has none of them either, nor the store, the crafting or the valuables
-as personas: a persona's features are not the brain's tags): #1162's and #1163's rows hold for the specs of the
-party's, the trade's and the market's features, which the 821 registered include (the fares' and the crafting
-hand-over's `trade` specs and the market's demand specs among them). Each by the features it lacks (names without `TestSpec`):
+**The seven presets (#1165).** `brain.Supports` accepts the persona of every preset of the catalog: the
+seven of the panel (farmer, support, town, merchant, crafter, workshop, pvp) and the hunters after them:
+`TestNewAcceptsEachPreset` (`internal/brain/presets_set_test.go`) builds each with `New` and `Session`, and
+`TestNewBrainPlaysTheHunter` (`cmd/bots`) asks the same of the persona the catalog builds, and refuses only the
+fake `lacking` preset. A preset names a feature the table lacks no more, so `-brain new` and
+`-brain-new-share` refuse none of them at start. No preset names the new brain (`TestBrainChoice`):
+it is reached by `-brain new` or by a share of the bots (`-brain-new-share`), and the switch of a preset's
+default is #1165, which waits on the split home run (the per-preset list is on the issue). Every spec whose tags
+the table covers runs on the new brain (`TestNewBrainSpecs1` to `6`, registered by `TestBrainRegistration`, the
+limits check on each as on the present brain).
 
-- `arena`: `ArenaAttackedFightsBackByItsOwnRule`, `ArenaByGatekeeperNeedsTheWayBack`, `ArenaDeathsKeepTheTripUntilTheFifth`, `ArenaDoesNotFightBelowItsStandLevels`, `ArenaFightsPlayersOfItsTierInside`, `ArenaFightsTheNearestPlayer`, `ArenaFirstTripWaitsForItsDelay`, `ArenaGoesToTheNearestArena`, `ArenaLeaveEscapesACastInFlight`, `ArenaLeaveWalksBackAndRearms`, `ArenaLeavesAfterBeingAlone`, `ArenaLeavesAfterTheStay`, `ArenaMysticTakesTheGateToTheDeepestArena`, `ArenaNeedsTheBotFreeAndTheMode`, `ArenaOutOfTheMapTakesTheGateOnce`, `ArenaPicksByRow`, `ArenaSitsBelowItsStandLevelsAndStandsToFight`, `ArenaStaysWithCompany`, `ArenaStepsInBeforeItSits`, `ArenaTeleportEndsTheTrip`, `ArenaTripReleasesTheSpot`, `ErrandHoldsInTownArena`, `ErrandPartyInvitationArena`, `ErrandStatusArena`, `ErrandTradeRequestArena`, `PartyChannelMateIsSparedInTheArena`, `PartyChannelRefreshesInAnArena`.
-- `arena, walk`: `ArenaOutOfReachIsNoTrip`.
-- `project`: `ProjectAbandoned`, `ProjectDeposits`, `ProjectMaxAge`, `ProjectOutgrown`, `ProjectPlayed`, `ProjectReplace`, `ProjectRestored`, `ProjectScrollLost`, `ProjectStart`, `ProjectWithdraws`, `ScrollSalePostWaits`, `ScrollSalePosts`, `ScrollSaleTradeCancels`, `ScrollSaleTrade`, `ScrollSaleWant`, `ShopKeepsForRecipes`.
-- `siege`: `GateHoldsWhenTheWriteIsLate`, `SiegeAsksTheListOfItsSide`, `SiegeBlockLapsesAfterTwoHours`, `SiegeCarriedBotAsksNoList`, `SiegeDeathsKeepTheBotInUntilTheFifth`, `SiegeDefenderFightsAttackers`, `SiegeEndOpensTheBattlefield`, `SiegeFightsTheOtherSide`, `SiegeFindsItsCastleInTheLists`, `SiegeKeepsSpotsOutOfARunningBattlefield`, `SiegeLeaveWalksOutOfARunningBattlefield`, `SiegeLeavesWhenNoListHoldsItsClan`, `SiegeLeavingBotFightsBack`, `SiegeLeftNoticeOpensTheBattlefield`, `SiegeListsKeepTheBypassGate`, `SiegeNeverFightsItsOwnSideBack`, `SiegeNoWayOutLetsTheLaterRulesRun`, `SiegeTakesNoPartWithoutAWayToItsBattlefield`, `SiegeTakingPartLeavesAClanHall`, `SiegeWaitsFiveSecondsForTheLastList`, `SiegeWalkGoesRoundARunningBattlefield`.
-- `walk`: `BrainMetrics`.
-- `workshop`: `CrafterCrystalCBuysSwords`, `CrafterCrystalCExchange`, `CrafterCrystalCNone`, `CrafterCrystalDBoots`, `HandoverClaimEndsTheStore`, `HandoverCrafterCancels`, `HandoverCrafterClaimExpires`, `HandoverCrafterClaims`, `HandoverCrafterRegisters`, `HandoverCrafterRetried`, `HandoverCrafterTrade`, `HandoverCrafterWaits`, `MarketDemandWorkshopWants`, `PartyLootWorkshopClaimsCraftHandOver`, `PartyLootWorkshopKeeps`, `PartyLootWorkshopTakesCraftHandOver`, `PartyLootWorkshopTakes`, `StatusLater`, `StoreBuys`, `StoreManufactureIdle`, `StoreManufactureOpens`, `StoreSellsProducts`, `SupplyCauseSpell`, `WorkshopBookNeverComes`, `WorkshopBreakerOutlivesSession`, `WorkshopBreaker`, `WorkshopCrafts`, `WorkshopCrystallizes`, `WorkshopFarms`, `WorkshopKeeper`, `WorkshopLearns`, `WorkshopMissingMaterial`, `WorkshopOpensBook`, `WorkshopRoster`, `WorkshopRotates`, `WorkshopSaleCalls`, `WorkshopStockGear`, `WorkshopStock`.
-- `workshop, project`: `Inspection`, `SwitchFeatureOff`.
+Registration at this revision, by the script that reads the `Features:` line of every `TestSpec` against
+`brain.Tags()` and the registered list (the figures `TestBrainRegistration` holds): 944 `TestSpec` functions,
+56 tags in the table beside `kernel`, 944 registered by their tags, none unregistered, and
+`newBrainWaiting` is empty and stays, with its guard. The lists that stood here (the specs waiting on the
+arena, the recipe project, the siege, the workshop and `walk`) are done: each registered with its feature
+(`spec_brains_<feature>_test.go`), and the notes of those lanes are the record of what each did.
 
 The errand tables of `spec_errands_test.go` are one test for each errand (the trainer with the bot of no
 errand, the supply trip, the store, the shop, the hunter), so a row registers with its own errand's feature:
 `ErrandStatusShop`, `ErrandStatusSupply`, `ErrandStatusTrainer` and `ErrandStatusStore` are registered. The hunter's `ErrandPartyInvitationHunter`, `ErrandStatusHunter` and `ErrandTradeRequestHunter` are
 registered with `trip` (`spec_brains_trip_test.go`) and `trade`.
-
-The `walk` tag of `BrainMetrics` names a package, not a feature (the walker is the kernel's): it stays as
-written, and it is the tag that keeps the spec unregistered. The list is regenerated by reading
-the `Features:` lines against `brain.Tags()`, as `TestBrainRegistration` does; its numbers (821 registered by tags
-in a count of 927 `TestSpec` functions, 106 unregistered with a tag the table covers) are the figures at the PR
-that wrote this (#1163, the market-live lane).
 
 The seam of a session on the new brain is `botclient.SessionBrain` (the one method, `Run`) and
 `SessionBrainFunc`, the constructor that may refuse, set as `BotConfig.NewSession`; it wins over
@@ -1514,7 +1511,25 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
     errand: the present brain's `onErrand`, `townErrandUp`, `townVisits`, `endOwnVisits` and `statusErrand` do not
     name it. `SignsFarms` waits for the market.
   - **`partybuffer`**: the notes of `partybuffer.md` that call it the future owner of hooks and list eight specs
-    as unregistered are done, but for the one that waits on the party.
+    as unregistered are done: the eight are registered (the one that waited on the party registered with it).
+- **Folded by the presets lane (#1165), from the notes of the lanes that left `docs/new-brain.md` unedited
+  so as not to serialize them.** `workshop.md`: the tags `workshop` and `workshop, project` and the specs of
+  `store, workshop` in section 2's old waiting list are registered (`Inspection` and `SwitchFeatureOff` with the
+  project, #1526; `StatusLater` with the workshop, `spec_brains_workshop_test.go`; the store's with
+  #1530), and `TestBrainRegistration` is the list that holds, not the prose. `warehouse.md`: the wire of the
+  keeper's marks landed with #1446's test, so "whichever of the two PRs lands second" and "set nowhere on main yet"
+  in `townhops.md` and in the tables above are done; the private warehouse's contents need no setter (the
+  present look reads `private.Contents` and `Known` and never writes them; only `Warehouse.AdoptNoPrivate` was
+  new). `party.md`: its upward-call count for row 4 (65) and section 5's notes that name the party as the owner of
+  hooks are done by the party lane, and three specs tagged `walk` were retagged `kernel` (comment only).
+  `supplytrip.md`: four specs lost the tag `walk` the same way. `sevensigns.md`: the `Visitor`'s `Party` the
+  party lane was to set is set, so "until the party lane lands" in the corrections of #1160 is done. `shop.md`:
+  `surface_shop.go` exports what section 6 lists; `stepShare` is `StepShare` and `NewStepShare` (below), and the
+  gear types are read through `GearItem.Part`. `valuables.md`: row 6's sizes are the table's (2,507 lines, one
+  interface). `crafting.md`, `enchant.md`, `dyes.md` and `training.md`: their tables "What replaces each upward
+  call" are the record of section 5's rows for those features and are not folded here. `storesessions.md`: the
+  four figures `Fees`, `Orders`, `Spent` and `Bought` the workshop's entry left at 0 are fed by the store's totals
+  since #1530. The copies of `arena.md` and `siege.md` are #1469's to fold.
 - **The preset has no Town policy and no Seven Signs members.** `errandsPart` sets neither, so `hunter-town`
   hops through no gatekeeper (`hops()` needs `Town.HopMax`) and signs up with no one (`-sevensigns-members` is
   the `pvp` preset's); `TestLiveTownErrands` and `TestLiveSevenSignsJoin` give the policy and play it on both
