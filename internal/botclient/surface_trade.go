@@ -56,3 +56,6 @@ func ListingSells(l MarketListing) bool { return l.kind == storeSell }
 // HandoverWait is how long a workshop that claimed a hand-over stays out of any store
 // waiting for the customer's trade.
 const HandoverWait = handoverWait
+
+// ListingManufacture is the kind of a workshop's listing (MarketListing.SetKind).
+const ListingManufacture = storeManufacture
