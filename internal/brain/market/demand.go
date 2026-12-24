@@ -114,13 +114,64 @@ func (m *Market) PublishDemand(now time.Time) {
 // GearPolicy.MaxGrade, the pieces of one armor set of its class's armor kind and one weapon
 // of its class's first weapon type (else the one it wields) whose source is a drop, a spoil
 // or a craft. Each is at its reference price as most, and pays it bounded by the adena past
-// its gear tier's floor. Only the ledger reads them.
+// its gear tier's floor. Only the ledger reads them. Persona.DemandWornGrade (#1500) has it
+// ask for the best grade the bot can wear instead (wornGradePieces).
 func (m *Market) gradePieces() []botclient.GradePiece {
+	if m.d.Persona.DemandWornGrade {
+		return m.wornGradePieces()
+	}
 	r, t := m.registry(), m.travel()
 	next := m.d.World.Skills[botclient.ExpertiseSkill].Level + 1
 	if r == nil || t == nil || next > m.d.Persona.Gear.MaxGrade || int(next) > len(botclient.ExpertiseLevels()) {
 		return nil
 	}
+	return m.gradeGoal(r, t, next, nil)
+}
+
+// wornGradePieces are the next-grade pieces under Persona.DemandWornGrade (#1500): the grade
+// the bot can wear now, its Expertise's within GearPolicy.MaxGrade, or, in the grade jump's
+// window (GearPolicy.SaveBefore levels below the level that grade comes at, Gear.NextGrade),
+// the next one. It is the one grade: the pieces of the selector (gradeGoal) of that grade
+// the bot does not wear at that grade or above, slot by slot (wornAtGrade). A bot wearing the
+// set and weapon of its grade asks for nothing, and never for a grade below it. Nothing
+// below the first grade, and nothing when the grade's pieces have no source: the lower grades
+// are the ones the bot has outgrown.
+func (m *Market) wornGradePieces() []botclient.GradePiece {
+	r, t := m.registry(), m.travel()
+	if r == nil || t == nil {
+		return nil
+	}
+	grade := min(m.d.World.Skills[botclient.ExpertiseSkill].Level, m.d.Persona.Gear.MaxGrade)
+	if next, ok := m.d.Gear.NextGrade(); ok {
+		grade = next
+	}
+	if grade < 1 || int(grade) > len(botclient.ExpertiseLevels()) {
+		return nil
+	}
+	worn, gear := m.d.Gear.Worn(), t.Gear()
+	return m.gradeGoal(r, t, grade, func(id int32) bool {
+		gi, ok := gear[id]
+		return ok && wornAtGrade(&worn, gear, botclient.SlotOf(gi.Part())) >= grade
+	})
+}
+
+// wornAtGrade is the grade of what covers slot in worn: the piece worn there, and for the
+// legs a full armor worn over them (grade 0 for none, or one gear does not know).
+func wornAtGrade(worn *botclient.Worn, gear map[int32]botclient.GearItem, slot botclient.GearSlot) int32 {
+	grade := gear[worn[slot].TemplateID].Grade()
+	if slot == botclient.SlotLegs {
+		if body := gear[worn[botclient.SlotBody].TemplateID]; body.Part() == botclient.PartFullArmor {
+			grade = max(grade, body.Grade())
+		}
+	}
+	return grade
+}
+
+// gradeGoal are the pieces of the selector (ledgerIndex.GradeGoal) at grade, for the bot's
+// class and the weapon it plays (its class's first weapon type, else the one it wields), but
+// the ones skip answers true to, each at its reference price as most and paying it bounded by
+// the adena past its gear tier's floor.
+func (m *Market) gradeGoal(r *botclient.StoreRegistry, t *botclient.TravelMap, grade int32, skip func(int32) bool) []botclient.GradePiece {
 	var build facts.Build
 	if m.d.Build != nil {
 		build = m.d.Build()
@@ -134,7 +185,10 @@ func (m *Market) gradePieces() []botclient.GradePiece {
 	}
 	left := max(int64(m.carried(adenaID))-m.floor(needs.TierGear), 0)
 	var out []botclient.GradePiece
-	for _, id := range r.LedgerIndex().GradeGoal(next, cls.Armor, cls.Shield, weapon) {
+	for _, id := range r.LedgerIndex().GradeGoal(grade, cls.Armor, cls.Shield, weapon) {
+		if skip != nil && skip(id) {
+			continue
+		}
 		most := int64(t.Prices()[id])
 		var p botclient.GradePiece
 		p.SetItem(id)
