@@ -628,7 +628,7 @@ func TestSpecPartyNoCarryTrip(t *testing.T) {
 	}
 }
 
-// Features: party, trip, spots, trade.
+// Features: party, trip, spots, trade, fares.
 //
 // A leader of a bot party that carries a stranded member takes its gatekeeper
 // trip to a spot of its party's band as a carry trip (Status.CarryTrip, which
