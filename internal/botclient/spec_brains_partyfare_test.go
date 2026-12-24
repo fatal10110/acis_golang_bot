@@ -6,14 +6,16 @@ package botclient_test
 // owes its keeper, the give-ups of both and the order of their handlers before the world applies an
 // event, and the carry trip the fares wait for.
 //
-// The crafting loot's specs (spec_party_loot_test.go) wait for the crafting, the workshop, the market and
-// the loot's own tags.
+// The crafting loot's specs (spec_party_loot_test.go) joined the registered ones with the crafting (#1497): the
+// seven whose tags are all covered; the rest wait for the workshop, market, shop and loot's own tags.
 func init() {
 	registerSpecs(
 		TestSpecCraftGiveGiveUp, TestSpecFareGiveUp, TestSpecOrderCraftGiveBeforeApply, TestSpecOrderFareBeforeApply,
 		TestSpecPartyCarryTrip, TestSpecPartyFareCall, TestSpecPartyFareFails, TestSpecPartyFareGiverGates,
 		TestSpecPartyFareGiverLeaves, TestSpecPartyFareGiverUnseenReceiver, TestSpecPartyFareGiverUnseenAtReportedPlace,
 		TestSpecCraftGiveWalksToTheReceiversLastPlace, TestSpecPartyFareHandOver,
+		TestSpecPartyLootAsideAfterFailedHandOver, TestSpecPartyLootAsideIsNotSold, TestSpecPartyLootGiverCancels, TestSpecPartyLootGiverCloses,
+		TestSpecPartyLootHandOverFails, TestSpecPartyLootHandsOverToWorkshop, TestSpecPartyLootLeavesCraftingForWorkshop,
 		TestSpecPartyFareReceiver, TestSpecPartyFareTradeRange,
 	)
 }
