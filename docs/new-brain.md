@@ -375,6 +375,10 @@ party's and the trade's hooks of the fares set. Its persona has no store, worksh
 it sells no recipe scroll (the new brain sets none of `Hooks.PostScrollSale`, `SaleTown`, `ProjectOpen`) and opens no
 store; the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`, and
 `-brain new` refuses that, so on the new brain it reads the stores in sight and no board.
+The hunter at the clan's crafting is the town hunter and the clan member's and the crafting's two features (`clanCraftPart`:
+`craftingPart` without the recipe project and the workshop, which have no entry): `botclient.HunterCraftPersona()`, a
+persona with no preset (the crafter's cycle, the clan invitation and the member option are the scenario's: the
+crafter's and the clan member's live scenarios, `docs/new-brain/live-craft.md`), and `TestNewAcceptsTheHunterCraftSet`.
 No preset names the new brain: it is reached by `-brain new`. Every spec whose tags
 the table covers runs on the new brain (`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the
 limits check on each as on the present brain). 106 more carry a tag the table covers together with one of a

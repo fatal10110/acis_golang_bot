@@ -76,6 +76,25 @@ func (c crystalTap) RecordSent(payload []byte) {
 // soulshots and the crystals in, the ore spent. It takes about six minutes.
 func TestLiveCrystallize(t *testing.T) {
 	t.Parallel()
+	liveCrystallize(t, "crz", armPresent)
+}
+
+// TestLiveCrystallizeHunterCraft is TestLiveCrystallize with the crafter the hunter at the clan's
+// crafting on the present brain (#1164).
+func TestLiveCrystallizeHunterCraft(t *testing.T) {
+	t.Parallel()
+	liveCrystallize(t, "crz", armCraftPresent)
+}
+
+// TestLiveCrystallizeNewBrain is TestLiveCrystallizeHunterCraft with the crafter on the new brain.
+func TestLiveCrystallizeNewBrain(t *testing.T) {
+	t.Parallel()
+	liveCrystallize(t, "crz", armCraftNewBrain)
+}
+
+// liveCrystallize is the scenario of TestLiveCrystallize for a crafter of arm: an account of the
+// group beside the arm's suffix.
+func liveCrystallize(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 14*time.Minute)
 	gm := enterGM(t, ctx, tg)
@@ -83,9 +102,9 @@ func TestLiveCrystallize(t *testing.T) {
 	travel := travelMap(t, tg)
 	board := botclient.NewCraftBoard()
 	class := botclient.DwarvenFighter
-	botAcc, _ := tg.Account("crz", 1)
+	botAcc, _ := tg.Account(group+arm.suffix, 1)
 	said := withClanSaid(tap)
-	b := runBotWith(t, ctx, tg, botAcc, botSetup{tap: said, class: &class, persona: crafterPersona, brain: func(cfg *botclient.BrainConfig) {
+	b := runBotWith(t, ctx, tg, botAcc, botSetup{tap: said, class: &class, persona: arm.crafter(), session: arm.session, brain: func(cfg *botclient.BrainConfig) {
 		withTravel(travel)(cfg)
 		cfg.CraftBoard = board
 	}})
