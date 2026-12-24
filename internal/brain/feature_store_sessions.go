@@ -66,5 +66,9 @@ func wireStoreSessions(b *Brain, s *store.Store) {
 	handleKind(b, "buyManageList", func(e botclient.PrivateStoreManageListBuy, _ time.Time) { ss.BuyManageList(e) })
 	handleKind(b, "workshopManageList", ss.WorkshopManageList)
 	handleKind(b, "workshopOrder", ss.WorkshopOrder)
-	b.handle("buyInventory", func(any, time.Time) { ss.BuyInventory() }, botclient.InventoryUpdate{})
+	b.handle("buyInventory", func(ev any, _ time.Time) {
+		if _, ok := ev.(botclient.InventoryUpdate); ok {
+			ss.BuyInventory()
+		}
+	}, botclient.BuyList{}, botclient.SellList{}, botclient.ItemList{}, botclient.InventoryUpdate{})
 }

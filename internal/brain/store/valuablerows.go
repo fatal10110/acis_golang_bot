@@ -11,8 +11,11 @@ import (
 // left, the listed value then taken off left and off room; at most MaxRows, none once left is spent.
 // Off: none.
 func (ss *Sessions) ValuableRows(candidates []botclient.StoreItem, room *int64) []Row {
+	if !ss.on() {
+		return nil
+	}
 	s := ss.s
-	if !ss.on() || !s.d.Persona.Valuables.Enabled || s.d.Cfg.Travel == nil || ss.r.ByScore == nil || ss.r.ValuableFloor == nil {
+	if !s.d.Persona.Valuables.Enabled || s.d.Cfg.Travel == nil || ss.r.ByScore == nil || ss.r.ValuableFloor == nil {
 		return nil
 	}
 	left := s.valuablesLeft()

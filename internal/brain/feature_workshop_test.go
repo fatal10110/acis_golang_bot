@@ -91,13 +91,13 @@ func TestWorkshopEntry(t *testing.T) {
 		t.Error("the inspect lacks the workshop's figures")
 	}
 	// The hooks onto the store, which sits above the workshop, are closures that find its value
-	// when they run; the sessions' are the store sessions' port's, off here.
+	// when they run; the sessions' four are the store's wire's (TestStoreSessionsEntry).
 	h := w.Hooks()
 	if h.Active == nil || h.Called == nil || h.Products == nil || h.Kind == nil || h.Figures == nil {
 		t.Errorf("the workshop's reads of the store %+v, want the five of the store's own", h)
 	}
-	if h.Ready != nil || h.Pick != nil || h.BuyListable != nil || h.BuyNeeds != nil {
-		t.Error("the store sessions' hooks are set: they are the store sessions' port's")
+	if h.Ready == nil || h.Pick == nil || h.BuyListable == nil || h.BuyNeeds == nil {
+		t.Error("the store sessions' hooks are not set by the store's wire")
 	}
 	if peek[*store.Store](on.b, "store") != nil && (h.Active() || h.Called() || h.Products() || h.Kind() != workshop.Sell) {
 		t.Error("a store that is not open answers as open, or of another kind than the loot sell store")
