@@ -74,9 +74,10 @@ the party leader when the panel orders are off (`store.md`, choice 2), the valua
 errands would then start a round or a release in the minutes a party leader has called the bot away for the store.
 
 The resolution: `valuables.Hooks.TradeReady`, a `func(now) bool`, set by the store's wire to `Store.TradeReady`. With it
-set, `valuables.tradeReady` answers it; with the store off it is unset and the package keeps its own copy, which then
-has no party leader to read. That is the declared difference (the bot with the valuables and no store has no store for
-the leader to call it away from). `TestValuablesTradeReadyIsTheStores` holds both.
+set, `valuables.tradeReady` answers it; with the store off it is unset and the package keeps its own copy, which has no
+party leader to read. That store-off case stays a difference from the present brain, whose single `called()` reads the
+leader whether or not the store is on: it is tracked as #1529, and `TestValuablesTradeReadyIsTheStores` (case 2) pins
+today's behavior until it is fixed.
 
 ## Pacing
 

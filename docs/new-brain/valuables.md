@@ -73,7 +73,8 @@ The store is not on the new brain. Exported nil-safe for it, each the present fu
 (`releasedValuable`), `ByScore` and `Floor` (`valuablesByScore`, `valuableFloor`, which `valuableStoreRows` reads),
 `Left`, `Sold` and `AddSold` (`valuablesLeft`, `valuablesSold`: the store counts the units its rows sold in the same
 budget). The store lane sets `StoreActive`, `StorePrice` and `StoreListed` in its own wire call and calls these; it
-also sets `Hooks.TradeReady` to the store's own readiness (the party leader's call, which this package's copy lacks), and
+also sets `Hooks.TradeReady` to the store's own readiness (the party leader's call, which this package's copy lacks; with the
+store off the gap stays, #1529), and
 `HoldsStore` is the store's `Held`.
 
 ## Differences from the present brain
