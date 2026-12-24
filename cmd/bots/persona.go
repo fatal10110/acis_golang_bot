@@ -32,8 +32,10 @@ type preset struct {
 	// parts are the features of the preset, in the order brain applies them.
 	parts []part
 	// brainName is the brain the preset's bots play, brainNew or empty for
-	// the present brain; -brain overrides it for one run (withBrain). No
-	// preset names one yet: the switch of the presets is #1165.
+	// the present brain; -brain overrides it for one run (withBrain), and
+	// -brain-new-share moves a share of the bots to the new brain
+	// (brainChoice). No preset names one yet: the switch of the presets is
+	// #1165.
 	brainName string
 }
 

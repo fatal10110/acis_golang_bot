@@ -74,6 +74,9 @@ type uiOptions struct {
 	// brain is -brain, the one-run brain of every bot, empty for each
 	// preset's own.
 	brain string
+	// brainShare is -brain-new-share, the share of the bots on the new
+	// brain, drawn by account, by flag only; not with -brain.
+	brainShare float64
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -123,6 +126,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	addSpotTableFlags(fs, &o.spotTable)
 	addServitorLinesFlag(fs, &o.servitorLines)
 	addBrainFlag(fs, &o.brain)
+	addBrainShareFlag(fs, &o.brainShare)
 	addRestShareFlags(fs, &o.rest)
 	addPartyFlags(fs, &o.party)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none (the panel's dashboard shows them)")
@@ -165,7 +169,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	case o.spawnMultiplier <= 0 || math.IsNaN(o.spawnMultiplier) || math.IsInf(o.spawnMultiplier, 1):
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
 	}
-	if err := validateBrain(o.brain); err != nil {
+	if err := o.brains().validate(); err != nil {
 		return o, err
 	}
 	if err := validateSpotDryShare(o.spotDryShare); err != nil {
@@ -259,36 +263,18 @@ type uiRunner struct {
 	live *liveSettings
 	// rest are the shares of the bots with each FE2 rest switch on.
 	rest restShares
-	// brainFlag is -brain, the one-run brain of every bot, empty for each
-	// preset's own.
-	brainFlag string
+	// brains is -brain and -brain-new-share: the brain each bot plays.
+	brains brainChoice
 }
 
 // run is a botregistry.RunFunc. The password derives from the secret here
 // and is never stored.
 func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
-	if err := validatePersona(r.Preset, u.datapack); err != nil {
-		return fmt.Errorf("preset: %w", err)
+	cfg, bot, err := u.botConfig(r)
+	if err != nil {
+		return err
 	}
-	p, _ := findPreset(r.Preset)
-	p = p.withBrain(u.brainFlag)
-	if err := checkBrain(p); err != nil {
-		return fmt.Errorf("preset: %w", err)
-	}
-	if err := walkReady(p, u.shared.nav); err != nil {
-		return fmt.Errorf("preset: %w", err)
-	}
-	cfg := u.cfg
-	cfg.Markers = r.Markers
-	brain := u.brain(p, r)
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
-	ch := r.Character
-	if p.class != nil {
-		// Used only when the bot creates its character.
-		ch.Class = *p.class
-	}
-	bot := botclient.BotConfig{Character: ch, Brain: brain, Learned: r.Learned, Preset: r.Preset, Ledger: r.Ledger, Project: r.Project}
-	p.forBrain(&bot)
 	b, err := botclient.NewBot(cfg, r.Account, u.secret.Password(r.Account), bot, rng)
 	if err != nil {
 		return err
@@ -297,6 +283,35 @@ func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
 		r.Live(b)
 	}
 	return b.Run(ctx)
+}
+
+// botConfig is the session and the bot config of r's bot: the preset checked
+// (validatePersona, the brain setting's check, walkReady) and the brain the
+// account draws (brainChoice.forAccount) set on the bot's constructors.
+func (u uiRunner) botConfig(r botregistry.Run) (botclient.SessionConfig, botclient.BotConfig, error) {
+	var none botclient.BotConfig
+	if err := validatePersona(r.Preset, u.datapack); err != nil {
+		return u.cfg, none, fmt.Errorf("preset: %w", err)
+	}
+	p, _ := findPreset(r.Preset)
+	// Refused by preset, whatever the account draws (brainChoice.check).
+	if err := u.brains.check(p); err != nil {
+		return u.cfg, none, fmt.Errorf("preset: %w", err)
+	}
+	p = u.brains.forAccount(p, r.Account)
+	if err := walkReady(p, u.shared.nav); err != nil {
+		return u.cfg, none, fmt.Errorf("preset: %w", err)
+	}
+	cfg := u.cfg
+	cfg.Markers = r.Markers
+	ch := r.Character
+	if p.class != nil {
+		// Used only when the bot creates its character.
+		ch.Class = *p.class
+	}
+	bot := botclient.BotConfig{Character: ch, Brain: u.brain(p, r), Learned: r.Learned, Preset: r.Preset, Ledger: r.Ledger, Project: r.Project}
+	p.forBrain(&bot)
+	return cfg, bot, nil
 }
 
 // brain is the BrainConfig of r's bot of preset p: the preset's, with the
@@ -372,7 +387,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	if err := prepareRegistry(reg, o, log); err != nil {
 		return err
 	}
-	if err := checkRestoredBrains(reg.Bots(), o.brain); err != nil {
+	if err := checkRestoredBrains(reg.Bots(), o.brains()); err != nil {
 		return err
 	}
 	// The panel's saved settings win over their flags (#855).
@@ -407,11 +422,11 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 			Gate:       gate,
 			Log:        log,
 		},
-		shared:    w.shared,
-		rest:      o.rest,
-		secret:    secret,
-		datapack:  o.datapack,
-		brainFlag: o.brain,
+		shared:   w.shared,
+		rest:     o.rest,
+		secret:   secret,
+		datapack: o.datapack,
+		brains:   o.brains(),
 	}
 	// catalog names the items and effects of the panel's inspects.
 	var catalog *botpanel.Catalog
@@ -450,7 +465,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		Clock:         clock,
 		MaxOnline:     o.maxOnline,
 		Metrics:       metrics,
-		CheckPreset:   func(name string) error { return checkPanelPreset(name, o.datapack, o.brain) },
+		CheckPreset:   func(name string) error { return checkPanelPreset(name, o.datapack, o.brains()) },
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
 		Log:           log,
