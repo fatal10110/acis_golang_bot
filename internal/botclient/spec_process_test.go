@@ -365,7 +365,7 @@ func processTags(t reflect.Type) []string {
 func TestSpecOutcomeRecordNames(t *testing.T) {
 	want := strings.Fields(`start spot x y class level role margin party minutes combat_minutes exp adena deaths
 		hp_lost hp_per_combat_minute hp_potions kills kills_shared kill_seconds solo_kill_seconds
-		model_kill_seconds model_die_seconds beside earning lower`)
+		model_kill_seconds model_die_seconds beside earning lower brain`)
 	if got := processTags(reflect.TypeFor[botclient.Outcome]()); !slices.Equal(got, want) {
 		t.Fatalf("outcome record names %q, want %q", got, want)
 	}
@@ -409,8 +409,13 @@ func TestSpecOutcomeRecord(t *testing.T) {
 		t.Errorf("start %v, %.2f minutes, %.2f combat, kill in %.1fs, %.1f HP a combat minute", o.Start, o.Minutes, o.Combat, o.KillSeconds, o.HPPerCombatMinute)
 	}
 	o.Start, o.Minutes, o.Combat, o.KillSeconds, o.SoloKillSeconds, o.HPPerCombatMinute = time.Time{}, 0, 0, 0, 0, 0
+	// The record names the brain the bot plays, from its constructor.
+	brainName := "present"
+	if onNewBrain(t) {
+		brainName = "new"
+	}
 	want := botclient.Outcome{
-		Spot: hereSpot, Class: 0, Level: 20, Role: "support", Margin: o.Margin, Party: 1,
+		Spot: hereSpot, Class: 0, Level: 20, Role: "support", Margin: o.Margin, Party: 1, Brain: brainName,
 		Exp: 500, Adena: 150, Deaths: 1, HPLost: 30, Potions: 1, Kills: 1,
 		ModelKill: o.ModelKill, ModelDie: o.ModelDie,
 	}
@@ -493,7 +498,11 @@ func processMoved(t *testing.T, counts map[string]uint64) {
 	}
 }
 
-// Features: kernel, rest, walk, spots, prompts, party, partybuffer, valuables, pvp.
+// Features: kernel, rest, spots, prompts, party, partybuffer, valuables, pvp.
+//
+// walk was a tag of this spec: it is a package of the kernel, not a feature (docs/new-brain.md
+// section 2), so the spec could never be covered; it is retagged without it (the Features line
+// only, no assertion), as the arena's and the supply trip's walk specs were.
 //
 // A brain counts what it does under those names: each history moves the
 // counters its row names.

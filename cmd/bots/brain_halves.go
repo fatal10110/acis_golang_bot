@@ -1,5 +1,11 @@
 package main
 
+import (
+	"cmp"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+)
+
 // halves is the hook of botregistry.OrganizerConfig.NewBrain and
 // botregistry.Config.NewBrain: whether account's run of the named preset plays
 // the new brain, so that the organizer keeps the two halves of a split run out
@@ -15,4 +21,30 @@ func (c brainChoice) halves() func(preset, account string) bool {
 		p, ok := findPreset(preset)
 		return ok && c.forAccount(p, account).newBrain()
 	}
+}
+
+// nameOf is the hook of botregistry.Config.BrainName: the brain account's run of
+// the named preset plays, brainPresent or brainNew, read from the constructor
+// botConfig sets on its bot (preset.forBrain over forAccount's preset), the one
+// the session builds its brain with, never from a brain. Unlike halves it is
+// set for every run, split or not. A preset the catalog does not hold names no
+// brain.
+func (c brainChoice) nameOf(preset, account string) string {
+	p, ok := findPreset(preset)
+	if !ok {
+		return ""
+	}
+	var cfg botclient.BotConfig
+	c.forAccount(p, account).forBrain(&cfg)
+	if cfg.NewSession != nil {
+		return brainNew
+	}
+	return brainPresent
+}
+
+// attrs are the run's brain setting as the start line of a swarm or a panel
+// logs it: the brain given for the run, or the presets' own, and the share on
+// the new brain.
+func (c brainChoice) attrs() []any {
+	return []any{"brain", cmp.Or(c.flag, "preset's own"), "brain_new_share", c.share}
 }
