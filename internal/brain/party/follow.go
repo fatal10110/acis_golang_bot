@@ -60,9 +60,6 @@ type FollowDeps struct {
 	// errands dropped" is the Drop of. Nil: no errand is under way, none dropped.
 	Errand  func() facts.Errand
 	Errands func() []errand.Errand
-	// Newbie is the Newbie Guide's errand (not a town errand, so not in the
-	// drop), which a bot that became a member of a player's party ends; nil: none.
-	Newbie errand.Errand
 	// Training says whether the trainer errand's hop drives a gatekeeper trip
 	// (HopDriving); the supply trip and the gear errand's step in flight are
 	// theirs. Each nil is that feature off, and none of its trips or steps.
@@ -192,7 +189,8 @@ type leaderView struct {
 // rule holds the turn: no farming spot, goal or idle drift pulls the bot away.
 // Server-side follow (a second Action on the leader) is not used: it glues the
 // bot to the leader. A member of a player's party running an errand in its
-// leader's town holds the turn without a slot (townErrand).
+// leader's town holds the turn without a slot (townErrand), but for a visit whose
+// rule runs below it (the Newbie Guide's, Seven Signs'): that one has the turn.
 //
 // The slot is snapped into the leader's SCC (Walker.InSCC) and walked through the
 // walker (D13), which may take one-way drops toward it: a slot across a wall is
@@ -224,7 +222,9 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 	// (#941): it goes back to one once the errand ends.
 	if p.townErrand(now) {
 		f.leader = 0
-		return Action{}, true
+		// A visit whose rule runs below "follow" takes the turn itself: holding it
+		// here would freeze the member (townErrand).
+		return Action{}, !p.belowOnly()
 	}
 	if f.leader != id {
 		*f = followSlot{

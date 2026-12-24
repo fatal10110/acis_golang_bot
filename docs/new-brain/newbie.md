@@ -2,8 +2,8 @@
 
 `internal/brain/newbie/` is the port of `internal/botclient/newbie.go` (#1161, NB10): rule
 `newbie`, the handler `newbiePage`, the sent hook `newbieSent`, and the visit as a counted errand
-of the kernel's list (`errandCounted`: it holds the bot for `onErrand`, the status does not name
-it, `Town()` is false). The entry is `internal/brain/feature_newbie.go`, place `newbie`, tag
+of the kernel's list (`errandCounted`, `errand.Below`: it holds the bot for `onErrand`, the status does not name
+it, and `Town()` is the visit's `Active()` since the owner's answer of 2026-12-24, #1519). The entry is `internal/brain/feature_newbie.go`, place `newbie`, tag
 `newbie`.
 
 ## What is the same
@@ -18,7 +18,7 @@ for the new brain and pass unchanged.
 The present `startNewbie` is not `pickVisit`: it skips shunned guides one by one and has none of
 the gates `pickVisit` takes from a party (a member of a player's party, or a bot told to follow,
 does not walk to an NPC out of sight). The party holds the Newbie visit back by its own filters
-(the `stays` rows, `endOwnVisits`), not in the pick. Using `Pick` would change what a member of a
+(the `stays` rows, `TownTick`, `endOwnVisits`), not in the pick. Using `Pick` would change what a member of a
 player's party does today, so the package ports the loop (`Newbie.start`): the nearest guide in
 sight, else the nearest spawn within `Reach` of the travel map, a spawn never beating a guide in
 sight, and the visit is built with `errand.NewVisit(npcID, at)`, whose `Approach` finds the guide
@@ -29,8 +29,19 @@ party member walking out of sight. When the party lands, its filters take over a
 ## Hooks, errand
 
 The package reads nothing of the features above it: no `Hooks`. `Errand()` returns the visit as an
-`errand.Errand`; `Drop` ends it with no shun and sends nothing, as `endOwnVisits` does (the level
-asked at stays). Every exported method is safe on a nil `*Newbie`; `TestNilReceivers` calls each.
+`errand.Errand`; `Drop` ends it with no shun and sends nothing (the level asked at stays).
+
+**The hold (decision of 2026-12-24, #1519).** The present brain ends the visit of a member of a
+player's party at once (`endOwnVisits`). The owner decided that the Newbie Guide visit holds the
+member in its leader's town: `Town()` is `Active()`, and `Party.Follow` holds no slot but leaves
+the turn to rule `newbie` (it runs below `follow`; holding the turn would freeze the member,
+`belowOnly`). The hold ends with the visit, a visit given up included (a give-up shuns the guide and
+ends the visit, so `Active` is false): the buff link ends it, a leader that left town makes
+`TownTick` drop it, and a member with karma, or one that is not in its leader's town, has it ended
+by `endOwnVisits`. The visit's own limits (`TalkWait`, `ReplyWait`, the clicks) end it whenever its
+rule runs. A difference by decision: `TestSpecErrandHoldsInTownNewbie` asserts it on the new
+brain and today's answer on the present one. No persona switch: the guide is for low levels, the
+hold is for a player's party, and the split run does not see it. Every exported method is safe on a nil `*Newbie`; `TestNilReceivers` calls each.
 
 The buff bypass is `Quest NewbieHelper SupportMagic`, sent with the guide as its object (no
 `npc_<object>_` prefix); the level asked at is `Self.Level` at the send.

@@ -206,7 +206,7 @@ func TestErrandHooksOffAreNil(t *testing.T) {
 	}
 }
 
-// TestErrandCountedTownErrands holds the five names the lanes after the warehouse
+// TestErrandCountedTownErrands holds the names the lanes after the warehouse
 // use (warehouse, gear, enchant, shadow, exchange): each has a place in the list
 // after the arena and before the trip, counts in the fact (a town errand under way
 // holds the bot) and the status does not name it (docs/new-brain/errand.md).

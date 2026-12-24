@@ -212,17 +212,39 @@ func (p *Party) SpawnWalk(now time.Time) func(Point) bool {
 }
 
 // townErrand reports whether a member of a player's party runs an errand in its
-// leader's town at now: rule "follow" then holds no slot. Only the errands whose
-// rules run above "follow" count (townErrandUp): holding the turn for one of those
-// would freeze the member.
+// leader's town at now: rule "follow" then holds no slot. It holds the turn only for
+// an errand whose rule runs above it (belowOnly): holding it for one that runs
+// below would freeze the member, so Follow leaves the turn to that visit.
 func (p *Party) townErrand(now time.Time) bool {
 	return p.townErrandUp() && p.TownLeash(now) == errand.LeashTown
 }
 
-// townErrandUp reports whether an errand whose rule runs above "follow" runs, no
-// gatekeeper trip with it: the kernel's errand fact (Town is never set while a
-// gatekeeper trip is under way) or the arena trip, which the same gatekeeper trip
-// excludes.
+// belowOnly reports whether the errands that hold the member in town are only
+// visits whose rule runs below "follow" (the Newbie Guide's and Seven Signs'): no
+// town errand above it and no arena trip (the arena trip, an errand above
+// "follow" that the kernel's list does not carry, would take the turn first).
+func (p *Party) belowOnly() bool {
+	d := &p.follow.d
+	if d.Errands == nil || p.hooks.ArenaTrip != nil && p.hooks.ArenaTrip() {
+		return false
+	}
+	below := false
+	for _, e := range d.Errands() {
+		if e == nil || !e.Active() || !e.Town() {
+			continue
+		}
+		if !errand.RunsBelow(e) {
+			return false
+		}
+		below = true
+	}
+	return below
+}
+
+// townErrandUp reports whether a town errand runs, no gatekeeper trip with it: the
+// kernel's errand fact (Town is never set while a gatekeeper trip is under way) or
+// the arena trip, which the same gatekeeper trip excludes. The Newbie Guide's and
+// Seven Signs' visits count (belowOnly).
 func (p *Party) townErrandUp() bool {
 	d := &p.follow.d
 	up := d.Errand != nil && d.Errand().Town || p.hooks.ArenaTrip != nil && p.hooks.ArenaTrip()
@@ -230,15 +252,24 @@ func (p *Party) townErrandUp() bool {
 }
 
 // endOwnVisits ends what a bot that became a member of a player's party
-// (playerLed) started on its own under a rule below "follow", which takes the turn
-// from now on: a Newbie Guide visit, and a gatekeeper trip that is neither its
+// (playerLed) started on its own under a rule below "follow" and cannot hold: a
+// Newbie Guide or Seven Signs visit when the bot is not in its leader's town (the
+// leash is none: rule "follow" takes the turn from now on, the visit's rule does
+// not run) or has karma (the rows are skipped, so a visit left up would hold the
+// member in town for nothing), and a gatekeeper trip that is neither its
 // leader's (Trip.Follow) nor one a rule above "follow" owns (a supply or arena
 // trip, or the trainer errand's hop). Left on, a stale trip would also bar its
 // leader's trip and the trip to its leader's town (tripToLeaderTown). No NPC is
-// shunned for it.
+// shunned for it. A visit in the leader's town stays: it holds the member there
+// until it ends (a leader that left drops it, TownTick). Present twin:
+// botclient's party_town.go endOwnVisits ends a Newbie Guide visit always (#1519).
 func (p *Party) endOwnVisits(now time.Time) {
-	if n := p.follow.d.Newbie; n != nil {
-		n.Drop()
+	if d := &p.follow.d; d.Errands != nil && (p.w.Self.Karma > 0 || p.TownLeash(now) == errand.LeashNone) {
+		for _, e := range d.Errands() {
+			if e != nil && errand.RunsBelow(e) {
+				e.Drop()
+			}
+		}
 	}
 	if p.ownTrip() {
 		p.info("party: a player's party member ends its own gatekeeper trip")

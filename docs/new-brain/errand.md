@@ -21,8 +21,12 @@ reads the same value (#1360, #1092; NB5 and NB6 of `docs/new-brain.md`).
 
 - Each name has a kind. `errandNamed` errands (the six above) are shown by the status
   (`Status.Errand`). `errandCounted` errands count in the fact (`onErrand` holds the bot for them)
-  and the status does not name them: the Newbie Guide visit ("newbie"), the valuables round
-  ("valuables") and the arena ("arena"); they sit after the store and before the trip.
+  and the status does not name them: the valuables round ("valuables") and the arena ("arena");
+  they sit after the store and before the trip. The Newbie Guide visit ("newbie") and the Seven
+  Signs visit ("signs", #1519) are counted too, and are town errands whose rule runs below "follow":
+  they implement `errand.Below`, hold a member of a player's party in its leader's town, and
+  `Party.Follow` leaves the turn to them instead of holding it (`belowOnly`); `endOwnVisits` ends them
+  for a member it cannot hold.
   `errandGate` is the gatekeeper trip. An errand the present `onErrand` counts and `statusErrand`
   does not (warehouse, market, gear, enchant, clan, craft and the like, as their features come)
   takes `errandCounted`: showing it in `Status.Errand` would make `botparty/compose.go` hand that
