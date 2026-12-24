@@ -12,10 +12,11 @@ CI tests it). This page holds its result and its limits. The script prints aggre
 account, no character name, no log line and no address leaves it.
 
 ```
-go run ./scripts/brain-margin [-seed 1] [-n 2000] [-effects 4,8,13,40] ui.log
+go run ./scripts/brain-margin [-seed 1] [-n 2000] [-effects 4,8,13,40] [-profile cpu.pprof] ui.log
 ```
 
-The tables below are `-n 10000 -seed 1` on the log of the next section.
+The tables below are `-n 10000 -seed 1` on the log of the next section. The verdict of a split
+run, with `-profile`, is the section "The verdict of a split run" at the end of the results.
 
 ## The input
 
@@ -134,6 +135,85 @@ middle of 4 and 13.
 - Splitting by party group raises the margin by 1.1 to 1.3 times at the whole run: the groups
   carry a part of the spread.
 
+## Run 54a3822
+
+The same computation on the run `54a3822` (`ui.log.final`, 2026-12-23 19:08 to 2026-12-24 19:14,
++02:00), the run that judges the idle-bot fix (#1425). It has no `brain=` on its meter lines (it
+predates the new brain's wiring), so every account counts as present; there is no new half in it.
+
+| | `a0f1252` | `54a3822` |
+| --- | --- | --- |
+| Bots (accounts) | 1,000 | 1,000 |
+| Session lines | 1,158 | 1,000 |
+| Bot-hours | 23,790 | 24,045 |
+| Deaths per bot-hour | **0.445** | **0.735** |
+| Exp per bot-hour | 3.17 M | 3.88 M |
+| Adena per bot-hour | 655 k | 923 k |
+| Party groups | 234 of 2 to 11 bots, 76.3 % of the bot-hours, 236 single | 289 of 2 to 11 bots, 87.2 % of the bot-hours, 128 single |
+
+Deaths a bot-hour are 65 % higher in `54a3822` than in `a0f1252`; exp is 22 % and adena 41 %
+higher. The preset mix of the run (from its `bot starts` lines): 450 farmers, 340 supports, 80 PvP
+bots, 60 merchants, 40 town bots and 30 workshops.
+
+Margin, P90 of the difference between two random halves, percent of the whole run's rate, at the
+whole run (10,000 splits, seed 1):
+
+| Split | Run | Deaths | Exp | Adena |
+| --- | --- | --- | --- | --- |
+| By bot | `a0f1252` | 11.5 % | 12.8 % | 8.5 % |
+| | `54a3822` | **8.58 %** | **10.65 %** | **7.28 %** |
+| By party group | `a0f1252` | 14.7 % | 16.5 % | 9.4 % |
+| | `54a3822` | **11.04 %** | **13.24 %** | **7.84 %** |
+
+Split by bot, the margin of `54a3822` is 0.75 to 0.86 times that of `a0f1252` (this page does not
+explain why), and a split run is read against the margin of its own present half, not against an
+older run's. Its least sizes, both halves together (by bot / by party group; "fit" where the run does not reach the
+effect):
+
+| Effect | Deaths | Exp | Adena |
+| --- | --- | --- | --- |
+| 4 % | 112 k / 183 k (fit) | 173 k / 273 k (fit) | 75 k / 88 k (fit) |
+| 8 % | 27.9 k / 45.7 k (fit) | 43.2 k / 68.2 k (fit) | 21.6 k / 24.0 k |
+| 13 % | 12.0 k / 19.3 k | 16.8 k / 25.8 k (fit) | 9.6 k / 9.6 k |
+| 40 % (deaths) | 1.2 k / 1.9 k | 1.9 k / 3.0 k | 0.7 k / 1.0 k |
+
+The run has the figures the verdict needs and the two things it cannot split: 1,000 of 1,000
+started accounts have a meter line, and the CPU profile kept with the run (30 seconds, 113 CPU
+seconds) carries no `brain` label, so the verdict prints "no sample carries a brain label".
+
+## The verdict of a split run
+
+A split home run (`-brain-new-share`, `docs/cli.md`) writes `brain=` on every meter line, and its
+`bot starts` lines carry the preset. The tool then prints, after the margin tables:
+
+- **The halves by brain**: bots, bot-hours, and deaths, exp and adena per bot-hour of each. A line
+  without `brain=` counts as present (a log from before the new brain); the output says how many.
+  It also counts the accounts that started and have no meter line (their brain is not known) and
+  the accounts with a meter line and no start line (no preset). An account seen on both brains is
+  refused (exit 1, the line number and no name): the share is drawn by account, so it never
+  happens in a real run.
+- **Each preset on both halves**: its bots, its bot-hours and the difference of the new half from
+  the present half, percent of the preset's present rate.
+- **The difference beside the margin**, per figure, new half less present half, percent of the
+  present half's rate, twice: raw, and weighted by preset. Weighted is direct standardization: the
+  difference of each preset that is on both halves, weighted by the preset's share of the bot-hours
+  of both halves together, so a half with more merchants than the other is not read as a different
+  brain. A preset on one half only is listed and left out of the weights. Both are read against
+  the margin by bot and by party group, as "inside both", "beyond one" or "beyond both" with the
+  half it favours (more deaths is worse; less exp or adena is worse).
+- **CPU and bot-hours by brain** with `-profile`: the CPU seconds of the profile's samples by the
+  `brain` label (`present`, `new`, any other value together, no label), each brain's share of the
+  CPU against its share of the bot-hours, and the average cores. The decoder is the standard library's
+  (gzip and protobuf varints): `go.mod` has no pprof package. Heap cannot be split by brain; the
+  process's memory is read against the baseline and the cap by hand.
+
+The margin of a split run is taken from its **present half** alone: random halves of the present
+half's bots, the same computation as above, so a real effect of the new brain is not in it. Each
+simulated half is half the real half's size, so this margin is wider than one at the real halves'
+size (about 1.4 times: the margin falls with the square root of the bot-hours): it errs on the
+side of "no worse". The difference and the margin are both in percent of the present half's rate,
+so they are read against the same figure.
+
 ## Limits
 
 - **One run.** 1,000 bots of one day, one build, one mix of presets (hunters, PvP bots, merchants
@@ -146,10 +226,15 @@ middle of 4 and 13.
   where it can; that is not simulated here.
 - **The halves here are random, not matched.** The spread is most of the margin (above), and
   the judged run's halves can be balanced by preset or by party before the run. Nothing here
-  measures how much that would gain; the log read has no preset.
+  measures how much that would gain. The verdict weights by preset after the fact (below), which
+  the margin does not: a weighted difference has less noise than the margin it is read against.
 - **The party groups are an approximation** (above): the log has no party at a time, so a group
   is the bots that were most often ordered to join one leader. The share of bot-hours in a group
   of two or more is 76.3 %; the rest is single bots.
+- **The halves of a judged run are not independent** and the tool does not make them so: it reads
+  what the log shows. The limit is named here with every result (`docs/parties/composition.md`,
+  "Halves of a split run"): the halves share spots, the market and the ground, and the
+  organizer keeps them out of each other's parties only where it can.
 - **The meter's own error.** Adena is the adena earned by the meter's definition: what a shop, a
   private store, a trade or the warehouse moves is not counted, and some adena that was not
   earned is (`internal/botclient/meter.go`, `SessionFigures.Adena`). A new brain is read with the
