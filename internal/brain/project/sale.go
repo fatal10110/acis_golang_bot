@@ -129,7 +129,7 @@ func (p *Project) PostScrollSale(now time.Time) bool {
 // SaleTown); the scrolls' half is the town test given to it. It is the trip's Hooks.SaleTown, which
 // replaces the market's. Off: the zero point.
 func (p *Project) SaleTown(now time.Time) Point {
-	if !p.on() || p.travel() == nil {
+	if !p.on() {
 		return Point{}
 	}
 	var scrolls []int32

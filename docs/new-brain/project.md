@@ -144,7 +144,7 @@ worklog and the PR). Survivors:
   answer anyway; `ClanRows` with no rows and the clan tally counted (the stepping flag already holds them); `Queue`'s
   keeper test and the row cap (the warehouse refuses the same request and caps its rows itself); `ClanTo`'s `st == 0` (an
   open project has a recipe); `Lacks`' `planFor == 0`; the market's own `scrollSaleOn` that `scrollSale` repeats;
-  `SaleTown`'s early return and its home-town skip; the workshop plan's manufacture and seen-workshop tests (the known
+  `SaleTown`'s early return and its home-town skip (the loop is `Market.SaleTownWith`'s now; so are the travel-map guard, which `ItemSaleOn` repeats, and `len(buyers) > 0`, which a price of 0 repeats); the workshop plan's manufacture and seen-workshop tests (the known
   workshops hold the same rows); the own-listing test of `saleOwners` (the second pass tests it again); and
   `HandoverOrder`'s `Item() == 0` (a hand-over with items is built from unexported rows). The empty withdrawal's `return` in
   `Queue` was equivalent (the warehouse refuses an empty request) and is removed; `TestQueueEmptyWithdrawal` holds the result.
