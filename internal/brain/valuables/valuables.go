@@ -106,6 +106,8 @@ type Valuables struct {
 	d     Deps
 	hooks Hooks
 
+	// look is the session's look at the private warehouse.
+	look look
 	// markup is the session's store markup in percent, drawn on the first floor.
 	markup int
 }
