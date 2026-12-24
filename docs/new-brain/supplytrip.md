@@ -58,7 +58,7 @@ reserved in `derivedKinds` (a name with no handler is dropped, as `booksBought`)
   from below: the slot, `InBotParty` and `Leading` are `view`, the leader watch is
   `Death.Watch()`, `partyTrip` is `Trip.Follow() && Trip.Active()` and the leader's place is the
   world's. The party lane has nothing to set for the supply trip. `inTown` (the enchant's `townOf`
-  fact) is a local copy of the same zone-then-circle test.
+  fact) reads `view.TownOf`, the one zone-then-circle test (#1469).
 - **`towardGoal` is the package's,** not gear's: it reads only the goal, the trip and the walker.
   The goal town of each cause is the trip's hook.
 - **`storeState.stoodAt`** is the kernel's `stoodAt` (`Deps.StoodAt`, refined by the store when

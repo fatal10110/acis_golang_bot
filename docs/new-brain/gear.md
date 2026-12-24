@@ -170,10 +170,11 @@ fields the multisell lane sets; the rental and the exchange stay off here. `Hook
 
 **`HeldSwing`.** The world asks `SwingLength` (the errand's own gate and the PvP guards) for how the held
 weapon swings, and the present brain sets that in its constructor (`World.heldSwing = b.heldSwing`). The new
-brain set nothing, so a dual weapon's swing was a single hit's (`TestSpecSwingLastsByHeldWeapon` is the first spec
-to say so, being tagged gear). `Gear.HeldSwing` reads the raw worn weapon in the travel map's weapons and the entry gives
-it to the world, so a persona with no gear has the single swing as before; the combat and PvP lanes that make
-the swing a fact of their own move it. (#1463 is the follow-up: a source that does not depend on the persona naming gear, with the weapon table and `attackPeriod` of #1332.)
+brain's kernel does the same (#1463): `Brain.heldSwing` (`internal/brain/swing.go`, set in `newBrain`) reads the raw
+worn weapon in the travel map's weapons, for every persona, so a hunter with no gear swings a dual's three quarters
+of the attack time (`TestSpecHunterWaitsOutTheHeldSwing`, `TestSpecSwingLastsByHeldWeapon`, `TestHeldSwing` of the
+brain package). Gear no longer sets it: `Gear.HeldSwing` is gone. The weapon table and `attackPeriod` of #1332
+stay with it.
 
 ## The any-town trip
 
@@ -231,7 +232,7 @@ sets the configuration's logger (as `newLogged` and the ground-pile specs do).
 ## Tests
 
 `TestRule` (the gates, the order, the hooks of the rental), `TestRuleWaits` (the wait, the retry, the refusal),
-`TestRuleAnswer`, `TestRulePair`, `TestRuleOverGrade`, `TestTakeOffGuard`, `TestErrand`, `TestHeldSwing`,
+`TestRuleAnswer`, `TestRulePair`, `TestRuleOverGrade`, `TestTakeOffGuard`, `TestErrand`,
 `TestNilErrand`, `TestGearTown`, `TestPaidTowns`, `TestSetFetchRows`, `TestQueueSetFetch`, `TestQueueSetFetchHolds`
 (package gear) and `TestGearEntry`, `TestGearNeeds` (package brain). The fares themselves are the trip's, held by
 `TestSpecGearTownFare` and `TestSpecEscapeTownGearTrip` on the new brain.

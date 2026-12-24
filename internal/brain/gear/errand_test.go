@@ -239,31 +239,6 @@ func TestErrand(t *testing.T) {
 	}
 }
 
-// TestHeldSwing holds how the weapon held swings: a bow is a bow's, a sword and no weapon a
-// single hit's.
-func TestHeldSwing(t *testing.T) {
-	const bow = int32(92291)
-	dp := datapackOf()
-	dp.Items[bow] = itemOf(bow, "Weapon", "lrhand", "BOW", 0, 100, datapack.Stats{PAtk: 10})
-	tests := []struct {
-		name  string
-		items []botclient.Item
-		want  botclient.SwingKind
-	}{
-		{"no weapon", nil, botclient.SwingKind(0)},
-		{"a sword", []botclient.Item{wear(1, swordA)}, botclient.SwingKind(0)},
-		{"a bow", []botclient.Item{{ObjectID: 1, TemplateID: bow, Count: 1, BodySlot: part(bigSword), Equipped: true}}, botclient.SwingBow},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			r := newRigDP(t, dp, fighter, fighterClass, tt.items...)
-			if got := r.g.HeldSwing(); got != tt.want {
-				t.Errorf("HeldSwing = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 // TestNilErrand holds the off answers of the errand's methods.
 func TestNilErrand(t *testing.T) {
 	var g *Gear
@@ -277,8 +252,8 @@ func TestNilErrand(t *testing.T) {
 	if act, ok := g.Rule(t0); ok || act.Kind() != 0 && act.Kind() != botclient.ActHold {
 		t.Error("a nil Gear decides")
 	}
-	if g.InFlight() || !g.Until().IsZero() || g.Errand() != nil || g.HeldSwing() != 0 {
-		t.Error("a nil Gear has an errand in flight, an errand or a swing")
+	if g.InFlight() || !g.Until().IsZero() || g.Errand() != nil {
+		t.Error("a nil Gear has an errand in flight or an errand")
 	}
 	if g.GearPaid() || g.GearTown() != (Point{}) || g.PaidTowns(&Point{}) != nil {
 		t.Error("a nil Gear has a town")

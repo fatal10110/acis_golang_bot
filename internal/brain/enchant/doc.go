@@ -13,10 +13,10 @@
 // attackers are Combat.Attackers; each of them answers as a feature that is off (no score,
 // no wait, no attacker).
 //
-// The town test is InTown: the zone of a town of the travel map, then the circle of
-// botclient.StoreTownRadius, not view.InTown, which is banded by height. The party, the
-// supply trip and the town hops read the same test in the present brain; docs/new-brain/
-// enchant.md says what each reads here. The one hook is StoreActive, the store's
+// The town test is InTown, which is view.TownOf: the zone of a town of the travel map, then
+// the circle of botclient.StoreTownRadius, not view.InTown, which is banded by height. The
+// party, the supply trip, the town hops and the shop read the same body (docs/new-brain/
+// enchant.md). The one hook is StoreActive, the store's
 // storeState.active, which the store feature sets in its own wire call
 // (peek[*enchant.Enchant](b, "enchant").Hooks()); a nil one is the store off and the answer
 // false. The exchange is a counted town errand of the kernel's list (Errand): the kernel
