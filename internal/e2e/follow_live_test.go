@@ -113,11 +113,29 @@ var (
 // the GM moves, and matches the GM's walk or run (#18).
 func TestLiveFollow(t *testing.T) {
 	t.Parallel()
+	liveFollow(t, armPresent)
+}
+
+// TestLiveFollowHunterParty is TestLiveFollow for the hunter in a party on the present brain (#1162).
+func TestLiveFollowHunterParty(t *testing.T) {
+	t.Parallel()
+	liveFollow(t, armPartyPresent)
+}
+
+// TestLiveFollowNewBrain is TestLiveFollowHunterParty on the new brain (internal/brain): the same persona,
+// character, steps and assertions, a bot of an account of its own.
+func TestLiveFollowNewBrain(t *testing.T) {
+	t.Parallel()
+	liveFollow(t, armPartyNewBrain)
+}
+
+// liveFollow is the scenario of TestLiveFollow for the bot of arm.
+func liveFollow(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("fo", 1)
-	f := runWatched(t, ctx, tg, account, botSetup{persona: partyPersona})
+	account, _ := tg.Account("fo"+arm.suffix, 1)
+	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), session: arm.session})
 	b, name := f.bot, f.name
 	ui := userInfo(t, gm.Client)
 

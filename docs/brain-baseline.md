@@ -128,6 +128,33 @@ the present brain's (the supplies' decision alone is 1.6 times). A decision a se
 measure a visit (no travel map, so no merchant, trainer or keeper): that cost is the live scenarios' wall time,
 not a decision's. Nothing fails on these numbers; CI prints them.
 
+### One step, the hunter in a party on both brains (#1162)
+
+The same benchmarks with the hunter in a party (`botclient.HunterPartyPersona`: the town errands and the party's
+leading, joining, following, rooms and buffer), `-bench BenchmarkBrains -benchmem -count=3`, the middle of the
+three, go1.27.1 linux/amd64, AMD Ryzen 7 5800X (WSL, the go test process on three of its cores), 2026-12-23. The box was
+busy with other lanes (load average 5 to 12), so a time is good to about 50 % (the town's own decision in a crowd
+read 15,413 ns on the present brain here, 11,928 ns in the run above), a column pair is from one run, and only the
+bytes and the allocations are exact. The sub-benchmark `party/<crowd>/<brain>` is the persona's; the bot has no
+party, no spot and no travel map, so the party's rules find no member, leader or room and a decision pays their
+own bookkeeping.
+
+| Step | Town, present | Town, new | Party, present | Party, new |
+| --- | --- | --- | --- | --- |
+| Decision, alone | 4,221 ns, 1,374 B, 16 allocs | 11,212 ns, 2,909 B, 12 allocs | 11,363 ns, 1,374 B, 16 allocs | 12,642 ns, 2,909 B, 12 allocs |
+| Decision, crowd of 30 | 15,413 ns, 1,374 B, 16 allocs | 20,349 ns, 2,909 B, 12 allocs | 20,714 ns, 1,374 B, 16 allocs | 37,730 ns, 2,908 B, 12 allocs |
+| Batch of 21 events, crowd of 30 | 8,162 ns, 352 B, 1 alloc | 8,042 ns, 352 B, 1 alloc | 8,478 ns, 352 B, 1 alloc | 9,852 ns, 352 B, 1 alloc |
+
+Read: the party adds no byte and no allocation to a decision or a batch on either brain (the same 1,374 B and
+2,909 B as the hunter's and the town's). Its rows (assist, channel, follow, leader, party, pull, raise, rooms and
+the buffer's two) read the crowd as the errands' do. A decision in a crowd of 30 costs 1.3 times the town's on the
+present brain and 1.9 times on the new one in this run, so the new brain's costs 1.8 times the present brain's
+(the town's 1.3, the supplies' 1.2 to 1.3): the party's rules cost the new brain more than the present one, in the
+crowd more than alone (1.1 times), and the batch, which has no rule in it, stays within 1.2 times. The three
+runs agree on the order, not on the factor. A decision a second is under 40 microseconds of one core. This does not measure a party's work (a member in
+sight, an invitation, a walk to the leader): that cost is the live scenarios' wall time, not a decision's. Nothing
+fails on these numbers; CI prints them.
+
 ## The meter beside the brain (ME5)
 
 The meter is one `session meter` line per session. The brain's own figures are its `bot: died`

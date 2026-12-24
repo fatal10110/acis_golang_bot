@@ -658,7 +658,7 @@ func TestSpecTrainerGiveUpRecord(t *testing.T) {
 	}
 }
 
-// Features: errand.
+// Features: training.
 //
 // The errands' give-up line is what the owner's measurements read of an
 // errand that stopped: here the trainer's, its page never opening.

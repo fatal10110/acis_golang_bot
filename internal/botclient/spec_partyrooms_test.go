@@ -259,7 +259,7 @@ func TestSpecPartyRoomListsOnlyWhileFree(t *testing.T) {
 	}
 }
 
-// Features: partyrooms, errand.
+// Features: partyrooms, training, shop, trip.
 //
 // A bot on an errand lists no rooms: the errand is a claim on the bot's
 // time, as it is on its invitations.
