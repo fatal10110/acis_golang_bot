@@ -158,5 +158,5 @@ The recipe project is the last feature the new brain lacked: `brain.Supports` no
 the catalog (farmer, merchant, workshop and the rest). The tests of `cmd/bots` that held the refusal at
 start with a real preset (`farmer`, `merchant`, `workshop`) now hold it with `withLackingPreset`
 (`cmd/bots/brain_lacking_test.go`), a test-only preset whose persona names a feature bit no feature has;
-the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so, and that the workshop's own stores (manufacture, buy, products) do not open on the new brain until its store sessions land (#1164): `-workshops 1 -brain new` is accepted and the workshop crafts without opening a store. No default changes:
+the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so, and that `-workshops 1 -brain new` is accepted (the workshop's own stores, manufacture, buy and products, open on the new brain since its store sessions landed, #1530, with the store switch off too, #1531). No default changes:
 every preset still plays the present brain unless a flag says otherwise (#1165).

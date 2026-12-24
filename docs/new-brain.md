@@ -91,6 +91,11 @@ feature that is off is its zero value; a derived event with no handler is droppe
 interface whose implementation is off is nil and its caller checks. The constructor still
 refuses a set that names a feature the brain lacks (NB2).
 
+One entry has a second feature (`featureEntry.also`, #1531): the store's place is wired, and its `wire`
+runs, when the set names the store or the workshop, since the workshop's stores are the store's on the present
+brain whatever the set holds of the store; `peek` finds the value then, and the loot sell store stays the store
+switch's own test.
+
 The exception is the always-on part of a feature (#1355). The present table has five rows that
 run whatever the persona names, `command` and `stay` (panel orders), `duel`, `siege leave` and
 `store` (`always: true`), and `Run` releases the stop of every row (`rooms`, `store`, `craft`,

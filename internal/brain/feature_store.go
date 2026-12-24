@@ -36,7 +36,7 @@ import (
 // walker's StoodAt hook stays unset. The buy, products and manufacture stores and the released
 // valuables are the sessions' (feature_store_sessions.go).
 func init() {
-	register(featureEntry{place: "store", feature: botclient.FeatureStore, tags: []string{"store"}, always: alwaysStore, wire: wireStore})
+	register(featureEntry{place: "store", feature: botclient.FeatureStore, also: botclient.FeatureWorkshop, tags: []string{"store"}, always: alwaysStore, wire: wireStore})
 }
 
 // storeOf is the value of the place: built by the always part for every set, and found by wire.
