@@ -670,7 +670,7 @@ func livePvPHealer(t *testing.T, arm supplyArm) {
 	// (Brain.skillAt): without it, no cast is a heal and the client never
 	// becomes the enemy healer (the fourth live run).
 	leader := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, arm.leader(), withTravel(travel))
-	cleric := bpRunOn(t, ctx, tg, arm, freshAccount(tg, "pvhc"+arm.suffix), &botclient.HumanMystic, func() botclient.Persona {
+	cleric := bpRunOn(t, ctx, tg, arm, freshAccount(tg, pvpClericGroup(arm)), &botclient.HumanMystic, func() botclient.Persona {
 		p := arm.member()()
 		errandsOff(&p)
 		p.ClassChange = botclient.DefaultPersona().ClassChange

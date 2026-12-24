@@ -68,6 +68,16 @@ func pvpAccounts(tg *Target, group string, arm supplyArm) (bot, client string) {
 	return bot, client
 }
 
+// pvpClericGroup is the group of the healer scenario's Cleric's fresh account: pvhc on the zero arm,
+// pc and the suffix else (freshAccount adds seven digits to the group and the prefix, and an account
+// name is at most 14 characters: pvhc and the suffix would be 15).
+func pvpClericGroup(arm supplyArm) string {
+	if arm.suffix == "" {
+		return "pvhc"
+	}
+	return "pc" + arm.suffix
+}
+
 // TestLivePvPChallenge has a client whisper "duel" to a pvp bot (docs/pvp/finding.md, X5, "A
 // whispered duel"): the bot challenges it (the row "challenge": a RequestDuelStart the server
 // relays to the client as an ExDuelAskStart naming the bot), the client accepts, and the duel
