@@ -15,6 +15,7 @@ import (
 	"go/token"
 	"go/types"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -65,8 +66,21 @@ func TestSpecStatusReaders(t *testing.T) {
 // packages that select it, from the type-checked sources.
 func statusReaders(t *testing.T) map[string][]string {
 	t.Helper()
+	// Go's test cache does not see what the go command below reads. Walking
+	// the directories ./... matches makes their files inputs of this test, so
+	// a new reader of Status, in a new directory too, runs it again.
+	root := filepath.Join("..", "..")
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && path != root && strings.HasPrefix(d.Name(), ".") {
+			return filepath.SkipDir
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	cmd := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Imports,Export,Module", "./...")
-	cmd.Dir = filepath.Join("..", "..")
+	cmd.Dir = root
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
