@@ -8,7 +8,7 @@ func init() {
 	registerSpecs(
 		TestSpecErrandPartyInvitationValuables, TestSpecErrandStatusValuables, TestSpecErrandTradeRequestValuables,
 		TestSpecMarketChainWithdraw, TestSpecMarketChainWithdrawNoneCarried, TestSpecMarketChainWithdrawThenOrder,
-		TestSpecOrderValuableSaleBeforeApply,
+		TestSpecOrderValuableSaleBeforeApply, TestSpecStoreValuablesUnreleased,
 		TestSpecValuablesAdBoard, TestSpecValuablesAdPacing, TestSpecValuablesAfterRound, TestSpecValuablesBudgetSpent,
 		TestSpecValuablesCalledAway, TestSpecValuablesFirstLine, TestSpecValuablesFirstLineWait, TestSpecValuablesHaggle,
 		TestSpecValuablesInvite, TestSpecValuablesKeeperMarked, TestSpecValuablesNoLook, TestSpecValuablesReplyCaps,

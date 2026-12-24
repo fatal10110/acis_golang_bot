@@ -46,7 +46,7 @@ var cmpBrains = []struct {
 }
 
 // cmpPersonas are the personas compared, by the name the benchmark prints: the
-// hunter's (#1157) and the hunter with supplies (#1160), the hunter with the town errands (#1161) and the hunter in a party (#1162).
+// hunter's (#1157) and the hunter with supplies (#1160), the hunter with the town errands (#1161), the hunter in a party (#1162) and the hunter at the market (#1163).
 var cmpPersonas = []struct {
 	name    string
 	persona func() botclient.Persona
@@ -55,6 +55,7 @@ var cmpPersonas = []struct {
 	{"supplies", botclient.HunterSuppliesPersona},
 	{"town", botclient.HunterTownPersona},
 	{"party", botclient.HunterPartyPersona},
+	{"market", botclient.HunterMarketPersona},
 }
 
 // cmpDriver is a bot of persona that entered healthy at cmpStart with mobs

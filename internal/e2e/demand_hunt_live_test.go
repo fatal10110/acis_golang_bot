@@ -264,6 +264,11 @@ func demandHealerPersona() botclient.Persona {
 func runScavenger(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, persona func() botclient.Persona, end stripEnd, items map[int32]datapack.Item, travel *botclient.TravelMap, board *botclient.StoreRegistry, spots *botclient.SpotRegistry) *farmer {
 	t.Helper()
 	end.level = demandScavLevel
+	// The strip ends in town: a Scavenger left on its farming spot is hit there when it logs in,
+	// and the server refuses a logout in the attack stance. Both scenarios recall it to its spot.
+	if end.at == (botclient.Point{}) {
+		end.at = gludinCentre
+	}
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, brigandineTunic, soulshotScroll)...), account, &botclient.DwarvenFighter,
 		end, saber, brigandineTunic, squiresPants)
 	f := bpRun(t, ctx, tg, account, &botclient.DwarvenFighter, persona, func(cfg *botclient.BrainConfig) {
@@ -372,6 +377,30 @@ func runOrganizer(t *testing.T, bots []botregistry.OrganizedBot, policy botparty
 // is over the scroll's want, so the sale trip would not go on to it.
 func TestLiveDemandParty(t *testing.T) {
 	t.Parallel()
+	liveDemandParty(t, "dhp", armPresent)
+}
+
+// TestLiveDemandPartyHunterMarket is TestLiveDemandParty with the healer the hunter at the market
+// on the present brain (#1163). The Scavenger, the party's leader and the scroll's seller, and the
+// workshop stay the zero arm's, on the present brain: the scroll sale is the recipe project's,
+// which the new brain does not play yet, and a bot that sells no scroll is no receiver of the
+// order.
+func TestLiveDemandPartyHunterMarket(t *testing.T) {
+	t.Parallel()
+	liveDemandParty(t, "dhp", armMarketPresent)
+}
+
+// TestLiveDemandPartyMarketNewBrain is TestLiveDemandPartyHunterMarket with the healer on the new
+// brain: the member of a demand party, which the present brain's leader forms.
+func TestLiveDemandPartyMarketNewBrain(t *testing.T) {
+	t.Parallel()
+	liveDemandParty(t, "dhp", armMarketNewBrain)
+}
+
+// liveDemandParty is the scenario of TestLiveDemandParty for a healer of arm, an account of the
+// group beside the arm's suffix; the workshop's and the Scavenger's too (the arms share no character:
+// an arm's Scavenger ends its run on its farming spot, and the next arm would start from what it left).
+func liveDemandParty(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
 	ctx := scenarioCtx(t, 20*time.Minute+saleVisit)
@@ -395,15 +424,15 @@ func TestLiveDemandParty(t *testing.T) {
 	board := marketBoard(travel)
 	runLedger(t, board)
 	gm := enterGM(t, ctx, tg)
-	wsAcc, _ := tg.Account("dhp", 1)
-	scavAcc, _ := tg.Account("dhp", 2)
-	healAcc, _ := tg.Account("dhp", 3)
+	wsAcc, _ := tg.Account(group+arm.suffix, 1)
+	scavAcc, _ := tg.Account(group+arm.suffix, 2)
+	healAcc, _ := tg.Account(group+arm.suffix, 3)
 
 	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, gludioLanding, travel, board)
 	awaitLedgerItem(t, ctx, board, soulshotScroll)
 
 	scav := runScavenger(t, ctx, tg, gm, scavAcc, partyScavengerPersona, stripEnd{adena: demandScavAdena, carry: map[int32]int32{scrollOfEscape: 1}}, items, travel, board, spots)
-	healer := bpRun(t, ctx, tg, healAcc, &botclient.HumanMystic, demandHealerPersona, onBoard(travel, board))
+	healer := bpRunOn(t, ctx, tg, arm, healAcc, &botclient.HumanMystic, arm.demandHealer(), onBoard(travel, board))
 	gmOn(t, ctx, gm, healer, fmt.Sprintf("set class %d", bpCleric))
 	becomes(t, ctx, healer, bpCleric)
 	levelTo(t, ctx, gm, healer, demandHealerLevel)
@@ -596,21 +625,6 @@ func lastLine(l *demandLog) string {
 	return l.lines[len(l.lines)-1]
 }
 
-// demandCustomerPersona is a customer of the market (customerPersona) with
-// a Soulshot stock of one craft's batch (demandShots) and the default
-// refill share back: its Saber's D shots, which no merchant sells, are a
-// supply its market errand buys at a sell store (supplyTargets: the stock's
-// Max; refills: none at a 0 Refill), and a demand piece on the board
-// (demandShots). Persona defaults (D6), not safety limits.
-func demandCustomerPersona() botclient.Persona {
-	p := botclient.DefaultPersona()
-	p.IdleChance = 0
-	customerPersona(&p)
-	p.Shop.Soulshots = botclient.ShotStock{Min: demandShots, Max: demandShots}
-	p.Supply.Refill = botclient.DefaultPersona().Supply.Refill
-	return p
-}
-
 // TestLiveDemandScrollShots plays the find's road to the customer (DH1,
 // DH6, #1060): a Gludin workshop without the Soulshot D recipe wants its
 // scroll, a level 25 customer wielding a Saber demands its shots, and the
@@ -624,6 +638,29 @@ func demandCustomerPersona() botclient.Persona {
 // store, and the customer buys them there.
 func TestLiveDemandScrollShots(t *testing.T) {
 	t.Parallel()
+	liveDemandScrollShots(t, "dhs", armPresent)
+}
+
+// TestLiveDemandScrollShotsHunterMarket is TestLiveDemandScrollShots with the customer the hunter
+// at the market on the present brain (#1163). The workshop and the Scavenger, whose scroll sale
+// is the recipe project's, stay the zero arm's, on the present brain.
+func TestLiveDemandScrollShotsHunterMarket(t *testing.T) {
+	t.Parallel()
+	liveDemandScrollShots(t, "dhs", armMarketPresent)
+}
+
+// TestLiveDemandScrollShotsMarketNewBrain is TestLiveDemandScrollShotsHunterMarket with the
+// customer on the new brain: the demand of its Soulshots D and its buy at the workshop's store.
+func TestLiveDemandScrollShotsMarketNewBrain(t *testing.T) {
+	t.Parallel()
+	liveDemandScrollShots(t, "dhs", armMarketNewBrain)
+}
+
+// liveDemandScrollShots is the scenario of TestLiveDemandScrollShots for a customer of arm, an
+// account of the group beside the arm's suffix; the workshop's and the Scavenger's too (the arms
+// share no character: an arm's Scavenger ends its run on its farming spot, and the next arm would
+// start from what it left).
+func liveDemandScrollShots(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
 	ctx := scenarioCtx(t, 50*time.Minute)
@@ -633,14 +670,14 @@ func TestLiveDemandScrollShots(t *testing.T) {
 	board := marketBoard(travel)
 	runLedger(t, board)
 	gm := enterGM(t, ctx, tg)
-	wsAcc, _ := tg.Account("dhs", 1)
-	scavAcc, _ := tg.Account("dhs", 2)
-	custAcc, _ := tg.Account("dhs", 3)
+	wsAcc, _ := tg.Account(group+arm.suffix, 1)
+	scavAcc, _ := tg.Account(group+arm.suffix, 2)
+	custAcc, _ := tg.Account(group+arm.suffix, 3)
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), saber, soulshotScroll)...), custAcc, &botclient.HumanFighter,
 		stripEnd{adena: demandCustAdena, level: demandCustLevel}, saber, squiresShirt, squiresPants)
 
 	ws := demandWorkshop(t, ctx, tg, gm, wsAcc, gludinCentre, travel, board)
-	cust := runWatched(t, ctx, tg, custAcc, botSetup{class: &botclient.HumanFighter, persona: demandCustomerPersona, brain: onBoard(travel, board)})
+	cust := runWatched(t, ctx, tg, custAcc, botSetup{class: &botclient.HumanFighter, persona: arm.demandCustomer(), brain: onBoard(travel, board), session: arm.session})
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Log(cust.visits())

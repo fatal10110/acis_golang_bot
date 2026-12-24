@@ -29,6 +29,7 @@ func TestBrainFlagOnTheHunterAndTheWorkshops(t *testing.T) {
 		{"hunter-supplies on the new brain", []string{"-persona", "hunter-supplies", "-brain", "new"}, ""},
 		{"hunter-town on the new brain", []string{"-persona", "hunter-town", "-brain", "new"}, ""},
 		{"hunter-party on the new brain", []string{"-persona", "hunter-party", "-brain", "new"}, ""},
+		{"hunter-market on the new brain", []string{"-persona", "hunter-market", "-brain", "new"}, ""},
 		{"workshops beside the hunter on the new brain", []string{"-persona", "hunter", "-workshops", "1", "-brain", "new"}, "-workshops: -brain new: preset workshop"},
 		{"workshops beside the hunter on the present brain", []string{"-persona", "hunter", "-workshops", "1"}, ""},
 	} {
@@ -64,6 +65,8 @@ func TestCheckPanelPreset(t *testing.T) {
 		{"hunter-town without a datapack", presetHunterTown, "", "new", "needs -datapack"},
 		{"hunter-party on the new brain", presetHunterParty, "dp", "new", ""},
 		{"hunter-party without a datapack", presetHunterParty, "", "new", "needs -datapack"},
+		{"hunter-market on the new brain", presetHunterMarket, "dp", "new", ""},
+		{"hunter-market without a datapack", presetHunterMarket, "", "new", "needs -datapack"},
 		{"farmer on the new brain", "farmer", "dp", "new", "-brain new: preset farmer"},
 		{"merchant on the new brain", "merchant", "dp", "new", "-brain new: preset merchant"},
 		{"farmer on its own brain", "farmer", "", "", ""},

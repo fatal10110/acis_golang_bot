@@ -101,23 +101,44 @@ func partyInviteRefused(w *Watch) RefusalCheck {
 // or a spot from an earlier run.
 func TestLiveStrandedCarry(t *testing.T) {
 	t.Parallel()
+	liveStrandedCarry(t, "sc", armPresent)
+}
+
+// TestLiveStrandedCarryHunterMarket is TestLiveStrandedCarry for the hunter at the market on the
+// present brain (#1162, #1163): the mystic and its leader both play the arm's persona, the
+// leader's fare hand-over a trade.
+func TestLiveStrandedCarryHunterMarket(t *testing.T) {
+	t.Parallel()
+	liveStrandedCarry(t, "sc", armMarketPresent)
+}
+
+// TestLiveStrandedCarryMarketNewBrain is TestLiveStrandedCarryHunterMarket on the new brain.
+func TestLiveStrandedCarryMarketNewBrain(t *testing.T) {
+	t.Parallel()
+	liveStrandedCarry(t, "sc", armMarketNewBrain)
+}
+
+// liveStrandedCarry is the scenario of TestLiveStrandedCarry for a mystic and a leader of arm,
+// fresh accounts of the group, a role letter and the arm's suffix (the name takes seven digits: at most
+// four characters of the three).
+func liveStrandedCarry(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 20*time.Minute)
 	spots, travel, claims := spotRegistry(t, tg), travelMap(t, tg), botclient.NewPartyClaims()
 	gm := enterGM(t, ctx, tg)
 	brain := func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel, cfg.PartyClaims = spots, travel, claims }
 	mysticPersona := func() botclient.Persona {
-		p := bpLeaderPersona()
+		p := arm.leader()()
 		// No loot: the mystic stays as poor as the seed leaves it.
 		p.Loot.Pickup = false
 		return p
 	}
-	mysticAcc, leaderAcc := freshAccount(tg, "scm"), freshAccount(tg, "scl")
+	mysticAcc, leaderAcc := freshAccount(tg, group+"m"+arm.suffix), freshAccount(tg, group+"l"+arm.suffix)
 	run := func(acc string, class *botclient.StartingClass, persona func() botclient.Persona) *farmer {
-		return bpRun(t, ctx, tg, acc, class, persona, brain)
+		return bpRunOn(t, ctx, tg, arm, acc, class, persona, brain)
 	}
 	leaderPersona := func() botclient.Persona {
-		p := bpLeaderPersona()
+		p := arm.leader()()
 		// A level 29 fighter would first visit a class master: the carry is
 		// the scenario's, not the class change.
 		p.ClassChange = botclient.ClassChangePolicy{}

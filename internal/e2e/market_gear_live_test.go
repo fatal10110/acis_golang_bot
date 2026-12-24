@@ -45,17 +45,39 @@ const (
 // C-grade gear), buys the shield and wears it.
 func TestLiveMarketGear(t *testing.T) {
 	t.Parallel()
+	liveMarketGear(t, "mkg", armPresent)
+}
+
+// TestLiveMarketGearHunterMarket is TestLiveMarketGear with the customer the hunter at the market
+// on the present brain (#1163); the workshop is the present brain's, as the market's workshop is
+// not on the new brain yet.
+func TestLiveMarketGearHunterMarket(t *testing.T) {
+	t.Parallel()
+	liveMarketGear(t, "mkg", armMarketPresent)
+}
+
+// TestLiveMarketGearMarketNewBrain is TestLiveMarketGearHunterMarket with the customer on the new
+// brain.
+func TestLiveMarketGearMarketNewBrain(t *testing.T) {
+	t.Parallel()
+	liveMarketGear(t, "mkg", armMarketNewBrain)
+}
+
+// liveMarketGear is the scenario of TestLiveMarketGear for a customer of arm: an account of the
+// group beside the arm's suffix, the workshop's the same on every arm (the arms run one at a
+// time, alone).
+func liveMarketGear(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketGludin)
 	ctx := scenarioCtx(t, 14*time.Minute)
 	travel, items := townData(t, tg)
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
-	wsAcc, _ := tg.Account("mkg", 1)
+	wsAcc, _ := tg.Account(group, 1)
 	// The third account, not the second: the second's character became a
 	// Paladin in an early run, and a class the GM cannot set back never
 	// wants the shield (TestMarketScenarioGoals).
-	custAcc, _ := tg.Account("mkg", 3)
+	custAcc, _ := tg.Account(group+arm.suffix, 3)
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), towerShield, swordOfRevolution)...), custAcc, &botclient.HumanFighter,
 		stripEnd{adena: gearCustAdena, level: gearCustLevel}, swordOfRevolution, squiresShirt, squiresPants)
 
@@ -68,7 +90,7 @@ func TestLiveMarketGear(t *testing.T) {
 	gmGive(t, ctx, gm, ws, towerShield, 1)
 
 	awaitStore(t, ctx, ws, storeModeSell, 0, 8*time.Minute)
-	cust := marketCustomer(t, ctx, tg, gm, custAcc, travel, board, ws, fmt.Sprintf("skill set %d 2", expertise))
+	cust := marketCustomerOn(t, ctx, tg, arm, gm, custAcc, travel, board, ws, fmt.Sprintf("skill set %d 2", expertise))
 	untilServed(t, ctx, cust.name+" buys the workshop's shield", cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
 		switch {
 		case len(sentOf(cust.watch.Sent(), botclient.OpRequestPrivateStoreBuy)) == 0:
