@@ -206,6 +206,20 @@ func (w *Warehouse) MarkNoPrivate(npc int32) {
 	w.noPrivate[npc] = true
 }
 
+// AdoptNoPrivate takes m as the keeper marks of private requests, in place: the valuables'
+// value hands in the map the Bot keeps across sessions, so marks survive a reconnect
+// (docs/valuables/warehouse.md "Keeper marks"). The marks already made join it. A nil m
+// changes nothing. Off: nothing.
+func (w *Warehouse) AdoptNoPrivate(m map[int32]bool) {
+	if w == nil || m == nil {
+		return
+	}
+	for npc := range w.noPrivate {
+		m[npc] = true
+	}
+	w.noPrivate = m
+}
+
 // CancelPrivate ends the running private request before its request packet went out
 // (the round's cut-off, docs/valuables/round-end.md): at the walk, the talk, the
 // open link sent or the list received. It records no result and sets no retry time;
