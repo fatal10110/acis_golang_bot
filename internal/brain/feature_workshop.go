@@ -89,8 +89,7 @@ func wireWorkshop(b *Brain) {
 // may make). A store that is off is a nil one, which answers as the feature off. The store's
 // session kinds, whose has-work predicates the selector takes (Workshop.Sessions) and whose
 // opening the workshop picks (Hooks.Ready, Pick), and the buy store's reads (BuyListable,
-// BuyNeeds), are store-sessions-port's: they stay nil, so the selector is idle and no session is
-// picked (docs/new-brain/workshop.md).
+// BuyNeeds), are set by the store's wire (feature_store_sessions.go), which sits above it.
 func wireWorkshopStore(b *Brain, w *workshop.Workshop) {
 	h := w.Hooks()
 	if h == nil {
@@ -103,7 +102,9 @@ func wireWorkshopStore(b *Brain, w *workshop.Workshop) {
 	h.Kind = func() workshop.Kind { return workshop.Kind(st().Kind()) }
 	h.Figures = func() workshop.Figures {
 		s := st()
-		f := workshop.Figures{Sales: s.Sold() + s.ProductsSold()}
+		f := workshop.Figures{
+			Sales: s.Sold() + s.ProductsSold(), Fees: s.Fees(), Orders: s.Orders(), Spent: s.Spent(), Bought: s.Bought(),
+		}
 		if s.Counting() {
 			f.Gain = s.Gain()
 		}

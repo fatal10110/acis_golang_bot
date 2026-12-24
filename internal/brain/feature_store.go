@@ -33,8 +33,8 @@ import (
 // The hooks it sets are the ones of the features below it: trade's six (StoreActive,
 // StorePrice, LootPrice, StoreLoot, EndSession, StoreStands), party's and partyrooms' StoreOpen
 // and enchant's StoreActive. The kernel's stoodAt is the same record as the store's, so the
-// walker's StoodAt hook stays unset. The buy, products and manufacture stores, the released
-// valuables and the market's demand are Hooks the later lanes set.
+// walker's StoodAt hook stays unset. The buy, products and manufacture stores and the released
+// valuables are the sessions' (feature_store_sessions.go).
 func init() {
 	register(featureEntry{place: "store", feature: botclient.FeatureStore, tags: []string{"store"}, always: alwaysStore, wire: wireStore})
 }
@@ -110,4 +110,5 @@ func wireStore(b *Brain) {
 	if h := peek[*enchant.Enchant](b, "enchant").Hooks(); h != nil {
 		h.StoreActive = s.Active
 	}
+	wireStoreSessions(b, s)
 }
