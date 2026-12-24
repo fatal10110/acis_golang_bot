@@ -1,6 +1,8 @@
 package brain
 
 import (
+	"time"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
@@ -10,7 +12,6 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/siege"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
-	"time"
 )
 
 // The siege's entry (docs/new-brain.md sections 1 and 5; docs/new-brain/siege.md): the
