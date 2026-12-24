@@ -124,7 +124,10 @@ and the tick by `demandCheck` (5 s).
 
 ## What is left
 
-- #1163 (group 4, NB10): the workshop, project, store, crafting and valuables halves of the hand-over, and the live scenarios (the market-live lane's).
+- #1163 (group 4, NB10): the workshop, project, store, crafting and valuables halves of the hand-over. The live
+  scenarios of the market, the trade, the carry and the demand's customer and healer play on the new brain with
+  `hunter-market` (the market-live lane, docs/e2e-live.md); the scroll sale's halves of the demand scenarios, the
+  project's, the store's and the workshop's wait for the next wave.
 - #1164 (the project): the trip's `Hooks.SaleTown`, the trade's `Hooks.PostScrollSale` and the open project's
   `Hooks.ProjectOpen` / `ProjectUnits` of the market stay unset; a found recipe scroll has no sale, and no scroll sale
   town, until the project lands. The warehouse's `SaleScroll` is set here (the market's `saleScroll`).

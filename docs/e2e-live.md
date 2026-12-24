@@ -305,6 +305,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveNewbieGuideBuffsHunterTown`, `TestLiveNewbieGuideBuffsNewBrain` | GM, datapack | #1161 `TestLiveNewbieGuideBuffs` for the hunter with the town errands on both brains, over the arm's persona with `partyPersona`'s cut |
 | `TestLiveTradeFromBot` | GM | #34, #82 a second client buys a bot's stems by trade; short of the price the bot cancels, never confirms |
 | `TestLiveTradeFromBotHunterTown`, `TestLiveTradeFromBotNewBrain` | GM | #1163 `TestLiveTradeFromBot` for the hunter with the town errands on both brains, the trade feature and the trade policy added to the preset's persona: the bot's answer, add, confirm and cancel of the trade |
+| `TestLiveTradeFromBotHunterMarket`, `TestLiveTradeFromBotMarketNewBrain` | GM | #1163 `TestLiveTradeFromBot` for the hunter at the market (`botclient.HunterMarketPersona`) on both brains, an account of the group `tdm` each: the persona has the trade, the scenario sets the stems' price |
 | `TestLiveStoreSale` | GM, datapack | #35 a second client buys out a bot's private store, which closes sold out |
 | `TestLiveStoreClosesOnFollow` | GM, datapack | #77 a GM's `follow` closes the bot's open store, and the bot follows |
 | `TestLiveMerchantSwarm` | GM, datapack | #111 a merchant-preset bot with loot in town opens its store, seen by the GM |
@@ -332,6 +333,9 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveSupplyTripHunterSupplies`, `TestLiveSupplyTripNewBrain` | GM, datapack | #1160 `TestLiveSupplyTrip` for the hunter with supplies on the present brain and on the new one, an account each; the arms played 150 to 170 s, the test 3.5 to 8.5 minutes with its waits (measured 2026-12-23) |
 | `TestLiveBuffPotion` | GM, datapack | #176 a fighter drinks a Potion of Alacrity at its spot; one hasted (Haste given by the GM, of the potion's stack type and order) drinks none |
 | `TestLiveStoreBuy` | GM, datapack | #177 a bot buys the shots it wants from a second client's sell store at the listed price, not a Scroll of Escape listed over its price cap |
+| `TestLiveStoreBuyHunterMarket`, `TestLiveStoreBuyMarketNewBrain` | GM, datapack | #1163 `TestLiveStoreBuy` for the hunter at the market on both brains: the buyer plays the arm's persona with its supplies on; the three arms run one at a time (`openGroundStore`) |
+| `TestLiveMarketGearHunterMarket`, `TestLiveMarketGearMarketNewBrain` | GM, datapack | #1163 `TestLiveMarketGear` (the zero arm is the unchanged `TestLiveMarketGear`) with the customer the hunter at the market on both brains: it reads the board, buys the C-grade shield at the present brain's workshop store and wears it; the three arms run one at a time (`marketGludin`) |
+| `TestLiveMarketWorkshopHunterMarket`, `TestLiveMarketWorkshopMarketNewBrain` | GM, datapack | #1163 `TestLiveMarketWorkshop` (the zero arm is the unchanged test) with the customer the hunter at the market on both brains: it buys the shirt at the workshop's sell store, sells it the textures at its buy store and orders its gaiters at its workshop; one at a time (`marketTI`) |
 | `TestLiveClassChangeDyes` | GM, datapack, class master | #178 a new fighter becomes a Warrior at the class master at 20 and a Gladiator at 40; #179 it buys and draws its two Warrior symbols in Gludin, then removes them and draws its three Gladiator symbols, each draw answered by its HennaInfo, dye InventoryUpdate and SymbolAdded before the next; fails if the master (shown as 31228 "Hasha", #343) is not at its Talking Island spawn |
 | `TestLiveClassChangeDyesHunterTown`, `TestLiveClassChangeDyesNewBrain` | GM, datapack, class master | #1161 `TestLiveClassChangeDyes` for the hunter with the town errands on both brains, a new character each run |
 | `TestLiveEnchantSafeHunterTown`, `TestLiveEnchantSafeNewBrain` | GM, datapack | #1161 `TestLiveEnchantSafe` (#181: a level 20 fighter wears a D saber and enchants it to the safe +3 with four scrolls, one a visit) for the hunter with the town errands on both brains |
@@ -347,8 +351,11 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLivePvPArena` | GM, datapack | #420 (X4b, X5, X11) GM, client, two `pvp` fighter bots sent on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back into the arena |
 | `TestLivePvPHealer` | GM, datapack, class master | #420 (X9, M11) GM, client, an M11 bot party of a `farmer` leader and a `support` Cleric (`SupportFlagged`): the GM attacks the leader and the client heals the GM (flagging itself); the leader fights back and targets the client, and the Cleric heals the flagged leader |
 | `TestLiveStrandedCarry` | GM, datapack | #956 (part), #957, #1045 a broke level 4 human mystic (Damage, 1,000 adena, fresh) recalled to Gludio and logged in again is stranded (`Status.Stranded`); it joins the bot party of a fresh level 29 fighter, 25 levels above it, with no class master errand (the invitation under a refusal check), reads `Status.Carried`, not `Stranded`. Gludio has no spot of level 10 or under within 57,000 and no jump under 1,000 adena reaches one: the GM gives the leader 100,000 adena, the leader hands the mystic the fare it lacks by a trade inside the party (#970; the trade request under a refusal check, a settled `SendTradeDone` on the mystic within 4 minutes), the leader's status reads `CarryTrip` on the way (#1045), the party jumps, and within 12 minutes the mystic stands within 2,000 of its leader, which holds a spot of the band 10,000 or more from Gludio; it farms there carried for 2 minutes, never dying on the way |
+| `TestLiveStrandedCarryHunterMarket`, `TestLiveStrandedCarryMarketNewBrain` | GM, datapack | #1162, #1163 `TestLiveStrandedCarry` for the hunter at the market on both brains: the mystic and its leader play the arm's persona (the leader's fare hand-over is a trade) |
 | `TestLiveDemandParty` | GM, datapack | #1060 (DH7, part) a Gludio workshop (where the escape from the Turek lands, #1077) without the Soulshot D recipe wants its scroll (1804), so the demand ledger lists it with a hunt worth; a level 27 Scavenger farming a lower spot 24,000 from the Turek with no wanted item (adena alone) and a level 30 Cleric of no spot registry are formed into a demand party on the Turek War Hound by the organizer (demand parties on, a 0 margin, a 30,000 reach, the workshop at weight 0), the Scavenger leading and receiving, the Cleric its non-hitter; the GM grants the Scavenger the scroll, it marks its want claim found and the party ends on the find; the Scavenger then takes its sale trip and sells the scroll to the workshop, which learns recipe 20 |
+| `TestLiveDemandPartyHunterMarket`, `TestLiveDemandPartyMarketNewBrain` | GM, datapack | #1163 `TestLiveDemandParty` with the healer the hunter at the market on both brains; the workshop and the Scavenger stay the present brain's (the scroll sale is the recipe project's) |
 | `TestLiveDemandScrollShots` | GM, datapack | #1060 (DH7, part) the find's road to the customer: a level 27 Scavenger farming a spot below its level east of Gludin (the party scenario holds the Turek order) is granted the scroll by the GM, marks its claim found and takes its sale trip to Gludin, where it sells the scroll to the workshop by the scroll sale; the workshop learns recipe 20, is given a Crystal D and 3 Soul Ore and logged in again (its town spell crafts at its start), crafts Soulshots D and lists them, and a level 25 customer wielding a Saber buys them at its sell store |
+| `TestLiveDemandScrollShotsHunterMarket`, `TestLiveDemandScrollShotsMarketNewBrain` | GM, datapack | #1163 `TestLiveDemandScrollShots` with the customer the hunter at the market on both brains: its demand of Soulshots D and its buy at the workshop's store; the workshop and the Scavenger stay the present brain's |
 
 The scenarios of the hunter with the town errands (#1161; `hunter-town`, `botclient.HunterTownPersona`) are
 the `...HunterTown` (present brain) and `...NewBrain` (new brain) rows above: one function per scenario over an
@@ -369,7 +376,7 @@ original test unchanged on its own persona. What the arms change beside the pers
 
 Not played on the preset, each with its reason: `TestLiveTownIdle` and `TestLiveTownStuck` (the town persona's idle
 drift and town hops with no travel to a spot: the preset has neither unless a policy is given, and the
-`TestLiveTownErrands` arms cover the hop); `TestLiveMarketGear` and the valuables, store, trade, market, crafting,
+`TestLiveTownErrands` arms cover the hop); `TestLiveMarketGear` (the market arms below play it) and the valuables, store, trade, market, crafting,
 workshop, party, duel, arena and siege scenarios (features the preset lacks); `TestLiveWeightOverload` and
 `TestLiveShotsByGrade` (the supplies' and shots' scenarios, not the town errands').
 
@@ -405,9 +412,62 @@ What the arms change beside the persona, and why:
 - `TestLiveBotPartyLeaderDeath` and `TestLiveSupport` have arms too and gate nothing: #1375 fails on main at its
   last step on the present brain, #950 is flaky beside other party scenarios.
 
-Not played on the preset, each with its reason: `TestLiveStrandedCarry` (the carry waits on the fares, group 4),
-`TestLiveStoreClosesOnFollow` (the store), the demand, the PvP and the workshop party scenarios (features the
-preset lacks).
+Not played on the preset, each with its reason: `TestLiveStrandedCarry` (the carry waits on the fares: the hunter at
+the market below plays it), `TestLiveStoreClosesOnFollow` (the store), the demand, the PvP and the workshop party
+scenarios (features the preset lacks; the demand scenarios are the market arms' below).
+
+The scenarios of the hunter at the market (#1163; `hunter-market`, `botclient.HunterMarketPersona`: the hunter in a
+party and the market and the trade) are the `...HunterMarket` (present brain) and `...MarketNewBrain` (new brain)
+functions of the market scenarios, built as the party arms are (`armMarketPresent` and `armMarketNewBrain`,
+`internal/e2e/market_arms_live_test.go`; the account group beside the arm's suffix, `h` and `n`: `tdm` for the trade,
+`sb`, `mkg`, `mkw`, `dhp`, `dhs`, and `sc` + a role letter for the carry), the original test unchanged on its own
+persona:
+
+| Scenarios (`TestLive` and the suffixes `HunterMarket`, `MarketNewBrain`) | Which bot plays the arm | What it holds |
+| --- | --- | --- |
+| `TradeFromBot` | the trading hunter | #34, #82 a second client buys its stems by trade: the bot's accept, offer, add, confirm and cancel |
+| `StoreBuy` | the buyer | #177 the bot buys the shots it wants from a second client's store at the listed price, not the scroll over its cap |
+| `MarketGear` | the customer | #799 a level 40 fighter reads the board, buys the C-grade shield at a present-brain workshop's store and wears it; the arms' customer plays branch 1 of its class (a Warrior line, which wears a shield: an unpinned account could draw the Rogue and Hawkeye line, whose gear plan asks for a bow, #1507) |
+| `MarketWorkshop` | the customer | a level 15 fighter buys a shirt at the workshop's sell store, sells it textures at its buy store and orders its gaiters at its workshop |
+| `StrandedCarry` | the mystic and its leader | #956, #1045 the stranded mystic is carried by the leader, which hands it its fare by a trade (the party's fares of #1162) |
+| `DemandParty` | the healer | #1060 the healer takes part in the demand party the Scavenger leads |
+| `DemandScrollShots` | the customer | #1060 the customer demands Soulshots D and buys them at the workshop's store |
+
+What the market arms change beside the persona, and why:
+
+- A customer plays the arm's persona cut by `customerPersona` (no supplies, trainers, Newbie buffs or class change:
+  `supplyArm.customer`), not `partyPersona`'s cut: a customer wears what it buys, so its gear errand stays. The zero
+  arm's is `DefaultPersona`'s, as it was.
+- The buyer of `StoreBuy` keeps its supplies on (it wants shots and a scroll for its trip), and the three arms run
+  one at a time (`openGroundStore`: a seller's store opens on `openGround` and a buyer takes any store in sight).
+  The market scenarios share their locks (`marketGludin`, `marketTI`): their arms run one at a time too.
+- The mystic and the leader of `StrandedCarry` play `supplyArm.leader` (Damage, as `bpLeaderPersona`), their
+  accounts fresh each run (the group `sc`, a role letter and the suffix: at most four characters).
+- The workshop of every scenario stays the present brain's `WorkshopPersona`, on every arm: the workshop is not
+  ported (next wave). The gear and workshop scenarios play the same workshop account on the three arms, which run
+  one at a time; the demand scenarios give the workshop, the Scavenger and the customer an account each per arm (the
+  arms share no character: a Scavenger ends its run on its farming spot, and the next arm would start from what it
+  left). The strip of a Scavenger ends in town (`runScavenger`, `stripEnd.at`) and leaves by `Client.Leave`, which asks
+  for the logout again after the attack stance: a character that logs in on its old spot is hit there, and the server
+  refuses a logout in the stance.
+- `DemandParty` and `DemandScrollShots` play the healer and the customer on the arm. The Scavenger, the party's
+  leader and the seller of the scroll, stays the zero arm's on every arm, on the present brain: the organizer seats
+  a bot as the party's receiver by `Status.Sells`, which the scroll sale (`Project.SellScrolls`, the recipe
+  project's) gives, and the new brain has no scroll sale. A Scavenger of the arm's persona would sell on the present
+  brain only (the present brain's `scrollSaleOn` reads the policy, not the feature), so it is not played.
+
+A scenario that fails on the new brain stays as an arm and gates nothing (as the party arms' `LeaderDeath` and `Support`
+do). The market arms' customer plays branch 1 of its class (`BrainConfig.Branch`, `marketCustomerOn`; the zero arm
+unpinned, as it was): an account of no pin draws the Rogue and Hawkeye line from the hash of the account and the
+role (`CompileBuild`), whose gear plan asks for a bow and no shield, which is that line's gear and not a difference
+of the brains (#1507 was filed on that reading).
+
+Not played on the preset, each with its reason (waiting for the ports of the next wave, #1163, #1164):
+`TestLiveMarketProject`, `TestLiveMarketScrollSale` (the recipe project and the scroll sale),
+`TestLiveStoreSale`, `TestLiveBuyStoreSale`, `TestLiveStoreClosesOnFollow`, `TestLiveMerchantSwarm`, the CP store
+(the bot's own store), `TestLiveCrafter` and the workshop scenarios (the workshop and crafting), and the scroll sale
+steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` (the present brain's Scavenger plays them on every
+arm, so they run, but not on the new brain).
 
 CharCreateFail 2 is exercised on the run that creates `e2ec6`'s character; later runs adopt it.
 

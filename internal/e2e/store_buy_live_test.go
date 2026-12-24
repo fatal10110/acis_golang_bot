@@ -30,12 +30,33 @@ const (
 // scroll.
 func TestLiveStoreBuy(t *testing.T) {
 	t.Parallel()
+	liveStoreBuy(t, "sb", armPresent)
+}
+
+// TestLiveStoreBuyHunterMarket is TestLiveStoreBuy for the hunter at the market on the present
+// brain (#1163): the buyer's persona is the arm's, its supplies on, its market errand the
+// store's reader.
+func TestLiveStoreBuyHunterMarket(t *testing.T) {
+	t.Parallel()
+	liveStoreBuy(t, "sb", armMarketPresent)
+}
+
+// TestLiveStoreBuyMarketNewBrain is TestLiveStoreBuyHunterMarket on the new brain.
+func TestLiveStoreBuyMarketNewBrain(t *testing.T) {
+	t.Parallel()
+	liveStoreBuy(t, "sb", armMarketNewBrain)
+}
+
+// liveStoreBuy is the scenario of TestLiveStoreBuy for a buyer of arm, accounts of the group
+// beside the arm's suffix; the arms' sellers open their stores one at a time.
+func liveStoreBuy(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &openGroundStore)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	buyerAcc, _ := tg.Account("sb", 1)
-	sellerAcc, _ := tg.Account("sb", 2)
+	buyerAcc, _ := tg.Account(group+arm.suffix, 1)
+	sellerAcc, _ := tg.Account(group+arm.suffix, 2)
 	strip(t, ctx, tg, gm, with(items, consumables...), buyerAcc, &botclient.HumanFighter, stripEnd{at: openGround, adena: buyerAdena}, squiresSword, squiresShirt, squiresPants)
 
 	seller := enter(t, ctx, tg, sellerAcc, character(t, sellerAcc, nil), nil)
@@ -45,7 +66,7 @@ func TestLiveStoreBuy(t *testing.T) {
 	openSellStore(t, ctx, gm, seller, map[int32]int32{soulshotNG: storeShotPrice, scrollOfEscape: storeScrollCost}, storeShots)
 	t.Logf("%s sells %d of its %d shots at %d and a scroll at %d", seller.Self.Name, storeShots, shots, storeShotPrice, storeScrollCost)
 
-	buyer := runTownBot(t, ctx, tg, buyerAcc, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	buyer := runTownBotOn(t, ctx, tg, buyerAcc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		// No merchant visit: a merchant in sight only, and none is.
 		p.Shop.Reach = 0
 		p.Gear.Buy = false

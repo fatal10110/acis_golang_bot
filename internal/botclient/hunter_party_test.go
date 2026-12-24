@@ -29,8 +29,8 @@ func TestHunterPartyFeatures(t *testing.T) {
 // TestHunterPartyRuleRows checks the rows of the decision table the hunter in a party plays
 // beside the hunter with the town errands': the party's. The present brain's table puts the
 // fares' rows (a carry's trip) and the crafting hand-over's under the party feature; the new
-// brain has neither until the fares and the trade (group 4, #1162), so a run of this persona on
-// it plays the others.
+// brain plays them with the fares and the trade (#1162, #1163), which the hunter at the market
+// (HunterMarketPersona) has.
 func TestHunterPartyRuleRows(t *testing.T) {
 	town := map[string]bool{}
 	townPersona := HunterTownPersona()
