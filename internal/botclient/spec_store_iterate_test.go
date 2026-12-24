@@ -105,24 +105,44 @@ func TestSpecStoreWaitsForTheTownVisit(t *testing.T) {
 
 // Features: store.
 //
-// A row that sold units keeps its price: the next list of the part left
-// carries it at the markup it sold at, while the row that sold none is
-// lowered. A row that sold in part is unsold no more: the run starts over.
+// A row that sold units keeps the price and the markup it sold at: the next
+// list of the part left carries it at that markup, while the row that sold
+// none is lowered, and a later unsold session lowers it from the kept markup,
+// never from the session's. A row that sold in part is unsold no more: the
+// run starts over, so it takes three more unsold sessions to hand it off.
+//
+// Five sessions of the skin and the sword at 140 %: both unsold (126 %), the
+// skin sold in part at 126 % while the sword goes unsold again (117 %), then
+// the skin unsold at the kept 126 % (listed 6), at 117 % (listed 5), at 111 %
+// (listed 5), and handed off; the sword, unsold three sessions in a row, is
+// handed off after the third.
 func TestSpecStoreSoldInPartKeepsItsPrice(t *testing.T) {
 	s := storeSelling(t)
-	cands := storeCandidates(storeGoods()...)
 	soldSkins := func(s *spec) {
 		s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{
 			{State: botclient.ItemModified, Item: botclient.Item{ObjectID: 102, TemplateID: animalSkin, Count: 6, SubCategory: 5}},
 		}})
 	}
-	if !s.storeRun(cands, storeBoth(), soldSkins) {
-		t.Fatal("no second session")
+	skins6 := botclient.Item{ObjectID: 102, TemplateID: animalSkin, Count: 6, SubCategory: 5}
+	for i, session := range []struct {
+		goods  []botclient.Item
+		rows   []botwire.StoreRow
+		during func(*spec)
+		// next is whether the bot asks for another store after this session.
+		next bool
+	}{
+		{storeGoods(), storeBoth(), nil, true},
+		{storeGoods(), storeRows126, soldSkins, true},
+		{[]botclient.Item{skins6, storeGoods()[1]}, []botwire.StoreRow{{Object: 102, Count: 6, Price: 6}, {Object: 107, Count: 1, Price: 585}}, nil, true},
+		{[]botclient.Item{skins6}, []botwire.StoreRow{{Object: 102, Count: 6, Price: 5}}, nil, true},
+		{[]botclient.Item{skins6}, []botwire.StoreRow{{Object: 102, Count: 6, Price: 5}}, nil, false},
+	} {
+		if next := s.storeRun(storeCandidates(session.goods...), session.rows, session.during); next != session.next {
+			t.Fatalf("session %d: the bot asked for another store = %v, want %v", i+1, next, session.next)
+		}
 	}
-	left := []botclient.Item{{ObjectID: 102, TemplateID: animalSkin, Count: 6, SubCategory: 5}, storeGoods()[1]}
-	rows := []botwire.StoreRow{{Object: 102, Count: 6, Price: 7}, {Object: 107, Count: 1, Price: 630}}
-	if !s.storeRun(storeCandidates(left...), rows, soldSkins) {
-		t.Fatal("no third session")
+	if frames := s.raw(storeSession); storeSome(frames) {
+		t.Fatalf("the bot wrote %d store frames for loot given up to the NPC shop", len(frames))
 	}
 }
 

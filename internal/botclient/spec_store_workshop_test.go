@@ -48,6 +48,21 @@ func storeShopEnters(t *testing.T, edit func(*botclient.BrainConfig), items ...b
 	return workshopEnter(t, cfg, workshopBook(), items)
 }
 
+// storeFees is the workshop's fee schedule of the specs, which tells the
+// percent from the minimum: 4 percent of the sword's 5000 is 200, and of the
+// helm's 3000 the 120 the minimum of 150 lifts.
+func storeFees(c *botclient.BrainConfig) {
+	c.Persona.Workshop.FeePercent, c.Persona.Workshop.FeeMin = 4, 150
+}
+
+// storeFeeOffers are the sword's and the helm's fees of storeFees, the more
+// valuable product first.
+func storeFeeOffers() []botwire.WorkshopOffer {
+	return []botwire.WorkshopOffer{
+		{RecipeID: botclient.WorkshopSwordRcp, Cost: 200}, {RecipeID: botclient.WorkshopHelmRcp, Cost: 150},
+	}
+}
+
 // storeExpects plays s on up to within until it wrote want, by rule "store".
 func (s *spec) storeExpects(within time.Duration, what string, want []byte) {
 	s.t.Helper()
@@ -72,8 +87,8 @@ func (s *spec) storeShownAs(typ uint8) {
 //
 // A workshop that opens a store of its recipes asks for the dwarven page (action
 // 37), lists the recipes its manage list named, the most valuable product
-// first, each at its fee (2 percent of the product's value, at least 100),
-// with the workshop's title, all by rule "store". A list the server answers
+// first, each at its fee (FeePercent of the product's value, at least FeeMin:
+// storeFees), with the workshop's title, all by rule "store". A list the server answers
 // with a second manage list is refused, and the workshop quits.
 func TestSpecStoreManufactureOpens(t *testing.T) {
 	ask := botwire.EncodeRequestActionUse(botwire.ActionDwarvenManufacture)
@@ -81,11 +96,9 @@ func TestSpecStoreManufactureOpens(t *testing.T) {
 		OwnerID: selfID, Adena: 1000, Dwarven: true,
 		Book: []botwire.WorkshopRecipe{{RecipeID: botclient.WorkshopSwordRcp, Index: 1}, {RecipeID: botclient.WorkshopHelmRcp, Index: 2}},
 	}
-	list := botwire.EncodeRequestRecipeShopListSet([]botwire.WorkshopOffer{
-		{RecipeID: botclient.WorkshopSwordRcp, Cost: 100}, {RecipeID: botclient.WorkshopHelmRcp, Cost: 100},
-	})
+	list := botwire.EncodeRequestRecipeShopListSet(storeFeeOffers())
 	t.Run("opens", func(t *testing.T) {
-		s := storeShop(t, ask, nil)
+		s := storeShop(t, ask, storeFees)
 		s.feed(manage)
 		s.storeExpects(30*time.Second, "title", botwire.EncodeRequestRecipeShopMessageSet(storeWorkshopTitle))
 		s.storeExpects(30*time.Second, "list", list)
@@ -95,14 +108,14 @@ func TestSpecStoreManufactureOpens(t *testing.T) {
 		}
 	})
 	t.Run("a list the server refuses", func(t *testing.T) {
-		s := storeShop(t, ask, nil)
+		s := storeShop(t, ask, storeFees)
 		s.feed(manage)
 		s.storeExpects(30*time.Second, "list", list)
 		s.feed(manage)
-		s.storeExpects(30*time.Second, "quit", botwire.EncodeRequestRecipeShopManageQuit())
+		s.storeExpects(storeReplyBound, "quit", botwire.EncodeRequestRecipeShopManageQuit())
 	})
 	t.Run("no manage list", func(t *testing.T) {
-		s := storeShop(t, ask, nil)
+		s := storeShop(t, ask, storeFees)
 		s.storeExpects(30*time.Second, "quit", botwire.EncodeRequestRecipeShopManageQuit())
 	})
 }
@@ -118,14 +131,12 @@ func TestSpecStoreManufactureIdle(t *testing.T) {
 	quit := botwire.EncodeRequestRecipeShopManageQuit()
 	const idle = 5 * time.Minute
 	open := func(t *testing.T, mp int32) *spec {
-		s := storeShop(t, ask, nil)
+		s := storeShop(t, ask, storeFees)
 		s.feed(botclient.RecipeShopManageList{
 			OwnerID: selfID, Adena: 1000, Dwarven: true,
 			Book: []botwire.WorkshopRecipe{{RecipeID: botclient.WorkshopSwordRcp, Index: 1}, {RecipeID: botclient.WorkshopHelmRcp, Index: 2}},
 		})
-		s.storeExpects(30*time.Second, "list", botwire.EncodeRequestRecipeShopListSet([]botwire.WorkshopOffer{
-			{RecipeID: botclient.WorkshopSwordRcp, Cost: 100}, {RecipeID: botclient.WorkshopHelmRcp, Cost: 100},
-		}))
+		s.storeExpects(30*time.Second, "list", botwire.EncodeRequestRecipeShopListSet(storeFeeOffers()))
 		s.storeShownAs(5)
 		s.feed(vitals(100, mp))
 		return s
@@ -206,12 +217,21 @@ func TestSpecStoreBuys(t *testing.T) {
 		s.feed(manage)
 		s.storeExpects(30*time.Second, "list", list)
 		s.feed(manage)
-		s.storeExpects(30*time.Second, "quit", quit)
+		s.storeExpects(storeReplyBound, "quit", quit)
 	})
 	t.Run("nothing the workshop needs", func(t *testing.T) {
 		s := asks(t)
 		s.feed(botclient.PrivateStoreManageListBuy{OwnerID: selfID, Adena: 100000, Candidates: []botwire.BuyStoreItem{gem}})
-		s.storeExpects(30*time.Second, "quit", quit)
+		title := botwire.EncodeSetPrivateStoreMsgBuy(storeWorkshopTitle)
+		frames, ok := s.storePlayTo(30*time.Second, quit)
+		if !ok {
+			t.Fatalf("no quit within 30 s, %d frames", len(frames))
+		}
+		// The title goes out and no list: the empty buy list is not sent.
+		if _, titled := storeWrote(frames, title); !titled {
+			t.Fatal("the workshop did not title a buy store with nothing to list")
+		}
+		storeOnly(t, frames, ask, title, quit)
 	})
 	t.Run("no manage list", func(t *testing.T) {
 		s := asks(t)
@@ -224,28 +244,35 @@ func TestSpecStoreBuys(t *testing.T) {
 // A workshop carrying a product opens a sell store of it, with the workshop's
 // title: the sell manage window, then a list of the products only, each at the
 // product markup of its reference price, within the workshop budget left; a
-// material is not listed, and a budget short of one unit lists nothing.
+// material is not listed, and a budget short of one unit lists nothing. The
+// markup is 110 percent and the budget 6000, which buys one of two swords of
+// 5000 at 5500.
 func TestSpecStoreSellsProducts(t *testing.T) {
 	ask := botwire.EncodeRequestPrivateStoreManageSell()
-	sword := botclient.Item{ObjectID: 300, TemplateID: botclient.WorkshopSword, Count: 1}
+	sword := botclient.Item{ObjectID: 300, TemplateID: botclient.WorkshopSword, Count: 2}
 	ore := botclient.Item{ObjectID: workshopOreObj, TemplateID: botclient.WorkshopOre, Count: 5, SubCategory: 5}
 	cands := []botclient.StoreItem{
 		{ObjectID: ore.ObjectID, TemplateID: ore.TemplateID, Count: 5, Type2: 5, Price: 10, ReferencePrice: 10},
-		{ObjectID: sword.ObjectID, TemplateID: sword.TemplateID, Count: 1, Price: 5000, ReferencePrice: 5000},
+		{ObjectID: sword.ObjectID, TemplateID: sword.TemplateID, Count: 2, Price: 5000, ReferencePrice: 5000},
+	}
+	priced := func(budget int64) func(*botclient.BrainConfig) {
+		return func(c *botclient.BrainConfig) {
+			c.Persona.Workshop.ProductMarkupMin, c.Persona.Workshop.ProductMarkupMax = 110, 110
+			c.Persona.Workshop.Budget = budget
+		}
 	}
 	t.Run("lists the products", func(t *testing.T) {
-		s := storeShop(t, ask, nil, sword, ore, adena(1000))
+		s := storeShop(t, ask, priced(6000), sword, ore, adena(1000))
 		s.feed(botclient.PrivateStoreManageListSell{OwnerID: selfID, Adena: 1000, Candidates: cands})
 		s.storeExpects(30*time.Second, "title", botwire.EncodeSetPrivateStoreMsgSell(storeWorkshopTitle))
-		s.storeExpects(30*time.Second, "list", storeList(botwire.StoreRow{Object: 300, Count: 1, Price: 5000}))
+		s.storeExpects(30*time.Second, "list", storeList(botwire.StoreRow{Object: 300, Count: 1, Price: 5500}))
 		s.storeShownAs(1)
 		if frames := s.raw(time.Minute); storeSome(frames) {
 			t.Fatalf("the open sell store wrote %d store frames", len(frames))
 		}
 	})
 	t.Run("a budget short of a unit opens no sell store", func(t *testing.T) {
-		short := func(c *botclient.BrainConfig) { c.Persona.Workshop.Budget = 4000 }
-		s := storeShopEnters(t, short, sword, ore, adena(1000))
+		s := storeShopEnters(t, priced(5000), sword, ore, adena(1000))
 		if _, asked := storeWrote(s.raw(5*time.Minute), ask); asked {
 			t.Fatal("the workshop asked for a sell store's manage window with a budget short of a unit")
 		}

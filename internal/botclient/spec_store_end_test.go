@@ -6,6 +6,8 @@ package botclient_test
 // Persona.Store.Retry in each case.
 
 import (
+	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -28,6 +30,26 @@ func storeAt(pos botclient.Point) botclient.UserInfo {
 func (s *spec) storeStands() {
 	s.t.Helper()
 	s.feed(me(0, 10, 0), botclient.ChangeWaitType{ObjectID: selfID, Type: botclient.WaitStanding})
+}
+
+// storeReplyBound is the bound of a quit the bot owes its own decision, not
+// the opening's reply timeout (5 s): a list the server refused with a second
+// manage list is quit at the next decision.
+const storeReplyBound = 3 * time.Second
+
+// storeOnly fails unless every frame of rule "store" among frames is one of
+// allowed: a list, or any frame, the opening should not have written is
+// caught by its absence from them.
+func storeOnly(t *testing.T, frames []botclient.Sent, allowed ...[]byte) {
+	t.Helper()
+	for _, f := range frames {
+		if f.Rule != storeRule {
+			continue
+		}
+		if !slices.ContainsFunc(allowed, func(a []byte) bool { return bytes.Equal(a, f.Frame) }) {
+			t.Fatalf("the bot wrote the store frame %x, not one of the %d it may", f.Frame, len(allowed))
+		}
+	}
 }
 
 // storeRetryHolds checks that the bot writes no frame of the store's for the
@@ -57,21 +79,25 @@ func TestSpecStoreOpeningFails(t *testing.T) {
 	}
 	for _, tt := range []struct {
 		name string
-		play func(t *testing.T) *spec
+		// bound is how long the quit may take: the reply timeout where the
+		// bot waits for an answer that never comes, a few seconds where
+		// the server refused the list.
+		bound time.Duration
+		play  func(t *testing.T) *spec
 	}{
-		{"no manage list", func(t *testing.T) *spec { return asks(t, storeCarried()...) }},
-		{"a manage list after the list went out", func(t *testing.T) *spec {
+		{"no manage list", 30 * time.Second, func(t *testing.T) *spec { return asks(t, storeCarried()...) }},
+		{"a manage list after the list went out", storeReplyBound, func(t *testing.T) *spec {
 			s := asks(t, storeCarried()...)
 			s.storeListed(storeCandidates(storeGoods()...), storeList(storeBoth()...))
 			s.feed(botclient.PrivateStoreManageListSell{OwnerID: selfID, Candidates: storeCandidates(storeGoods()...)})
 			return s
 		}},
-		{"the store never shown", func(t *testing.T) *spec {
+		{"the store never shown", 30 * time.Second, func(t *testing.T) *spec {
 			s := asks(t, storeCarried()...)
 			s.storeListed(storeCandidates(storeGoods()...), storeList(storeBoth()...))
 			return s
 		}},
-		{"nothing to list", func(t *testing.T) *spec {
+		{"nothing to list", 30 * time.Second, func(t *testing.T) *spec {
 			s := asks(t, storeCarried()...)
 			s.feed(botclient.PrivateStoreManageListSell{OwnerID: selfID})
 			return s
@@ -79,9 +105,16 @@ func TestSpecStoreOpeningFails(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s := tt.play(t)
-			frames, ok := s.storePlayTo(30*time.Second, storeQuit)
+			frames, ok := s.storePlayTo(tt.bound, storeQuit)
 			if !ok {
-				t.Fatalf("no quit within 30 s, %d frames", len(frames))
+				t.Fatalf("no quit within %s, %d frames", tt.bound, len(frames))
+			}
+			if tt.name == "nothing to list" {
+				// The title goes out and no list: the empty list is not sent.
+				if _, titled := storeWrote(frames, storeTitle()); !titled {
+					t.Fatal("the bot did not title a store with nothing to list")
+				}
+				storeOnly(t, frames, storeManage, storeTitle(), storeQuit)
 			}
 			if rule, _ := storeWrote(frames, storeQuit); rule != storeRule {
 				t.Fatalf("quit written by rule %q, want %q", rule, storeRule)
@@ -120,6 +153,7 @@ func TestSpecStoreAnotherOwnersList(t *testing.T) {
 func TestSpecStoreClosedByTheServer(t *testing.T) {
 	skin2 := botclient.Item{ObjectID: 110, TemplateID: animalSkin, Count: 10, SubCategory: 5}
 	soldOut := func(s *spec) {
+		s.storeShown(0)
 		// Both rows sold: their objects go and 770 adena comes; then
 		// another skin stack drops.
 		adena := botclient.SessionStoreGoods()[0]
@@ -131,8 +165,11 @@ func TestSpecStoreClosedByTheServer(t *testing.T) {
 		}})
 		s.feed(itemGained(skin2.ObjectID, skin2.TemplateID, skin2.Count))
 	}
+	// The server closes a teleported store and sends nothing: only the
+	// teleport reaches the bot, which learns the store closed from the
+	// UserInfo that follows.
 	teleported := func(s *spec) {
-		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 20000}}, storeAt(botclient.Point{X: 20000}))
+		s.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 20000}})
 	}
 	for _, tt := range []struct {
 		name string
@@ -148,8 +185,12 @@ func TestSpecStoreClosedByTheServer(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := storeConfig(800, nil)
 			s := storeOpens(t, cfg, storeBoth(), storeCarried()...)
-			s.storeShown(0)
 			tt.end(s)
+			// Nothing of the store's goes out on the news alone: the
+			// teleport quits no store the server closed.
+			if frames := s.raw(time.Second); storeSome(frames) {
+				t.Fatalf("the bot wrote %d store frames on the news of the close", len(frames))
+			}
 			s.feed(storeAt(botclient.Point{}))
 			frames := s.raw(storeRetry - 10*time.Second)
 			if _, quit := storeWrote(frames, storeQuit); quit {
@@ -165,6 +206,10 @@ func TestSpecStoreClosedByTheServer(t *testing.T) {
 				t.Fatal("the seated bot did not stand up to open again")
 			}
 			s.storeStands()
+			// It lets the stand-up settle (storeStandSettle, 3 s) before it asks.
+			if frames := s.raw(2 * time.Second); storeSome(frames) {
+				t.Fatalf("the bot wrote %d store frames within 2 s of standing up", len(frames))
+			}
 			if _, ok := s.storePlayTo(30*time.Second, storeManage); !ok {
 				t.Fatal("the bot did not ask for its manage window once standing")
 			}
