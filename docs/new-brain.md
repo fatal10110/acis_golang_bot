@@ -382,6 +382,8 @@ The hunter at the clan's crafting is the town hunter and the clan member's and t
 `craftingPart` without the recipe project and the workshop, which have entries now and are not in this set): `botclient.HunterCraftPersona()`, a
 persona with no preset (the crafter's cycle, the clan invitation and the member option are the scenario's: the
 crafter's and the clan member's live scenarios, `docs/new-brain/live-craft.md`), and `TestNewAcceptsTheHunterCraftSet`.
+The store's, the valuables' and the CP store's live scenarios need no persona of their own: they play the scenario's persona with the
+new brain's session (`docs/new-brain/live-store.md`, `TestNewAcceptsTheStoreLivePersonas`).
 **The seven presets (#1165).** `brain.Supports` accepts the persona of every preset of the catalog: the
 seven of the panel (farmer, support, town, merchant, crafter, workshop, pvp) and the hunters after them:
 `TestNewAcceptsEachPreset` (`internal/brain/presets_set_test.go`) builds each with `New` and `Session`, and
