@@ -106,8 +106,16 @@ type Valuables struct {
 	d     Deps
 	hooks Hooks
 
-	// look is the session's look at the private warehouse.
-	look look
+	// look is the session's look at the private warehouse, round this session's part of the
+	// round, held the pending round's hold on the store and queue the whisper replies waiting.
+	look  look
+	round session
+	held  storeHold
+	queue queue
+	// out is the reply the last Whisper decided, for WhisperSent.
+	out whisperOut
+	// sold is the session's valuable sales in adena, counted against the policy's Budget.
+	sold int64
 	// markup is the session's store markup in percent, drawn on the first floor.
 	markup int
 }
@@ -151,6 +159,7 @@ func (v *Valuables) Wire() {
 	}
 	v.d.Book.SetStored(v.storedValuables)
 	v.d.Warehouse.AdoptNoPrivate(v.d.Book.NoPrivate())
+	v.round.stale = v.d.Book.Round().Open()
 }
 
 // Ledger is the ledger's entries as kept across restarts (status's Ledger). Off: none.
@@ -338,6 +347,46 @@ func markupPrice(ref int32, markup int) int32 {
 		return 0
 	}
 	return int32(price)
+}
+
+// Fees is the deposit fees a merchant's shop visits never spend (docs/valuables/warehouse.md "Fees
+// and slots"): warehouseFee a row for the larger of HoldRows and the rows its carried valuables
+// take, the released ones only once the valuables budget is spent (the off-round deposit then takes
+// them); none with the policy disabled (shop's and warehouse's ValuableFees). Off: 0.
+func (v *Valuables) Fees() int64 {
+	if !v.armed() {
+		return 0
+	}
+	rows := v.keptRows()
+	if v.Left() <= 0 {
+		rows = v.carriedRows()
+	}
+	return int64(warehouseFee) * int64(max(v.policy().HoldRows, len(rows)))
+}
+
+// Left is what the session's valuables budget has left (docs/valuables/release.md "Valuables
+// budget (D34)"). Off: 0.
+func (v *Valuables) Left() int64 {
+	if !v.on() {
+		return 0
+	}
+	return v.policy().Budget - v.sold
+}
+
+// Sold is the session's valuable sales in adena, counted against the budget (the store counts the
+// units its rows sold, countSold). Off: 0.
+func (v *Valuables) Sold() int64 {
+	if v == nil {
+		return 0
+	}
+	return v.sold
+}
+
+// AddSold counts n adena of valuable sales in the session's budget. Off: nothing.
+func (v *Valuables) AddSold(n int64) {
+	if v != nil {
+		v.sold += n
+	}
 }
 
 // Released reports whether carried item it is a valuable of an entry the cap released to the store
