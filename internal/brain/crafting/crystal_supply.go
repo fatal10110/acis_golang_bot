@@ -40,8 +40,7 @@ func (c *Crafting) keep() WorkshopKeep {
 
 // workshops reports whether the brain plays the workshop and the supply may run.
 func (c *Crafting) workshops() bool {
-	h := c.hooks.Workshop.On
-	return c.on() && c.d.Cfg != nil && c.d.Cfg.Travel != nil && h != nil && h()
+	return c.on() && c.d.Cfg != nil && c.d.Cfg.Travel != nil && c.hooks.Workshop.On != nil && c.hooks.Workshop.On()
 }
 
 // private is the bot's own warehouse as the errand last knew it.
@@ -92,8 +91,11 @@ func (c *Crafting) DGear(t int32) bool {
 // buy store or the shop errand bought to crystallize (bought). The craft step crystallizes it
 // (unwanted gear); the sell store never lists it. Off: false.
 func (c *Crafting) Released(it botclient.Item) bool {
+	if !c.workshops() {
+		return false
+	}
 	h := &c.hooks.Workshop
-	if !c.workshops() || h.Aged == nil || h.Bought == nil || !h.Aged(it.ObjectID) && !h.Bought(it.ObjectID) {
+	if h.Aged == nil || h.Bought == nil || !h.Aged(it.ObjectID) && !h.Bought(it.ObjectID) {
 		return false
 	}
 	return c.DGear(it.TemplateID) && c.loot(it)
@@ -300,8 +302,11 @@ func (c *Crafting) NoteBuy(rows []botwire.BuyRow) {
 // never wears them. The note ends once it marked some. Its inventory events are the
 // workshop's to handle: inventoryArm holds no name for it yet. Off: nothing.
 func (c *Crafting) NoteShopGear() {
+	if !c.workshops() {
+		return
+	}
 	g, mark := &c.shopGear, c.hooks.Workshop.MarkBought
-	if !c.workshops() || mark == nil || len(g.items) == 0 {
+	if mark == nil || len(g.items) == 0 {
 		return
 	}
 	marked := false

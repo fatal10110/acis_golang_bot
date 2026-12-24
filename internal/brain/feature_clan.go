@@ -45,6 +45,7 @@ func wireClan(b *Brain) {
 		})
 	})
 	c.Wire()
+	b.addErrand(c.Errand())
 	b.supplyRule(botclient.FeatureClanMember, "member", rule{run: c.Rule})
 
 	if h := peek[*crafting.Crafting](b, "crafting").Hooks(); h != nil {

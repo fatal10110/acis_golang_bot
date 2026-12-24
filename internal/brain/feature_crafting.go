@@ -64,6 +64,7 @@ func alwaysCrafting(b *Brain) {
 func wireCrafting(b *Brain) {
 	c := craftingOf(b)
 	b.starts = append(b.starts, c.Start)
+	b.addErrand(c.Errand())
 	b.supplyRule(botclient.FeatureCrafting, "announce", rule{run: c.Announce})
 	b.supplyRule(botclient.FeatureCrafting, "recipe", rule{run: c.Recipe})
 	// The row has no stop of its own: alwaysCrafting supplied it.
