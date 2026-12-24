@@ -91,7 +91,7 @@ works.
 
 ## Specs
 
-`internal/botclient/spec_brains_market_test.go` registers the 63 specs whose tags are all covered: the market's
+`internal/botclient/spec_brains_market_test.go` registers the 67 specs whose tags are all covered: the market's
 (`spec_market_test.go`, `spec_market_board_test.go`, `spec_market_orders_test.go`, the demand hunt's six),
 `TestSpecSignsFarms` (`sevensigns`, `market`), `TestSpecExchangeLuxuryBuysCrystalsFromAStore`,
 `TestSpecFollowDropsTheMarketVisitWhenTheLeaderLeaves`, the seven `TestSpecHandoverSale*`,
@@ -103,15 +103,14 @@ Retags and splits (explained in the PR): `TestSpecMarketChainWithdrawThenOrder` 
 supplytrip, valuables` and `TestSpecMarketChainWithdrawNone` split into itself (the warehouse unknown) and
 `TestSpecMarketChainWithdrawNoneCarried` (`valuables`), because their setup (`withdrawBot`) plays the session's look at
 the private warehouse, which is the present rule `valuables`; no assertion changed. The four `TestSpecPartyLoot{BoardHandOverCancels,BoardHandOverTrade,BoardPostLapses,PostsTheKeptOre}`
-(`party, trade, crafting, market, trip`) fall due with this entry once the crafting entry (#1497) is on main, but they
-need the party's crafting-loot hooks of the trade (`PostCraft`, `CraftHandStep`, ...), which the party-fares lane
-(#1496) sets: they are retagged `..., fares` as the trade lane did the fare specs, and register with the party's entry
-when it adds the tag `fares`. Two specs build with
+(`party, trade, crafting, market, trip`) need the party's crafting-loot hooks of the trade (`PostCraft`,
+`CraftHandStep`, ...), which the party-fares lane (#1496) sets: they are retagged `..., fares` as the trade lane did
+the fare specs, and with #1496 on main (tag `fares`) they are registered here, passing unchanged on both brains. Two specs build with
 `newSpecLogged` in place of `newSpecOf(... LoggingBrain ...)` (`TestSpecMarketDemandPartyRefused`,
 `TestSpecOrderHandoverBeforeApply`): the builder only, so the new brain gets the log the present one does.
 
 Still waiting, tags missing: `TestSpecMarketDemandWorkshopWants` (workshop), `TestSpecMarketChainWithdraw*`
-(valuables), the `HandoverCrafter*`, `ScrollSale*`, `PartyLootBoard*`, `WorkshopRoster`, `WorkshopSaleCalls`,
+(valuables), the `HandoverCrafter*`, `ScrollSale*`, `WorkshopRoster`, `WorkshopSaleCalls`,
 `ProjectWithdraws`, `ShopKeepsForRecipes`, `SessionRunReleasesBeforeItReturns` and `TestSpecStatusLater` (workshop,
 project, crafting, store, valuables).
 
@@ -125,8 +124,7 @@ and the tick by `demandCheck` (5 s).
 
 ## What is left
 
-- #1163 (group 4, NB10): the workshop, project, store, crafting and valuables halves of the hand-over, the party's loot
-  board and the live scenarios (the market-live lane's).
+- #1163 (group 4, NB10): the workshop, project, store, crafting and valuables halves of the hand-over, and the live scenarios (the market-live lane's).
 - #1164 (the project): the trip's `Hooks.SaleTown`, the trade's `Hooks.PostScrollSale` and the open project's
   `Hooks.ProjectOpen` / `ProjectUnits` of the market stay unset; a found recipe scroll has no sale, and no scroll sale
   town, until the project lands. The warehouse's `SaleScroll` is set here (the market's `saleScroll`).

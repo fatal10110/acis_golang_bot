@@ -32,6 +32,7 @@ func init() {
 		TestSpecMarketSaleUnanswered, TestSpecMarketStandsUp, TestSpecMarketStoreChoice,
 		TestSpecMarketStoreLost, TestSpecMarketVisitBuys, TestSpecMarketVisitStarts,
 		TestSpecMarketWalksUp, TestSpecOrderHandoverBeforeApply, TestSpecSignsFarms,
-		TestSpecStatusOrders,
+		TestSpecPartyLootBoardHandOverCancels, TestSpecPartyLootBoardHandOverTrade, TestSpecPartyLootBoardPostLapses,
+		TestSpecPartyLootPostsTheKeptOre, TestSpecStatusOrders,
 	)
 }
