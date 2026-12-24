@@ -213,14 +213,16 @@ func (b *Brain) ownTrip() bool {
 }
 
 // townVisits are the NPC visits of the errands a member of a player's
-// party runs in town.
+// party runs in town, the market's (marketVisit) apart.
 func (b *Brain) townVisits() []*npcVisit {
 	return []*npcVisit{&b.train.v, &b.train.walk, &b.shop.v, &b.shadow.v, &b.exchange.v, &b.dyes.v, &b.wh.v, &b.class.v}
 }
 
 // townStep reports whether a step of a town errand is in flight at now: a
 // cast, an open trade, a gear UseItem awaiting its answer, an NPC
-// visit whose page is open or whose click awaits its answer, the supply
+// visit whose page is open or whose click awaits its answer, the market's
+// click awaiting its answer (marketVisit.waitUntil: its visit is no
+// npcVisit, so townVisits does not list it), the supply
 // trip's gatekeeper visit included, or a supply trip's Scroll of Escape read:
 // the teleport asked of the gatekeeper or the recall lands the bot in town,
 // which ends the trip (supplyTrip.teleported). It finishes
