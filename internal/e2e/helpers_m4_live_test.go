@@ -173,6 +173,9 @@ type storeSetup struct {
 	merchant bool
 	// brain, when set, adjusts the brain config last (commandedBy).
 	brain func(*botclient.BrainConfig)
+	// session, when set, builds each session's brain in place of the present brain
+	// (botSetup.session): the new brain's constructor.
+	session botclient.SessionBrainFunc
 }
 
 // storeBot runs a merchant of account with a store budget, the travel map
@@ -210,6 +213,7 @@ func storeBot(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, accou
 				s.brain(cfg)
 			}
 		},
+		session: s.session,
 	})
 	gmOn(t, ctx, gm, f)
 	gmGive(t, ctx, gm, f, steelPowder, 2)
