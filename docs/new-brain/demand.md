@@ -136,7 +136,7 @@ and the tick by `demandCheck` (5 s).
   scenarios of the market, the trade, the carry and the demand's customer and healer play on the new brain with
   `hunter-market` (the market-live lane, docs/e2e-live.md); the scroll sale's halves of the demand scenarios, and
   the project's, the store's and the workshop's (#1535 and #1537 are on main) play on the new brain with
-  their own presets.
+  the scenarios' own personas.
 - The project's hooks (the trip's scroll `SaleTown`, the trade's `PostScrollSale`, the market's `ProjectOpen` and
   `ProjectUnits`) are set by the project's entry (#1526); a set without the project has no scroll sale. The warehouse's
   `SaleScroll` is set here (the market's `saleScroll`).

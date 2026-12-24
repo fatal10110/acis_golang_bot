@@ -147,9 +147,10 @@ the store's: the lowered markup of an unsold template, else the session's markup
    `StoreForgetsWhatIsNoLongerCarried`, `StoreForgetsASoldTemplatesPrice`, `StoreDeadline`, `StoreAttacked`,
    `StoreAttackedAfterItClosed`, `StoreLeavesOnACall`, `TradeStorePrice`, `ErrandPartyInvitationStore`,
    `ErrandStatusStore`, `StateStore`, `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`. The workshop's (`StoreManufactureOpens`, `StoreManufactureIdle`, `StoreBuys`,
-   `StoreSellsProducts`) are registered in `spec_brains_workshop_test.go` and `spec_brains_workshop_switch_test.go`, the
-   hand-overs' and the market's in `spec_brains_market_test.go`, `spec_brains_project_test.go` and
-   `spec_brains_supplytrip_test.go`.
+   `StoreSellsProducts`) are registered in `spec_brains_workshop_test.go` and `spec_brains_workshop_switch_test.go`, and so
+   are the crafter's hand-over specs (`TestSpecHandoverCrafterClaims`, `...Trade`,
+   `TestSpecHandoverClaimEndsTheStore` and the rest); the customer's side is in
+   `spec_brains_market_test.go` and the scroll sale's in `spec_brains_project_test.go`.
 
 ## Senders and their bounds
 
