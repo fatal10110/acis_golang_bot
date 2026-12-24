@@ -139,7 +139,7 @@ func (y *cycle) remainingNeeds(recipes map[int32]datapack.Recipe) map[int32]int6
 // every kind): a craft, and the board's warehouse lease renewed on every action the
 // withdrawal's errand sends. Off: nothing.
 func (c *Crafting) CraftSent(a Action, now time.Time) {
-	if !c.plays() {
+	if !c.makes() {
 		return
 	}
 	y, w := &c.c, c.d.World
@@ -161,7 +161,7 @@ func (c *Crafting) CraftSent(a Action, now time.Time) {
 // answer (the handler "craft" of SystemMessage): a failure's reason, or the combat refusal,
 // which comes alone. Off: nothing.
 func (c *Crafting) CraftMessage(m botclient.SystemMessage, now time.Time) {
-	if !c.plays() || !c.c.pending {
+	if !c.makes() || !c.c.pending {
 		return
 	}
 	y := &c.c
@@ -180,7 +180,7 @@ func (c *Crafting) CraftMessage(m botclient.SystemMessage, now time.Time) {
 // CraftMade moves the craft under way on with its RecipeItemMakeInfo (the handler "craft"
 // of RecipeItemMakeInfo). Off: nothing.
 func (c *Crafting) CraftMade(m botclient.RecipeItemMakeInfo, now time.Time) {
-	if !c.plays() || !c.c.pending {
+	if !c.makes() || !c.c.pending {
 		return
 	}
 	y := &c.c

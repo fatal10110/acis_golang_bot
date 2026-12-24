@@ -149,6 +149,13 @@ func (c *Crafting) plays() bool {
 	return c.on() && c.d.Cfg != nil && view.Crafting(c.d.Persona, c.d.Cfg)
 }
 
+// makes reports whether the make loop's frames and answers count: the clan cycle's plays,
+// or the workshop's own cycle, which runs the loop for a persona with no clan cycle
+// (WorkshopPersona keeps Crafter.CheckEvery at 0).
+func (c *Crafting) makes() bool {
+	return c.on() && c.d.Cfg != nil && (c.c.own || view.Crafting(c.d.Persona, c.d.Cfg))
+}
+
 // Plays reports whether the brain plays the crafter's cycle (the warehouse's
 // Hooks.Crafting). Off: false.
 func (c *Crafting) Plays() bool { return c.plays() }

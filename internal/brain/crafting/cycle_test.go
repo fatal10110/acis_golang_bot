@@ -270,6 +270,56 @@ func TestCrafterOverload(t *testing.T) {
 	}
 }
 
+// TestCrafterOverloadDecides: the overload block of the decision (#488). With something to
+// deposit the cycle deposits first and resumes; with nothing it trips the breaker and holds.
+func TestCrafterOverloadDecides(t *testing.T) {
+	heavy := func(r *rig) {
+		r.cfg.Travel.Weights()[steel], r.cfg.Travel.Weights()[ironOre] = 5000, 1
+		r.w.Self.Load, r.w.Self.MaxLoad = 100, 1000
+	}
+	t.Run("deposits first", func(t *testing.T) {
+		r := making(t, Item{ObjectID: 300, TemplateID: steel, Count: 2})
+		heavy(r)
+		r.decide(at(time.Second))
+		y := &r.c.c
+		if y.phase != craftDeposit || !y.resume || y.tripped {
+			t.Fatalf("phase %v resume %v tripped %v, want a deposit that resumes", y.phase, y.resume, y.tripped)
+		}
+	})
+	t.Run("nothing to deposit trips the breaker", func(t *testing.T) {
+		r := making(t)
+		heavy(r)
+		// The ore the three crafts use is all the bag holds: nothing is left to deposit.
+		r.w.Apply(botclient.ItemList{Items: []Item{adena(1000), {ObjectID: 200, TemplateID: ironOre, Count: 6}}}, t0)
+		r.decide(at(time.Second))
+		y := &r.c.c
+		hold := r.cfg.Link().Crafter().HoldUntil()
+		if y.phase != craftIdle || hold.IsZero() || r.sent != nil {
+			t.Fatalf("phase %v hold %v, want the cycle ended on a trip with a hold", y.phase, hold)
+		}
+		if st := r.c.Status(at(2 * time.Second)); st.Last.Outcome != botclient.CraftCycleTripped {
+			t.Fatalf("last %+v, want the trip", st.Last)
+		}
+	})
+}
+
+// TestCrafterClanMadeCarryOver: a deposit the warehouse refused leaves the clan's shots in
+// the bag; the next cycle still counts them as the clan's, cut to what the bot carries
+// (#688).
+func TestCrafterClanMadeCarryOver(t *testing.T) {
+	r := making(t, Item{ObjectID: 300, TemplateID: steel, Count: 3})
+	r.c.c.clanMade = map[int32]int64{steel: 5, ironOre: 0}
+	r.c.endCycle(at(time.Second), false)
+	if got := r.c.c.clanMade; !reflect.DeepEqual(got, map[int32]int64{steel: 3}) {
+		t.Fatalf("clanMade %v after the cycle, want the 3 carried", got)
+	}
+	r.w.Apply(botclient.ItemList{Items: []Item{adena(1000)}}, t0)
+	r.c.endCycle(at(2*time.Second), false)
+	if r.c.c.clanMade != nil {
+		t.Fatalf("clanMade %v with none carried, want it dropped", r.c.c.clanMade)
+	}
+}
+
 // TestCrafterIdleEnds: an empty warehouse and nothing carried to craft end the cycle with
 // nothing to deposit; the next check is ReturnEvery later, while the bot farms.
 func TestCrafterIdleEnds(t *testing.T) {
