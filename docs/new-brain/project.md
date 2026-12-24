@@ -43,7 +43,7 @@ It sets every hook the project owns, each set when the feature is on and unset w
 | valuables | `ProjectKeeps` |
 
 The trade's `BuysScroll` is not set here: it reads the workshop's own state and belongs to the workshop's port
-(`workshop-port`). Until the workshop lands, a project's scroll sale names workshops of other bots only.
+(`workshop-port`, landed).
 
 ## The Bot's book, and what dies with the session
 
@@ -95,7 +95,7 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
    and the customer item sale (DH6, `Market.ItemSaleOn`: a board and a travel map, no project needed). In the present brain
    it runs for any bot. Here the only setter of the trip's `SaleTown` is this entry, so a persona with the market and
    without the project (`HunterMarketPersona`) gets no goal town for a found item sale: its trip ends in its own town, where
-   no one may buy the item. It is latent while `-brain new` has no board. Moving the item half into the market is not this
+   no one may buy the item. It happens when a run has a board, which `-workshops` builds, and `-brain new` accepts that flag since this PR (the table has every feature): `hunter-market` with `-workshops 1 -brain new` has a board and no project. Moving the item half into the market is not this
    lane's; it is recorded on #1163 and the PR's gap audit names it.
 8. **`PostScrollSale` checks the option before it reads the trade.** The present code reads `h.Post` first; a nil project
    must answer false (found by the nil test), so the order is the other way. The answer is the same.
@@ -113,8 +113,8 @@ trade request per claim, one add and one confirm per side), the supply trip's an
 `Withdraws`; `TestSpecScrollSalePostWaits`, `Posts`, `Trade`, `TradeCancels`, `Want`; `TestSpecShopKeepsForRecipes`. They
 pass unchanged. `projectLogged` (a builder of `spec_project_test.go`) takes the new brain's `newLogged` shape under
 `onNewBrain`, as the other spec builders do; the assertions are untouched. `TestSpecInspection` (tags inspect, kernel,
-valuables, workshop, project) and `TestSpecSwitchFeatureOff` carry the `workshop` tag, which is not on main: the lane that
-lands second registers them. `TestSpecInspection`'s builder is moved to `newSpecBuilt(specPlain)` so it is ready.
+valuables, workshop, project) and `TestSpecSwitchFeatureOff` carry the `workshop` tag; the workshop landed (#1524), so this PR
+registers both. `TestSpecInspection`'s builder is moved to `newSpecBuilt(specPlain)`.
 
 ## Tests and the mutation pass
 
@@ -158,5 +158,5 @@ The recipe project is the last feature the new brain lacked: `brain.Supports` no
 the catalog (farmer, merchant, workshop and the rest). The tests of `cmd/bots` that held the refusal at
 start with a real preset (`farmer`, `merchant`, `workshop`) now hold it with `withLackingPreset`
 (`cmd/bots/brain_lacking_test.go`), a test-only preset whose persona names a feature bit no feature has;
-the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so. No default changes:
+the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so, and that the workshop's own stores (manufacture, buy, products) do not open on the new brain until its store sessions land (#1164): `-workshops 1 -brain new` is accepted and the workshop crafts without opening a store. No default changes:
 every preset still plays the present brain unless a flag says otherwise (#1165).
