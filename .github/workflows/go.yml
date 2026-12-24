@@ -37,6 +37,10 @@ jobs:
     # vet, benchmarks and cache steps, about 4 minutes on a slow runner, and
     # margin.
     timeout-minutes: 30
+    env:
+      # The go command runs git status, which would take the index lock and so
+      # change the date stable-mtimes.py gives .git.
+      GIT_OPTIONAL_LOCKS: "0"
     steps:
       - uses: actions/checkout@v4
         with:

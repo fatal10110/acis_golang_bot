@@ -12,8 +12,10 @@ same content, and another one as soon as the content changes. A constant date
 would not do: an edit that keeps a file's size would pass for no edit.
 
 Directories get one date for all: go hashes a directory by its entries' names,
-sizes and mtimes. It runs right after the checkout, before anything edits a
-tracked file: the ids are the index's, not read from the files.
+sizes and mtimes. .git gets it too, for the tests that list the checkout's
+root; a later git status that takes the index lock dates it anew, so the job
+sets GIT_OPTIONAL_LOCKS=0. The script runs right after the checkout, before
+anything edits a tracked file: the ids are the index's, not read from the files.
 """
 
 import os
@@ -34,7 +36,7 @@ def stamp(root):
     out = subprocess.run(
         ["git", "-C", root, "ls-files", "--stage", "-z"], check=True, stdout=subprocess.PIPE
     ).stdout
-    files, dirs = 0, {""}
+    files, dirs = 0, {"", ".git"}
     for entry in filter(None, out.split(b"\0")):
         meta, path = entry.split(b"\t", 1)
         path = os.fsdecode(path)
