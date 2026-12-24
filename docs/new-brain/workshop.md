@@ -27,8 +27,9 @@ both brains unchanged: no spec was retagged or split.
 
 Present code ported: 1,216 lines (`workshop.go` 975, `workshop_craft.go` 175, `workshop_session.go` 66) and about 100
 of the crystal supply's `stampProducts` and `noteBought`. The package is 1,556 lines in nine files plus the 110 of
-crafting's own cycle (`own.go`) and 112 of the entry, and the tests. The growth is the nil-safe exports, the doc
-comments and the `Errand` interface; the decisions are the present ones line for line.
+crafting's own cycle (`own.go`) and 112 of the entry (2,707 lines of tests beside them): 1.2 lines for each line ported
+from the 1,216 of `internal/botclient`, the extra the nil-safe exports, the doc comments and the `Errand` interface.
+The decisions are the present ones line for line.
 
 ## Layout
 
@@ -119,3 +120,104 @@ The workshop sends no frame itself. Which limit bounds each thing it causes:
 No change to `internal/botclient` beyond that test file: the PQ11 pause holds.
 
 ## Mutation checks
+
+Every branch the port wrote, and every branch a spec of the lane covers, was broken in turn (a one-line edit of a copy of the
+tree: a flipped or dropped condition, a dropped call, a changed constant or operand), the package tests, then the
+entry's tests, then the registered workshop specs on the new brain ran, and the edit was undone. 341 edits were made;
+304 made a test or a spec fail, 37 did not. The full list (each edit with the first test that failed) is in the lane's
+worklog. By area:
+
+| Area | Branches broken | Killed | Tests that fail (most often) |
+| --- | --- | --- | --- |
+| `Rotate` (cycle.go) | 15 | 13 | `TestFarmCut`, `TestFarmPath`, `TestRotation`, `TestRotationEndsWithoutClaim` |
+| `huntSpell` | 3 | 3 | `TestRotation`, `TestSpellChangeEndsTheCraft` |
+| `townSpell` | 8 | 8 | `TestSpellChangeEndsTheCraft`, `TestRotation`, `TestStepDeadlines`, `TestTownSpellLeavesTheSpot` |
+| `HuntOver` | 5 | 5 | `TestHuntOverGuards`, `TestFarmPath`, `TestRotation` |
+| `Call` | 3 | 3 | `TestRotation` |
+| `Farms` | 3 | 3 | `TestFarms`, `TestRotation` |
+| `scrollInReach` | 9 | 9 | `TestFarmsKeepsToASale`, `TestFarms`, `TestSaleCutsTheHuntingSpell`, `TestClaimHoldsTheTownSpell` |
+| `saleCalls` | 6 | 6 | `TestSaleCalls`, `TestNewBrainSpecs5`, `TestSpecWorkshopSaleCalls` |
+| `sessionsIdle` | 4 | 4 | `TestSessionsStepIdle` |
+| `pickSession` | 4 | 4 | `TestPickSession`, `TestPickSessionHeldByAClaim`, `TestRuleSessionsStep` |
+| `endCraft` | 3 | 3 | `TestCraftStepNothing`, `TestRotation`, `TestCraftStepGates`, `TestEndCraftOnlyEndsTheCraftStep` |
+| `plain` | 2 | 2 | `TestSessionsStepIdle` |
+| `Rule` (rule.go) | 14 | 13 | `TestStepDeadlines`, `TestRotation`, `TestSpecWorkshopStock`, `TestStockStates` |
+| `keeper` | 8 | 8 | `TestKeeper`, `TestStepDeadlines`, `TestKeeperInSight`, `TestNewBrainSpecs1` |
+| `walkBack` | 11 | 11 | `TestWalkBack`, `TestWalkBackEnds`, `_to_an_anchor_in_one`, `TestNewBrainSpecs1` |
+| `request` | 2 | 2 | `TestRotation` |
+| `stockRequest` | 23 | 21 | `TestStockRequestPicks`, `TestStockRequest`, `TestStockRequestExchange`, `_the_stock_the_next` |
+| `gearRows` | 5 | 4 | `TestGearRows`, `TestNewBrainSpecs1`, `TestSpecWorkshopStockGear` |
+| `Gear` | 4 | 4 | `TestGearDemand`, `TestStockRequestPicks`, `TestFarms`, `TestRotation` |
+| `keepSets` | 13 | 11 | `TestKeepSetsKey`, `TestFarmsKeepsToASale`, `TestStockRequest`, `TestFarms` |
+| `soldCrystal` | 2 | 2 | `TestHold` |
+| `scrollsOf` | 1 | 1 | `TestScrollsOfNone` |
+| `RecipeScrolls` | 1 | 0 | none |
+| `keptHold` | 2 | 2 | `TestWireWraps`, `TestHold`, `TestCrystalGear` |
+| `hold` | 6 | 5 | `TestHold`, `TestCrystalGear`, `TestStampProducts` |
+| `crystalLoot` | 1 | 1 | `TestCrystalLootExchange` |
+| `crystalWorth` | 4 | 4 | `TestCrystalGear`, `TestNilReceivers`, `TestHold`, `TestCrystalWorthLevel` |
+| `unwantedGear` | 3 | 2 | `TestCrystalGear`, `TestNilReceivers` |
+| `Learn` | 7 | 5 | `TestLearn`, `_retried`, `_already_registered`, `TestLearnLowestFirst` |
+| `BuysScroll` | 4 | 3 | `TestBuysScroll`, `TestSaleCalls` |
+| `Wire` | 5 | 5 | `TestWireTownSpells`, `TestWireWraps`, `TestNewBrainSpecs5`, `TestHold` |
+| `Start` | 1 | 1 | `TestTripAndStart` |
+| `Sessions` and the selector | 12 | 12 | `TestSessions`, `TestFarmCut`, `TestWorkshopSessions`, `TestPickSession` |
+| `ScrollRefused` | 1 | 1 | `TestSmallReads` |
+| `Learnable` | 1 | 0 | none |
+| `StampProducts` | 9 | 7 | `TestStampProductsGates`, `TestStampProducts` |
+| `MarkBought` | 1 | 1 | `TestWireWraps`, `TestCrystalGear` |
+| `Aged` | 1 | 1 | `TestStampProducts` |
+| `Bought` | 1 | 1 | `TestCrystalGear` |
+| `Reads` | 8 | 8 | `TestNilReceivers`, `TestCrystalGear`, `TestStampProducts`, `TestNewBrainSpecs1` |
+| `Keep` | 3 | 3 | `TestKeep`, `TestNewBrainSpecs1`, `TestNewBrainSpecs4`, `TestNewBrainSpecs5` |
+| `spell` | 1 | 1 | `TestSpell` |
+| `craftStep` (craft.go) | 12 | 9 | `TestCraftStepGates`, `TestNewBrainSpecs2`, `TestCraftStepStamps` |
+| `ownInput` | 1 | 0 | none |
+| `Replan` | 1 | 1 | `TestReplan` |
+| `Trip` | 4 | 4 | `TestTripAndStart` |
+| `End` | 1 | 1 | `TestEndCraftOnlyEndsTheCraftStep` |
+| `publishRoster`, `publishStock`, `rosterSkips` | 22 | 19 | `TestPublishRoster`, `TestSpecWorkshopRoster`, `TestSaleCalls`, `TestNewBrainSpecs3` |
+| `Finds` | 10 | 10 | `TestFinds` |
+| `Inspect` | 9 | 6 | `TestInspectStore`, `TestInspect`, `TestInspectTargetsCap` |
+| crafting `Own` | 1 | 1 | `TestOwnStart` |
+| crafting `OwnBook` | 4 | 3 | `TestOwnBook`, `TestNilReceivers` |
+| crafting `OwnStart` | 7 | 6 | `TestOwnStart`, `TestOwnStartNoInput`, `TestOwnStartKeeps`, `TestCraftStepCrystallizes` |
+| crafting `ownCrystal` | 3 | 3 | `TestOwnCrystal` |
+| crafting `OwnPlan` | 5 | 3 | `TestOwnStartNoInput`, `TestOwnPlanResets`, `TestCraftStepCrystallizes` |
+| crafting `OwnNext` | 1 | 1 | `TestOwnStart`, `TestNilReceivers` |
+| crafting `OwnReset` | 3 | 3 | `TestOwnStart`, `TestOwnStartKeeps`, `TestOwnStartNoInput` |
+| crafting `ClearShopGear` | 1 | 1 | `TestClearShopGear` |
+| the entry (`feature_workshop.go`) | 20 | 16 | `TestWorkshopEntry`, `TestWorkshopWrapsHolds` |
+| `events.go` arm | 1 | 1 | `TestEventsDeclarationsHold` |
+| `trade.TakesHandover` | 2 | 2 | `TestNewBrainSpecs6`, `TestNilReceivers`, `TestSpecWorkshopSaleCalls` |
+| `market.ScrollTracked`, `NoteFound` | 4 | 4 | `TestFinds`, `TestNilReceivers`, `TestWorkshopExportsNoBoard` |
+| `spots.HuntScrolls`, `HuntShortfall` | 4 | 2 | `TestNilSpots` |
+| `warehouse.Shunned` | 2 | 2 | `TestNewBrainSpecs6`, `TestNilReceivers`, `TestSpecWorkshopKeeper` |
+| the spec registration | 3 | 3 | `TestBrainRegistration` |
+| total | 341 | 304 | |
+
+The 37 that stayed whole, by reason:
+
+| Branch | Why no test tells it apart |
+| --- | --- |
+| `Rotate`: the sale cut only while the spell runs; the sale cut needs a spot registry | equivalent: past its end the hunting spell is over either way, and with no registry `Rotate` never leaves a town spell |
+| `Rule`: the craft step holds the turn (`ok \|\| step == stepCraft`) | equivalent: the fall-through finds the step still `craft` and answers the same |
+| `keepSets`: the cache; a chain `Shortfall` can not plan | equivalent: the cache is cost only, a chain it can not plan needs nothing |
+| `stockRequest`: a craft past the plan's `Exhausted` cap; a recipe scroll among the carried materials | the cap is 200,000 nodes, no fixture reaches it; `CraftStock` holds no scroll, so the guard is defensive |
+| `gearRows`: no Crystallize skill | equivalent: `CrystallizeWant` returns none at level 0 itself |
+| `RecipeScrolls`, `hold`, `Learn`, `BuysScroll`, `Learnable`, `StampProducts`: the guard on a nil recipes map | defensive: reading a nil map is empty; the answers are the same |
+| `Learn`: a refusal naming scroll 0 | equivalent: template 0 is no carried item |
+| `craftStep`: no recipes; nothing to make ends the step; the cycle ended ends the step | equivalent: the make loop ends the cycle itself (`OwnEnd` moves the spell on) |
+| `ownInput`: a nil stock for an empty one | no fixture tells the own-stock mode from the clan warehouse's: both are empty |
+| `publishRoster`: sent only on a change; the unchanged off; `publishStock`: sent only on a change | `SetRoster` and `SetStock` of an equal value change nothing on the board: the number of calls only |
+| `OwnBook`: the page pending; `OwnStart`: the phase deadline; `OwnPlan`: advances | equivalent: `openBook` guards the pending page itself; the deadline is the clan rule's; the next decision advances |
+| `Inspect`: the sources of an unlearned target and their cap; the hunt wants' worth | #1523: the scroll sources and the spots' hunt; `TestSpecInspection` waits on the project |
+| `unwantedGear`: the gear errand wears it next | #1523: needs the gear errand's plan |
+| `StampProducts`: clears the shop note; the handler `noteShopGear`'s inventory arms | #1523: needs a shop buy of crystal gear |
+| `OwnPlan`: the crystals due | #1523: crafting's chain planned from the crystals the crystallizing will give |
+| the entry: the store's `Active` and the `Figures` sums | #1523: needs the store's state, which store-sessions-port sets |
+| `spots.HuntScrolls`, `HuntShortfall`: the workshop guard | equivalent: a persona that plays no workshop has no target to hunt, so the guarded body answers none |
+
+The branches the 17 parked specs would reach (the store sessions' opening, the manufacture, buy and products stores, the
+walk back before them) are broken here too and killed by the unit tests of this package; the specs themselves wait for
+store-sessions-port.
