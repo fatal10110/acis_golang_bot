@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -14,6 +15,10 @@ const (
 	pvpOwnSpotMin = 1
 	pvpOwnSpotMax = 3
 )
+
+// duelChallengedMsg is the system message the server sends a challenger when its request goes out
+// (SystemMessageS1ChallengedToDuel, docs/pvp/server-duels.md "Duel challenge").
+const duelChallengedMsg = 1927
 
 // pvpOwnSpot is the one-spot registry of the own-challenge scenario: a spot named name of 600 by
 // 600 centred on at, of levels pvpOwnSpotMin to pvpOwnSpotMax and no monster, so a level 1 bot
@@ -53,11 +58,13 @@ func TestLivePvPOwnChallengePvPNewBrain(t *testing.T) {
 
 // livePvPOwnChallenge is the scenario of TestLivePvPOwnChallengeHunterPvP for the bot of arm. The
 // bot holds a spot at pvpGround with no monster in it, wears the Falchion (the engage estimate's
-// headroom, pvpHuntWeapon) and is healed; only then does the GM recall the client next to it, so
-// the first player the bot can challenge is the client (the GM's name is marked). The client reads the ExDuelAskStart naming the bot (its rule "challenge"),
-// never having whispered, accepts and plays the duel out (playChallengedDuel). Its
-// client is the duel scenarios' (the group pvd, number 2): the scenarios run one at a time
-// (pvpField).
+// headroom, pvpHuntWeapon) and is healed. The client, the duel scenarios' (the group pvd, number
+// 2; the scenarios run one at a time, pvpField), logs in where the last of them left it, at
+// pvpGround and in the bot's sight, so it is recalled to Gludin's town (a peace zone out of
+// duelRange) and healed there before the bot starts; only the last recall brings it next to the
+// bot, so the first player the bot can challenge is the client (the GM's name is marked). The
+// client reads the ExDuelAskStart naming the bot (its rule "challenge"), never having whispered,
+// accepts and plays the duel out (playChallengedDuel).
 func livePvPOwnChallenge(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &pvpField)
@@ -75,6 +82,13 @@ func livePvPOwnChallenge(t *testing.T, arm supplyArm) {
 		// The GM stands in the spot to recall the bot, and the client comes into it: never crowded.
 		p.Spots.Crowd = 0
 		return p
+	}
+	// The client out of the bot's reach, healed (a duel wants at least half its bars), before the
+	// bot starts: it logs in at pvpGround, where the bot would ask it before the setup below ends.
+	gmTeleport(t, ctx, gm, arenaFloor(t, tg, gludinTown))
+	recallClient(t, ctx, gm, c)
+	if err := gm.Command(ctx, "heal "+c.Self.Name); err != nil {
+		t.Fatal(err)
 	}
 	// Branch 1, the Warrior's line, as in the hunt scenario: an unpinned base class could draw the
 	// Rogue's dagger line, which never wears the sword.
@@ -100,11 +114,10 @@ func livePvPOwnChallenge(t *testing.T, arm supplyArm) {
 		return s.MaxHP > 0 && s.HP == s.MaxHP && s.MP == s.MaxMP
 	})
 
-	// The client healed (a duel wants at least half its bars), then in the bot's sight. The GM
+	// The client healed again (the bars may have moved since), then in the bot's sight. The GM
 	// stays: the recall brings the client to it, and its name carries the bot marker, which no bot
-	// challenges. The bot's reaction (PvPReactMin..PvPReactMax) and its RequestDuelStart may land
-	// before the client has read its own teleport, so the recall's wait notes the ask too: the
-	// server relays the request to the client as an ExDuelAskStart naming the bot, and sends a
+	// challenges. The bot has asked no one so far (checked below); after the recall the server
+	// relays the bot's request to the client as an ExDuelAskStart naming the bot, and sends a
 	// refusal of it to the bot, whose watch shows it.
 	if err := gm.Command(ctx, "heal "+c.Self.Name); err != nil {
 		t.Fatal(err)
@@ -118,15 +131,13 @@ func livePvPOwnChallenge(t *testing.T, arm supplyArm) {
 		}
 	}
 	from := bot.seen()
-	if err := gm.Command(ctx, "recall "+c.Self.Name); err != nil {
-		t.Fatal(err)
+	if slices.ContainsFunc(bot.watch.Seen(0), func(s Seen) bool {
+		m, ok := s.Event.(botclient.SystemMessage)
+		return ok && m.ID == duelChallengedMsg
+	}) {
+		t.Fatalf("%s challenged someone before the client came into its sight", bot.name)
 	}
-	if _, err := c.Await(ctx, EntryTimeout, func(ev botclient.Event) bool {
-		note(ev)
-		return teleportOf(c.Self.ObjectID)(ev)
-	}); err != nil {
-		t.Fatalf("%s recalled: %v", c.Self.Name, err)
-	}
+	recallClient(t, ctx, gm, c)
 	var refusal botclient.SystemMessage
 	if !asked {
 		watchUntilBy(t, ctx, c, bot.name+" asking "+c.Self.Name+" for a duel on its own", time.Now().Add(90*time.Second), func() bool {

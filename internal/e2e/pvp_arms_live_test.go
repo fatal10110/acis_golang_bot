@@ -176,7 +176,7 @@ func livePvPHunt(t *testing.T, arm supplyArm) {
 // relays to the client as an ExDuelAskStart naming the bot), the client accepts, and the duel
 // starts and ends with no death. It is the bot-challenges-client direction TestLivePvPDuel does
 // not play. The bot's own challenge, with no whisper, also needs the engage estimate to pass and
-// a held spot (roams); the whisper skips both (TestLivePvPOwnChallenge plays it, #1520).
+// a held spot (roams); the whisper skips both (the TestLivePvPOwnChallenge scenarios play it, #1520).
 func TestLivePvPChallenge(t *testing.T) {
 	t.Parallel()
 	livePvPChallenge(t, armPresent)
