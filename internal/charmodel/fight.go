@@ -91,9 +91,10 @@ const (
 	// pack: the damage of the spot's own pack, as the mean reads it, plus the
 	// damage rate of every Neighbor and NeighborPrivates monster, each
 	// weighed by its count. A spot with neither takes the numbers of
-	// ReadMean. It also judges a spot with no threat of its own, where
-	// the neighbors are all the damage there is (Targets still has to hold
-	// the monsters the bot kills there).
+	// ReadMean. It also judges a spot with no threat of its own (its
+	// monsters are passive): the monster the bot attacks there hits back, so
+	// the own pack is one of the Targets at their mean hit rate, with the
+	// neighbors and their privates on top.
 	ReadAdded
 	// ReadSum opts in to the sum of the expected attackers: as ReadAdded,
 	// with the spot's own pack counted as the monsters of it a bot has about
@@ -134,14 +135,15 @@ type CrewHealer struct {
 // Not ok when it cannot judge: Self has no P.Def, attack speed or HP (its
 // stats are not in; a P.Atk of 0 is a stat all the same), in is Unpriced, or
 // no target or no threat is a monster with HP and P.Def. With ReadAdded or
-// ReadSum a spot with no threat of its own is judged by its neighbors; not ok
-// only when no target, or nothing at all, hits the bot.
+// ReadSum a spot with no threat of its own is judged: the bot attacks one of
+// its Targets, which hits back at their mean hit rate, and the neighbors and
+// their privates hit it too; not ok only with no target.
 func PackFight(in FightInput) (Fight, bool) {
 	self := in.Self
 	if self.PDef <= 0 || self.PAtkSpd <= 0 || self.MaxHP <= 0 || in.Unpriced {
 		return Fight{}, false
 	}
-	var targets, kill, mp float64
+	var targets, kill, mp, targetDps float64
 	for i := range in.Targets {
 		mob, cnt, ok := packMonster(&in.Targets[i])
 		if !ok {
@@ -156,6 +158,7 @@ func PackFight(in FightInput) (Fight, bool) {
 		}
 		t = timeWithAttackers(t, in.Attackers, mob)
 		targets, kill = targets+cnt, kill+cnt*t.Seconds()
+		targetDps += hitRate(self, mob, cnt)
 		if p := period(self, in.Step); cast && p > 0 {
 			mp += cnt * (float64(t) / float64(p)) * in.Step.MPCost
 		}
@@ -206,14 +209,20 @@ func PackFight(in FightInput) (Fight, bool) {
 		}
 		// The spot's own pack: one monster of it with its minions at least,
 		// the bot being at one of them, the mean's reading of it; ReadSum
-		// weighs it by the monsters of it about the bot.
+		// weighs it by the monsters of it about the bot. A spot with no
+		// threat of its own (its monsters are passive) has the monster the
+		// bot attacks, which hits back: one of the targets, at their mean
+		// hit rate, whatever the reading.
 		dps = nbDps
-		if ownN > 0 {
+		switch {
+		case ownN > 0:
 			perOwn := (ownDps + minDps) / ownN
 			dps += perOwn
 			if in.Reading == ReadSum {
 				dps += perOwn * (max(1, ownN) - 1)
 			}
+		default:
+			dps += targetDps / targets
 		}
 		if dps <= 0 {
 			return Fight{}, false

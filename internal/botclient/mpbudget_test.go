@@ -70,6 +70,9 @@ type budgetData struct {
 	templates *sdkplayer.TemplateTable
 	skills    *modelskill.Table
 	items     *item.Table
+	// gradeCap, when set, is the highest grade of gear a row wears, whatever
+	// its level (D-grade armor is what most bots wear, #1501).
+	gradeCap int32
 }
 
 func loadBudgetData(t *testing.T, dir string) budgetData {
@@ -242,6 +245,9 @@ func (d budgetData) budgetGear(r budgetRow) ([]datapack.Item, []datapack.StatFun
 	row, _ := charmodel.ClassRow(r.class, false)
 	gc := refGearClass(r.class, row.Shoots())
 	grade := expertiseGrade(int(r.level))
+	if d.gradeCap > 0 {
+		grade = min(grade, d.gradeCap)
+	}
 	if grade > 0 {
 		return m.refGear(gc, grade)
 	}

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,8 +58,9 @@ func packPass(c budgetChar, attack charmodel.Attack, margin float64, servitor *c
 		if how == "sum" {
 			in.Reading = charmodel.ReadSum
 		}
-		// A spot with no aggressive monster of its own: the bot kills the
-		// ones it spawns, which hit it with the neighbors.
+		// A spot with no aggressive monster of its own: the bot attacks
+		// the monsters it spawns, one of which hits back, with the
+		// neighbors.
 		if len(in.Targets) == 0 {
 			in.Targets = s.Monsters
 		}
@@ -73,8 +75,9 @@ func packPass(c budgetChar, attack charmodel.Attack, margin float64, servitor *c
 // band, the spots that fit its level and that it passes on their own
 // monsters, and how many of those it stops passing when the pack is read as
 // the shipped mean, as ReadAdded and as ReadSum, the neighbors' privates in
-// the last two. It logs the totals per band and the spots with no aggressive
-// monster of their own apart; it skips without BOT_DATAPACK_XML and asserts
+// the last two. It logs the totals per band (the spots with no aggressive
+// monster of their own, none of which has a neighbor, are replayed by
+// TestPackThreatsDeathReplay); it skips without BOT_DATAPACK_XML and asserts
 // nothing.
 func TestPackThreatsSizingShipped(t *testing.T) {
 	dir := os.Getenv("BOT_DATAPACK_XML")
@@ -84,7 +87,6 @@ func TestPackThreatsSizingShipped(t *testing.T) {
 	d := loadBudgetData(t, dir)
 	policy := defaultSpotPolicy()
 	type tally struct{ rows, own, lost [len(packHows)]int }
-	noOwnPairs := map[string]*[len(packHows)]int{}
 	bands := map[string]*[2]tally{}
 	var names []string
 	noOwn, withPrivates := 0, 0
@@ -131,26 +133,6 @@ func TestPackThreatsSizingShipped(t *testing.T) {
 					bands[name] = bd
 					names = append(names, name)
 				}
-				// The spots with no aggressive monster of their own, which
-				// the level bound alone selects for a bot that could farm
-				// them (the levels of their monsters, up to two above).
-				for i := range d.spots {
-					s := &d.spots[i]
-					if s.Aggressive != 0 || s.Event != "" || int(level) < s.MinLevel || int(level) > s.MaxLevel+2 {
-						continue
-					}
-					z := noOwnPairs[s.Maker]
-					if z == nil {
-						z = &[len(packHows)]int{}
-						noOwnPairs[s.Maker] = z
-					}
-					z[0]++
-					for h := 2; h < len(packHows); h++ {
-						if !packPass(c, attack, margin, servitor, s, packHows[h], false) {
-							z[h]++
-						}
-					}
-				}
 				for k, potions := range []bool{false, true} {
 					for i := range d.spots {
 						s := &d.spots[i]
@@ -182,32 +164,23 @@ func TestPackThreatsSizingShipped(t *testing.T) {
 		}
 	}
 	t.Log("\n" + sum.String())
-	// The mean says not ok for these, which a fit reads as fitting.
-	for i := range d.spots {
-		s := &d.spots[i]
-		if s.Aggressive == 0 && s.Event == "" {
-			z := noOwnPairs[s.Maker]
-			if z == nil {
-				z = &[len(packHows)]int{}
-			}
-			t.Logf("no aggressive monster of its own: %s levels %d-%d, %d monsters, %.2f neighbors, %.2f privates: of %d row pairs (no potion) added refuses %d, sum %d, added/0.25 %d",
-				s.Maker, s.MinLevel, s.MaxLevel, len(s.Monsters), s.NeighborCount(), s.NeighborPrivateCount(), z[0], z[2], z[3], z[5])
-		}
-	}
 }
 
-// deathRow is one line of the deaths file: a bot of class and level that died
-// at spot to killer.
+// deathRow is a "bot: died" line of a run's log (internal/brain/death/log.go)
+// at a spot: a bot of class and level, at z, died to npc (the hardest hitter
+// of the death, whose level, whether it is one of the spot's own monsters and
+// whether it is aggressive the same line names).
 type deathRow struct {
-	level, class int32
-	spot         string
-	killer       int32
+	level, class        int32
+	spot                string
+	npc, npcLevel, z    int32
+	npcOfSpot, npcAggro bool
 }
 
-// loadDeaths reads the deaths TestPackThreatsDeathReplay replays: the tab
-// separated file of the lane (columns time, level, class, spot, killer, npc,
-// of_spot, aggro, earning), keeping the deaths at a spot, to an aggressive
-// monster that is not one of the spot's own (of_spot false, aggro true).
+var logField = regexp.MustCompile(`(\w+)=("(?:[^"\\]|\\.)*"|\S+)`)
+
+// loadDeaths reads the "bot: died" lines of the run log at path that have a
+// spot (spot="" is a death away from every spot).
 func loadDeaths(t *testing.T, path string) []deathRow {
 	t.Helper()
 	f, err := os.Open(path)
@@ -217,16 +190,28 @@ func loadDeaths(t *testing.T, path string) []deathRow {
 	defer f.Close()
 	var out []deathRow
 	sc := bufio.NewScanner(f)
-	sc.Scan()
+	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
-		c := strings.Split(sc.Text(), "\t")
-		if len(c) < 9 || c[3] == "" || c[6] != "false" || c[7] != "true" {
+		line := sc.Text()
+		if !strings.Contains(line, `msg="bot: died"`) {
 			continue
 		}
-		lv, _ := strconv.Atoi(c[1])
-		cl, _ := strconv.Atoi(c[2])
-		k, _ := strconv.Atoi(c[4])
-		out = append(out, deathRow{level: int32(lv), class: int32(cl), spot: c[3], killer: int32(k)})
+		v := map[string]string{}
+		for _, m := range logField.FindAllStringSubmatch(line, -1) {
+			val := m[2]
+			if u, err := strconv.Unquote(val); err == nil {
+				val = u
+			}
+			v[m[1]] = val
+		}
+		if v["spot"] == "" {
+			continue
+		}
+		num := func(k string) int32 { n, _ := strconv.Atoi(v[k]); return int32(n) }
+		out = append(out, deathRow{
+			level: num("char_level"), class: num("class"), spot: v["spot"], z: num("z"),
+			npc: num("npc"), npcLevel: num("npc_level"), npcOfSpot: v["npc_of_spot"] == "true", npcAggro: v["npc_aggro"] == "true",
+		})
 	}
 	if err := sc.Err(); err != nil {
 		t.Fatal(err)
@@ -234,21 +219,32 @@ func loadDeaths(t *testing.T, path string) []deathRow {
 	return out
 }
 
-// TestPackThreatsDeathReplay replays the deaths of a run to aggressive
-// monsters that are not the spot's own (BOT_DEATHS_TSV: the file loadDeaths
-// reads; the run 54a3822's, 12-23T19:10 to 12-24T19:14): for each, the bot's
-// class row at its level with the budget's reference gear, and whether it
-// passes the spot it died at as the shipped mean, ReadAdded and ReadSum read
-// it. A reading that refuses a spot the bot died at prevents that death;
-// it is worth something only against what it refuses of all the spots that
-// fit the bot, which is the share logged beside it ("expected" is the deaths a
-// reading would refuse if they were spread evenly over the spots the row fits
-// and passes on their own monsters). Skips without BOT_DATAPACK_XML and
-// BOT_DEATHS_TSV; asserts nothing.
+// replaySet is a set of deaths TestPackThreatsDeathReplay replays.
+type replaySet struct {
+	name   string
+	deaths func(deathRow, *datapack.Spot) bool
+}
+
+// TestPackThreatsDeathReplay replays the deaths of a run (BOT_DEATHS_LOG: the
+// run 54a3822's ui.log.final, 12-23T19:10 to 12-24T19:14; its "bot: died"
+// lines with a spot, fields char_level, class, spot, z, npc, npc_level,
+// npc_of_spot, npc_aggro, of the hardest hitter, whose label npc_of_spot says
+// "of the spot's own maker" only: a minion of it reads false) against the
+// readings. For each death: the bot's class row at its level, in the budget's
+// reference gear (its expertise grade's) and in D-grade gear, which 938 of the
+// run's 1000 bots wore (#1501), and whether it passes the spot it died at as
+// the shipped mean, ReadAdded and ReadSum read it. A reading that refuses a
+// spot the bot died at prevents that death; it is worth something only
+// against what it refuses of all the spots that fit the bot, which is the
+// share logged beside it ("evenly" is the deaths a reading would refuse if
+// they were spread evenly over the spots the row fits and the mean passes; it
+// is compared with the deaths of the rows that have such a spot only, a row
+// with none adds a share of 0 to it). Skips without BOT_DATAPACK_XML
+// and BOT_DEATHS_LOG; asserts nothing.
 func TestPackThreatsDeathReplay(t *testing.T) {
-	dir, path := os.Getenv("BOT_DATAPACK_XML"), os.Getenv("BOT_DEATHS_TSV")
+	dir, path := os.Getenv("BOT_DATAPACK_XML"), os.Getenv("BOT_DEATHS_LOG")
 	if dir == "" || path == "" {
-		t.Skip("BOT_DATAPACK_XML or BOT_DEATHS_TSV not set")
+		t.Skip("BOT_DATAPACK_XML or BOT_DEATHS_LOG not set")
 	}
 	d := loadBudgetData(t, dir)
 	deaths := loadDeaths(t, path)
@@ -257,15 +253,52 @@ func TestPackThreatsDeathReplay(t *testing.T) {
 	for i := range d.spots {
 		byMaker[d.spots[i].Maker] = &d.spots[i]
 	}
+	sets := []replaySet{
+		{"every death to an aggressive monster that is not the spot's own", func(dr deathRow, _ *datapack.Spot) bool { return !dr.npcOfSpot && dr.npcAggro }},
+		{"deaths to a monster 15 or more levels below the bot that is not the spot's own", func(dr deathRow, _ *datapack.Spot) bool {
+			return !dr.npcOfSpot && dr.npc != 0 && dr.level-dr.npcLevel >= 15
+		}},
+		{"deaths to the own monster of a spot with no aggressive monster of its own", func(dr deathRow, s *datapack.Spot) bool { return dr.npcOfSpot && s.Aggressive == 0 }},
+	}
+	for _, grade := range []int32{0, 1} {
+		dd := d
+		gear := "reference gear"
+		if grade > 0 {
+			dd.gradeCap, gear = grade, "D-grade gear"
+		}
+		for _, set := range sets {
+			replayDeaths(t, dd, policy, deaths, byMaker, set, gear)
+		}
+	}
+	// The deaths at the spots with no aggressive monster of their own that
+	// are not to their own monsters: where they are.
+	var zs []int32
+	makers := map[string]int{}
+	for _, dr := range deaths {
+		if s := byMaker[dr.spot]; s != nil && s.Aggressive == 0 && !dr.npcOfSpot {
+			zs = append(zs, dr.z)
+			makers[dr.spot]++
+		}
+	}
+	slices.Sort(zs)
+	if len(zs) > 0 {
+		t.Logf("deaths at a spot with no aggressive monster of its own to a monster not its own: %d at %d spots, median z %d", len(zs), len(makers), zs[len(zs)/2])
+	}
+}
+
+// replayDeaths replays the deaths of set (see TestPackThreatsDeathReplay) with
+// gear's row and logs what the readings refuse.
+func replayDeaths(t *testing.T, d budgetData, policy SpotPolicy, deaths []deathRow, byMaker map[string]*datapack.Spot, set replaySet, gear string) {
+	t.Helper()
 	type key struct{ class, level int32 }
 	type ref struct {
 		c       budgetChar
 		attack  charmodel.Attack
 		margin  float64
 		servant *charmodel.Profile
-		// share is, per potions and reading, the share of the spots that
-		// fit the level and pass on their own monsters that the reading
-		// stops passing.
+		// pool is, per potions, the spots that fit the level and pass as the
+		// mean reads them; share the part of them each reading stops passing.
+		pool  [2]int
 		share [2][len(packHows)]float64
 		ok    bool
 	}
@@ -292,17 +325,14 @@ func TestPackThreatsDeathReplay(t *testing.T) {
 			r.servant = &sv
 		}
 		r.ok = true
-		// The spots a bot of the row could pick under the shipped model: the
-		// ones that fit its level and pass as the mean reads them.
 		for p, potions := range []bool{false, true} {
-			pool := 0
 			var lost [len(packHows)]int
 			for i := range d.spots {
 				s := &d.spots[i]
 				if s.Event != "" || !policy.Fits(s, int(k.level)) || !packPass(r.c, r.attack, r.margin, r.servant, s, "mean", potions) {
 					continue
 				}
-				pool++
+				r.pool[p]++
 				for h := 2; h < len(packHows); h++ {
 					if !packPass(r.c, r.attack, r.margin, r.servant, s, packHows[h], potions) {
 						lost[h]++
@@ -310,13 +340,14 @@ func TestPackThreatsDeathReplay(t *testing.T) {
 				}
 			}
 			for h := range lost {
-				r.share[p][h] = float64(lost[h]) / float64(max(1, pool))
+				r.share[p][h] = float64(lost[h]) / float64(max(1, r.pool[p]))
 			}
 		}
 		return r
 	}
-	var evaluated, noSpot, noRow, meanRefused int
-	var refused [2][len(packHows)]int
+	var inSet, noSpot, noRow, meanRefused, evaluated int
+	var based [2]int
+	var refused, refusedBased [2][len(packHows)]int
 	var expected [2][len(packHows)]float64
 	killers := map[string]int{}
 	killerRefused := map[string]*[2][len(packHows)]int{}
@@ -326,6 +357,10 @@ func TestPackThreatsDeathReplay(t *testing.T) {
 			noSpot++
 			continue
 		}
+		if !set.deaths(dr, s) {
+			continue
+		}
+		inSet++
 		r := get(key{dr.class, dr.level})
 		if !r.ok {
 			noRow++
@@ -338,12 +373,17 @@ func TestPackThreatsDeathReplay(t *testing.T) {
 		evaluated++
 		kind := "other"
 		switch {
-		case slices.ContainsFunc(s.Minions, func(m datapack.Mob) bool { return m.NPCID == dr.killer }):
+		case s.Aggressive == 0 && !dr.npcOfSpot:
+			// The five azit spots: the death is on another floor (#1539).
+			kind = "at a spot with no aggressive monster of its own"
+		case slices.ContainsFunc(s.Minions, func(m datapack.Mob) bool { return m.NPCID == dr.npc }):
 			kind = "minion of the spot's own maker"
-		case slices.ContainsFunc(s.Neighbors, func(n datapack.Neighbor) bool { return n.NPCID == dr.killer }):
+		case slices.ContainsFunc(s.Neighbors, func(n datapack.Neighbor) bool { return n.NPCID == dr.npc }):
 			kind = "neighbor"
-		case slices.ContainsFunc(s.NeighborPrivates, func(n datapack.Neighbor) bool { return n.NPCID == dr.killer }):
+		case slices.ContainsFunc(s.NeighborPrivates, func(n datapack.Neighbor) bool { return n.NPCID == dr.npc }):
 			kind = "private of a neighbor"
+		case slices.ContainsFunc(s.Monsters, func(m datapack.Mob) bool { return m.NPCID == dr.npc }):
+			kind = "monster of the spot's own"
 		case len(s.Neighbors) == 0:
 			kind = "other, the spot has no neighbor"
 		}
@@ -354,20 +394,29 @@ func TestPackThreatsDeathReplay(t *testing.T) {
 			killerRefused[kind] = kr
 		}
 		for p, potions := range []bool{false, true} {
+			if r.pool[p] > 0 {
+				based[p]++
+			}
 			for h := 2; h < len(packHows); h++ {
-				expected[p][h] += r.share[p][h]
+				if r.pool[p] > 0 {
+					expected[p][h] += r.share[p][h]
+				}
 				if !packPass(r.c, r.attack, r.margin, r.servant, s, packHows[h], potions) {
 					refused[p][h]++
+					if r.pool[p] > 0 {
+						refusedBased[p][h]++
+					}
 					kr[p][h]++
 				}
 			}
 		}
 	}
-	t.Logf("deaths to an aggressive monster not the spot's own, at a spot: %d; the bare mean refuses the spot of %d (not replayed), spot not in the datapack %d, class row not priced %d; replayed %d", len(deaths), meanRefused, noSpot, noRow, evaluated)
+	t.Logf("%s, %s: %d at a spot of the datapack (%d not); the bare mean already refuses the spot of %d (left out), class row not priced %d; replayed %d", set.name, gear, inSet, noSpot, meanRefused, noRow, evaluated)
 	for p, label := range []string{"no potion", "potions"} {
 		for h := 2; h < len(packHows); h++ {
-			t.Logf("%s, %s: refuses %d of the %d replayed deaths' spots (%.1f %%); evenly over the spots the mean passes it would be %.0f (%.1f %%)",
-				label, packHows[h], refused[p][h], evaluated, 100*float64(refused[p][h])/float64(max(1, evaluated)), expected[p][h], 100*expected[p][h]/float64(max(1, evaluated)))
+			t.Logf("  %s, %s: refuses %d of the %d deaths' spots (%.1f %%); of the %d deaths of rows with a spot to pick from: refuses %d (%.1f %%), evenly it would be %.0f (%.1f %%)",
+				label, packHows[h], refused[p][h], evaluated, 100*float64(refused[p][h])/float64(max(1, evaluated)),
+				based[p], refusedBased[p][h], 100*float64(refusedBased[p][h])/float64(max(1, based[p])), expected[p][h], 100*expected[p][h]/float64(max(1, based[p])))
 		}
 	}
 	kinds := make([]string, 0, len(killers))
@@ -377,6 +426,6 @@ func TestPackThreatsDeathReplay(t *testing.T) {
 	slices.Sort(kinds)
 	for _, k := range kinds {
 		kr := killerRefused[k]
-		t.Logf("killer %q: %d deaths; refused no potion added/sum %d/%d, potions %d/%d", k, killers[k], kr[0][2], kr[0][3], kr[1][2], kr[1][3])
+		t.Logf("  killer %q: %d deaths; refused no potion added/sum %d/%d, potions %d/%d", k, killers[k], kr[0][2], kr[0][3], kr[1][2], kr[1][3])
 	}
 }
