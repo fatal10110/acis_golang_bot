@@ -41,12 +41,20 @@ const (
 // to a keeper 2,200 away (rule "exchange" runs before rule "workshop").
 func TestLiveWorkshopCrystalC(t *testing.T) {
 	t.Parallel()
+	liveWorkshopCrystalC(t, armPresent)
+}
+
+// liveWorkshopCrystalC is the scenario of TestLiveWorkshopCrystalC with the workshop on the arm's
+// brain (the arm's session; its persona is the scenario's own), an account of the group beside
+// the arm's suffix. The arms take Giran's blacksmith one at a time (giranCrystal).
+func liveWorkshopCrystalC(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &giranCrystal)
 	ctx := scenarioCtx(t, 16*time.Minute)
 	travel, items := townData(t, tg)
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
-	acc, _ := tg.Account("wcc", 1)
+	acc, _ := tg.Account("wcc"+arm.suffix, 1)
 	class := &botclient.DwarvenFighter
 	// What an earlier run left: its crystals, ore, shots and scroll, then
 	// its swords and dual (strip), and the recipe it learned (parkAt).
@@ -60,6 +68,7 @@ func TestLiveWorkshopCrystalC(t *testing.T) {
 		class:   class,
 		persona: func() botclient.Persona { return workshopPersona(marketSession) },
 		brain:   onBoard(travel, board),
+		session: arm.session,
 	})
 	// The skills again: the login rewards the level's Create Item, which
 	// undoes a higher one set before it (runWorkshop).
