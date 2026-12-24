@@ -161,10 +161,10 @@ func (c *Crafting) CraftSent(a Action, now time.Time) {
 // answer (the handler "craft" of SystemMessage): a failure's reason, or the combat refusal,
 // which comes alone. Off: nothing.
 func (c *Crafting) CraftMessage(m botclient.SystemMessage, now time.Time) {
-	y := &c.c
-	if !c.plays() || !y.pending {
+	if !c.plays() || !c.c.pending {
 		return
 	}
+	y := &c.c
 	switch f := craftFailure(m.ID); f {
 	case botclient.CraftFailNone:
 	case botclient.CraftInCombat:
@@ -180,10 +180,10 @@ func (c *Crafting) CraftMessage(m botclient.SystemMessage, now time.Time) {
 // CraftMade moves the craft under way on with its RecipeItemMakeInfo (the handler "craft"
 // of RecipeItemMakeInfo). Off: nothing.
 func (c *Crafting) CraftMade(m botclient.RecipeItemMakeInfo, now time.Time) {
-	y := &c.c
-	if !c.plays() || !y.pending {
+	if !c.plays() || !c.c.pending {
 		return
 	}
+	y := &c.c
 	step, ok := y.current()
 	if !ok || m.RecipeID != step.Recipe {
 		return

@@ -90,10 +90,10 @@ func (e *recipeLearn) end(o botclient.LearnOutcome, msg, added int32, now time.T
 // "learnSent", for ActRecipeBook and ActUseItem). A book open the errand did not send (the
 // craft row's openBook) is not the attempt's (#652). Off: nothing.
 func (c *Crafting) LearnSent(a Action, now time.Time) {
-	e := &c.learn
-	if !c.on() || e.scroll == 0 {
+	if !c.on() || c.learn.scroll == 0 {
 		return
 	}
+	e := &c.learn
 	switch {
 	case a.Kind() == botclient.ActRecipeBook && a.Learn():
 		e.opening, e.waitUntil = true, now.Add(recipeReplyTimeout)
@@ -178,10 +178,10 @@ func (c *Crafting) startLearn(now time.Time) bool {
 // RecipeMessage moves the attempt on with the server's system message (the handler
 // "recipe" of SystemMessage). The world took it already. Off: nothing.
 func (c *Crafting) RecipeMessage(m botclient.SystemMessage, now time.Time) {
-	e := &c.learn
 	if !c.on() {
 		return
 	}
+	e := &c.learn
 	switch {
 	case e.used && m.ID == msgS1Added:
 		e.added = true
@@ -195,10 +195,10 @@ func (c *Crafting) RecipeMessage(m botclient.SystemMessage, now time.Time) {
 // RecipePage moves the attempt on with a recipe book page (the handler "recipe" of
 // RecipeBookItemList). The world took it already. Off: nothing.
 func (c *Crafting) RecipePage(m botclient.RecipeBookItemList, now time.Time) {
-	e := &c.learn
 	if !c.on() {
 		return
 	}
+	e := &c.learn
 	switch {
 	case e.used && e.added:
 		var added int32
