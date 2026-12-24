@@ -81,6 +81,9 @@ func TestForget(t *testing.T) {
 	if len(r.pp.hits) != 0 || len(r.pp.struck) != 0 {
 		t.Errorf("hits %v struck %v after the bot's own warp, want none", r.pp.hits, r.pp.struck)
 	}
+	// The warp cleared the world: the foe comes into sight again, and hits a member.
+	r.feed(botclient.CharInfo{ObjectID: foe2, Name: "foe2", ClassID: 10, Pos: foe2Pos, PvPFlag: 1}, at(3*time.Second))
+	r.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{row(knID, "kn", 4, 100)}}, at(3*time.Second))
 	r.hit(foe2, knID, at(3*time.Second))
 	r.p.Hooks().ForgetPet(foe2)
 	if _, ok := r.pp.hits[foe2]; !ok {
