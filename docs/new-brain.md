@@ -375,7 +375,11 @@ party's and the trade's hooks of the fares set. Its persona has no store, worksh
 it sells no recipe scroll (the new brain sets none of `Hooks.PostScrollSale`, `SaleTown`, `ProjectOpen`) and opens no
 store; the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`, and
 `-brain new` refuses that, so on the new brain it reads the stores in sight and no board.
-No preset names the new brain: it is reached by `-brain new`. Every spec whose tags
+The hunter at the clan's crafting is the town hunter and the clan member's and the crafting's two features (`clanCraftPart`:
+`craftingPart` without the recipe project and the workshop, which have no entry): `botclient.HunterCraftPersona()`, a
+persona with no preset (the crafter's cycle, the clan invitation and the member option are the scenario's: the
+crafter's and the clan member's live scenarios, `docs/new-brain/live-craft.md`), and `TestNewAcceptsTheHunterCraftSet`.
+No preset names the new brain: it is reached by `-brain new` or by a share of the bots (`-brain-new-share`). Every spec whose tags
 the table covers runs on the new brain (`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the
 limits check on each as on the present brain). 106 more carry a tag the table covers together with one of a
 feature the new brain does not have, and are not registered; each waits for the lane of the features it
@@ -409,8 +413,12 @@ The seam of a session on the new brain is `botclient.SessionBrain` (the one meth
 `BotConfig.NewBrain`, which stays `BrainFunc` returning `*Brain` for the driver and the spec suite. A
 refusal ends the bot with `ErrBrainRefused` and no second login: the check is made at start,
 `brain.Supports(persona)`, by `bots swarm` (the persona and `-workshops`' preset) and by `bots ui` (each
-run and the panel's preset check). `-brain present|new` overrides the preset's own brain for one run
-(`preset.brainName` is the profile's choice, empty for every preset until #1165). There is one swim-out
+run and the panel's preset check). `-brain present|new` overrides the preset's own brain of every bot for one run
+(`preset.brainName` is the profile's choice, empty for every preset until #1165), and
+`-brain-new-share S` plays a share of the bots on the new brain instead, drawn by account
+(`brainDraw`, `cmd/bots/brain_share.go`): the two do not combine, the same account plays the same
+brain on every start, restart and restore, and with a share above 0 every preset of the run must be one
+the new brain plays (the checks above run for every preset, whatever an account draws). There is one swim-out
 gate for the process: the new walker takes `botclient.SwimOutGate()` (#1353).
 
 ## 3. The contracts and where each is kept (gate item 7, first point)

@@ -83,6 +83,27 @@ const (
 // half an hour: two trips supplyTripGap apart, opens MinOpenGap apart.
 func TestLiveClanMember(t *testing.T) {
 	t.Parallel()
+	liveClanMember(t, "cm", armPresent)
+}
+
+// TestLiveClanMemberHunterCraft is TestLiveClanMember with the crafter and the member the hunter
+// at the clan's crafting on the present brain (#1164); the leader is a scripted client on every
+// arm.
+func TestLiveClanMemberHunterCraft(t *testing.T) {
+	t.Parallel()
+	liveClanMember(t, "cm", armCraftPresent)
+}
+
+// TestLiveClanMemberNewBrain is TestLiveClanMemberHunterCraft with the crafter and the member on
+// the new brain.
+func TestLiveClanMemberNewBrain(t *testing.T) {
+	t.Parallel()
+	liveClanMember(t, "cm", armCraftNewBrain)
+}
+
+// liveClanMember is the scenario of TestLiveClanMember for a crafter and a member of arm: the
+// accounts of the group beside the arm's suffix, the arms apart by the newbie spots' lock.
+func liveClanMember(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &newbieSpots)
 	ctx := scenarioCtx(t, 50*time.Minute)
@@ -98,9 +119,9 @@ func TestLiveClanMember(t *testing.T) {
 	}
 	gm := enterGM(t, ctx, tg)
 	board := botclient.NewCraftBoard()
-	leaderAcc, _ := tg.Account("cm", 1)
-	crafterAcc, _ := tg.Account("cm", 2)
-	memberAcc, _ := tg.Account("cm", 3)
+	leaderAcc, _ := tg.Account(group+arm.suffix, 1)
+	crafterAcc, _ := tg.Account(group+arm.suffix, 2)
+	memberAcc, _ := tg.Account(group+arm.suffix, 3)
 
 	crafted := with(items, soulOre, crystalD, soulshotD, soulshotScroll, adena)
 	strip(t, ctx, tg, gm, crafted, crafterAcc, &botclient.DwarvenFighter, stripEnd{
@@ -123,7 +144,7 @@ func TestLiveClanMember(t *testing.T) {
 	clan := foundClan(t, ctx, gm, leader)
 	clanID := clan.id
 
-	crafter := runWatched(t, ctx, tg, crafterAcc, botSetup{class: &botclient.DwarvenFighter, persona: clanCrafterPersona, brain: func(cfg *botclient.BrainConfig) {
+	crafter := runWatched(t, ctx, tg, crafterAcc, botSetup{class: &botclient.DwarvenFighter, persona: arm.clanCrafter(), session: arm.session, brain: func(cfg *botclient.BrainConfig) {
 		withTravel(travel)(cfg)
 		cfg.CraftBoard = board
 	}})
@@ -146,7 +167,7 @@ func TestLiveClanMember(t *testing.T) {
 		return fmt.Sprintf("board %+v, crafter %+v", board.Crafters(clanID), crafter.bot.Status().Crafter)
 	})
 
-	member := runWatched(t, ctx, tg, memberAcc, botSetup{class: &botclient.HumanFighter, persona: memberPersona, brain: func(cfg *botclient.BrainConfig) {
+	member := runWatched(t, ctx, tg, memberAcc, botSetup{class: &botclient.HumanFighter, persona: arm.clanMember(), session: arm.session, brain: func(cfg *botclient.BrainConfig) {
 		cfg.Spots, cfg.Travel, cfg.CraftBoard = spots, travel, board
 		a := botclient.NewAuthority(botclient.AuthorityConfig{Commanders: []int32{leaderID}, Clock: botclient.SystemClock{}})
 		cfg.Authority = a
@@ -434,6 +455,7 @@ func noteChanges(t *testing.T, who string, line func() string) func() {
 // of "farm").
 func spareSaber(t *testing.T, ctx context.Context, gm *GMClient, member *farmer, byName map[string]datapack.Spot, note func()) time.Time {
 	t.Helper()
+	// The leash is the hunting core's on every arm: memberTuning leaves it.
 	leash := int64(memberPersona().Spots.Leash)
 	untilBy(t, ctx, member.name+" at its spot", time.Now().Add(spotArrival), func() string {
 		note()
@@ -473,16 +495,21 @@ func clanCrafterPersona() botclient.Persona {
 // the visit posted no order.
 func memberPersona() botclient.Persona {
 	p := botclient.DefaultPersona()
+	memberTuning(&p)
+	return p
+}
+
+// memberTuning is memberPersona's values over p: the clan member option and the settings above.
+func memberTuning(p *botclient.Persona) {
 	p.ClanMember = true
-	lowSpots(&p)
-	errandsOff(&p)
+	lowSpots(p)
+	errandsOff(p)
 	p.Potions = nil
 	p.Loot.Ground = botclient.GroundNone
 	p.Shop.SellAt = 0
 	p.Shop.Soulshots = botclient.ShotStock{Min: memberShotsMin, Max: soulshotsMade}
 	p.Supply.ReturnMinutes = 0
 	p.Supply.ReturnLoad, p.Supply.ShedMin = handOffLoad, handOffLoad
-	return p
 }
 
 // memberOrder is the open order member posted on clan's board, nil for none.

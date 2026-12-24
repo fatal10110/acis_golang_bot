@@ -143,7 +143,7 @@ func TestRestShareBrains(t *testing.T) {
 	}
 	// The swarm's per-account brain copies leave the preset's own alone.
 	brain := presets[0].brain(shared{claims: botclient.NewPartyClaims()})
-	if _, err := newBots(botclient.SessionConfig{Clock: botclient.SystemClock{}}, presets[0], brain, full, botnames.DefaultMarker, nil, nil); err != nil {
+	if _, err := newBots(botclient.SessionConfig{Clock: botclient.SystemClock{}}, presets[0], brain, full, brainChoice{}, botnames.DefaultMarker, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := restOn(brain.Persona); got != [4]bool{} {
