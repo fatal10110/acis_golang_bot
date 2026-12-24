@@ -58,14 +58,26 @@ func TestRegisterSpecs(t *testing.T) {
 	}
 }
 
-// TestNewBrainSpecs runs the registered specs on the new brain, in the order
-// of their names whichever file listed them. A spec finds its brain by this
-// test's name (newSpec).
-func TestNewBrainSpecs(t *testing.T) {
+// The registered specs run on the new brain in newBrainParts tests, each
+// taking every fourth spec: CI deals the top-level tests out over as many
+// processes one by one (.github/scripts/gotest.sh), so the parts, declared one
+// after another, run in one process each. -run TestNewBrainSpecs/<spec> finds
+// a spec in whichever part has it.
+const newBrainParts = 4
+
+func TestNewBrainSpecs1(t *testing.T) { runNewBrainSpecs(t, 0) }
+func TestNewBrainSpecs2(t *testing.T) { runNewBrainSpecs(t, 1) }
+func TestNewBrainSpecs3(t *testing.T) { runNewBrainSpecs(t, 2) }
+func TestNewBrainSpecs4(t *testing.T) { runNewBrainSpecs(t, 3) }
+
+// runNewBrainSpecs runs the specs of one part on the new brain, in the order
+// of their names whichever file listed them. A spec finds its brain by the
+// name of the test that calls this (newBrainRun).
+func runNewBrainSpecs(t *testing.T, part int) {
 	specs := slices.Clone(newBrainSpecs)
 	slices.SortFunc(specs, func(a, b func(*testing.T)) int { return strings.Compare(specName(a), specName(b)) })
-	for _, spec := range specs {
-		t.Run(specName(spec), spec)
+	for i := part; i < len(specs); i += newBrainParts {
+		t.Run(specName(specs[i]), specs[i])
 	}
 }
 

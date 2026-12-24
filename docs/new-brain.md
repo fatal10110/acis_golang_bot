@@ -289,14 +289,15 @@ brain and never skipped by it (`docs/agents/test-strategy.md`).
 
 The suite runs every `TestSpec` on the present brain. For the new brain it runs the specs
 registered in `internal/botclient/spec_brains_test.go` (the kernel's) and the
-`spec_brains_<name>_test.go` of each feature (`TestNewBrainSpecs`): a spec whose tags are each
+`spec_brains_<name>_test.go` of each feature (`TestNewBrainSpecs1` to `4`, a quarter each, so that
+CI runs them in processes of their own): a spec whose tags are each
 `kernel` or a tag of `brain.Tags()`, the tags of the features in the brain's table. A spec
 whose feature the brain lacks is not in the list, so it does not run and is not counted as
 skipped. `TestBrainRegistration` parses the `// Features:` line of every `TestSpec` (a line may
 run on to a second and ends at the period) and fails when the list and the tags disagree, so the
 first feature that lands makes it fail until its specs are listed, and so does a spec listed
 twice. The brain under a spec is found by the name of the test running it
-(`TestNewBrainSpecs/...`), and a spec reaches the other brain only through the one builder of the suite (`newSpecBuilt`), which installs the limits check
+(`TestNewBrainSpecs<n>/...`), and a spec reaches the other brain only through the one builder of the suite (`newSpecBuilt`), which installs the limits check
 whichever brain it builds.
 
 The driver (`driver_test.go`) steps a brain through `botclient.Stepped`, the arms of `Run` as
