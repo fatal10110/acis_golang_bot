@@ -107,4 +107,3 @@ func (s *Store) publish(now time.Time) {
 	}
 	s.d.Cfg.Stores.Publish(s.claim, l, now)
 }
-

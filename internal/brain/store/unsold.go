@@ -1,7 +1,5 @@
 package store
 
-
-
 // storeUnsoldSessions is how many stores in a row that reached their deadline may list a loot
 // template and sell none of it before the store gives it up to the NPC shop errand (#945, owner
 // decision).
@@ -120,4 +118,3 @@ func (s *Store) listedValuable(id int32) bool {
 	}
 	return false
 }
-

@@ -161,7 +161,9 @@ type listedRow struct {
 func New(d Deps) *Store { return &Store{d: d} }
 
 // on reports whether the store can run.
-func (s *Store) on() bool { return s != nil && s.d.World != nil && s.d.Persona != nil && s.d.Cfg != nil }
+func (s *Store) on() bool {
+	return s != nil && s.d.World != nil && s.d.Persona != nil && s.d.Cfg != nil
+}
 
 // Hooks are the hooks of the value, which the features set in their own wire calls; nil on a nil
 // receiver, the feature off, where there is nothing to set.
