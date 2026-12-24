@@ -40,7 +40,7 @@ func TestNilReceivers(t *testing.T) {
 	if a, ok := s.Open(t0, Sell); ok || a.Kind() != 0 {
 		t.Errorf("Open of a nil Store = %v %v, want no decision", a.Kind(), ok)
 	}
-	if p, ok := s.Price(skinID); ok || p != 0 || s.LootPrice(skinID, 10) != 0 || s.Sold() != 0 || s.ProductsSold() != 0 || s.Gain() != 0 {
+	if p, ok := s.Price(skinID); ok || p != 0 || s.LootPrice(skinID, 10) != 0 || s.Markup(10) != 0 || s.Sold() != 0 || s.ProductsSold() != 0 || s.Gain() != 0 {
 		t.Error("a nil Store prices or has sold")
 	}
 	if p, ok := s.ListedPrice(skinObj); ok || p != 0 {

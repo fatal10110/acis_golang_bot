@@ -22,7 +22,7 @@ func (s *Store) handedOff(id int32) bool {
 }
 
 // LootPrice is the store's unit price of loot template id whose reference price is ref: at its
-// lowered markup once a store listed it unsold (unsoldLoot), else at the session's (price); 0
+// lowered markup once a store listed it unsold (unsoldLoot), else at the session's (Markup); 0
 // sells it not. It is trade's LootPrice. Off: 0.
 func (s *Store) LootPrice(id, ref int32) int32 {
 	if !s.on() {
@@ -31,7 +31,7 @@ func (s *Store) LootPrice(id, ref int32) int32 {
 	if u, ok := s.unsold[id]; ok {
 		return markupPrice(ref, u.markup)
 	}
-	return s.price(ref)
+	return s.Markup(ref)
 }
 
 // lowerMarkup is markup m in percent after one more unsold session: a third of the way left to

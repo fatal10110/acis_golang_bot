@@ -82,7 +82,7 @@ themselves, and the packets by kind are `Hooks.Packets` (the present `storeKinds
 | --- | --- | --- |
 | valuables | `Brain.called` | `Store.Called()` |
 | valuables | `Brain.tradeReady` | `Store.TradeReady(now)` |
-| valuables | `Brain.storePrice` | `Store.Price(template)` |
+| valuables | `Brain.storePrice` | `Store.Markup(ref)` (the session's markup on a reference price; `Price(template)` is a template's listed price, `LootPrice` takes the unsold markup) |
 | valuables | `Brain.storeListed` | `Store.ListedPrice(object)` |
 | valuables, workshop | `storeState.active` | `Store.Active()` |
 | workshop | `Brain.called` | `Store.Called()` |
@@ -187,11 +187,12 @@ forgetting removed, `TestSpecStoreForgetsASoldTemplatesPrice` fails on the new b
 | the entry's Deps: shop, gear's two, orders, trade, cast, visits, metrics | `TestStoreDepsAreWired` |
 | the six visits hold the opening, six other errands do not | `TestStoreVisits` |
 | the threat handler takes only a creature walking up to the bot | `TestStoreThreatHandler` |
+| a live hand-over claim keeps the opening closed, until its wait ends | `TestHandoverClaimHoldsTheOpening` |
+| the valuables' markup on a reference price, off: 0 | `TestMarkupExport`, `TestNilReceivers` |
 
-**No test, and why.** `Trade.HandoverHolds` in `Rule` (the idle step) has none here: the claim it reads is made by the
-workshop's sessions (`Hooks.WorkshopSessions` of trade, set by the workshop), which this lane does not port, so a store
-test cannot build a live claim; trade's own `TestHandoverHolds*` hold the answer, and `store-sessions-port` adds the
-store-side test with the workshop. `Deps.Trade` is held to be set by `TestStoreDepsAreWired`.
+`Trade.HandoverHolds` in `Rule` (the idle step) is held by `TestHandoverClaimHoldsTheOpening`: a live claim on the board
+(`PostHandover`, `ClaimHandover`, `Hand().Claim`) keeps an otherwise ready store closed within the hand-over's wait and
+lets it open past it. `Deps.Trade` is held to be set by `TestStoreDepsAreWired`.
 
 ## Rewrite rate
 

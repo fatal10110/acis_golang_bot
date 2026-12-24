@@ -176,10 +176,14 @@ func (s *Store) Price(id int32) (int32, bool) {
 	return p, ok
 }
 
-// price is the store's unit price of loot template whose reference price is ref: the session's
+// Markup is the store's unit price of loot template whose reference price is ref: the session's
 // markup on the NPC buy-back price (half the reference price, serverpackets/shop_trade.go), under
-// the reference price; 0 sells it not.
-func (s *Store) price(ref int32) int32 {
+// the reference price; 0 sells it not. It is the valuables' floor (the present storePrice); a loot
+// template the store listed unsold has its own price, LootPrice. Off: 0.
+func (s *Store) Markup(ref int32) int32 {
+	if !s.on() {
+		return 0
+	}
 	p := &s.d.Persona.Store
 	if s.markup == 0 {
 		lo, hi := max(p.MinMarkup, 1), max(p.MaxMarkup, p.MinMarkup, 1)
