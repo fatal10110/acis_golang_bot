@@ -52,7 +52,9 @@ func (pl *planner) fits(g *group, c *Candidate) bool {
 // joins a new group or a party formed with loot rule 0 only (Party.Keepers, #1008). A stranded
 // candidate joins no group whose leader is on a town errand (Candidate.Errand) or holds no spot
 // it can leave for one (Candidate.NoWayOut, #1045): it would wait where that leader stands, its
-// party breaking on no spot, so a leader that farms or can take the carry trip takes it.
+// party breaking on no spot, so a leader that farms or can take the carry trip takes it. Nor does
+// a group take a candidate of the other half of a split run (Candidate.NewBrain) than any bot
+// member's: the halves stay out of each other's parties.
 func (pl *planner) joins(g *group, c *Candidate) bool {
 	if c.KeepersOnly && g.pt != nil && !g.pt.Keepers {
 		return false
@@ -71,6 +73,10 @@ func (pl *planner) joins(g *group, c *Candidate) bool {
 	}
 	for _, a := range g.accounts {
 		if _, ok := pl.st.PairBans[pairKey(a, c.Account)]; ok {
+			return false
+		}
+		// A member with no candidate this pass is offline: it holds no half to compare.
+		if m := pl.by[a]; m != nil && m.NewBrain != c.NewBrain {
 			return false
 		}
 	}

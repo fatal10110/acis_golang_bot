@@ -232,6 +232,11 @@ type OrganizerConfig struct {
 	// PresetTraits gives a preset's party traits (Config.PresetTraits); nil
 	// takes those of the preset's name.
 	PresetTraits func(preset string) Traits
+	// NewBrain says whether account's run of preset plays the new brain, in a
+	// run split between two brains (a share of the bots strictly between 0 and
+	// 1 on the new one): the organizer keeps the two halves out of each other's
+	// parties (Candidate.NewBrain). Nil for a run that is not split.
+	NewBrain func(preset, account string) bool
 }
 
 // Organizer is the bot party organizer of a fixed set of bots with no
@@ -306,7 +311,9 @@ func (o *Organizer) pass() {
 	for _, b := range o.cfg.Bots {
 		l := o.links[b.Account]
 		l.poll()
-		cands = append(cands, partyCandidateOf(o.cfg.PresetTraits, b.Account, b.Preset, b.Bot.Status(), l))
+		c := partyCandidateOf(o.cfg.PresetTraits, b.Account, b.Preset, b.Bot.Status(), l)
+		c.NewBrain = o.cfg.NewBrain != nil && o.cfg.NewBrain(b.Preset, b.Account)
+		cands = append(cands, c)
 	}
 	o.state = planPass(o.state, cands, o.demand.read(o.cfg.Demand, o.cfg.Policy.Demand), o.cfg.Policy, o.cfg.Clock.Now(), o.cfg.Metrics, o.log, o.link)
 }

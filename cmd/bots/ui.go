@@ -468,6 +468,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		CheckPreset:   func(name string) error { return checkPanelPreset(name, o.datapack, o.brains()) },
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
+		NewBrain:      o.brains().halves(),
 		Log:           log,
 		Party:         &party,
 		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots},
