@@ -325,7 +325,9 @@ brain costs). Judge one change per run: before a split run, every other switch i
   (11.5 % of deaths for 1,000 bots over a day, 23.8 k bot-hours), not by eye. The halves are not
   independent: they share spots, parties, the market and the ground, and the organizer keeps them
   out of each other's parties only with `0 < S < 1` (`docs/parties/composition.md`, "Halves of a
-  split run"). The verdict itself is #1533.
+  split run"). `go run ./scripts/brain-margin [-profile cpu.pprof] LOG` reads the stderr log of the
+  run and prints the halves against that margin (`docs/brain-margin.md`, "The verdict of a split
+  run").
 - **Abort the run** (Ctrl+C, then look at the log) on any of: the swarm exits with code 3 (the
   credential breaker; do not restart it in a loop); `closed at accept` (the 330 s wait, then one
   probe: stop if it repeats); a bot stopped for good with `ErrBrainRefused`; `bots ui` refusing the
