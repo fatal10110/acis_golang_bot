@@ -73,11 +73,22 @@ and the valuables' (`Valuables.TradeReady`). They agree except for the party lea
 the party leader when the panel orders are off (`store.md`, choice 2), the valuables' copy did not. The valuables'
 errands would then start a round or a release in the minutes a party leader has called the bot away for the store.
 
-The resolution: `valuables.Hooks.TradeReady`, a `func(now) bool`, set by the store's wire to `Store.TradeReady`. With it
-set, `valuables.tradeReady` answers it; with the store off it is unset and the package keeps its own copy, which has no
-party leader to read. That store-off case stays a difference from the present brain, whose single `called()` reads the
-leader whether or not the store is on: it is tracked as #1529, and `TestValuablesTradeReadyIsTheStores` (case 2) pins
-today's behavior until it is fixed.
+The resolution has two parts. `valuables.Hooks.TradeReady`, a `func(now) bool`, is set by the store's wire to
+`Store.TradeReady`: with the store on the valuables answer the store's own checks. `valuables.Deps.LeaderCalls`, set
+with the panel orders off, makes the valuables' own `called()` read the party leader as the store's does (the leader
+other than the bot, with `Followed` and `Assisted` unread): with the store off the valuables keep their own copy of the
+checks, and it calls the bot away for the leader too. So the look, the round's steps and the errands' start are cut off
+by the leader in both cases, as the present brain's single `called()` does (#1529; `TestValuablesTradeReadyIsTheStores`
+covers both, `TestLeaderCutsTheLook` and `TestLeaderCutsTheRound` the cut-offs).
+
+## The store off (#1531)
+
+With `FeatureStore` off the new brain opens no workshop store: the sessions are wired by the store's entry, so the
+workshop's `Ready`, `Pick`, `BuyListable` and `BuyNeeds` stay unset, no kind is registered with the selector and
+multisell's `FreeCrystals` falls back to all free. The present brain's `startStore` handles the three kinds before it
+tests `FeatureStore` (docs/composition.md FM4b, "The switches", row `store`: the row runs whatever the set holds, "the
+workshop's stores too"). The difference is tracked as #1531; `TestStoreSessionsEntry` pins what is unset with the store
+off.
 
 ## Pacing
 

@@ -99,7 +99,7 @@ func (ss *Sessions) ownTradeRequest(now time.Time) bool {
 	return f != nil && f(now)
 }
 
-// carried is the adena the bot carries.
+// adena is the adena the bot carries.
 func (ss *Sessions) adena() int64 {
 	if it, ok := ss.s.d.World.Inventory.ByTemplate(adenaID); ok {
 		return int64(it.Count)

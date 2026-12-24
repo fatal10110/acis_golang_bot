@@ -78,6 +78,9 @@ type Deps struct {
 	CastPending func(now time.Time) bool
 	// Followed and Assisted are whom the bot follows and assists (the orders'); nil: nobody.
 	Followed, Assisted func() int32
+	// LeaderCalls is set with the panel orders off: the party leader another than the bot calls it
+	// away, as the store's called reads it, and Followed and Assisted are not read (D71 row 32).
+	LeaderCalls bool
 	// Errand reports whether the errand called name is under way (the kernel's list); nil: none
 	// is.
 	Errand func(name string) bool

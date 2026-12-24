@@ -91,6 +91,10 @@ themselves, and the packets by kind are `Hooks.Packets` (the present `storeKinds
 
 `Called` and `TradeReady` are exported for them (nil-safe, off: false), held by `TestExportedReadings`.
 
+As filled by `store-sessions-port`: `storeListed` is answered by `Store.ListedKey(template, enchant)` (the valuables' key,
+not the object), and `pickSession` by `Store.MayPick` and `Store.Pick(kind)`; `ListedPrice` and `SetProducts` stay
+exported, with no caller outside tests.
+
 ### For `store-sessions-port` (the seams it filled, with the present name; done, see `storesessions.md`)
 
 - Buy store: `storeBuy`, `buySession`, `buyListed`, `startBuy`, `buyManageList`, `buyInventory`, `buyNeeds`

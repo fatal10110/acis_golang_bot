@@ -283,8 +283,9 @@ func after(r *rig, d time.Duration) time.Time { return r.clock.Now().Add(d) }
 
 // TestValuablesTradeReadyIsTheStores (D71 row 32): the valuables' trade readiness is the store's own:
 // with the panel orders off a party leader other than the bot calls it away for the store, and so for
-// the valuables' errands; the valuables' own copy of the checks does not count the leader (the
-// present brain has the one function), which is the difference the hook removes.
+// the valuables' errands, whether the store is on or not (the present brain has the one function):
+// with the store the readiness is the store's own through the hook, without it the valuables' copy
+// reads the leader itself (Deps.LeaderCalls).
 func TestValuablesTradeReadyIsTheStores(t *testing.T) {
 	const leader = int32(0x10000009)
 	for _, c := range []struct {
@@ -293,7 +294,7 @@ func TestValuablesTradeReadyIsTheStores(t *testing.T) {
 		want bool
 	}{
 		{"with the store, the leader calls the bot away", sessionsFeatures(botclient.FeaturePanelOrders), false},
-		{"with no store the valuables' own copy does not count the leader", sessionsFeatures(botclient.FeaturePanelOrders, botclient.FeatureStore), true},
+		{"with no store the valuables' own copy counts the leader too", sessionsFeatures(botclient.FeaturePanelOrders, botclient.FeatureStore), false},
 	} {
 		r := sessionsRig(t, c.fs...)
 		v := peek[*valuables.Valuables](r.b, "valuables")

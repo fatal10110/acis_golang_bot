@@ -68,7 +68,7 @@ func wireValuables(b *Brain) {
 			Walker: b.walker(), Warehouse: wh, Metrics: b.metrics, Rand: b.rng,
 			Gate:  func(now time.Time) bool { return b.pace.Allow(botclient.GateChat, now) },
 			Keeps: keeps, OwnHold: ownHold, Wears: wears, CastPending: cb.CastPending,
-			Followed: or.Followed, Assisted: or.Assisted, Errand: b.errandActive,
+			Followed: or.Followed, Assisted: or.Assisted, LeaderCalls: or == nil, Errand: b.errandActive,
 		})
 	})
 	v.Wire()
