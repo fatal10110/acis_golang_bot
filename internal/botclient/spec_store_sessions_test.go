@@ -253,15 +253,18 @@ func storeWornWeapon() botclient.Item {
 // Features: store, workshop.
 //
 // A workshop short of Crystal D (its sword takes one a craft, it holds none)
-// that holds D-grade gear whose crystals are worth more than the price it
-// would pay opens a buy store for more of it: the rows after the materials
-// it lacks, one unit of each +0 candidate at the buy markup, titled with the
-// workshop's title. The gear row is the rule's work alone: the store does
-// not open when the workshop holds Crystal D, when a customer asks for the
-// gear, when only an enchanted piece is held, when the crystals are worth
-// less than the gear or than the price, when the price is not over the merchant's buy-back, or
-// when the adena past the reserve floor covers no unit. A piece the adena
-// left after the materials does not cover is not listed.
+// that holds D-grade gear whose crystals are worth more than it and more than
+// the price it would pay opens a buy store for more of it: the rows after the
+// materials it lacks, one unit of each +0 candidate at the buy markup, the
+// most valuable first and cut to the store's row limit, titled with the
+// workshop's title. No row lists C-grade gear, gear a merchant sells or an
+// enchanted candidate. The gear row is the rule's work alone, and the store
+// does not open when the workshop holds Crystal D, when a customer asks for the
+// gear, when only an enchanted piece is held, when the gear's crystals are
+// worth less than it or than the price, when the price is not over the
+// merchant's buy-back, or when the adena past the reserve floor covers no
+// unit. A piece the adena left after the materials does not cover is not
+// listed, and a piece a fighter sells fills its row and ends the session.
 func TestSpecStoreBuysGear(t *testing.T) {
 	ask := botwire.EncodeRequestPrivateStoreManageBuy()
 	weapon := botwire.BuyStoreItem{TemplateID: botclient.CraftWeapon, Count: 1, ReferencePrice: 644000}
