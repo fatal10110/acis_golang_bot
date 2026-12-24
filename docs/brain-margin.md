@@ -15,6 +15,8 @@ account, no character name, no log line and no address leaves it.
 go run ./scripts/brain-margin [-seed 1] [-n 2000] [-effects 4,8,13,40] ui.log
 ```
 
+The tables below are `-n 10000 -seed 1` on the log of the next section.
+
 ## The input
 
 The `session meter` lines of run `a0f1252` (`ui.log.final`, 2026-12-21 23:20 to 2026-12-22 23:15,
@@ -59,11 +61,17 @@ breaks in the run). A group is a star:
 - a bot that is the leader of another bot is the centre of its own group, whoever it joined itself;
 - any other bot joins its leader's group; a bot never ordered to join stays alone.
 
-Connecting the bots through every order (components) gives one component of 429 bots in this run,
-so a split by it is a coin flip on almost half the run: that was not used. The groups hold 76.3 %
+Connecting the bots through every `join` order (components) gives one component of about 820 bots
+in this run (a link through every name in every order, about 820 too; a link only to the most
+frequent leader, 326), so a split by it is a coin flip on most of the run: that was not used. The groups hold 76.3 %
 of the bot-hours in 234 groups of two to eleven bots; 236 bots stay single. They are larger than a
 real party (the parties at the end of the run had two to four) because a group merges the
-parties a leader led over time, so this margin is on the safe side of a margin by real parties.
+parties a leader led over time. A bot's most frequent leader covers only about a fifth of its join
+orders, so a star also mixes bots that rarely played together and leaves out ones that did. The
+groups are an approximation that can err either way: splitting by the 159 parties at the end of
+the run (everyone else single) gave a lower margin for deaths (13.1 %) and a higher one for exp
+(18.0 %) and adena (10.5 %) than the star groups' 14.7, 16.5 and 9.4 %. Read the two margins as a
+range, not as a bound.
 A leader that no log line ties to an account cannot be a centre: its followers share a group.
 
 ## Result
@@ -101,19 +109,24 @@ Least bot-hours, both halves together, with the P90 under the effect:
 | | 13 % | 30 k (fit) | 38 k (fit) | 14.3 k |
 | | 40 % (deaths) | 3.6 k | 4.8 k | 1.4 k |
 
-"Measured" values are on the grid of sample sizes, so they are good to about a grid step (5 to 10
-%); where the fit is shown, the run did not reach the effect. The in-between effect is 8 %, the
+"Measured" values are on the grid of sample sizes, so they are good to about a grid step (11 % of the
+size from 90 to 100 % of the run, up to 50 % of it at 2 to 3 %: 25 % wide around the adena value
+for 13 %, 14 % around the deaths value); where the fit is shown, the run did not reach the effect. The in-between effect is 8 %, the
 middle of 4 and 13.
 
 ### What it says
 
-- A run like this one, 1,000 bots for a day (23.8 k bot-hours), reads a difference of **13 % or
-  more** in adena, and of about 13 % in deaths and exp when the halves are split by bot; split by
-  party group it does not reach 13 % for deaths and exp. A difference of 4 to 8 % in a figure is
-  inside the margin.
-- To catch 4 % takes 4 to 10 days of 1,000 bots by bot and 6 to 17 days by party group; 8 % takes
-  1 to 4 days. "A few bots for a night decide nothing", as NB10 said, and a day of the whole cap
-  decides only a large effect.
+- A run like this one, 1,000 bots for a day (23.8 k bot-hours), has a margin of 11.5 % (deaths),
+  12.8 % (exp) and 8.5 % (adena) split by bot, and 14.7, 16.5 and 9.4 % split by party group. A
+  difference of 4 to 8 % in any figure is inside the margin; 13 % is reached by adena (8.5 and
+  9.4 %) and by deaths and exp only split by bot (11.5 and 12.8 %), not split by party group.
+- The least sizes in the second table are bot-hours of **different bots** at about a day each: the
+  fit comes from samples with fewer bots, so it says what more independent bots buy (4 % takes
+  106 k to 242 k bot-hours, 4,400 to 10,000 bots of a day, split by bot), not what a longer run of
+  the same bots buys. The page itself finds that most of the spread is between the bots, and a part
+  of that persists over time, so more days of the same 1,000 bots gain less than the fit says and
+  may level off above the effect. "A few bots for a night decide nothing", as NB10 said, and a day
+  of the whole cap decides only a large effect.
 - Adena is the quietest figure; deaths and exp are about equally noisy. Chance alone would not
   make deaths this noisy: 10,600 events that fell at random would give a margin of about 3 % at
   the whole run, not 11.5 %. The bots differ from each other in the run (preset, spot, party), and
@@ -145,7 +158,12 @@ middle of 4 and 13.
   36,795 s. A half's rate is per bot-hour, so this is allowed for, but a short account is a noisier
   unit.
 - **The fit is an extrapolation** wherever the run does not reach the effect: it assumes the
-  spread of the units stays as it is and that the halves are independent beyond one run's length.
-  A sample near the whole run reuses the same bots, so it understates the spread a little.
+  spread of the units stays as it is and that the halves are independent beyond one run's length;
+  it counts more bots, not a longer run of the same bots (above).
+- **The least size is where the noise equals the effect.** A real effect of exactly that size
+  lands above the margin only about half the time, so a run of the least size does not promise to
+  show it: a clear verdict needs more bot-hours than the table gives.
 - **P90 of the absolute difference** reads both halves alike. A one-sided test of "the new brain
-  is worse" would use the P90 of the signed difference, a little smaller.
+  is worse" uses the P90 of the signed difference, which is about a fifth smaller (the 90th
+  against the 95th percentile of a normal), so about 40 % fewer bot-hours for the same effect.
+  Whoever judges the run needs that size, not the table's.

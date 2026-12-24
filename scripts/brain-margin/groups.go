@@ -75,9 +75,9 @@ func sortedAccounts(l *runLog) []string {
 //   - any other account joins its leader's group, and one that was never
 //     ordered to join stays alone.
 //
-// Linking the accounts through every order instead (connected components)
-// gives one component of 429 bots in the run the result is read from, so a
-// split by it would be a coin flip. A leader whose character no line ties
+// Linking the accounts through every join order instead (connected
+// components) gives one component of about 820 bots in the run the result
+// is read from, so a split by it would be a coin flip. A leader whose character no line ties
 // to an account cannot be the centre: its followers share the group "char:"
 // plus its character name.
 func partyGroups(l *runLog) map[string]string {
