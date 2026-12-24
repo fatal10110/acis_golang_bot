@@ -11,6 +11,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/farming"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/loot"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/newbie"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
@@ -25,7 +26,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/townhops"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/training"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 )
 
 // The party's entry (docs/new-brain.md sections 1, 4 and 5; docs/new-brain/party.md,
@@ -37,24 +40,26 @@ import (
 // hooks of the leave, the answer, the run toggle and the raise; and the wake
 // sources of the follow's re-path, the defend plan and the strand's settle.
 //
-// The rows "fare" and "craftgive" run inside the trade (group 4) and stay absent;
-// so do the keeper hooks of loot (partyloot.go: the workshop's crafting loot is
-// handed over by the trade), the workshop, the arena trip, the hunt and the store
-// that the party's hooks name: each is nil, its off answer, until its feature
-// sets it (peek[*party.Party](b, "party").Hooks()).
+// The rows "fare" (a giver's debt) and "craftgive" (a member's hand-over of the crafting items it owes
+// its keeper), their handlers before the world applies the trade's end and the refusal of a request, the
+// purse and keeper calls before the first rule, and the keep of the crafting items aside (the tag
+// "fares"; docs/new-brain/party-fares.md). The workshop, the arena trip, the hunt and the store that the
+// party's hooks name: each is nil, its off answer, until its feature sets it
+// (peek[*party.Party](b, "party").Hooks()); so are the trade's hooks of the fares (feature_trade.go).
 //
 // It sets, on the packages below it: orders' ClearSlot, SetSlot, Unparty,
 // HeardJoin, InviteMe and DropPlans (chained after partybuffer's); death's Crew,
 // PartyTrip, ChaseRecall, RecallAfterLeader, LeaderReported and ClearJoin;
 // status' Stranded, Carried, CarryTrip and PartyCall; spots' Crew, ClaimHunt,
 // PartyExpRates, MemberDie, LogNoCarryTrip and Left (chained after farming's);
-// trip's GatherHold, Regrouping and CannotFollow (FareHold stays off); farming's
+// trip's GatherHold, Regrouping, CannotFollow and FareHold; loot's keeper hooks (KeeperTakes, KeptForKeeper,
+// KeepForKeeper, KeeperFits, RequeueKept); warehouse's CraftAside (also a keep of the needs list); farming's
 // Gathering; combat's DefendTarget; buffs' PartyTrip; partybuffer's PartyTrip and
 // TownOf; training's Held; the prompts' strand test; and every errand visitor's
 // party answers (SetParty).
 
 func init() {
-	register(featureEntry{place: "party", feature: botclient.FeatureParty, tags: []string{"party"}, wire: wireParty})
+	register(featureEntry{place: "party", feature: botclient.FeatureParty, tags: []string{"party", "fares"}, wire: wireParty})
 }
 
 // visitor builds the NPC approach of an errand feature and keeps it, so that the
@@ -80,6 +85,8 @@ func wireParty(b *Brain) {
 	b.supplyRule(botclient.FeatureParty, "party", rule{run: pt.Rule})
 	b.supplyRule(botclient.FeatureParty, "channel", rule{run: pt.ChannelRule})
 	b.supplyRule(botclient.FeatureParty, "assist", rule{run: pt.Assist})
+	b.supplyRule(botclient.FeatureParty, "fare", rule{run: pt.FareRule})
+	b.supplyRule(botclient.FeatureParty, "craftgive", rule{run: pt.CraftGiveRule})
 	b.supplyRule(botclient.FeatureParty, "leader", rule{run: peek[*death.Death](b, "death").Leader})
 	b.supplyRule(botclient.FeatureParty, "pull", rule{run: pt.Pull})
 	b.supplyRule(botclient.FeatureParty, "follow", rule{run: pt.Follow})
@@ -94,6 +101,12 @@ func wireParty(b *Brain) {
 	b.handle("partyLead", func(ev any, now time.Time) { pt.LeadEvent(ev.(botclient.Event), now) },
 		botclient.SystemMessage{}, botclient.JoinParty{}, botclient.PartySmallWindowDelete{}, botclient.PartySmallWindowDeleteAll{})
 	handleKind(b, "partyTrip", func(e botclient.TeleportToLocation, now time.Time) { pt.PartyTripEvent(e, now) })
+
+	// A giver's trade ends, or its request is refused, before the world clears the trade it counts.
+	b.handle("fare", func(ev any, _ time.Time) { pt.FareEvent(ev.(botclient.Event)) },
+		botclient.SendTradeDone{}, botclient.SystemMessage{})
+	b.handle("craftGive", func(ev any, now time.Time) { pt.CraftGiveEvent(ev.(botclient.Event), now) },
+		botclient.SendTradeDone{}, botclient.SystemMessage{})
 
 	// After it: the slot, the spot given back on a join, the party's end, the
 	// raise's refusal and the hits that start the member's defence.
@@ -121,6 +134,8 @@ func wireParty(b *Brain) {
 	b.supplyCall("endJoinTrip", pt.EndJoinTrip)
 	b.supplyCall("partyStrandTick", pt.StrandTick)
 	b.supplyCall("carryTick", pt.CarryTick)
+	b.supplyCall("purseTick", func(time.Time) { pt.PurseTick() })
+	b.supplyCall("keeperTick", pt.KeeperTick)
 	b.supplyCall("headBackTick", pt.HeadBackTick)
 	b.supplyFilter("playerTown", func(now time.Time) skipSet {
 		if pt.TownTick(now) {
@@ -145,8 +160,9 @@ func wireParty(b *Brain) {
 	b.supplySent("runToggleSent", []botclient.ActionKind{botclient.ActWalkRun}, pt.FollowSent)
 	b.supplySent("raiseSent", []botclient.ActionKind{botclient.ActCast, botclient.ActUseItem}, pt.RaiseSent)
 
-	// The scrolls it raises with are a want of the supplies tier, a rider.
-	b.needsAdd("party", needs.Provider{Wants: pt.Wants})
+	// The scrolls it raises with are a want of the supplies tier, a rider; the crafting items it keeps aside
+	// for a later hand-over are kept from every sale and drop.
+	b.needsAdd("party", needs.Provider{Wants: pt.Wants, Keeps: pt.CraftAside})
 
 	b.wakes = append(b.wakes,
 		wakeSource{due: pt.FollowDue, spend: pt.FollowSpend},
@@ -174,6 +190,10 @@ func newParty(b *Brain) *party.Party {
 			Errand: b.errandFact, Errands: func() []errand.Errand { return b.errands }, Newbie: newbieErrand,
 			Training: peek[*training.Training](b, "training"), SupplyTrip: peek[*supplytrip.SupplyTrip](b, "supplytrip"),
 			Gear: peek[*gear.Gear](b, "gear"), StoodAt: b.stoodAt, Escape: b.walker().Escape(),
+		},
+		FareDeps: party.FareDeps{
+			Recorder: errand.NewRecorder(b.world, b.log, b.metrics), Loot: peek[*loot.Loot](b, "loot"),
+			Meter: peek[*usemeter.Meter](b, "usemeter"),
 		},
 	})
 }
@@ -210,7 +230,14 @@ func wireDown(b *Brain, pt *party.Party) {
 		}
 	}
 	if h := peek[*trip.Trip](b, "trip").Hooks(); h != nil {
-		h.GatherHold, h.Regrouping, h.CannotFollow = pt.GatherHold, pt.Regrouping, pt.CannotFollow
+		h.GatherHold, h.Regrouping, h.CannotFollow, h.FareHold = pt.GatherHold, pt.Regrouping, pt.CannotFollow, pt.FareHold
+	}
+	if h := peek[*loot.Loot](b, "loot").Hooks(); h != nil {
+		h.KeeperTakes, h.KeptForKeeper, h.KeepForKeeper, h.KeeperFits, h.RequeueKept =
+			pt.KeeperTakes, pt.KeptForKeeper, pt.KeepForKeeper, pt.KeeperFits, pt.RequeueKept
+	}
+	if h := peek[*warehouse.Warehouse](b, "warehouse").Hooks(); h != nil {
+		h.CraftAside = pt.CraftAside
 	}
 	if h := peek[*farming.Farming](b, "farming").Hooks(); h != nil {
 		h.Gathering = pt.Gathering
