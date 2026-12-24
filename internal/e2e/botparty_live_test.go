@@ -31,16 +31,9 @@ const (
 	bpFarmBound = 10 * time.Minute
 )
 
-// bpRun runs a whole watched Bot of account (runWatched) of class, playing
-// persona, its brain config adjusted by brain when set, and logs its
-// digest when the test fails.
-func bpRun(t *testing.T, ctx context.Context, tg *Target, account string, class *botclient.StartingClass, persona func() botclient.Persona, brain func(*botclient.BrainConfig)) *farmer {
-	t.Helper()
-	return bpRunOn(t, ctx, tg, armPresent, account, class, persona, brain)
-}
-
-// bpRunOn is bpRun for a bot of arm: its brain (the persona is the caller's, from the arm's
-// leader and member personas).
+// bpRunOn runs a whole watched Bot of account (runWatched) of class, on arm's brain, playing
+// persona (the caller's, from the arm's leader and member personas), its brain config adjusted by
+// brain when set, and logs its digest when the test fails.
 func bpRunOn(t *testing.T, ctx context.Context, tg *Target, arm supplyArm, account string, class *botclient.StartingClass, persona func() botclient.Persona, brain func(*botclient.BrainConfig)) *farmer {
 	t.Helper()
 	f := runWatched(t, ctx, tg, account, botSetup{class: class, persona: persona, brain: brain, session: arm.session})

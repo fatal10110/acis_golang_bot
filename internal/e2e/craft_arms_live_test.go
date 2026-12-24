@@ -14,9 +14,10 @@ import (
 // The suffixes are the market arms': the crafting scenarios' account groups (crf, crz, cm) are
 // not theirs, and an account name is at most 14 characters (a suffix is one).
 //
-// The recipe project and the workshop have no port yet, so the arm's persona names neither and
-// the new brain's crystal supply C and D (a workshop's) and the sale of scrolls stay off: the
-// scenarios here need neither (docs/new-brain/live-craft.md).
+// The arm's persona names neither the recipe project nor the workshop (both have a port now,
+// #1524 and #1526; their arms are workshop_arms_live_test.go's), so the new brain's crystal
+// supply C and D (a workshop's) and the sale of scrolls stay off: the scenarios here need neither
+// (docs/new-brain/live-craft.md).
 var (
 	armCraftPresent  = supplyArm{suffix: "h", persona: botclient.HunterCraftPersona}
 	armCraftNewBrain = supplyArm{suffix: "n", persona: botclient.HunterCraftPersona, session: brain.Session}

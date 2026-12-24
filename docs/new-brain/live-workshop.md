@@ -28,6 +28,8 @@ scenario is a function over an arm (`liveMarketProject`, `liveMarketScrollSale`,
 | `TestLiveMarketProjectNewBrain` | new | the project farmer, new (`mkpn2`) |
 | `TestLiveMarketScrollSaleNewBrain` | new | the sale farmer, new (`mksn2`) |
 | `TestLiveWorkshopCrystalCNewBrain` | new (the only bot) | none (`wccn1`) |
+| `TestLiveDemandPartyScavengerNewBrain` | the market scenarios' (`marketSession`) | the Scavenger and the healer, new (`armDemandNewBrain`, suffix `s`) |
+| `TestLiveDemandScrollShotsScavengerNewBrain` | the same | the Scavenger and the customer, new (`armDemandNewBrain`) |
 
 The workshop's own account is the group's, shared by the arms (`runWorkshop` trims what an earlier run left and
 `parkAt` forgets the recipes the scenario has it learn); the arms run one at a time by the scenario's locks (`marketTI`,
@@ -41,7 +43,8 @@ play a level 15 fighter and a Dwarven Fighter, where the account draw of #1507 d
 
 ## What ran
 
-The five new arms ran on the live server at `21f7fe1` (the code of the pushed head; the docs came after), in one
+The seven arms' results at the head that reviewed them are in the PR body (the logs `e2e-<head>*.log` of the lane's
+logs directory); the table below is the first five at `21f7fe1`, before the demand arms. They ran on the live server in one
 `go test -v -parallel 2` run of 2,454 s, and all passed, none skipped (log `e2e-21f7fe1.log` of the lane's logs
 directory). Every session meter of the log names `brain=new` for the workshop (`mkw1`, `mkp1`, `mks1`) and the farmers
 and the customer of the all-new arm, and `brain=present` for the mixed arm's customer.
@@ -60,10 +63,8 @@ change to a zero arm is the lock `giranCrystal` of `TestLiveWorkshopCrystalC`.
 
 ## What is left
 
-- The scroll sale steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` (the present brain's Scavenger plays
-  them on every arm): not moved in this lane, they are not in its files.
 - `saleTown`'s item half lives only in the project's entry (`docs/new-brain/project.md` decision 9): a persona with the
   market and without the project gets no goal town for a found item sale. The arms here play `DefaultPersona`'s cut, which
   has both, so the scenarios do not reach it.
 - The workshop's untested branches (#1523), the stores of the bot's own (`TestLiveStoreSale` and the other store
-  scenarios, store-live's), the Olympiad (pvp-live's), and the demand scenarios' Scavenger.
+  scenarios, store-live's) and the Olympiad (pvp-live's).

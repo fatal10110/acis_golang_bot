@@ -449,14 +449,13 @@ What the market arms change beside the persona, and why:
   since #1524; the arms of the workshop's own scenarios, below, play it there). The gear and workshop scenarios play
   the same workshop account on the three arms, which run one at a time; the demand scenarios give the workshop, the Scavenger and the customer an account each per arm (the
   arms share no character: a Scavenger ends its run on its farming spot, and the next arm would start from what it
-  left). The strip of a Scavenger ends in town (`runScavenger`, `stripEnd.at`) and leaves by `Client.Leave`, which asks
+  left). The strip of a Scavenger ends in town (`runScavengerOn`, `stripEnd.at`) and leaves by `Client.Leave`, which asks
   for the logout again after the attack stance: a character that logs in on its old spot is hit there, and the server
   refuses a logout in the stance.
 - `DemandParty` and `DemandScrollShots` play the healer and the customer on the arm. The Scavenger, the party's
-  leader and the seller of the scroll, stays the zero arm's on every arm, on the present brain: the organizer seats
-  a bot as the party's receiver by `Status.Sells`, which the scroll sale (`Project.SellScrolls`, the recipe
-  project's) gives, and the new brain has no scroll sale. A Scavenger of the arm's persona would sell on the present
-  brain only (the present brain's `scrollSaleOn` reads the policy, not the feature), so it is not played.
+  leader and the seller of the scroll, stays the zero arm's on these arms, on the present brain; the new brain's
+  Scavenger (the scroll sale of `internal/brain/project`, which seats it as the organizer's receiver by
+  `Status.Sells`) plays them in the arms of the workshop's lane, below (`armDemandNewBrain`).
 
 A scenario that fails on the new brain stays as an arm and gates nothing (as the party arms' `LeaderDeath` and `Support`
 do). The market arms' customer plays branch 1 of its class (`BrainConfig.Branch`, `marketCustomerOn`; the zero arm
@@ -465,10 +464,9 @@ role (`CompileBuild`), whose gear plan asks for a bow and no shield, which is th
 of the brains (#1507 was filed on that reading).
 
 Not played on the preset, each with its reason (waiting for the ports of the next wave, #1163, #1164):
-`TestLiveStoreSale`, `TestLiveBuyStoreSale`, `TestLiveStoreClosesOnFollow`, `TestLiveMerchantSwarm`, the CP store
-(the bot's own store), and the scroll sale
-steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` (the present brain's Scavenger plays them on every
-arm, so they run, but not on the new brain).
+`TestLiveStoreSale`, `TestLiveBuyStoreSale`, `TestLiveStoreClosesOnFollow`, `TestLiveMerchantSwarm` and the CP store
+(the bot's own store). The scroll sale steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` play on the new
+brain in the two last rows of the table below.
 
 The workshop, the recipe project and the scroll sale (#1163, #1164; `docs/new-brain/live-workshop.md`) play on the new
 brain with no persona of their own: the arm (`armWorkshopNewBrain`, suffix `n`, `internal/e2e/workshop_arms_live_test.go`)
@@ -480,9 +478,11 @@ the group beside the suffix, the workshop's the group's (the arms run one at a t
 | --- | --- | --- |
 | `TestLiveMarketWorkshopWorkshopNewBrain` | GM, datapack | #1164 `TestLiveMarketWorkshop` with the workshop on the new brain and the customer the zero arm's, on the present brain (account suffix `w`): its sell, buy and workshop stores in turn |
 | `TestLiveMarketWorkshopAllNewBrain` | GM, datapack | #1163, #1164 the same with the customer the hunter at the market on the new brain too |
-| `TestLiveMarketProjectNewBrain` | GM, datapack | #1163, #1164 `TestLiveMarketProject` with the farmer and the workshop on the new brain: the project from scroll to worn shirt (a deposit, the hand-over, the claim, the order); about twenty-six minutes |
+| `TestLiveMarketProjectNewBrain` | GM, datapack | #1163, #1164 `TestLiveMarketProject` with the farmer and the workshop on the new brain: the project from scroll to worn shirt (a deposit, the hand-over, the claim, the order); about twenty minutes |
 | `TestLiveMarketScrollSaleNewBrain` | GM, datapack | #1163, #1164 `TestLiveMarketScrollSale` on the new brain: the Tower Shield scroll sold to the workshop for adena by trade |
 | `TestLiveWorkshopCrystalCNewBrain` | GM, datapack | #1164 `TestLiveWorkshopCrystalC` on the new brain: the swords exchanged, the dual crystallized into Crystal C (`giranCrystal` keeps the arms apart) |
+| `TestLiveDemandPartyScavengerNewBrain` | GM, datapack | #1163, #1164 `TestLiveDemandParty` with the Scavenger (the leader and the scroll's seller) and the healer on the new brain (`armDemandNewBrain`, suffix `s`: the hunter at the market's persona), the workshop the market scenarios' |
+| `TestLiveDemandScrollShotsScavengerNewBrain` | GM, datapack | #1163, #1164 `TestLiveDemandScrollShots` with the Scavenger and the customer on the new brain (`armDemandNewBrain`) |
 
 The crafter and the clan member (#1164; `botclient.HunterCraftPersona`: the hunter with the town errands and the clan
 member's and the crafting's two features, `docs/new-brain/live-craft.md`) play three scenarios on both brains, each a

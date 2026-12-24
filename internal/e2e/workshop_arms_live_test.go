@@ -4,6 +4,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain"
 )
 
@@ -28,6 +29,11 @@ var (
 	// DefaultPersona (the zero arm's), an account of its own beside the zero arm's, to play the
 	// workshop on the new brain against it.
 	armWorkshopCustomerPresent = supplyArm{suffix: "w"}
+	// armDemandNewBrain is the new brain playing the demand scenarios' healer or customer (the
+	// hunter at the market, as armMarketNewBrain) and their Scavenger, the party's leader and the
+	// scroll's seller: its scroll sale is the new brain's (internal/brain/project/sale.go). An
+	// account suffix of its own: armMarketNewBrain's keeps the present Scavenger.
+	armDemandNewBrain = supplyArm{suffix: "s", persona: botclient.HunterMarketPersona, session: brain.Session}
 )
 
 // giranCrystal keeps the arms of TestLiveWorkshopCrystalC apart: each is one Warsmith at Giran's
@@ -38,10 +44,14 @@ var giranCrystal sync.Mutex
 // a live run is not refused after its login (botclient.ErrBrainRefused).
 func TestWorkshopArmPersonasAreSupported(t *testing.T) {
 	for name, persona := range map[string]func() error{
-		"workshop":     func() error { return brain.Supports(workshopPersona(marketSession)) },
-		"projectFarm":  func() error { return brain.Supports(projectFarmerPersona()) },
-		"saleFarm":     func() error { return brain.Supports(saleFarmerPersona()) },
-		"marketClient": func() error { return brain.Supports(armWorkshopNewBrain.customer()()) },
+		"workshop":       func() error { return brain.Supports(workshopPersona(marketSession)) },
+		"projectFarm":    func() error { return brain.Supports(projectFarmerPersona()) },
+		"saleFarm":       func() error { return brain.Supports(saleFarmerPersona()) },
+		"marketClient":   func() error { return brain.Supports(armMarketNewBrain.customer()()) },
+		"demandClient":   func() error { return brain.Supports(armDemandNewBrain.demandCustomer()()) },
+		"demandHealer":   func() error { return brain.Supports(armDemandNewBrain.demandHealer()()) },
+		"scavenger":      func() error { return brain.Supports(scavengerPersona()) },
+		"partyScavenger": func() error { return brain.Supports(partyScavengerPersona()) },
 	} {
 		if err := persona(); err != nil {
 			t.Errorf("%s persona: %v", name, err)
@@ -82,4 +92,21 @@ func TestLiveMarketScrollSaleNewBrain(t *testing.T) {
 func TestLiveWorkshopCrystalCNewBrain(t *testing.T) {
 	t.Parallel()
 	liveWorkshopCrystalC(t, armWorkshopNewBrain)
+}
+
+// TestLiveDemandPartyScavengerNewBrain is TestLiveDemandParty with the Scavenger, the party's
+// leader and the scroll's seller, and the healer on the new brain (#1163, #1164): the scroll sale
+// that seats the Scavenger as the organizer's receiver (Status.Sells) and hands the scroll to the
+// workshop. The workshop is the market scenarios' (marketSession).
+func TestLiveDemandPartyScavengerNewBrain(t *testing.T) {
+	t.Parallel()
+	liveDemandParty(t, "dhp", armDemandNewBrain, armDemandNewBrain)
+}
+
+// TestLiveDemandScrollShotsScavengerNewBrain is TestLiveDemandScrollShots with the Scavenger and
+// the customer on the new brain (#1163, #1164): the scroll found, sold to the workshop, and the
+// shots the workshop crafts bought by the customer.
+func TestLiveDemandScrollShotsScavengerNewBrain(t *testing.T) {
+	t.Parallel()
+	liveDemandScrollShots(t, "dhs", armDemandNewBrain, armDemandNewBrain)
 }
