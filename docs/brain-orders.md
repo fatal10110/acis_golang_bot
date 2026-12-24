@@ -34,7 +34,7 @@ In call order. `World.Apply` replaces or clears what these read.
 | 11 | `partyTripEvent` | the leader's `TeleportToLocation` | matters | the gatekeeper is told by where the leader stood. `TestSpecOrderPartyTripBeforeApply` |
 | 12 | `deathLog`, returns the penalty mark | `Die`; the mark on every event | matters | the record reads the attackers and `Self.Dead`; the mark is the penalty before `Apply`. `TestSpecOrderDeathLogBeforeApply` |
 | 13 | `recordDeath` | `Die` | matters | the breaker's record reads the attackers and `Self.Dead`: after `Apply` the bot is dead and nothing is recorded. `TestSpecOrderDeathBreakerBeforeApply` |
-| 13a | `stayDeathEvent` | `Die` | matters | the bot's own death to a monster: the `Die` clears the attackers the stay's killer kind is read from (`killer`, `attackerNPC`), so it notes `monsterDied` before `Apply`; it reads `enteredDie` (row 9), so it follows 9. `TestSpecOrderStayDeathBeforeSpotLeave`. The new brain: the handler `stayDeath` in the `Die` slot after `recordDeath` (`events.go`) |
+| 13a | `stayDeathEvent` | `Die` | matters | the bot's own death to a monster: the `Die` clears the attackers the stay's killer kind is read from (`killer`, `attackerNPC`), so it notes `monsterDied` before `Apply`; it reads `enteredDie` (row 9), so it follows 9. `TestSpecSpotTableMonsterDeath`. The new brain: the handler `stayDeath` in the `Die` slot after `recordDeath` (`events.go`) |
 | 14 | `buffLapseEvent` | `PartySpelled` | matters | the lapses are the buffs the member's old list had. `TestSpecOrderBuffLapseBeforeApply` |
 | - | `inParty`, `member` captured | every event | matters | `spotJoinEvent` and `partyEndEvent` compare membership before and after. `TestSpecOrderSpotJoinAfterApply` |
 

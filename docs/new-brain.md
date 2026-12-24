@@ -1619,12 +1619,18 @@ does not change).
   `SpawnedSold()` and the world: first needed by spots (`hunt.go`) and inspect
   (`inspect_market.go`), then workshop and market. `spotPoint` (the cache's reader) goes with
   spots' `spotpoints.go`.
-- **Left on #1332, by name, for the feature that needs it.** `ChatLog.JoinAllows` (party),
-  `ChatLog.Full` and `ChatLog.Count` (crafting); `weapon`, `shotsFor`, `firstShotRate`,
-  `attackPeriod` (usemeter and supply); `projectBook.open`, `projectScroll` (project); the
-  `valuables` ledger's entries, `agreedDeal`, `valuableUnit`, `valuablesByScore` (valuables);
-  `buyRow`, `supply`, `stepShare` (supply, project); `botLink`'s setter and constructors (the
-  kernel's); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
+- **Left on #1332, by name, for the feature that needs it.** `projectBook.open` and a
+  constructor of `projectBook` (project: the `ProjectOpen` hook of market is not wired yet;
+  `BrainConfig.SetProjects` takes a book, `restoreProject` builds one) and `projectScroll`
+  (a `Brain` method over `projectBook.open`, project); a constructor of `botLink` and a
+  `BrainConfig` setter for it (a test outside botclient cannot give a brain a party slot
+  without a session); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
+  Already exported or ported, and no longer listed: `ChatLog.JoinAllows`, `Full` and `Count`;
+  `weapon`'s accessors (`surface_shots.go`), `shotsFor` (`internal/brain/shots`: `Shots.ShotsFor`), `firstShotRate` and
+  `attackPeriod` (`internal/brain/usemeter`: `Meter.FirstShotRate`); the `valuables` ledger (`surface_valuables.go`),
+  `valuableUnit` and `valuablesByScore` (`internal/brain/valuables`: `Unit`, `ByScore`),
+  `agreedDeal` (`internal/brain/trade`); `buyRow` (`botwire.BuyRow`), `supply`
+  (`usemeter.Supply`), `stepShare` (`StepShare`, `NewStepShare`); `botLink`'s setters.
 - **The kernel's exports of #1360 (`surface_kernel.go`).** `NewConnLost(err)` builds a `ConnLost`
   with its cause, `NewDecodeSkipped(raw, err)` a `DecodeSkipped`, `opcodeKey.Op` and `Sub` read a
   key, `burstSkip.Count`, `Length` and `Err` read one opcode's burst skips and

@@ -12,7 +12,7 @@ import (
 // is composed from the hunting part, which holds it. So the new brain writes
 // the line at every decision of every set, as the present one does. The
 // presets of cmd/bots start from these personas (DefaultPersona, the hunter
-// and the town personas) and are held there by their own test.
+// and the town personas) and are held there by TestPresetsNameLoot in cmd/bots.
 func TestEverySetNamesLoot(t *testing.T) {
 	personas := map[string]botclient.Persona{
 		"default":         botclient.DefaultPersona(),
