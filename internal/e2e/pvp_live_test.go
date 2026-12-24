@@ -235,6 +235,10 @@ func TestLivePvPDuelPvPNewBrain(t *testing.T) {
 	livePvPDuel(t, armPvPNewBrain)
 }
 
+// duelStancePeriod is how long the server keeps a combat stance after the last swing
+// (task.AttackStancePeriod).
+const duelStancePeriod = 15 * time.Second
+
 // livePvPDuel is the scenario of TestLivePvPDuel for the bot of arm.
 func livePvPDuel(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
@@ -357,6 +361,14 @@ func livePvPDuel(t *testing.T, arm supplyArm) {
 	if dd.before[bot.id] {
 		bpRevived(t, ctx, bot, from, 2*time.Minute)
 	}
+	// The client's combat stance outlasts its last swing by task.AttackStancePeriod (15 s) and the
+	// duel's end does not clear it; a challenger in combat is refused with 1940 (network/duel.go
+	// duelRefusal). The wait is read from the client, so pvpMeet's heal still reaches its
+	// StatusUpdate for the second attempt.
+	stanceOver := time.Now().Add(duelStancePeriod + 5*time.Second)
+	watchUntilBy(t, ctx, c, c.Self.Name+"'s combat stance over", stanceOver.Add(30*time.Second), func() bool {
+		return !time.Now().Before(stanceOver)
+	}, nil)
 	pvpMeet(t, ctx, tg, gm, c, bot)
 	waitForBy(t, ctx, bot.name+" healed", time.Now().Add(time.Minute), func() bool {
 		s := bot.bot.Status()
