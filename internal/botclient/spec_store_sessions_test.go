@@ -109,7 +109,9 @@ func storeRowsShop(t *testing.T, extra int) (*spec, *botclient.StoreRegistry, []
 	cfg.Persona.Gear.Equip = false
 	cfg.Travel = botclient.StoreRowsTravel(extra)
 	storeFees(&cfg)
-	book := []int32{botclient.WorkshopSwordRcp, botclient.WorkshopHelmRcp, botclient.StoreRowsHigh}
+	book := []int32{
+		botclient.WorkshopSwordRcp, botclient.WorkshopHelmRcp, botclient.StoreRowsHigh, botclient.StoreRowsGear, botclient.StoreRowsMid,
+	}
 	for i := range int32(extra) {
 		book = append(book, botclient.StoreRowsFirst+i)
 	}
@@ -142,17 +144,21 @@ func (s *spec) listedRecipes(book []int32, offers []botwire.WorkshopOffer) {
 // Features: store, workshop.
 //
 // A workshop lists the recipes its manage list names that the game data
-// knows, the learned targets' first (the sword, then the helm), then the rest
+// knows, the learned targets' first (the sword, the helm and a piece of gear,
+// which the intermediate its recipe takes follows), then the rest
 // by product value, the most valuable first, though one is worth more than a
-// target's product; each at its fee. At most 20 go out, the 18 most valuable
-// of the rest after the two targets and the product worth 4000.
+// target's product; each at its fee. At most 20 go out, the 15 most valuable
+// of the rest after the targets, the intermediate and the product worth 4000.
 func TestSpecStoreWorkshopRows(t *testing.T) {
 	offer := func(id, value int32) botwire.WorkshopOffer {
 		return botwire.WorkshopOffer{RecipeID: id, Cost: storeFeeOf(value)}
 	}
 	extra := func(i int32) botwire.WorkshopOffer { return offer(botclient.StoreRowsFirst+i, 100*(i+1)) }
+	// The targets and the intermediate the gear's recipe takes, then the
+	// product worth 4000.
 	head := []botwire.WorkshopOffer{
-		offer(botclient.WorkshopSwordRcp, 5000), offer(botclient.WorkshopHelmRcp, 3000), offer(botclient.StoreRowsHigh, 4000),
+		offer(botclient.WorkshopSwordRcp, 5000), offer(botclient.WorkshopHelmRcp, 3000),
+		offer(botclient.StoreRowsGear, 2500), offer(botclient.StoreRowsMid, 10), offer(botclient.StoreRowsHigh, 4000),
 	}
 	t.Run("targets, then the rest by value", func(t *testing.T) {
 		s, _, book := storeRowsShop(t, 3)
@@ -161,7 +167,7 @@ func TestSpecStoreWorkshopRows(t *testing.T) {
 	t.Run("a customer's demand before the rest", func(t *testing.T) {
 		s, reg, book := storeRowsShop(t, 3)
 		reg.DemandPays(handCustomer, botclient.StoreRowsFirst+100, 500)
-		s.listedRecipes(book, []botwire.WorkshopOffer{head[0], head[1], extra(0), head[2], extra(2), extra(1)})
+		s.listedRecipes(book, []botwire.WorkshopOffer{head[0], head[1], head[2], head[3], extra(0), head[4], extra(2), extra(1)})
 	})
 	t.Run("at most 20", func(t *testing.T) {
 		s, _, book := storeRowsShop(t, 25)
@@ -210,7 +216,7 @@ const (
 )
 
 // storeGearEnters is a workshop of StoreGearTravel(crystalDPrice) that knows
-// Create Item and Crystallize 1, on a market board of one town, with the gear
+// Create Item 1 and Crystallize 2 (Warsmith: C-grade gear too), on a market board of one town, with the gear
 // errand off, a reserve floor of 1000 adena and edit applied last, carrying
 // items. It is entered, not played.
 func storeGearEnters(t *testing.T, crystalDPrice int32, edit func(*botclient.BrainConfig), items ...botclient.Item) *spec {
@@ -233,7 +239,7 @@ func storeGearBookEnters(t *testing.T, book []botclient.Event, crystalDPrice int
 		edit(&cfg)
 	}
 	skills := botclient.SkillList{Skills: []botclient.KnownSkill{
-		{ID: botclient.CreateItemSkill, Level: 1}, {ID: botclient.CraftCrystallizeSkill, Level: 1},
+		{ID: botclient.CreateItemSkill, Level: 1}, {ID: botclient.CraftCrystallizeSkill, Level: 2},
 	}}
 	return workshopEnter(t, cfg, book, items, skills)
 }
@@ -306,6 +312,31 @@ func TestSpecStoreBuysGear(t *testing.T) {
 		s := opens(t, nil, adena(451800), oreItem, storeWornWeapon())
 		s.feed(botclient.PrivateStoreManageListBuy{OwnerID: selfID, Adena: 451800, Candidates: []botwire.BuyStoreItem{weapon, ore}})
 		s.storeExpects(30*time.Second, "list", botwire.EncodeSetPrivateStoreListBuy([]botwire.BuyListRow{oreRow}))
+	})
+	// The gear the workshop holds besides the weapon: a second D piece, one a
+	// spawned merchant sells and a C-grade weapon, all worn.
+	piece := func(obj, template int32) botclient.Item {
+		return botclient.Item{ObjectID: obj, TemplateID: template, Count: 1, Equipped: true}
+	}
+	cand := func(template, ref int32) botwire.BuyStoreItem {
+		return botwire.BuyStoreItem{TemplateID: template, Count: 1, ReferencePrice: ref}
+	}
+	held := []botclient.Item{
+		adena(1000000), storeWornWeapon(), piece(9511, botclient.StoreGearSecond), piece(9512, botclient.StoreGearMerchant), piece(9513, botclient.StoreCWeapon),
+	}
+	manage := botclient.PrivateStoreManageListBuy{OwnerID: selfID, Adena: 1000000, Candidates: []botwire.BuyStoreItem{
+		cand(botclient.StoreGearMerchant, 300000), cand(botclient.StoreGearSecond, 300000), cand(botclient.StoreCWeapon, 500000), weapon,
+	}}
+	second := botwire.BuyListRow{TemplateID: botclient.StoreGearSecond, Count: 1, Price: 210000}
+	t.Run("the most valuable first, no C-grade gear nor gear a merchant sells", func(t *testing.T) {
+		s := opens(t, nil, held...)
+		s.feed(manage)
+		s.storeExpects(30*time.Second, "list", botwire.EncodeSetPrivateStoreListBuy([]botwire.BuyListRow{gearRow, second}))
+	})
+	t.Run("cut to the buy store's row limit", func(t *testing.T) {
+		s := opens(t, nil, held...)
+		s.feed(botclient.ExStorageMaxCount{BuyStore: 1}, manage)
+		s.storeExpects(30*time.Second, "list", botwire.EncodeSetPrivateStoreListBuy([]botwire.BuyListRow{gearRow}))
 	})
 	t.Run("an enchanted candidate is no row", func(t *testing.T) {
 		s := opens(t, nil, adena(1000000), storeWornWeapon())
@@ -581,4 +612,34 @@ func TestSpecStoreValuablesSold(t *testing.T) {
 			t.Fatalf("ledger %+v, want the sword still released", got)
 		}
 	})
+}
+
+// Features: store, valuables.
+//
+// A merchant holds the sword back from its store until a round released it:
+// past the hold a pending round puts on the store (StoreHold), the store opens
+// for no valuable that is not released.
+func TestSpecStoreValuablesUnreleased(t *testing.T) {
+	cfg, reg := valuablesConfig(t)
+	cfg.Persona.Store.Retry = storeRetry
+	v := enterValuables(t, cfg, reg)
+	v.looks()
+	if _, asked := storeWrote(v.played(20*time.Minute), storeManage); asked {
+		t.Fatal("the merchant asked for its sell store's manage window with its sword unreleased")
+	}
+}
+
+// Features: store, valuables.
+//
+// A valuables budget under the sword's floor price still lists the unit, at
+// that price: the row's units are the budget's left rounded up to whole
+// units.
+func TestSpecStoreValuablesBudget(t *testing.T) {
+	v := storeValuables(t, func(c *botclient.BrainConfig) { c.Persona.Valuables.Budget = 1 })
+	floor := botclient.ValuableFloorPrice(botclient.DefaultValuablePolicy(), storeMarkup)
+	v.storeExpects(5*time.Minute, "manage window", storeManage)
+	v.feed(botclient.PrivateStoreManageListSell{OwnerID: selfID, Candidates: []botclient.StoreItem{
+		{ObjectID: valuablesSword, TemplateID: botclient.ValuableSword, Count: 1, Price: 136000, ReferencePrice: 136000},
+	}})
+	v.storeExpects(30*time.Second, "list", storeList(botwire.StoreRow{Object: valuablesSword, Count: 1, Price: int32(floor)}))
 }

@@ -16,6 +16,10 @@ import (
 const (
 	StoreRowsFirst int32 = 8000
 	StoreRowsHigh  int32 = 8050
+	// StoreRowsGear is the recipe of a piece of gear (a learned target) that
+	// takes an intermediate, StoreRowsMid's product.
+	StoreRowsGear int32 = 8060
+	StoreRowsMid  int32 = 8061
 )
 
 // StoreRowsTravel is StoreWorkshopTravel with extra more recipes of ore, none
@@ -35,9 +39,24 @@ func StoreRowsTravel(extra int) *TravelMap {
 		add(StoreRowsFirst+i, StoreRowsFirst+100+i, 100*(i+1))
 	}
 	add(StoreRowsHigh, StoreRowsHigh+100, 4000)
+	add(StoreRowsMid, StoreRowsGear+100, 10)
+	m.recipes[StoreRowsGear] = datapack.Recipe{
+		ID: StoreRowsGear, Level: 1, SuccessRate: 100, Dwarven: true, MPCost: 10,
+		Materials: []datapack.Ingredient{{ItemID: StoreRowsGear + 100, Count: 1}}, Product: datapack.Ingredient{ItemID: StoreRowsGear + 101, Count: 1},
+	}
+	m.prices[StoreRowsGear+101] = 2500
+	m.gear[StoreRowsGear+101] = GearItem{}
 	m.craftItems = indexCraftItems(m.recipes)
 	return m
 }
+
+// The gear of StoreGearTravel beside CraftWeapon: a second D-grade piece, and
+// one a spawned merchant sells; both 600 Crystal D for 300000.
+const (
+	StoreGearSecond   int32 = 9990
+	StoreGearMerchant int32 = 9991
+	StoreCWeapon            = czCWeapon
+)
 
 // StoreGearRcp is the recipe of StoreGearTravel that makes CraftWeapon, the D
 // weapon whose crystals are worth more than it, from two ore.
@@ -63,6 +82,11 @@ func StoreGearTravel(crystalDPrice int32) *TravelMap {
 		Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 2}}, Product: datapack.Ingredient{ItemID: czWeapon, Count: 1},
 	}
 	m.gear[czWeapon] = GearItem{}
+	for _, t := range []int32{StoreGearSecond, StoreGearMerchant} {
+		m.crystals[t] = crystalYield{grade: 1, crystal: crystalD, count: 600}
+		m.prices[t] = 300000
+	}
+	m.spawnedSold = map[int32]bool{StoreGearMerchant: true}
 	m.craftItems = indexCraftItems(m.recipes)
 	m.stackable = map[int32]bool{wsOre: true, wsGem: true, crystalD: true, crystalC: true}
 	return m
