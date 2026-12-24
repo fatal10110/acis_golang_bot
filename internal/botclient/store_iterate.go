@@ -49,7 +49,7 @@ func lowerMarkup(m int) int {
 // listed unsold once more (unsoldLoot) at a lower markup (lowerMarkup) and
 // its price is dropped so the next list prices it anew; one that sold any
 // keeps its price and markup and starts its unsold run over. Templates the bot carries no more are
-// forgotten, so new loot of them lists at the session's markup. The next
+// forgotten with their prices, so new loot of them lists at the session's markup. The next
 // opening then waits for the bot to leave town and come back
 // (awayFromTown). Only an open sell store of loot expires: a workshop's,
 // a buy store's and a sell store of products keep their own rules, and
@@ -94,6 +94,13 @@ func (b *Brain) expireStore() {
 	for id := range st.unsold {
 		if _, ok := b.world.Inventory.ByTemplate(id); !ok {
 			delete(st.unsold, id)
+		}
+	}
+	// A price goes with its template: one that sold out or went another way keeps none, whether or not
+	// it was ever unsold (#1488).
+	for id := range st.prices {
+		if _, ok := b.world.Inventory.ByTemplate(id); !ok {
+			delete(st.prices, id)
 		}
 	}
 	st.awayFromTown = true
