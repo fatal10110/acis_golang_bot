@@ -58,7 +58,7 @@ const about: Record<string, { label: string; help: string }> = {
   },
   party_weights: {
     label: "Party weights",
-    help: "preset=weight entries (crafter, farmer, merchant, pvp, support, town, workshop; 0 to 100, a preset left out weighs 0) and optional role:damage, role:healer or role:support factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party (a stranded bot is carried whatever it weighs), and the heavier Damage bot leads first and the heavier bot is taken first. The next party pass drops a member weighted to 0 and breaks an auto party whose leader is, as leader ineligible",
+    help: "preset=weight entries (crafter, farmer, hunter, hunter-market, hunter-party, hunter-supplies, hunter-town, merchant, pvp, support, town, workshop; 0 to 100, a preset left out weighs 0) and optional role:damage, role:healer or role:support factors (0 to 100, 1 when left out). A bot weighs its preset's weight times its role's factor: 0 is never in a bot party (a stranded bot is carried whatever it weighs), and the heavier Damage bot leads first and the heavier bot is taken first. The next party pass drops a member weighted to 0 and breaks an auto party whose leader is, as leader ineligible",
   },
   kill_falloff_gap: {
     label: "Kill falloff gap",
@@ -201,7 +201,21 @@ export function parseCutoff(text: string): string | null {
   return t;
 }
 
-const weightPresets = ["crafter", "farmer", "merchant", "pvp", "support", "town", "workshop"];
+// weightPresets are the presets a weight names, in botparty's order (weightPresets in weights.go): the text form's order.
+const weightPresets = [
+  "crafter",
+  "farmer",
+  "hunter",
+  "hunter-market",
+  "hunter-party",
+  "hunter-supplies",
+  "hunter-town",
+  "merchant",
+  "pvp",
+  "support",
+  "town",
+  "workshop",
+];
 const weightRoles = ["damage", "healer", "support"];
 
 /** parseWeights is party weights' text in one form (presets, then roles, each in name order), or null when it names a preset or role twice or none known, or a value out of 0 to 100. */
@@ -214,7 +228,7 @@ export function parseWeights(text: string): string | null {
   const presets = new Map<string, number>();
   const roles = new Map<string, number>();
   for (const f of fields) {
-    const m = /^(role:)?([a-z]+)=(\d+(?:\.\d+)?)$/.exec(f);
+    const m = /^(role:)?([a-z-]+)=(\d+(?:\.\d+)?)$/.exec(f);
     if (m === null) return null;
     const role = m[1] !== undefined;
     const name = m[2] ?? "";
