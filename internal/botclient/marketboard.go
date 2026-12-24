@@ -28,6 +28,11 @@ const (
 // marketBoard is the market board of a StoreRegistry (docs/crafter-market.md
 // section 6): the listings of the bot stores, the customers' demand and the
 // recipe hand-overs, in memory only (D53). StoreRegistry.mu owns it.
+//
+// A value held in the maps is replaced, never changed in place: a writer
+// puts a new entry (its slices cloned) and a reader that copied the map
+// under mu reads the entries and the slices in them without it
+// (viewAndUnlock).
 type marketBoard struct {
 	// version moves on every change of what a read returns.
 	version uint64
@@ -53,9 +58,25 @@ type marketBoard struct {
 	sources   map[int32][]WantPiece
 	stock     map[int32][]StockCount
 	nextID    int
-	// view is the board's view at its version (viewLocked), built once per
-	// version and shared read-only; nil before the first read.
+	// view is the board's view at its version, built once per version
+	// (viewAndUnlock) and shared read-only; nil before the first read. It
+	// may be older than version: the next read builds the one after it.
 	view *MarketView
+	// building is the build of a view in flight, outside the lock, nil
+	// when none; a reader of its version waits for it.
+	building *viewBuild
+	// nextExpiry is no later than the first end of a hand-over or claim
+	// held (expireLocked); zero when none is held. Every write of an end
+	// lowers it (putHandover, putClaim).
+	nextExpiry time.Time
+}
+
+// viewBuild is a view being built outside the lock: view is set before done
+// is closed.
+type viewBuild struct {
+	version uint64
+	done    chan struct{}
+	view    *MarketView
 }
 
 func newMarketBoard() marketBoard {
@@ -387,7 +408,7 @@ func (r *StoreRegistry) ClaimWant(bot, item int32, found bool, ttl time.Duration
 	}
 	moved := !had || found && !c.found
 	c.found, c.expires = c.found || found, now.Add(ttl)
-	b.claims[k] = c
+	b.putClaim(k, c)
 	if moved {
 		b.version++
 	}
@@ -536,7 +557,7 @@ func (r *StoreRegistry) PostHandoverFor(customer, recipe int32, town int, crafte
 		if h.customer == customer && h.recipe == recipe {
 			if h.state == HandoverPosted && !slices.Equal(h.crafters, crafters) {
 				h.crafters = slices.Clone(crafters)
-				r.board.handovers[id] = h
+				r.board.putHandover(id, h)
 				r.board.version++
 			}
 			return id
@@ -544,7 +565,7 @@ func (r *StoreRegistry) PostHandoverFor(customer, recipe int32, town int, crafte
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = MarketHandover{id: id, customer: customer, recipe: recipe, price: price, town: town, crafters: slices.Clone(crafters), state: HandoverPosted, expires: now.Add(ttl)}
+	r.board.putHandover(id, MarketHandover{id: id, customer: customer, recipe: recipe, price: price, town: town, crafters: slices.Clone(crafters), state: HandoverPosted, expires: now.Add(ttl)})
 	r.board.version++
 	return id
 }
@@ -560,14 +581,14 @@ func (r *StoreRegistry) PostCraftHandover(customer, crafter int32, town int, row
 	for id, h := range r.board.handovers {
 		if h.customer == customer && h.rows != nil && h.state == HandoverPosted {
 			h.crafters, h.rows, h.town = []int32{crafter}, slices.Clone(rows), town
-			r.board.handovers[id] = h
+			r.board.putHandover(id, h)
 			r.board.version++
 			return id
 		}
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = MarketHandover{id: id, customer: customer, town: town, crafters: []int32{crafter}, rows: slices.Clone(rows), state: HandoverPosted, expires: now.Add(HandoverPostTTL)}
+	r.board.putHandover(id, MarketHandover{id: id, customer: customer, town: town, crafters: []int32{crafter}, rows: slices.Clone(rows), state: HandoverPosted, expires: now.Add(HandoverPostTTL)})
 	r.board.version++
 	return id
 }
@@ -584,7 +605,7 @@ func (r *StoreRegistry) PostItemSale(holder, item int32, town int, buyers []int3
 		if h.customer == holder && h.item == item {
 			if h.state == HandoverPosted && (h.price != price || !slices.Equal(h.crafters, buyers)) {
 				h.crafters, h.price = slices.Clone(buyers), price
-				r.board.handovers[id] = h
+				r.board.putHandover(id, h)
 				r.board.version++
 			}
 			return id
@@ -592,7 +613,7 @@ func (r *StoreRegistry) PostItemSale(holder, item int32, town int, buyers []int3
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.handovers[id] = MarketHandover{id: id, customer: holder, item: item, price: price, town: town, crafters: slices.Clone(buyers), state: HandoverPosted, expires: now.Add(ttl)}
+	r.board.putHandover(id, MarketHandover{id: id, customer: holder, item: item, price: price, town: town, crafters: slices.Clone(buyers), state: HandoverPosted, expires: now.Add(ttl)})
 	r.board.version++
 	return id
 }
@@ -645,7 +666,7 @@ func (r *StoreRegistry) moveHandover(id int, now time.Time, step func(*MarketHan
 	if !ok || !step(&h) {
 		return false
 	}
-	r.board.handovers[id] = h
+	r.board.putHandover(id, h)
 	r.board.version++
 	return true
 }
@@ -684,32 +705,79 @@ func (r *StoreRegistry) boardVersion(now time.Time) uint64 {
 // Snapshot is the board's view at now when its version moved from since: a
 // brain keeps its view and passes its version, and asks again only where a
 // market, trip, target or hand-over decision runs. The view is built once
-// per version and shared read-only by every brain that asks at that
-// version (#1475).
+// per version, outside the lock, and shared read-only by every brain that
+// asks at that version (#1475).
 func (r *StoreRegistry) Snapshot(since uint64, now time.Time) (MarketView, bool) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.expireLocked(now)
 	if r.board.version == since {
+		r.mu.Unlock()
 		return MarketView{}, false
 	}
-	return *r.viewLocked(), true
+	return *r.viewAndUnlock(), true
 }
 
-// viewLocked is the view of the board at its version, built on the first
-// call after the version moved. r.mu must be held; the view is never
-// changed after it is built, so it leaves the lock with its readers.
-func (r *StoreRegistry) viewLocked() *MarketView {
-	if r.board.view == nil || r.board.view.version != r.board.version {
-		v := r.buildViewLocked()
-		r.board.view = &v
-	}
-	return r.board.view
-}
-
-// buildViewLocked is a copy of the board. r.mu must be held.
-func (r *StoreRegistry) buildViewLocked() MarketView {
+// viewAndUnlock is the view of the board at its version, and releases r.mu,
+// which the caller holds, before it returns. A view built for the version
+// is returned as it is; one being built is waited for; otherwise the first
+// reader copies the board's maps under the lock and builds the view from
+// the copy outside it, so the sort and the flattening of the whole board
+// hold no writer. The view is never changed after it is built, so it leaves
+// with its readers.
+func (r *StoreRegistry) viewAndUnlock() *MarketView {
 	b := &r.board
+	if b.view != nil && b.view.version == b.version {
+		v := b.view
+		r.mu.Unlock()
+		return v
+	}
+	if f := b.building; f != nil && f.version == b.version {
+		r.mu.Unlock()
+		<-f.done
+		return f.view
+	}
+	f := &viewBuild{version: b.version, done: make(chan struct{})}
+	b.building = f
+	snap := b.copyLocked()
+	r.mu.Unlock()
+	f.view = new(snap.build())
+	r.mu.Lock()
+	r.finishBuildLocked(f)
+	r.mu.Unlock()
+	close(f.done)
+	return f.view
+}
+
+// finishBuildLocked keeps f's view as the board's when no newer one is,
+// and ends f. r.mu must be held.
+func (r *StoreRegistry) finishBuildLocked(f *viewBuild) {
+	b := &r.board
+	if b.view == nil || b.view.version < f.version {
+		b.view = f.view
+	}
+	if b.building == f {
+		b.building = nil
+	}
+}
+
+// copyLocked is the board's maps at its version, a map of its own each: the
+// entries in them are never changed in place, so the copy is read without
+// the lock. r.mu must be held.
+func (b *marketBoard) copyLocked() marketBoard {
+	return marketBoard{
+		version:   b.version,
+		listings:  maps.Clone(b.listings),
+		demand:    maps.Clone(b.demand),
+		handovers: maps.Clone(b.handovers),
+		roster:    maps.Clone(b.roster),
+		wants:     maps.Clone(b.wants),
+		claims:    maps.Clone(b.claims),
+	}
+}
+
+// build is the view of a copy of the board (copyLocked): it reads no map
+// the registry changes.
+func (b *marketBoard) build() MarketView {
 	v := MarketView{version: b.version}
 	for _, claim := range slices.Sorted(maps.Keys(b.listings)) {
 		v.listings = append(v.listings, b.listings[claim].clone())
@@ -747,10 +815,9 @@ func (r *StoreRegistry) buildViewLocked() MarketView {
 // combined stock.
 func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.expireLocked(now)
 	b := &r.board
-	in := ledgerInput{MarketView: *r.viewLocked(), stock: make(map[int32]int64)}
+	in := ledgerInput{stock: make(map[int32]int64)}
 	for _, c := range slices.Sorted(maps.Keys(b.nextGrade)) {
 		for _, p := range b.nextGrade[c] {
 			in.grade = append(in.grade, marketGrade{customer: c, GradePiece: p})
@@ -771,6 +838,9 @@ func (r *StoreRegistry) ledgerInput(now time.Time) ledgerInput {
 			in.stock[c.item] += c.count
 		}
 	}
+	// The view is of the version these were read at: viewAndUnlock
+	// releases the lock only after it took its copy of the board.
+	in.MarketView = *r.viewAndUnlock()
 	return in
 }
 
@@ -807,14 +877,49 @@ func putPieces[T any](m map[int32][]T, owner int32, pieces []T) {
 }
 
 // expireLocked drops the hand-overs whose post or claim ended by now, and
-// the want claims not renewed in time. r.mu must be held.
+// the want claims not renewed in time. It scans only when nextExpiry says
+// one may have ended. r.mu must be held.
 func (r *StoreRegistry) expireLocked(now time.Time) {
 	b := &r.board
 	n := len(b.handovers) + len(b.claims)
-	maps.DeleteFunc(b.handovers, func(_ int, h MarketHandover) bool { return !now.Before(h.expires) })
-	maps.DeleteFunc(b.claims, func(_ wantKey, c wantClaim) bool { return !now.Before(c.expires) })
+	if n == 0 || !b.nextExpiry.IsZero() && now.Before(b.nextExpiry) {
+		return
+	}
+	var next time.Time
+	live := func(end time.Time) bool {
+		if now.Before(end) {
+			if next.IsZero() || end.Before(next) {
+				next = end
+			}
+			return true
+		}
+		return false
+	}
+	maps.DeleteFunc(b.handovers, func(_ int, h MarketHandover) bool { return !live(h.expires) })
+	maps.DeleteFunc(b.claims, func(_ wantKey, c wantClaim) bool { return !live(c.expires) })
+	b.nextExpiry = next
 	if len(b.handovers)+len(b.claims) != n {
 		b.version++
+	}
+}
+
+// putHandover sets hand-over id to h, an end of it lowering nextExpiry.
+// r.mu must be held.
+func (b *marketBoard) putHandover(id int, h MarketHandover) {
+	b.handovers[id] = h
+	b.lowerExpiry(h.expires)
+}
+
+// putClaim sets the claim on k to c, its end lowering nextExpiry. r.mu must
+// be held.
+func (b *marketBoard) putClaim(k wantKey, c wantClaim) {
+	b.claims[k] = c
+	b.lowerExpiry(c.expires)
+}
+
+func (b *marketBoard) lowerExpiry(end time.Time) {
+	if b.nextExpiry.IsZero() || end.Before(b.nextExpiry) {
+		b.nextExpiry = end
 	}
 }
 
