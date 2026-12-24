@@ -60,21 +60,26 @@ func TestRegisterSpecs(t *testing.T) {
 }
 
 // The registered specs run on the new brain in newBrainParts tests, dealt out
-// one by one: CI deals the top-level tests out over as many
-// processes one by one (.github/scripts/gotest.sh), so the parts, declared one
-// after another, run in one process each. -run TestNewBrainSpecs/<spec> finds
+// one by one: CI deals the top-level tests out over as many processes in the
+// same way (GOTEST_SHARD in .github/workflows/go.yml), so the parts, declared
+// one after another, run in one process each. -run TestNewBrainSpecs/<spec> finds
 // a spec in whichever part has it.
-const newBrainParts = 4
+const newBrainParts = 6
 
 func TestNewBrainSpecs1(t *testing.T) { runNewBrainSpecs(t) }
 func TestNewBrainSpecs2(t *testing.T) { runNewBrainSpecs(t) }
 func TestNewBrainSpecs3(t *testing.T) { runNewBrainSpecs(t) }
 func TestNewBrainSpecs4(t *testing.T) { runNewBrainSpecs(t) }
+func TestNewBrainSpecs5(t *testing.T) { runNewBrainSpecs(t) }
+func TestNewBrainSpecs6(t *testing.T) { runNewBrainSpecs(t) }
 
 // TestNewBrainPartsRun holds the tests above to newBrainParts: a part without
 // one would leave its specs out of the run.
 func TestNewBrainPartsRun(t *testing.T) {
-	parts := [newBrainParts]func(*testing.T){TestNewBrainSpecs1, TestNewBrainSpecs2, TestNewBrainSpecs3, TestNewBrainSpecs4}
+	parts := [newBrainParts]func(*testing.T){
+		TestNewBrainSpecs1, TestNewBrainSpecs2, TestNewBrainSpecs3,
+		TestNewBrainSpecs4, TestNewBrainSpecs5, TestNewBrainSpecs6,
+	}
 	for i, part := range parts {
 		if want := newBrainRun + strconv.Itoa(i+1); part == nil || specName(part) != want {
 			t.Errorf("part %d of %d has no test %s", i+1, newBrainParts, want)
