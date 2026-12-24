@@ -35,7 +35,7 @@ func (m *Market) Wants() []needs.Want {
 // an item a buyer posts more for than a merchant pays, which so waits for its customer sale
 // (demandKept; not while saleItems asks what the bot keeps for its own use). Off: false.
 func (m *Market) Keeps(id int32) bool {
-	return m.ChainKeeps(id) || !m.ownKeeps && m.on() && m.demandKept(id)
+	return m.ChainKeeps(id) || m.on() && !m.ownKeeps && m.demandKept(id)
 }
 
 // Wire sets the hooks of the packages below that the market owns, in full: gear's

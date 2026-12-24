@@ -161,9 +161,11 @@ func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64
 // it. The post waits SaleRosterTTL: a customer comes from its spot to claim it. It is the
 // trade's Hooks.PostItemSale. Off: false.
 func (m *Market) PostItemSale(now time.Time) bool {
-	r := m.registry()
-	h := m.d.Trade.Hand()
-	if !m.on() || r == nil || !h.Post || !m.itemSaleOn() {
+	if !m.on() {
+		return false
+	}
+	r, h := m.registry(), m.d.Trade.Hand()
+	if r == nil || !h.Post || !m.itemSaleOn() {
 		return false
 	}
 	town, ok := m.d.Trade.BoardTown(now)
@@ -230,8 +232,11 @@ func (m *Market) itemSalePosts(now time.Time) []botclient.MarketHandover {
 // while the holder's trade is open; the trade is rule 2's (the claimer side). A workshop
 // claims in its town spell instead. It is the trade's Hooks.ItemBuy. Off: no decision.
 func (m *Market) ItemBuy(now time.Time) (Action, bool) {
+	if !m.on() {
+		return Action{}, false
+	}
 	r, t := m.registry(), m.d.Trade
-	if !m.on() || r == nil || m.workshops() {
+	if r == nil || m.workshops() {
 		return Action{}, false
 	}
 	c := t.Hand()
@@ -281,8 +286,11 @@ func (m *Market) claimItemSale(now time.Time) bool {
 // the town the trip starts at (Trip.TripStart: where the bot's Scroll of Escape lands, else
 // the town it walks to); false for none, and for a bot with karma, which takes no gatekeeper.
 func (m *Market) buyTown(now time.Time) (botclient.Point, bool) {
+	if !m.on() {
+		return botclient.Point{}, false
+	}
 	r := m.registry()
-	if !m.on() || r == nil || m.workshops() || m.d.World.Self.Karma > 0 {
+	if r == nil || m.workshops() || m.d.World.Self.Karma > 0 {
 		return botclient.Point{}, false
 	}
 	posts := m.itemSalePosts(now)

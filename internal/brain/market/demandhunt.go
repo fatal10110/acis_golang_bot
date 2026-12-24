@@ -79,8 +79,11 @@ func (m *Market) demandSettings() botclient.DemandSettings { return view.DemandS
 // bot notes the items it keeps from the junk sale (demandKeepTick). Nothing without a market
 // board. Off: nothing.
 func (m *Market) DemandTick(now time.Time) {
+	if !m.on() {
+		return
+	}
 	d := &m.hunt
-	if !m.on() || m.registry() == nil || m.d.World.Self.ObjectID == 0 || now.Before(d.next) {
+	if m.registry() == nil || m.d.World.Self.ObjectID == 0 || now.Before(d.next) {
 		return
 	}
 	d.next = now.Add(demandCheck)
@@ -155,8 +158,10 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 // for a bot with no sale route (a workshop, a clan member whose crafters keep its loot) or no
 // board. It is the spots' Hooks.DemandWants, an entry of the hunt's wants. Off: none.
 func (m *Market) DemandWants(now time.Time) map[int32]int64 {
-	r := m.registry()
-	if !m.on() || r == nil || !m.scrollSaleOn() && !m.itemSaleOn() || m.demandSettings().Weight <= 0 {
+	if !m.on() {
+		return nil
+	}
+	if m.registry() == nil || !m.scrollSaleOn() && !m.itemSaleOn() || m.demandSettings().Weight <= 0 {
 		return nil
 	}
 	d, self := &m.hunt, m.d.World.Self.ObjectID
@@ -215,9 +220,11 @@ func (m *Market) DemandCands(here walk.NavPoint, now time.Time) []spots.Cand {
 // took one. A found claim a sale trip took is over first: the bot is back from it. It is the
 // spots' Hooks.ClaimWantsAt. Off: false.
 func (m *Market) ClaimWantsAt(i int, lower bool, now time.Time) bool {
-	r := m.registry()
-	sp := m.d.Spots.Spot(i)
-	if !m.on() || r == nil || sp == nil {
+	if !m.on() {
+		return false
+	}
+	r, sp := m.registry(), m.d.Spots.Spot(i)
+	if r == nil || sp == nil {
 		return false
 	}
 	d, self := &m.hunt, m.d.World.Self.ObjectID

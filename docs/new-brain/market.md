@@ -39,10 +39,11 @@ Each is set by the kernel when that feature is on; a nil one is the present brai
 | `ProjectMore` | false (the owner is left alone for the cooldown) |
 | `EndProject` | nothing ended |
 | `WorkshopGear` | none (a workshop plans no buy of its own) |
-| `PublishDemand` | nothing |
 
 Everything below the market is a `Deps` field: shop, usemeter, pvp, gear, multisell, warehouse, supplytrip,
-spots, errand's visitor and recorder. The package imports no package above it and not `internal/brain/trade`.
+spots, errand's visitor and recorder, and with the demand lane shots, trade, trip and sevensigns. The package
+imports no package above it; the trade is below it (layer order), so the demand lane imports it
+(docs/new-brain/demand.md).
 
 ## Wire
 
@@ -54,9 +55,10 @@ func (m *Market) Wire(g *gear.Gear, st *shots.Shots, ms *multisell.Multisell, w 
 Sets gear `Listings`, shots `MarketPrices`, multisell `MarketPrice`, warehouse `QueueChain`, inspect `Market`,
 and registers the provider `market` (`Wants`: the shot crafts' ore at the workshop tier and the chain's base
 materials at the chain tier; `Keeps`: the chain's materials) at `layer`. A nil package is that feature off. It
-does not set the shop's `ShopGoal`: gear owns it (docs/new-brain/gear.md). Left to the demand lane: the status'
-`Demand`, the spots' demand hooks, the supply trip's `DemandFound`, `BuyCalled` and `DemandTripped`, the trip's
-`BuyTown`, the shop's `demandKept`, and `Hooks.PublishDemand`. The needs list must put the crystal gear's wants
+does not set the shop's `ShopGoal`: gear owns it (docs/new-brain/gear.md). The demand lane
+(docs/new-brain/demand.md) sets the status' `Demand`, the spots' demand hooks, the supply trip's `DemandFound`,
+`BuyCalled` and `DemandTripped`, the trip's `BuyTown` and the trade's market hooks, folds the shop's `demandKept`
+into the provider's `Keeps`, and `PublishDemand` is a method the visit calls (the hook is gone). The needs list must put the crystal gear's wants
 before `WorkshopOre` (#981).
 
 ## Pacing (docs/agents: a new sender states which limit bounds it)

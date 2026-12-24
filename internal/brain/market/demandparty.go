@@ -55,6 +55,7 @@ func (m *Market) slot() botclient.Command {
 
 // inBotParty and leadsBotMembers are the party's facts the hunt reads.
 func (m *Market) inBotParty() bool { return view.InBotParty(m.d.World, m.slot()) }
+
 func (m *Market) leadsBotMembers() bool {
 	return view.LeadsBotMembers(m.d.World, m.slot())
 }
@@ -221,8 +222,11 @@ const (
 // why (refuseHunt) and looks again after spotRetry. It is the spots' Hooks.ClaimHuntSpot.
 // Off: false.
 func (m *Market) ClaimHuntSpot(here *walk.NavPoint, now time.Time) bool {
+	if !m.on() || m.d.Cfg == nil || m.d.Cfg.Spots == nil {
+		return false
+	}
 	h := m.partyHunt()
-	if !m.on() || h == nil || m.d.Cfg == nil || m.d.Cfg.Spots == nil {
+	if h == nil {
 		return false
 	}
 	d := &m.hunt

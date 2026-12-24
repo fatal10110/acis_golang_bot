@@ -77,8 +77,11 @@ func (m *Market) floor(t needs.Tier) int64 { return m.d.Shop.Floor(t) }
 // changed. A workshop is no customer. The board drops them when the bot stops
 // (StoreRegistry.leave). The visit's plan calls it (startMarket). Off: nothing.
 func (m *Market) PublishDemand(now time.Time) {
+	if !m.on() {
+		return
+	}
 	r, d := m.registry(), &m.pub
-	if !m.on() || r == nil || m.d.World.Self.ObjectID == 0 || now.Before(d.next) {
+	if r == nil || m.d.World.Self.ObjectID == 0 || now.Before(d.next) {
 		return
 	}
 	self := m.d.World.Self.ObjectID
