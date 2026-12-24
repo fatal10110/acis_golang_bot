@@ -570,9 +570,7 @@ func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig,
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	bots := make([]*botclient.Bot, 0, len(accounts))
 	for _, a := range accounts {
-		bot := botclient.BotConfig{Brain: brain, Preset: p.name}
-		brains.forAccount(p, a.Name).forBrain(&bot)
-		rest.apply(&bot.Brain.Persona, a.Name)
+		bot := swarmBotConfig(p, brain, rest, brains, a.Name)
 		if reg != nil {
 			bot.Brain.Metrics = reg.NewBot()
 		}
@@ -591,6 +589,16 @@ func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig,
 		bots = append(bots, b)
 	}
 	return bots, nil
+}
+
+// swarmBotConfig is the config of account's bot of preset p: brain with the
+// FE2 rest switches account draws from rest, and the constructors of the
+// brain it draws from brains.
+func swarmBotConfig(p preset, brain botclient.BrainConfig, rest restShares, brains brainChoice, account string) botclient.BotConfig {
+	bot := botclient.BotConfig{Brain: brain, Preset: p.name}
+	brains.forAccount(p, account).forBrain(&bot)
+	rest.apply(&bot.Brain.Persona, account)
+	return bot
 }
 
 // swarmExit is the exit code of a swarm whose bots all returned: 0 after a

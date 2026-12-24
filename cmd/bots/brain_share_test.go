@@ -25,8 +25,15 @@ func newBrainOf(t *testing.T, c brainChoice, p preset, account string) bool {
 	t.Helper()
 	var cfg botclient.BotConfig
 	c.forAccount(p, account).forBrain(&cfg)
-	if (cfg.NewSession != nil) == (cfg.NewBrain != nil) && cfg.NewSession != nil {
-		t.Fatalf("%s: both constructors set", account)
+	return newBrainConfig(t, cfg, account)
+}
+
+// newBrainConfig reports whether cfg, the config of account's bot, builds the
+// new brain's session; exactly one constructor must be set.
+func newBrainConfig(t *testing.T, cfg botclient.BotConfig, account string) bool {
+	t.Helper()
+	if (cfg.NewSession != nil) == (cfg.NewBrain != nil) {
+		t.Fatalf("%s: constructors NewSession %v, NewBrain %v; want exactly one", account, cfg.NewSession != nil, cfg.NewBrain != nil)
 	}
 	return cfg.NewSession != nil
 }
@@ -292,5 +299,45 @@ func TestNewBotsWithTheBrainShare(t *testing.T) {
 		if len(bots) != len(accounts) {
 			t.Fatalf("%+v: %d bots, want %d", c, len(bots), len(accounts))
 		}
+	}
+}
+
+// TestBotConfigsDrawTheBrainByAccount: the config the swarm builds per
+// account (swarmBotConfig, what newBots uses) and the one the panel builds per
+// run (uiRunner.botConfig, what run uses) carry the constructor of the brain
+// the account draws: a half of the accounts on the new brain with the pinned
+// draw of TestBrainShareGroups, all of them under -brain new, none by default,
+// and the same account on the same brain in both paths.
+func TestBotConfigsDrawTheBrainByAccount(t *testing.T) {
+	h, _ := findPreset("hunter")
+	shr := shared{claims: botclient.NewPartyClaims(), nav: &botclient.Nav{}}
+	brainCfg := h.brain(shr)
+	accounts := []string{"hz1", "hz2", "hz3", "hz4", "hz5", "hz6"}
+	for _, tt := range []struct {
+		name string
+		c    brainChoice
+		want []bool
+	}{
+		{"default", brainChoice{}, []bool{false, false, false, false, false, false}},
+		{"half", brainChoice{share: 0.5}, []bool{false, false, true, false, true, false}},
+		{"-brain new", brainChoice{flag: brainNew}, []bool{true, true, true, true, true, true}},
+		{"-brain present", brainChoice{flag: brainPresent}, []bool{false, false, false, false, false, false}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			u := uiRunner{brains: tt.c, datapack: "dp", shared: shr}
+			for i, account := range accounts {
+				swarm := swarmBotConfig(h, brainCfg, restShares{}, tt.c, account)
+				if got := newBrainConfig(t, swarm, account); got != tt.want[i] {
+					t.Errorf("swarm %s: new brain %v, want %v", account, got, tt.want[i])
+				}
+				_, ui, err := u.botConfig(botregistry.Run{Account: account, Preset: "hunter"})
+				if err != nil {
+					t.Fatalf("panel %s: %v", account, err)
+				}
+				if got := newBrainConfig(t, ui, account); got != tt.want[i] {
+					t.Errorf("panel %s: new brain %v, want %v", account, got, tt.want[i])
+				}
+			}
+		})
 	}
 }

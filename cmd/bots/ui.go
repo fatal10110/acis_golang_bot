@@ -270,29 +270,11 @@ type uiRunner struct {
 // run is a botregistry.RunFunc. The password derives from the secret here
 // and is never stored.
 func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
-	if err := validatePersona(r.Preset, u.datapack); err != nil {
-		return fmt.Errorf("preset: %w", err)
+	cfg, bot, err := u.botConfig(r)
+	if err != nil {
+		return err
 	}
-	p, _ := findPreset(r.Preset)
-	// Refused by preset, whatever the account draws (brainChoice.check).
-	if err := u.brains.check(p); err != nil {
-		return fmt.Errorf("preset: %w", err)
-	}
-	p = u.brains.forAccount(p, r.Account)
-	if err := walkReady(p, u.shared.nav); err != nil {
-		return fmt.Errorf("preset: %w", err)
-	}
-	cfg := u.cfg
-	cfg.Markers = r.Markers
-	brain := u.brain(p, r)
 	rng := rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
-	ch := r.Character
-	if p.class != nil {
-		// Used only when the bot creates its character.
-		ch.Class = *p.class
-	}
-	bot := botclient.BotConfig{Character: ch, Brain: brain, Learned: r.Learned, Preset: r.Preset, Ledger: r.Ledger, Project: r.Project}
-	p.forBrain(&bot)
 	b, err := botclient.NewBot(cfg, r.Account, u.secret.Password(r.Account), bot, rng)
 	if err != nil {
 		return err
@@ -301,6 +283,35 @@ func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
 		r.Live(b)
 	}
 	return b.Run(ctx)
+}
+
+// botConfig is the session and the bot config of r's bot: the preset checked
+// (validatePersona, the brain setting's check, walkReady) and the brain the
+// account draws (brainChoice.forAccount) set on the bot's constructors.
+func (u uiRunner) botConfig(r botregistry.Run) (botclient.SessionConfig, botclient.BotConfig, error) {
+	var none botclient.BotConfig
+	if err := validatePersona(r.Preset, u.datapack); err != nil {
+		return u.cfg, none, fmt.Errorf("preset: %w", err)
+	}
+	p, _ := findPreset(r.Preset)
+	// Refused by preset, whatever the account draws (brainChoice.check).
+	if err := u.brains.check(p); err != nil {
+		return u.cfg, none, fmt.Errorf("preset: %w", err)
+	}
+	p = u.brains.forAccount(p, r.Account)
+	if err := walkReady(p, u.shared.nav); err != nil {
+		return u.cfg, none, fmt.Errorf("preset: %w", err)
+	}
+	cfg := u.cfg
+	cfg.Markers = r.Markers
+	ch := r.Character
+	if p.class != nil {
+		// Used only when the bot creates its character.
+		ch.Class = *p.class
+	}
+	bot := botclient.BotConfig{Character: ch, Brain: u.brain(p, r), Learned: r.Learned, Preset: r.Preset, Ledger: r.Ledger, Project: r.Project}
+	p.forBrain(&bot)
+	return cfg, bot, nil
 }
 
 // brain is the BrainConfig of r's bot of preset p: the preset's, with the
