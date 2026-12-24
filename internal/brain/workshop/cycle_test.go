@@ -13,7 +13,13 @@ import (
 // tests land in: its spells are hunt and town.
 func hunter(t *testing.T, hunt, town time.Duration, items ...Item) *rig {
 	t.Helper()
-	r := newRig(t, items...)
+	return hunterWith(t, hunt, town, nil, items...)
+}
+
+// hunterWith is hunter over a datapack the edit changes.
+func hunterWith(t *testing.T, hunt, town time.Duration, edit func(dp *datapack.Datapack), items ...Item) *rig {
+	t.Helper()
+	r := newRigWith(t, edit, items...)
 	r.cfg.Spots = botclient.NewSpotRegistry(nil, 1)
 	r.cfg.Persona.Workshop = spells(hunt, town)
 	r.ws.towns = []Point{{X: 4300}}

@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trade"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 const otherBot int32 = 0x10000c02
@@ -19,7 +20,13 @@ const otherBot int32 = 0x10000c02
 // workshop's own.
 func board(t *testing.T) (*rig, *botclient.StoreRegistry) {
 	t.Helper()
-	r := hunter(t, time.Hour, time.Hour)
+	return boardWith(t, nil)
+}
+
+// boardWith is board over a datapack the edit changes.
+func boardWith(t *testing.T, edit func(dp *datapack.Datapack)) (*rig, *botclient.StoreRegistry) {
+	t.Helper()
+	r := hunterWith(t, time.Hour, time.Hour, edit)
 	reg := botclient.NewStoreRegistry([]Point{{X: 4300}}, r.cfg.Travel, 5, 150)
 	r.cfg.Market, r.cfg.Stores = reg, reg
 	r.land()
