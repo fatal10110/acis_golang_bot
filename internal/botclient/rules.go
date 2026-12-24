@@ -163,6 +163,14 @@ type Persona struct {
 	// no MP rest for RestGap; 0 or less is restGap.
 	RestWithParty bool
 	RestGap       time.Duration
+	// DemandWornGrade and DemandNearLevel are persona switches of the new
+	// brain's demand, off unless set (cmd/bots -demand-worn-grade-share and
+	// -demand-near-level-share, drawn by account and given only to a bot of
+	// the new brain). DemandWornGrade has the demand publish the pieces of the
+	// best grade the bot can wear now (#1500); DemandNearLevel has a demand
+	// hunt take the spots nearest the bot's level first (#1501). The present
+	// brain does not read them.
+	DemandWornGrade, DemandNearLevel bool
 	// IdleChance is the chance per decision (0 to 1) of an idle drift (rule
 	// 10): a move within IdleRadius of where the bot arrived, a turn, an
 	// emote from Emotes (the server plays ids 2-13) or a sit.
