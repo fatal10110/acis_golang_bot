@@ -19,7 +19,7 @@ const (
 
 // addBrainFlag adds -brain, the one-run override of every preset's brain.
 func addBrainFlag(fs *flag.FlagSet, name *string) {
-	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. The new brain plays only the presets whose features it has (today the hunter, hunter-supplies, hunter-town, hunter-party and hunter-market); the others are refused at start. Default: each preset's own, which is the present brain for every preset. -brain-new-share splits a fleet instead and does not combine with this flag")
+	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. The new brain plays a preset only when it has every feature the preset names (today every preset of the catalog); a preset it lacks a feature of is refused at start. The workshop's own stores do not open on the new brain until its store sessions land (#1164): it crafts without them. Default: each preset's own, which is the present brain for every preset. -brain-new-share splits a fleet instead and does not combine with this flag")
 }
 
 // validateBrain checks a -brain value: empty (each preset's own), present or

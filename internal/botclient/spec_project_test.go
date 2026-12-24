@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 )
 
 // The project specs' cast: the object ids of the scrolls and the weapon the
@@ -148,12 +149,21 @@ func (l projectLog) has(msg, fragment string) bool {
 }
 
 // projectLogged is a bot of cfg whose log is kept, and whose Bot keeps the
-// open project p from an earlier session (nil for none).
+// open project p from an earlier session (nil for none). The new brain takes
+// its logger from the configuration it is built with, which the driver gives
+// the builder (newLogged).
 func projectLogged(t *testing.T, cfg botclient.BrainConfig, p *botclient.Project) (*spec, projectLog) {
 	t.Helper()
 	buf := &bytes.Buffer{}
-	s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewJSONHandler(buf, nil))), func(c *botclient.BotConfig) { c.Project = p })
-	return s, projectLog{buf}
+	log := slog.New(slog.NewJSONHandler(buf, nil))
+	keep := func(c *botclient.BotConfig) { c.Project = p }
+	if onNewBrain(t) {
+		return newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, _ func(botclient.Sender) botclient.Stepped) botclient.Stepped {
+			cfg.SetLog(log)
+			return brain.NewPartial(w, q, out, clock, cfg)
+		}, keep), projectLog{buf}
+	}
+	return newSpecOf(t, cfg, botclient.LoggingBrain(log), keep), projectLog{buf}
 }
 
 // Features: project.

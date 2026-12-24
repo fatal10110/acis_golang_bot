@@ -57,6 +57,7 @@ func TestSurfaceMethods(t *testing.T) {
 		{reflect.TypeFor[*Pacer](), []string{"Allow", "LastSent", "Sent"}},
 		{reflect.TypeFor[*PartyClaims](), []string{"CallFare", "Carries", "Carry", "Claim", "ClaimPending", "ClaimRoom", "DropFares", "Fare", "FareState", "HeldBy", "ListTurn", "OpenFares", "Purse", "Release", "ReleaseRoom", "SetPurse", "Settle", "SettleFare", "TakeFare"}},
 		{reflect.TypeFor[*Persona](), []string{"Has", "OpenRestLevels", "Override"}},
+		{reflect.TypeFor[*ProjectBook](), []string{"AddPlayed", "Drop", "Dropped", "Open", "SetOpen", "Status"}},
 		{reflect.TypeFor[*ProjectInspection](), []string{"Clone"}},
 		{reflect.TypeFor[*RaiseClaims](), []string{"Claim", "Release"}},
 		{reflect.TypeFor[*RoomPolicy](), []string{"WithDefaults"}},

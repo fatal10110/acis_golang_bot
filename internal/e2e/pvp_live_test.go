@@ -100,7 +100,7 @@ func duelRefused(id int32) bool {
 // them (botclient's pvpPolicy, the registry's "pvp" preset).
 func pvpPersona() botclient.Persona {
 	p := bpLeaderPersona()
-	p.PvP = botclient.PvPPolicy{FightFlagged: true, Duels: true, Hunt: true, Arenas: true, SupportFlagged: true}
+	p.PvP = pvpScenarioPolicy()
 	return p
 }
 
@@ -213,108 +213,170 @@ func keepAlive(t *testing.T, ctx context.Context, gm *GMClient, c *Client, s *pv
 // TestLivePvPDuel has a client challenge a pvp bot to a duel
 // (docs/pvp/finding.md, X5): the bot accepts, and both fight, the client
 // swinging back once the duel starts; the duel ends with no death (a
-// killing hit leaves 1 HP), and the server gives both the vitals they
+// killing hit leaves 1 HP; the one server case that kills inside the duel is played once more,
+// #1527), and the server gives both the vitals they
 // started it with.
 func TestLivePvPDuel(t *testing.T) {
 	t.Parallel()
+	livePvPDuel(t, armPresent)
+}
+
+// TestLivePvPDuelHunterPvP is TestLivePvPDuel for the hunter at the PvP modes on the present brain
+// (part of #1164).
+func TestLivePvPDuelHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPDuel(t, armPvPPresent)
+}
+
+// TestLivePvPDuelPvPNewBrain is TestLivePvPDuelHunterPvP on the new brain (internal/brain): the
+// same persona, character, steps and assertions, a bot of an account of its own.
+func TestLivePvPDuelPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPDuel(t, armPvPNewBrain)
+}
+
+// duelStancePeriod is how long the server keeps a combat stance after the last swing
+// (task.AttackStancePeriod).
+const duelStancePeriod = 15 * time.Second
+
+// livePvPDuel is the scenario of TestLivePvPDuel for the bot of arm.
+func livePvPDuel(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &pvpField)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pvd", n); return a }
-	c := enter(t, ctx, tg, acc(2), unmarkedCharacter(t, acc(2), pvpNames), nil)
-	bot := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, pvpPersona, withTravel(travel))
+	acc, client := pvpAccounts(tg, "pvd", arm)
+	c := enter(t, ctx, tg, client, unmarkedCharacter(t, client, pvpNames), nil)
+	bot := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, arm.pvp(), withTravel(travel))
 	pvpMeet(t, ctx, tg, gm, c, bot)
 	waitForBy(t, ctx, bot.name+" healed", time.Now().Add(time.Minute), func() bool {
 		s := bot.bot.Status()
 		return s.MaxHP > 0 && s.HP == s.MaxHP && s.MP == s.MaxMP
 	})
 
-	self := &pvpSelf{id: c.Self.ObjectID}
-	botLowest := int32(-1)
-	died := map[int32]bool{}
-	var ended bool
-	var result []string
-	track := func(ev botclient.Event) {
-		self.note(ev)
-		switch e := ev.(type) {
-		case botclient.ExDuelUpdateUserInfo:
-			if e.ObjectID == bot.id {
-				if botLowest < 0 || e.HP < botLowest {
-					botLowest = e.HP
+	// A hit that leaves a duellist under half a point of HP kills it inside the duel, where every
+	// other lethal hit leaves 1 HP (#1527): that death is read before the duel's ExDuelEnd, is
+	// logged and the duel is played once more, so the vitals check still runs. A second one, or a
+	// death after the end, fails.
+	attempt := func() (killed bool, from int, dd duelDeaths) {
+		self := &pvpSelf{id: c.Self.ObjectID}
+		botLowest := int32(-1)
+		var result []string
+		track := func(ev botclient.Event) {
+			self.note(ev)
+			dd.note(ev)
+			switch e := ev.(type) {
+			case botclient.ExDuelUpdateUserInfo:
+				if e.ObjectID == bot.id {
+					if botLowest < 0 || e.HP < botLowest {
+						botLowest = e.HP
+					}
+				}
+			case botclient.SystemMessage:
+				if e.ID == 1950 || e.ID == 1952 || e.ID == 1955 {
+					result = append(result, fmt.Sprintf("%d %q", e.ID, e.Text[0]))
 				}
 			}
-		case botclient.Die:
-			died[e.ObjectID] = true
-		case botclient.ExDuelEnd:
-			ended = true
-		case botclient.SystemMessage:
-			if e.ID == 1950 || e.ID == 1952 || e.ID == 1955 {
-				result = append(result, fmt.Sprintf("%d %q", e.ID, e.Text[0]))
+		}
+
+		botStart := bot.bot.Status()
+		from = bot.seen()
+		if err := c.Send(ctx, botwire.EncodeRequestDuelStart(bot.name, false)); err != nil {
+			t.Fatal(err)
+		}
+		ev, err := c.Await(ctx, 45*time.Second, func(ev botclient.Event) bool {
+			track(ev)
+			switch e := ev.(type) {
+			case botclient.ExDuelStart:
+				return true
+			case botclient.SystemMessage:
+				return duelRefused(e.ID)
+			}
+			return false
+		})
+		if err != nil {
+			t.Fatalf("the duel of %s and %s started: %v", c.Self.Name, bot.name, err)
+		}
+		if m, ok := ev.(botclient.SystemMessage); ok {
+			t.Fatalf("the server refused %s's challenge of %s: system message %d %q", c.Self.Name, bot.name, m.ID, m.Text)
+		}
+		if self.maxHP == 0 {
+			t.Fatalf("%s read none of its own HP before the duel", c.Self.Name)
+		}
+		start, startCP, startMP := self.hp, self.cp, self.mp
+		self.lowest, self.lowestFollow = start, true
+		t.Logf("%s accepted the duel; %s CP %d HP %d/%d MP %d, %s CP %d HP %d/%d MP %d", bot.name,
+			c.Self.Name, startCP, start, self.maxHP, startMP, bot.name, botStart.CP, botStart.HP, botStart.MaxHP, botStart.MP)
+
+		// Duellists attack each other without force once both are Duelling;
+		// a ctrl-click is as good and raises no flag in the same duel.
+		for _, p := range [][]byte{botwire.EncodeAction(bot.id, c.Pos()), botwire.EncodeAttackRequest(bot.id, c.Pos())} {
+			if err := c.Send(ctx, p); err != nil {
+				t.Fatal(err)
 			}
 		}
-	}
-
-	botStart := bot.bot.Status()
-	from := bot.seen()
-	if err := c.Send(ctx, botwire.EncodeRequestDuelStart(bot.name, false)); err != nil {
-		t.Fatal(err)
-	}
-	ev, err := c.Await(ctx, 45*time.Second, func(ev botclient.Event) bool {
-		track(ev)
-		switch e := ev.(type) {
-		case botclient.ExDuelStart:
-			return true
-		case botclient.SystemMessage:
-			return duelRefused(e.ID)
+		watchUntilBy(t, ctx, c, bot.name+" fighting "+c.Self.Name+" in the duel", time.Now().Add(time.Minute), func() bool {
+			return seenSince(bot, from, hitOn(bot.id, c.Self.ObjectID))
+		}, track)
+		watchUntilBy(t, ctx, c, "the duel's end", time.Now().Add(pvpDuelBound), func() bool { return dd.ended }, track)
+		t.Logf("the duel ended: %v; %s lowest HP %d, %s lowest HP %d", result, c.Self.Name, self.lowest, bot.name, botLowest)
+		ids := []int32{c.Self.ObjectID, bot.id}
+		dd.merge(duelDeathsRead(bot, from))
+		if killed, err := dd.verdict(ids...); err != nil {
+			t.Fatal(err)
+		} else if killed {
+			t.Logf("a duellist died inside the duel: a hit left under half a point of HP (#1527); %s %v, %s %v", c.Self.Name, dd.before[c.Self.ObjectID], bot.name, dd.before[bot.id])
+			return true, from, dd
 		}
-		return false
-	})
-	if err != nil {
-		t.Fatalf("the duel of %s and %s started: %v", c.Self.Name, bot.name, err)
+		if self.lowest >= start && (botLowest < 0 || botLowest >= botStart.HP) {
+			t.Fatalf("neither duellist lost HP (%s lowest %d of %d, %s lowest %d of %d): nothing to restore", c.Self.Name, self.lowest, start, bot.name, botLowest, botStart.HP)
+		}
+		// The end restores the CP, HP and MP saved at the start
+		// (network/duel.go restoreDuelCondition), each player told by a
+		// StatusUpdate.
+		watchUntilBy(t, ctx, c, c.Self.Name+"'s and "+bot.name+"'s CP, HP and MP back", time.Now().Add(30*time.Second), func() bool {
+			s := bot.bot.Status()
+			return self.cp >= startCP && self.hp >= start && self.mp >= startMP &&
+				s.CP >= botStart.CP && s.HP >= botStart.HP && s.MP >= botStart.MP
+		}, track)
+		s := bot.bot.Status()
+		t.Logf("vitals back: %s CP %d HP %d MP %d, %s CP %d HP %d MP %d", c.Self.Name, self.cp, self.hp, self.mp, bot.name, s.CP, s.HP, s.MP)
+		dd.merge(duelDeathsRead(bot, from))
+		if _, err := dd.verdict(ids...); err != nil {
+			t.Fatal(err)
+		}
+		return false, from, dd
 	}
-	if m, ok := ev.(botclient.SystemMessage); ok {
-		t.Fatalf("the server refused %s's challenge of %s: system message %d %q", c.Self.Name, bot.name, m.ID, m.Text)
+	killed, from, dd := attempt()
+	if !killed {
+		return
 	}
-	if self.maxHP == 0 {
-		t.Fatalf("%s read none of its own HP before the duel", c.Self.Name)
-	}
-	start, startCP, startMP := self.hp, self.cp, self.mp
-	self.lowest, self.lowestFollow = start, true
-	t.Logf("%s accepted the duel; %s CP %d HP %d/%d MP %d, %s CP %d HP %d/%d MP %d", bot.name,
-		c.Self.Name, startCP, start, self.maxHP, startMP, bot.name, botStart.CP, botStart.HP, botStart.MaxHP, botStart.MP)
-
-	// Duellists attack each other without force once both are Duelling;
-	// a ctrl-click is as good and raises no flag in the same duel.
-	for _, p := range [][]byte{botwire.EncodeAction(bot.id, c.Pos()), botwire.EncodeAttackRequest(bot.id, c.Pos())} {
-		if err := c.Send(ctx, p); err != nil {
+	// The bot restarted in the village, out of the duel's range; both are brought back.
+	if dd.before[c.Self.ObjectID] {
+		if err := gm.Command(ctx, "res "+c.Self.Name); err != nil {
 			t.Fatal(err)
 		}
 	}
-	watchUntilBy(t, ctx, c, bot.name+" fighting "+c.Self.Name+" in the duel", time.Now().Add(time.Minute), func() bool {
-		return seenSince(bot, from, hitOn(bot.id, c.Self.ObjectID))
-	}, track)
-	watchUntilBy(t, ctx, c, "the duel's end", time.Now().Add(pvpDuelBound), func() bool { return ended }, track)
-	t.Logf("the duel ended: %v; %s lowest HP %d, %s lowest HP %d", result, c.Self.Name, self.lowest, bot.name, botLowest)
-	if died[c.Self.ObjectID] || died[bot.id] || seenSince(bot, from, func(ev botclient.Event) bool {
-		d, ok := ev.(botclient.Die)
-		return ok && (d.ObjectID == bot.id || d.ObjectID == c.Self.ObjectID)
-	}) {
-		t.Fatalf("a duellist died: %s %v, %s %v", c.Self.Name, died[c.Self.ObjectID], bot.name, died[bot.id])
+	if dd.before[bot.id] {
+		bpRevived(t, ctx, bot, from, 2*time.Minute)
 	}
-	if self.lowest >= start && (botLowest < 0 || botLowest >= botStart.HP) {
-		t.Fatalf("neither duellist lost HP (%s lowest %d of %d, %s lowest %d of %d): nothing to restore", c.Self.Name, self.lowest, start, bot.name, botLowest, botStart.HP)
-	}
-	// The end restores the CP, HP and MP saved at the start
-	// (network/duel.go restoreDuelCondition), each player told by a
-	// StatusUpdate.
-	watchUntilBy(t, ctx, c, c.Self.Name+"'s and "+bot.name+"'s CP, HP and MP back", time.Now().Add(30*time.Second), func() bool {
+	// The client's combat stance outlasts its last swing by task.AttackStancePeriod (15 s) and the
+	// duel's end does not clear it; a challenger in combat is refused with 1940 (network/duel.go
+	// duelRefusal). The wait is read from the client, so pvpMeet's heal still reaches its
+	// StatusUpdate for the second attempt.
+	stanceOver := time.Now().Add(duelStancePeriod + 5*time.Second)
+	watchUntilBy(t, ctx, c, c.Self.Name+"'s combat stance over", stanceOver.Add(30*time.Second), func() bool {
+		return !time.Now().Before(stanceOver)
+	}, nil)
+	pvpMeet(t, ctx, tg, gm, c, bot)
+	waitForBy(t, ctx, bot.name+" healed", time.Now().Add(time.Minute), func() bool {
 		s := bot.bot.Status()
-		return self.cp >= startCP && self.hp >= start && self.mp >= startMP &&
-			s.CP >= botStart.CP && s.HP >= botStart.HP && s.MP >= botStart.MP
-	}, track)
-	s := bot.bot.Status()
-	t.Logf("vitals back: %s CP %d HP %d MP %d, %s CP %d HP %d MP %d", c.Self.Name, self.cp, self.hp, self.mp, bot.name, s.CP, s.HP, s.MP)
+		return s.MaxHP > 0 && s.HP == s.MaxHP && s.MP == s.MaxMP
+	})
+	if killed, _, _ = attempt(); killed {
+		t.Fatalf("a duellist died inside the duel twice running: the second duel of %s and %s", c.Self.Name, bot.name)
+	}
 }
 
 // TestLivePvPFightBack has a client force-attack a pvp bot
@@ -324,13 +386,34 @@ func TestLivePvPDuel(t *testing.T) {
 // it first.
 func TestLivePvPFightBack(t *testing.T) {
 	t.Parallel()
+	livePvPFightBack(t, armPresent)
+}
+
+// TestLivePvPFightBackHunterPvP is TestLivePvPFightBack for the hunter at the PvP modes on the
+// present brain (part of #1164).
+func TestLivePvPFightBackHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPFightBack(t, armPvPPresent)
+}
+
+// TestLivePvPFightBackPvPNewBrain is TestLivePvPFightBackHunterPvP on the new brain
+// (internal/brain): the same persona, character, steps and assertions, a bot of an account of
+// its own.
+func TestLivePvPFightBackPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPFightBack(t, armPvPNewBrain)
+}
+
+// livePvPFightBack is the scenario of TestLivePvPFightBack for the bot of arm.
+func livePvPFightBack(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &pvpField)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pvf", n); return a }
-	c := enter(t, ctx, tg, acc(2), unmarkedCharacter(t, acc(2), pvpNames), nil)
-	bot := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, pvpPersona, withTravel(travel))
+	acc, client := pvpAccounts(tg, "pvf", arm)
+	c := enter(t, ctx, tg, client, unmarkedCharacter(t, client, pvpNames), nil)
+	bot := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, arm.pvp(), withTravel(travel))
 	pvpMeet(t, ctx, tg, gm, c, bot)
 
 	self := &pvpSelf{id: c.Self.ObjectID}
@@ -429,7 +512,27 @@ func arenaSpot(name string, at botclient.Point) *botclient.SpotRegistry {
 // in Gludin village and walks back into the arena (arenaDied).
 func TestLivePvPArena(t *testing.T) {
 	t.Parallel()
+	livePvPArena(t, armPresent)
+}
+
+// TestLivePvPArenaHunterPvP is TestLivePvPArena for the hunter at the PvP modes on the present
+// brain (part of #1164).
+func TestLivePvPArenaHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPArena(t, armPvPPresent)
+}
+
+// TestLivePvPArenaPvPNewBrain is TestLivePvPArenaHunterPvP on the new brain (internal/brain): the
+// same persona, characters, steps and assertions, bots of accounts of their own.
+func TestLivePvPArenaPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPArena(t, armPvPNewBrain)
+}
+
+// livePvPArena is the scenario of TestLivePvPArena for the bots of arm.
+func livePvPArena(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &pvpArena)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	travel := travelMap(t, tg)
 	mid := arenaFloor(t, tg, gludinArenaMiddle)
@@ -438,9 +541,9 @@ func TestLivePvPArena(t *testing.T) {
 	}
 	town := arenaFloor(t, tg, gludinTown)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pva", n); return a }
+	acc := func(n int) string { a, _ := tg.Account("pva"+arm.suffix, n); return a }
 	persona := func() botclient.Persona {
-		p := pvpPersona()
+		p := arm.pvp()()
 		// The GM stands at the spot to recall the bot: never too crowded.
 		p.Spots.Crowd = 0
 		// No raise comes: the restart need not wait for one.
@@ -450,7 +553,7 @@ func TestLivePvPArena(t *testing.T) {
 	spots := []botclient.Point{arenaFloor(t, tg, gludinArenaWest), arenaFloor(t, tg, gludinArenaEast)}
 	run := func(n int) *farmer {
 		own := arenaSpot(fmt.Sprintf("e2e_gludin_arena_%d", n), spots[n-1])
-		return bpRun(t, ctx, tg, acc(n), &botclient.HumanFighter, persona, func(cfg *botclient.BrainConfig) {
+		return bpRunOn(t, ctx, tg, arm, acc(n), &botclient.HumanFighter, persona, func(cfg *botclient.BrainConfig) {
 			cfg.Travel, cfg.Spots, cfg.ArenaFirst = travel, own, time.Second
 		})
 	}
@@ -578,18 +681,39 @@ func TestLivePvPArena(t *testing.T) {
 // the GM gives it its heals, as //set level gives no SP to learn them.
 func TestLivePvPHealer(t *testing.T) {
 	t.Parallel()
+	livePvPHealer(t, armPresent)
+}
+
+// TestLivePvPHealerHunterPvP is TestLivePvPHealer for the hunter at the PvP modes on the present
+// brain (part of #1164): the party's PvP, the rows "party fight" and "party buff".
+func TestLivePvPHealerHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPHealer(t, armPvPPresent)
+}
+
+// TestLivePvPHealerPvPNewBrain is TestLivePvPHealerHunterPvP on the new brain (internal/brain):
+// the same personas, characters, steps and assertions, bots of accounts of their own.
+func TestLivePvPHealerPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPHealer(t, armPvPNewBrain)
+}
+
+// livePvPHealer is the scenario of TestLivePvPHealer for the bots of arm.
+func livePvPHealer(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	// The class master's lock, then the field's: every scenario takes them in this order.
 	alone(t, &townNPCs)
+	alone(t, &pvpField)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	travel := travelMap(t, tg)
 	gm := enterGM(t, ctx, tg)
-	acc := func(n int) string { a, _ := tg.Account("pvh", n); return a }
+	acc, client := pvpAccounts(tg, "pvh", arm)
 	// The leader reads skill types from the travel map's skill table
 	// (Brain.skillAt): without it, no cast is a heal and the client never
 	// becomes the enemy healer (the fourth live run).
-	leader := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, bpLeaderPersona, withTravel(travel))
-	cleric := bpRun(t, ctx, tg, freshAccount(tg, "pvhc"), &botclient.HumanMystic, func() botclient.Persona {
-		p := partyPersona()
+	leader := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, arm.leader(), withTravel(travel))
+	cleric := bpRunOn(t, ctx, tg, arm, freshAccount(tg, pvpClericGroup(arm)), &botclient.HumanMystic, func() botclient.Persona {
+		p := arm.member()()
 		errandsOff(&p)
 		p.ClassChange = botclient.DefaultPersona().ClassChange
 		p.ClassChange.Builds = map[int32]int32{botclient.HumanMystic.ID: bpCleric}
@@ -611,9 +735,9 @@ func TestLivePvPHealer(t *testing.T) {
 	// The client enters once the class change is done, and reads on
 	// through every later wait (pump): a client that read nothing for
 	// minutes cast no heal in the second live run.
-	ch := unmarkedCharacter(t, acc(2), pvpNames)
+	ch := unmarkedCharacter(t, client, pvpNames)
 	ch.Class = botclient.HumanMystic
-	c := enter(t, ctx, tg, acc(2), ch, nil)
+	c := enter(t, ctx, tg, client, ch, nil)
 	pvpMeet(t, ctx, tg, gm, c, leader, cleric)
 	if err := gm.Select(ctx, c.Self.ObjectID); err != nil {
 		t.Fatal(err)

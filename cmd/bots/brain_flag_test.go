@@ -17,6 +17,7 @@ import (
 // brain refused at start for a preset it cannot play (#1157: a bot is not to
 // log in only to be refused).
 func TestBrainFlag(t *testing.T) {
+	withLackingPreset(t)
 	swarm := []string{"-secret-file", "s", "-prefix", "hz", "-bots", "3"}
 	ui := []string{"-secret-file", "s"}
 	for _, tt := range []struct {
@@ -28,12 +29,17 @@ func TestBrainFlag(t *testing.T) {
 		{"default is the preset's own", nil, "", ""},
 		{"present", []string{"-brain", "present"}, "present", ""},
 		{"unknown", []string{"-brain", "newest"}, "", `-brain "newest": want present or new`},
-		{"new for a preset the new brain lacks features of", []string{"-brain", "new"}, "", "-brain new: preset farmer"},
+		{"new for a preset the new brain lacks features of", []string{"-persona", presetLacking, "-brain", "new"}, "", "-brain new: preset lacking"},
+		{"new for every preset of the catalog", []string{"-brain", "new"}, "new", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			so, err := parseSwarmFlags(append(swarm, tt.args...), io.Discard)
 			checkFlagResult(t, "swarm", so.brain, err, tt.want, tt.wantErr)
-			uo, err := parseUIFlags(append(ui, tt.args...), io.Discard)
+			uiArgs := tt.args
+			if len(uiArgs) > 1 && uiArgs[0] == "-persona" {
+				uiArgs = uiArgs[2:] // the panel has no persona flag
+			}
+			uo, err := parseUIFlags(append(ui, uiArgs...), io.Discard)
 			if tt.name == "new for a preset the new brain lacks features of" {
 				// The panel's presets are checked per run, not at parse.
 				if err != nil || uo.brain != "new" {
@@ -95,6 +101,7 @@ func TestBrainChoice(t *testing.T) {
 // preset, which names a feature it lacks. A refused one is an error at start
 // (checkBrain), not a session.
 func TestNewBrainPlaysTheHunter(t *testing.T) {
+	withLackingPreset(t)
 	s := shared{
 		spots: botclient.NewSpotRegistry(nil, 1), travel: &botclient.TravelMap{},
 		claims: botclient.NewPartyClaims(), auth: botclient.NewAuthority(botclient.AuthorityConfig{}),
@@ -102,7 +109,7 @@ func TestNewBrainPlaysTheHunter(t *testing.T) {
 	for _, p := range presets {
 		cfg := p.brain(s)
 		err := brain.Supports(cfg.Persona)
-		if p.name != "hunter" && p.name != presetHunterSupplies && p.name != presetHunterTown && p.name != presetHunterParty && p.name != presetHunterMarket {
+		if p.name == presetLacking {
 			if !errors.Is(err, brain.ErrMissingFeature) {
 				t.Errorf("%s: Supports = %v, want ErrMissingFeature", p.name, err)
 			}
@@ -127,8 +134,9 @@ func TestNewBrainPlaysTheHunter(t *testing.T) {
 // brain cannot play ends at once with the refusal, with no bot started, and
 // the panel's preset check refuses it too.
 func TestPanelRunRefusesTheNewBrainBeforeItDials(t *testing.T) {
+	withLackingPreset(t)
 	u := uiRunner{brains: brainChoice{flag: brainNew}, shared: shared{claims: botclient.NewPartyClaims()}}
-	err := u.run(context.Background(), botregistry.Run{Preset: "farmer"})
+	err := u.run(context.Background(), botregistry.Run{Preset: presetLacking})
 	if !errors.Is(err, brain.ErrMissingFeature) {
 		t.Fatalf("run = %v, want ErrMissingFeature", err)
 	}
