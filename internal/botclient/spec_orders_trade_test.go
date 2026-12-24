@@ -125,7 +125,7 @@ func TestSpecOrderHandoverBeforeApply(t *testing.T) {
 	market.DemandPays(buyer, hide, 1000)
 	cfg := supplyConfig(t)
 	cfg.Market = market
-	s := newSpecOf(t, cfg, botclient.LoggingBrain(slog.New(slog.NewTextHandler(&log, nil))))
+	s := newSpecLogged(t, cfg, slog.New(slog.NewTextHandler(&log, nil)))
 	s.arrivesByGatekeeper(itemGained(held, hide, 1))
 
 	at := botclient.Point{X: botclient.TravelDest}

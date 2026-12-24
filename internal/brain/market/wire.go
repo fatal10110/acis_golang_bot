@@ -1,6 +1,8 @@
 package market
 
 import (
+	"time"
+
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/inspect"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
@@ -31,9 +33,33 @@ func (m *Market) Wants() []needs.Want {
 	return out
 }
 
-// Keeps reports whether the market keeps template id: a material of the chain (ChainKeeps).
-// Off: false.
-func (m *Market) Keeps(id int32) bool { return m.ChainKeeps(id) }
+// Keeps reports whether the market keeps template id: a material of the chain (ChainKeeps), a
+// recipe scroll kept for a sale to a workshop (saleScroll, also while saleItems asks what the
+// bot keeps for its own use: the present keepsOwn holds it), and an item a buyer posts more for
+// than a merchant pays, which so waits for its customer sale (demandKept; not while saleItems
+// asks). Off: false.
+func (m *Market) Keeps(id int32) bool {
+	return m.ChainKeeps(id) || m.on() && (m.saleScroll(id) || !m.ownKeeps && m.demandKept(id))
+}
+
+// SaleScroll reports whether template id is a recipe scroll kept for a sale to a workshop
+// (saleScroll, #903): the warehouse's Hooks.SaleScroll, which the market sets (the sale's
+// rule is the market's, docs/new-brain/demand.md). Off: false.
+func (m *Market) SaleScroll(id int32) bool { return m.on() && m.saleScroll(id) }
+
+// Stop is the market row's stop, when Run ends: the bot leaves the market board with its
+// listings, demand, wants, claims and hand-overs (StoreRegistry.Leave), and forgets what it
+// published, so a later run publishes afresh. Off: nothing.
+func (m *Market) Stop() {
+	if !m.on() {
+		return
+	}
+	if r := m.registry(); r != nil && m.d.World.Self.ObjectID != 0 {
+		r.Leave(m.d.World.Self.ObjectID)
+	}
+	m.pub = publishedDemand{}
+	m.hunt.pubNext, m.hunt.pubSent = time.Time{}, nil
+}
 
 // Wire sets the hooks of the packages below that the market owns, in full: gear's
 // Listings (the listing cache's prices and store-only pieces), the shots' MarketPrices,

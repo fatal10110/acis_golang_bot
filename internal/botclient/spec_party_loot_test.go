@@ -642,7 +642,7 @@ func plBoardMember(t *testing.T, board *botclient.StoreRegistry, listed ...plLis
 	return l, ground
 }
 
-// Features: party, trade, crafting, market, trip.
+// Features: party, trade, crafting, market, trip, fares.
 //
 // A member whose hand-over did not settle posts what it keeps aside on the
 // market board at its next town visit, at price 0, naming its workshop as the
@@ -702,7 +702,7 @@ func plBoardReady(t *testing.T) (*logged, *botclient.StoreRegistry) {
 	return l, board
 }
 
-// Features: party, trade, crafting, market, trip.
+// Features: party, trade, crafting, market, trip, fares.
 //
 // The member's side of a posted crafting hand-over once its workshop stands
 // ready: one trade request to it (rule handover), one add of the row, its
@@ -732,7 +732,7 @@ func TestSpecPartyLootBoardHandOverTrade(t *testing.T) {
 	}
 }
 
-// Features: party, trade, crafting, market, trip.
+// Features: party, trade, crafting, market, trip, fares.
 //
 // A member cancels a crafting hand-over's trade when its workshop offers
 // anything; the trade that does not settle leaves the keep standing and the
@@ -908,7 +908,7 @@ func TestSpecPartyLootWorkshopTakesCraftHandOver(t *testing.T) {
 	})
 }
 
-// Features: party, trade, crafting, market, trip.
+// Features: party, trade, crafting, market, trip, fares.
 //
 // A member's post stands only while it carries every row: once it holds less
 // than it posted (it spent some of the ore), it drops its hand-over and sends
