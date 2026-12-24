@@ -47,12 +47,21 @@ order, the info request) and `orderSent` (the order), and the calls before the f
 | trip | `BuyTown` |
 | trade | `ReadBoard`, `ChainStock`, `WorkshopCovers`, `WantSaleOver`, `ItemBuy`, `BuysItem`, `PostItemSale` |
 | shop | none of its own: `demandKept` is part of the market provider's `Keeps` (below) |
-| warehouse, gear, multisell, shots, inspect | what `Wire` sets (market-core). The gear's `ShopGoal` is gear's |
+| warehouse, gear, multisell, shots, inspect | what `Wire` sets (market-core). The gear's `ShopGoal` is gear's. The warehouse's `SaleScroll` is set here too (`Market.SaleScroll`: `saleScroll` is the market's, in `customersale.go`; `warehouse.md` names the project, whose open scroll `saleScroll` reads through `Hooks.ProjectOpen`) |
+
+The market row has a stop: `Market.Stop` leaves the board (`StoreRegistry.Leave`: listings, demand, wants, claims,
+hand-overs, the next-grade, project and source pieces) and forgets what the market published (`pub`, the workshop's
+`pubSent`), as the present store row's `leaveMarket` does. The present stop runs for every set because the store row is
+always on; the new brain's runs for a set that names the market, the only feature that publishes demand here. The
+store's own stop (its place, the board entry of its listings) comes with the store.
 
 Left unset, waiting for their feature (the market reads them, the answer is the off one): `Hooks.ProjectUnits`,
 `HuntScrolls`, `HuntShortfall`, `WorkshopFinds` (the workshop's and the project's `projectPieces`, `huntScrolls`,
 `huntShortfall` and `workshopFinds`), and the market's other project and workshop hooks of market-core. The trade's
-project, workshop, store, clan and valuables hooks are those features'.
+project, workshop, store, clan and valuables hooks are those features'. A found scroll has no sale until the project:
+the trip's `Hooks.SaleTown` (the sale town of a found scroll) and the trade's `Hooks.PostScrollSale` (the visit's scroll
+sale) are the project's (#1164; D71 row 30), so a scroll the bot found waits for it; the customer sale of every other item
+works.
 
 ## Decisions
 
@@ -118,6 +127,9 @@ and the tick by `demandCheck` (5 s).
 
 - #1163 (group 4, NB10): the workshop, project, store, crafting and valuables halves of the hand-over, the party's loot
   board and the live scenarios (the market-live lane's).
+- #1164 (the project): the trip's `Hooks.SaleTown`, the trade's `Hooks.PostScrollSale` and the open project's
+  `Hooks.ProjectOpen` / `ProjectUnits` of the market stay unset; a found recipe scroll has no sale, and no scroll sale
+  town, until the project lands. The warehouse's `SaleScroll` is set here (the market's `saleScroll`).
 - #1166: the cheapest-source step (NR2) needs its design doc; the market's wants are on the list.
 - #1092: the rows of the market's errand are held by `TestSpecErrand*Market` and `*Workshop`; the owner questions
   stay open.

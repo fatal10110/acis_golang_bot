@@ -70,7 +70,7 @@ func wireMarket(b *Brain) {
 	})
 	m.Wire(g, st, ms, wh, in, b.needsList(), slices.Index(layerOrder, "market"))
 	b.addErrand(m.Errand(b.clock.Now))
-	b.supplyRule(botclient.FeatureMarket, "market", rule{run: m.Rule})
+	b.supplyRule(botclient.FeatureMarket, "market", rule{run: m.Rule, stop: m.Stop})
 	b.supplyCall("listingsTick", m.ListingsTick)
 	b.supplyCall("chainTick", m.ChainTick)
 	b.supplyCall("demandTick", m.DemandTick)
@@ -100,6 +100,9 @@ func wireMarket(b *Brain) {
 	}
 	if h := peek[*trip.Trip](b, "trip").Hooks(); h != nil {
 		h.BuyTown = m.BuyTown
+	}
+	if h := wh.Hooks(); h != nil {
+		h.SaleScroll = m.SaleScroll
 	}
 	if h := tr.Hooks(); h != nil {
 		h.ReadBoard, h.ChainStock = m.Board, m.ChainStock

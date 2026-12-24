@@ -16,14 +16,14 @@ import (
 // the present market_trip.go and ledger_sources.go): a bot with a gear goal publishes the
 // pieces it pays for, its next grade's, its project's ingredients and its ledger sources, so
 // the workshops craft for it and the hunters hunt for it. The board is in memory: nothing here
-// sends a packet, and the publish is bounded by demandGap, once per call of a visit's plan and
-// the demand tick.
+// sends a packet, and the publish is bounded by demandGap, once per call of a visit's plan
+// (the demand tick publishes the workshop's wants, not this).
 
 const (
 	// demandGap is how often the demand is computed and the board's copy refreshed
 	// (market_trip.go demandGap).
 	demandGap = time.Minute
-	// adenaCap bounds a unit count to what the board's int32 holds.
+	// unitsMax bounds a unit count to what the board's int32 holds.
 	unitsMax = 1<<31 - 1
 )
 
@@ -75,7 +75,7 @@ func (m *Market) floor(t needs.Tier) int64 { return m.d.Shop.Floor(t) }
 // customer's gear goal pieces to the market board's demand, its next-grade pieces (DH3) and
 // its ledger source pieces (DH8), each computed once per demandGap and sent only when they
 // changed. A workshop is no customer. The board drops them when the bot stops
-// (StoreRegistry.leave). The visit's plan calls it (startMarket). Off: nothing.
+// (Stop, StoreRegistry.Leave). The visit's plan calls it (startMarket). Off: nothing.
 func (m *Market) PublishDemand(now time.Time) {
 	if !m.on() {
 		return

@@ -13,13 +13,14 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trade"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 )
 
 // TestMarketEntry holds the entry to its form: the feature Market at the place market with the
 // tags market and demand; on, the row, the errand (counted, a town one), the handlers, the sent
 // hooks and the three calls are supplied and the hooks of the packages below that wait for the
 // market are set (the status's Demand, the spots' seven, the supply trip's three, the trip's
-// BuyTown, the trade's seven); off, none of it.
+// BuyTown, the trade's seven, the warehouse's SaleScroll); off, none of it.
 func TestMarketEntry(t *testing.T) {
 	var entry *featureEntry
 	for _, e := range features() {
@@ -30,14 +31,17 @@ func TestMarketEntry(t *testing.T) {
 	if entry == nil || entry.feature != botclient.FeatureMarket || entry.always != nil || entry.wire == nil || !slices.Equal(entry.tags, []string{"market", "demand"}) {
 		t.Fatalf("the table holds %+v for market, want the Market feature with a wire and the tags market and demand", entry)
 	}
-	places := []string{"spots", "status", "trip", "supplytrip", "trade", "market"}
-	features := []botclient.Feature{botclient.FeatureSpots, botclient.FeatureGatekeeperTrip, botclient.FeatureSupplyTrip, botclient.FeatureTrade}
+	places := []string{"spots", "status", "trip", "supplytrip", "trade", "warehouse", "market"}
+	features := []botclient.Feature{botclient.FeatureSpots, botclient.FeatureGatekeeperTrip, botclient.FeatureSupplyTrip, botclient.FeatureTrade, botclient.FeatureWarehouse}
 	on := entryRig(t, places, append(slices.Clone(features), botclient.FeatureMarket)...)
 	if peek[*market.Market](on.b, "market") == nil {
 		t.Fatal("the persona names market and the brain holds none")
 	}
-	if _, ok := on.b.rules.play["market"]; !ok {
-		t.Error("no row market is supplied")
+	if row, ok := on.b.rules.play["market"]; !ok || row.stop == nil {
+		t.Error("no row market is supplied, or it has no stop (the board is left when Run ends)")
+	}
+	if h := peek[*warehouse.Warehouse](on.b, "warehouse").Hooks(); h == nil || h.SaleScroll == nil {
+		t.Error("the warehouse's SaleScroll is not the market's")
 	}
 	if !slices.ContainsFunc(on.b.errands, func(e errand.Errand) bool { return e.Name() == market.ErrandName }) {
 		t.Errorf("errands %v, want the market's among them", on.b.errands)
@@ -95,6 +99,9 @@ func TestMarketEntry(t *testing.T) {
 		if _, ok := off.b.sends.hooks[name]; ok {
 			t.Errorf("the sent hook %s is supplied with the feature off", name)
 		}
+	}
+	if h := peek[*warehouse.Warehouse](off.b, "warehouse").Hooks(); h == nil || h.SaleScroll != nil {
+		t.Error("the warehouse's SaleScroll is set with the feature off")
 	}
 	th := peek[*trade.Trade](off.b, "trade").Hooks()
 	sh := peek[*spots.Spots](off.b, "spots").Hooks()
