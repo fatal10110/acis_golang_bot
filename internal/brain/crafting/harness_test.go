@@ -89,6 +89,8 @@ type rigOpts struct {
 	shot bool
 	// noBook leaves the book unknown.
 	noBook bool
+	// dp changes the datapack the travel map is built from.
+	dp func(dp *datapack.Datapack)
 }
 
 // newRig is a crafter carrying items.
@@ -122,10 +124,14 @@ func newRigWith(t testing.TB, o rigOpts, items ...Item) *rig {
 	if o.shot {
 		etc[steel] = datapack.EtcItem{ID: steel, Name: "Steel", Kind: datapack.EtcSoulshot, Sellable: true}
 	}
-	travel := botclient.NewTravelMap(&datapack.Datapack{
+	dp := &datapack.Datapack{
 		Restarts: &restart.Table{}, Spawnlist: &datapack.Spawnlist{}, Recipes: recipes, EtcItems: etc,
 		Prices: map[int32]int32{ironOre: 10, steel: 100},
-	}, botclient.SupplyConfig{})
+	}
+	if o.dp != nil {
+		o.dp(dp)
+	}
+	travel := botclient.NewTravelMap(dp, botclient.SupplyConfig{})
 	cfg := &botclient.BrainConfig{Persona: p, Travel: travel, CraftBoard: botclient.NewCraftBoard()}
 	cfg.SetChat(botclient.NewChatLog())
 	cfg.SetMarkers(botnames.Markers{botnames.DefaultMarker})
@@ -200,6 +206,7 @@ func (r *rig) feed(now time.Time, evs ...botclient.Event) {
 		case botclient.SystemMessage:
 			r.c.RecipeMessage(e, now)
 			r.c.CraftMessage(e, now)
+			r.c.CrystallizeMessage(e, now)
 		case botclient.RecipeBookItemList:
 			r.c.RecipePage(e, now)
 		case botclient.RecipeItemMakeInfo:

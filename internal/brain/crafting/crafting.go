@@ -6,6 +6,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 )
@@ -75,6 +76,17 @@ type Deps struct {
 	// Clan). nil: the errand is off, which runs nothing and knows nothing.
 	Running func() bool
 	Clan    func() Status
+	// Private is the bot's own warehouse as the errand last knew it (the warehouse's
+	// Private). nil: unknown and empty.
+	Private func() Status
+	// Planned is the exchange the bot plans now and Refused the exchange rows the server
+	// refused (multisell's Planned and Refused): the Crystal D supply counts the planned
+	// batch's crystals. nil: no exchange planned, no row refused.
+	Planned func() (multisell.Offer, bool)
+	Refused func() map[botclient.MultisellSource]bool
+	// Floor is the workshop tier's reserve floor (shop's Floor of the workshop tier): the
+	// adena the workshop's purchases leave. nil: 0.
+	Floor func() int64
 	// Ask asks the authority about a whispered order of a player the bot has no word of
 	// (orders' Ask). nil: no authority, so no order of a player is taken.
 	Ask func(t botclient.Tell, now time.Time)
@@ -111,6 +123,41 @@ type Hooks struct {
 	// ShotGrades are the crystal grades of the shots the crafter can make from in, which
 	// its board entry publishes (clan's shotGradesNow): none.
 	ShotGrades func(in craftplan.Input) []int
+	// Workshop is what the crystal supply (crystal_supply.go, crystal_c.go) reads of the
+	// workshop and the store; every field is set by the workshop's port, and none is set
+	// while it is off: the supply then answers as a bot with no workshop.
+	Workshop WorkshopReads
+}
+
+// WorkshopKeep is the workshop's keep sets (workshopKeep): the materials of its learned
+// targets' chains, their products, and the units of each sold crystal one craft of each chain
+// takes.
+type WorkshopKeep struct {
+	Materials, Products map[int32]bool
+	Crystals            map[int32]int64
+}
+
+// WorkshopReads are the workshop's and the store's facts the crystal supply reads, each with
+// its off answer.
+type WorkshopReads struct {
+	// On reports whether the brain plays the workshop (workshops): false, and every answer
+	// of the supply is the one of a bot with none.
+	On func() bool
+	// Keep is the workshop's keep sets (workshopKeep): none.
+	Keep func() WorkshopKeep
+	// Loot reports whether gear item it is kept to crystallize (crystalLoot): worth it (Worth)
+	// and no planned exchange takes it; Worth the same but for the planned exchange (crystalWorth:
+	// no customer asks for it); Unwanted whether the craft step crystallizes it (unwantedGear:
+	// Loot, kept by no hold and worn next by no one). All false.
+	Loot, Worth, Unwanted func(it botclient.Item) bool
+	// Aged and Bought are the workshop's marks of an object: a D-grade product the sell store
+	// left unsold for ProductAge, and a piece its buy store or the shop errand bought to
+	// crystallize (ws.aged, ws.bought); MarkBought sets the second (NoteShopGear). All
+	// false and nothing.
+	Aged, Bought func(object int32) bool
+	MarkBought   func(object int32)
+	// BuyListable reports whether the buy store lists template t (buyListable): false.
+	BuyListable func(t int32) bool
 }
 
 // Crafting is the crafter's part of one bot, owned by the brain's goroutine: its cycle
@@ -126,6 +173,8 @@ type Crafting struct {
 	// finished GM orders' clan chat lines. The kernel's send hook pops the head once its
 	// frame is out (AnnounceSent).
 	announce []Action
+	// shopGear is the shop errand's last buy of the crystal supply's gear (NoteBuy).
+	shopGear shopGearBuy
 }
 
 // New is the crafting of the bot d describes.
