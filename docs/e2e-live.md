@@ -445,9 +445,9 @@ What the market arms change beside the persona, and why:
   The market scenarios share their locks (`marketGludin`, `marketTI`): their arms run one at a time too.
 - The mystic and the leader of `StrandedCarry` play `supplyArm.leader` (Damage, as `bpLeaderPersona`), their
   accounts fresh each run (the group `sc`, a role letter and the suffix: at most four characters).
-- The workshop of every scenario stays the present brain's `WorkshopPersona`, on every arm: the workshop is not
-  ported (next wave). The gear and workshop scenarios play the same workshop account on the three arms, which run
-  one at a time; the demand scenarios give the workshop, the Scavenger and the customer an account each per arm (the
+- The workshop of these arms' scenarios stays the present brain's `WorkshopPersona` (the workshop is on the new brain
+  since #1524; the arms of the workshop's own scenarios, below, play it there). The gear and workshop scenarios play
+  the same workshop account on the three arms, which run one at a time; the demand scenarios give the workshop, the Scavenger and the customer an account each per arm (the
   arms share no character: a Scavenger ends its run on its farming spot, and the next arm would start from what it
   left). The strip of a Scavenger ends in town (`runScavenger`, `stripEnd.at`) and leaves by `Client.Leave`, which asks
   for the logout again after the attack stance: a character that logs in on its old spot is hit there, and the server
@@ -465,11 +465,24 @@ role (`CompileBuild`), whose gear plan asks for a bow and no shield, which is th
 of the brains (#1507 was filed on that reading).
 
 Not played on the preset, each with its reason (waiting for the ports of the next wave, #1163, #1164):
-`TestLiveMarketProject`, `TestLiveMarketScrollSale` (the recipe project and the scroll sale),
 `TestLiveStoreSale`, `TestLiveBuyStoreSale`, `TestLiveStoreClosesOnFollow`, `TestLiveMerchantSwarm`, the CP store
-(the bot's own store), the workshop scenarios (the workshop), and the scroll sale
+(the bot's own store), and the scroll sale
 steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` (the present brain's Scavenger plays them on every
 arm, so they run, but not on the new brain).
+
+The workshop, the recipe project and the scroll sale (#1163, #1164; `docs/new-brain/live-workshop.md`) play on the new
+brain with no persona of their own: the arm (`armWorkshopNewBrain`, suffix `n`, `internal/e2e/workshop_arms_live_test.go`)
+is the new brain's session over the scenario's own persona (`workshopPersona`, `projectFarmerPersona`,
+`saleFarmerPersona`), each scenario a function over an arm with the zero arm's test unchanged; the farmer's account is
+the group beside the suffix, the workshop's the group's (the arms run one at a time):
+
+| Scenarios | Needs | What |
+| --- | --- | --- |
+| `TestLiveMarketWorkshopWorkshopNewBrain` | GM, datapack | #1164 `TestLiveMarketWorkshop` with the workshop on the new brain and the customer the zero arm's, on the present brain (account suffix `w`): its sell, buy and workshop stores in turn |
+| `TestLiveMarketWorkshopAllNewBrain` | GM, datapack | #1163, #1164 the same with the customer the hunter at the market on the new brain too |
+| `TestLiveMarketProjectNewBrain` | GM, datapack | #1163, #1164 `TestLiveMarketProject` with the farmer and the workshop on the new brain: the project from scroll to worn shirt (a deposit, the hand-over, the claim, the order); about twenty-six minutes |
+| `TestLiveMarketScrollSaleNewBrain` | GM, datapack | #1163, #1164 `TestLiveMarketScrollSale` on the new brain: the Tower Shield scroll sold to the workshop for adena by trade |
+| `TestLiveWorkshopCrystalCNewBrain` | GM, datapack | #1164 `TestLiveWorkshopCrystalC` on the new brain: the swords exchanged, the dual crystallized into Crystal C (`giranCrystal` keeps the arms apart) |
 
 The crafter and the clan member (#1164; `botclient.HunterCraftPersona`: the hunter with the town errands and the clan
 member's and the crafting's two features, `docs/new-brain/live-craft.md`) play three scenarios on both brains, each a
