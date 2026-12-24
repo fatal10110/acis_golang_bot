@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/fatal10110/acis_golang/shared/geo/block"
@@ -17,15 +18,20 @@ import (
 
 // openNav is the navigation over open flat ground east and south of the world
 // origin (the fixture region's north-west corner): synthetic geodata, never
-// real. It is built once, for the spot a bot of the party farms beside.
+// real. It is built once per test binary, for the spot a bot of the party
+// farms beside, and only read.
 func openNav(tb testing.TB) *botclient.Nav {
 	tb.Helper()
-	n, err := buildTestNav(&geotest.Terrain{}, navWindow(0, 0, 3, 1))
+	n, err := openShared()
 	if err != nil {
 		tb.Fatal(err)
 	}
 	return n
 }
+
+var openShared = sync.OnceValues(func() (*botclient.Nav, error) {
+	return buildTestNav(&geotest.Terrain{}, navWindow(0, 0, 3, 1))
+})
 
 // buildTestNav is the navigation over terrain t, its hierarchy built over
 // the clusters keys, with no water and no covered-ground cost.

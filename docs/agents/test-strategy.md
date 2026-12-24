@@ -34,11 +34,15 @@ no network, no wall clock, no build tags.
 - **Navigation fixtures.** A `nav.Build` takes time in the number of clusters it builds, tens of
   milliseconds each and about 11 times that under `-race`: a fixture builds the few clusters its
   specs walk on, once per test binary where its tests run one after another (`flatNav`,
-  `splitNav`). CI deals `internal/botclient`'s tests out over four processes on two machines
+  `splitNav`). CI deals `internal/botclient`'s tests out over six processes on three machines
   (`GOTEST_SHARD` and `GOTEST_RUNNER`, `.github/workflows/go.yml`), and a process that passes 600 s
   there wants a cheaper fixture before another shard, as every shard builds its own fixtures again.
   `FixtureFlatNav` builds once per list of places, and
   a fixture shared like that is only read.
+- **Cached results.** CI reuses the result of a package's tests while its code, its dependencies
+  and the files its tests opened are the same (`.github/scripts/stable-mtimes.py` dates the files by
+  their content). Go sees only what the test process itself opens: a test that learns something
+  from another process (`go list ./...`) also walks the directories that process reads.
 - **Fuzz targets** for decoders of server frames: a decoder consumes exactly `len(payload)` and
   a malformed frame is a decode error, never a panic or an allocation without bound. The bot logs
   and skips such a frame in the world, and ends the attempt with `errDecode` before it (D45).

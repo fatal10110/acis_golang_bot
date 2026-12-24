@@ -47,13 +47,13 @@ func specConfig() botclient.BrainConfig {
 	return botclient.BrainConfig{Persona: p}
 }
 
-// newBrainRun is the top-level test that runs the specs registered for the
-// new brain (spec_brains*_test.go): a spec's brain is the new one when its name
-// is under it, and the present one otherwise.
+// newBrainRun begins the names of the top-level tests that run the specs
+// registered for the new brain (spec_brains*_test.go): a spec's brain is the
+// new one when its name is under one of them, and the present one otherwise.
 const newBrainRun = "TestNewBrainSpecs"
 
 // onNewBrain reports whether t is a spec run on the new brain.
-func onNewBrain(t *testing.T) bool { return strings.HasPrefix(t.Name(), newBrainRun+"/") }
+func onNewBrain(t *testing.T) bool { return strings.HasPrefix(t.Name(), newBrainRun) }
 
 // newSpec builds the suite's driver over the brain the bot plays with.
 func newSpec(t *testing.T, cfg botclient.BrainConfig) *spec {
