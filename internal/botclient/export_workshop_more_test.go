@@ -1,6 +1,10 @@
 package botclient
 
-import "github.com/fatal10110/acis_golang_bot/internal/datapack"
+import (
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
 
 // The workshop stock and board specs' seam (spec_workshop_more_test.go): the
 // names of what the stock request moves.
@@ -26,4 +30,44 @@ const WorkshopSpotX = 5000
 // workshop of level 15 on its hunting spell.
 func WorkshopSpots() *SpotRegistry {
 	return NewSpotRegistry([]datapack.Spot{testSpot("workshop", WorkshopSpotX, 0, 13, 17, 9)}, 1)
+}
+
+// AddWorkshopKeeper spawns a keeper of the private warehouse at at on m.
+func AddWorkshopKeeper(m *TravelMap, at Point) {
+	m.keepers, m.spawns = map[int32]bool{keeperNPC: true}, map[int32][]Point{keeperNPC: {at}}
+}
+
+// RosterRead is a workshop's roster entry on the board as a spec reads it: its
+// town, Create Item level, the recipes of its book and the scrolls it buys on
+// no sale.
+type RosterRead struct {
+	Town       int
+	CreateItem int32
+	Book, Skip []int32
+}
+
+// BoardRosterOf is workshop owner's roster entry on r at now, false for none.
+func BoardRosterOf(r *StoreRegistry, owner int32, now time.Time) (RosterRead, bool) {
+	v, _ := r.Snapshot(0, now)
+	for _, e := range v.Roster() {
+		if e.owner == owner {
+			return RosterRead{Town: e.town, CreateItem: e.createItem, Book: e.book, Skip: e.skip}, true
+		}
+	}
+	return RosterRead{}, false
+}
+
+// BoardStockOf is the craft stock owner's workshop keeps on r, by item; nil for
+// none.
+func BoardStockOf(r *StoreRegistry, owner int32) map[int32]int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out map[int32]int64
+	for _, c := range r.board.stock[owner] {
+		if out == nil {
+			out = make(map[int32]int64)
+		}
+		out[c.item] = c.count
+	}
+	return out
 }

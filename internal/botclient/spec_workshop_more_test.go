@@ -7,6 +7,9 @@ package botclient_test
 // frames, the request raw.
 
 import (
+	"maps"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -22,7 +25,8 @@ func (s *spec) keeperVisit(within time.Duration, cmd string) {
 	click := func(within time.Duration) {
 		s.t.Helper()
 		f := s.withdrawFrame(within)
-		if p, err := botwire.DecodeClientPacket(f.Frame); err != nil || p != (botwire.ClientAction{ObjectID: withdrawKeeper, Origin: p.(botwire.ClientAction).Origin}) {
+		p, err := botwire.DecodeClientPacket(f.Frame)
+		if a, ok := p.(botwire.ClientAction); err != nil || !ok || a.ObjectID != withdrawKeeper {
 			s.t.Fatalf("warehouse frame %x (%#v, %v), want a click on the keeper", f.Frame, p, err)
 		}
 	}
@@ -39,7 +43,15 @@ func (s *spec) keeperVisit(within time.Duration, cmd string) {
 func workshopStocks(t *testing.T, carried []botclient.Item, stored []botclient.WarehouseItem) *spec {
 	t.Helper()
 	at := botclient.Point{X: 7000}
-	s := workshopEnter(t, workshopConfig(&at), workshopBook(), append([]botclient.Item{adena(10000)}, carried...), botclient.NPCInfo{ObjectID: workshopKeeperObj, NPCID: botclient.KeeperNPC, Pos: at})
+	return workshopLooks(t, workshopConfig(&at), at, carried, stored)
+}
+
+// workshopLooks is workshopStocks over cfg, whose keeper is at at, with more
+// entering after the bag.
+func workshopLooks(t *testing.T, cfg botclient.BrainConfig, at botclient.Point, carried []botclient.Item, stored []botclient.WarehouseItem, more ...botclient.Event) *spec {
+	t.Helper()
+	keeper := botclient.NPCInfo{ObjectID: workshopKeeperObj, NPCID: botclient.KeeperNPC, Pos: at}
+	s := workshopEnter(t, cfg, workshopBook(), append([]botclient.Item{adena(10000)}, carried...), append([]botclient.Event{keeper}, more...)...)
 	s.keeperVisit(time.Minute, "WithdrawP")
 	s.feed(botclient.WarehouseWithdrawList{Type: 1, Items: stored})
 	return s
@@ -51,7 +63,7 @@ func workshopStocks(t *testing.T, carried []botclient.Item, stored []botclient.W
 // the chains of its best covered crafts take that it does not carry, and one
 // unit of each base material it carries none of, to list in its buy store; it
 // deposits the carried materials past what those chains and the one unit
-// keep, and not the scrolls nor the products it keeps. With nothing to move it
+// keep, and not the scroll nor the stone it carries. With nothing to move it
 // sends no request and crafts.
 func TestSpecWorkshopStock(t *testing.T) {
 	ore, gem := stack(workshopOreObj, botclient.WorkshopOre, 7), stack(workshopGemObj, botclient.WorkshopGem, 2)
@@ -97,6 +109,108 @@ func TestSpecWorkshopStock(t *testing.T) {
 						t.Fatalf("the warehouse rule wrote %x with nothing to stock", f.Frame)
 					}
 				}
+			}
+		})
+	}
+}
+
+// Features: workshop, warehouse.
+//
+// The stock request withdraws the unwanted gear of the private warehouse for
+// the craft step to crystallize (a piece whose crystals are worth more than it,
+// within the Crystallize skill's grade), one row of the piece; with no
+// Crystallize skill, or past the weight the crafter leaves room for, it takes
+// none and the bot sends no request.
+func TestSpecWorkshopStockGear(t *testing.T) {
+	at := botclient.Point{X: 7000}
+	stored := []botclient.WarehouseItem{{ObjectID: 700, TemplateID: botclient.CraftWeapon, Count: 1}}
+	skills := func(level int32) botclient.SkillList {
+		return botclient.SkillList{Skills: []botclient.KnownSkill{{ID: botclient.CreateItemSkill, Level: 1}, {ID: botclient.CraftCrystallizeSkill, Level: level}}}
+	}
+	loaded := me(botclient.DwarvenFighterID, 20, 0)
+	loaded.MaxLoad, loaded.Load = 1000, 900
+	tests := []struct {
+		name string
+		more []botclient.Event
+		want []botwire.WarehouseRow
+	}{
+		{name: "the piece to crystallize", more: []botclient.Event{skills(1)}, want: []botwire.WarehouseRow{{Object: 700, Count: 1}}},
+		{name: "no Crystallize skill", more: []botclient.Event{skills(0)}},
+		{name: "a bag too heavy for it", more: []botclient.Event{skills(1), loaded}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := workshopConfig(&at)
+			cfg.Travel = botclient.WorkshopCrystalTravel()
+			botclient.AddWorkshopKeeper(cfg.Travel, at)
+			s := workshopLooks(t, cfg, at, nil, stored, tt.more...)
+			if tt.want == nil {
+				s.quietOf("warehouse", 3*time.Minute)
+				return
+			}
+			s.keeperVisit(3*time.Minute, "WithdrawP")
+			s.feed(botclient.WarehouseWithdrawList{Type: 1, Items: stored})
+			withdrawWant(t, s.withdrawFrame(time.Minute), tt.want...)
+		})
+	}
+}
+
+// Features: workshop, market.
+//
+// A workshop in a board town keeps its roster entry on the market board: the
+// town, its Create Item level, the recipes of its book, the scrolls it carries
+// (which it buys on no sale), and beside it the craft stock it carries and
+// stores, by item. With no Create Item it posts none.
+func TestSpecWorkshopRoster(t *testing.T) {
+	ore, scroll := stack(workshopOreObj, botclient.WorkshopOre, 3), stack(203, botclient.WorkshopShieldScroll, 1)
+	stored := []botclient.WarehouseItem{
+		{ObjectID: 700, TemplateID: botclient.WorkshopOre, Count: 5},
+		{ObjectID: 701, TemplateID: botclient.WorkshopGem, Count: 2},
+		{ObjectID: 702, TemplateID: botclient.WorkshopStone, Count: 4},
+	}
+	entry := botclient.RosterRead{CreateItem: 1, Book: []int32{botclient.WorkshopSwordRcp, botclient.WorkshopHelmRcp}}
+	stock := map[int32]int64{botclient.WorkshopOre: 8, botclient.WorkshopGem: 2}
+	// The craft stock counts a recipe's scroll among its items.
+	withScroll := map[int32]int64{botclient.WorkshopOre: 8, botclient.WorkshopGem: 2, botclient.WorkshopShieldScroll: 1}
+	tests := []struct {
+		name         string
+		carried      []botclient.Item
+		noCreateItem bool
+		want         *botclient.RosterRead
+		stock        map[int32]int64
+	}{
+		{name: "the book and the stock, carried and stored", carried: []botclient.Item{ore}, want: &entry, stock: stock},
+		{name: "a carried scroll is bought on no sale", carried: []botclient.Item{ore, scroll}, want: &botclient.RosterRead{CreateItem: 1, Book: entry.Book, Skip: []int32{botclient.WorkshopShieldScroll}}, stock: withScroll},
+		{name: "no Create Item, no entry", carried: []botclient.Item{ore}, noCreateItem: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			at := botclient.Point{X: 7000}
+			cfg := workshopConfig(&at)
+			board := botclient.NewStoreRegistry([]botclient.Point{{}, {X: 100000}}, nil, 5, 150)
+			cfg.Market, cfg.Stores = board, board
+			keeper := botclient.NPCInfo{ObjectID: workshopKeeperObj, NPCID: botclient.KeeperNPC, Pos: at}
+			burst := workshopBurst(workshopBook(), append([]botclient.Item{adena(10000)}, tt.carried...), keeper)
+			if tt.noCreateItem {
+				burst = slices.Delete(burst, 1, 2) // the skill list
+			}
+			s := newSpec(t, cfg)
+			s.skipsUndecoded = true
+			s.enter(burst...)
+			if !tt.noCreateItem {
+				s.keeperVisit(time.Minute, "WithdrawP")
+				s.feed(botclient.WarehouseWithdrawList{Type: 1, Items: stored})
+			}
+			s.framesFor(2 * time.Minute) // the stock is published once a minute
+			got, ok := botclient.BoardRosterOf(board, selfID, s.now)
+			switch {
+			case tt.want == nil && ok:
+				t.Fatalf("roster entry %+v, want none", got)
+			case tt.want != nil && (!ok || !reflect.DeepEqual(got, *tt.want)):
+				t.Fatalf("roster entry %+v (%v), want %+v", got, ok, *tt.want)
+			}
+			if st := botclient.BoardStockOf(board, selfID); !maps.Equal(st, tt.stock) {
+				t.Fatalf("stock %v, want %v", st, tt.stock)
 			}
 		})
 	}
@@ -177,7 +291,7 @@ func (s *spec) walksHome(first time.Duration) {
 // hunting spell and writes no supply frame before it is over; the spell over,
 // it goes home on a supply trip (the workshop cause) whatever its potions;
 // home, its town spell crafts and holds no spot; the town spell over, it walks
-// back to its spot (the spot rule's leg) and hunts again.
+// back to its spot (the spot rule's leg).
 func TestSpecWorkshopRotates(t *testing.T) {
 	s := workshopHunter(t, nil)
 	s.quietOf("supply", workshopTown-time.Minute)

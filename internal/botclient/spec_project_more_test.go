@@ -10,6 +10,7 @@ package botclient_test
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -29,16 +30,17 @@ var (
 
 // projectTrip is withdrawBot over the project's data: the default project
 // policy, the margin recipe's chain on the game data, and a board whose one
-// workshop lists the steps (workshop) or the customer chain's, which the
-// project's steps are not. It returns the bot in town with the trip over.
-func projectTrip(t *testing.T, w withdrawSetup, workshop bool) *spec {
+// workshop is the one given (projectWorkshop), or the customer chain's, which
+// the project's steps are not, for nil. It returns the bot in town with the trip
+// over.
+func projectTrip(t *testing.T, w withdrawSetup, workshop *botclient.MarketListing) *spec {
 	t.Helper()
 	user := w.edit
 	w.edit = func(cfg *botclient.BrainConfig) {
 		cfg.Persona.Project = botclient.DefaultProjectPolicy()
 		cfg.Travel = botclient.ProjectTownTravel()
-		if workshop {
-			cfg.Market = boardRegistry(t, botclient.ProjectBoardWorkshop(chainCrafter, 5, botclient.ProjectRecipe, botclient.ProjectMidRcp))
+		if workshop != nil {
+			cfg.Market = boardRegistry(t, *workshop)
 			cfg.Stores = cfg.Market
 		}
 		if user != nil {
@@ -46,6 +48,13 @@ func projectTrip(t *testing.T, w withdrawSetup, workshop bool) *spec {
 		}
 	}
 	return withdrawBot(t, w)
+}
+
+// projectWorkshop is the board's workshop that lists recipes at Create Item
+// level.
+func projectWorkshop(level int32, recipes ...int32) *botclient.MarketListing {
+	l := botclient.ProjectBoardWorkshop(chainCrafter, level, recipes...)
+	return &l
 }
 
 // keeperPage plays the warehouse rule's visit to the keeper up to its page: the
@@ -126,7 +135,7 @@ func TestSpecProjectDeposits(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := projectTrip(t, tt.with, false)
+			s := projectTrip(t, tt.with, nil)
 			if tt.poor != 0 {
 				s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemModified, Item: adena(tt.poor)}}})
 			}
@@ -166,7 +175,7 @@ func TestSpecProjectScrollLost(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.with.carried = []botclient.Item{projectCarriedScroll}
-			s := projectTrip(t, tt.with, false)
+			s := projectTrip(t, tt.with, nil)
 			if s.d.Bot().Status().Project == nil {
 				t.Fatal("no project before the scroll is gone")
 			}
@@ -184,24 +193,32 @@ func TestSpecProjectScrollLost(t *testing.T) {
 //
 // A project whose stock covers its chain, in the private warehouse and the bag
 // together, is withdrawn at the keeper once a workshop of the board lists
-// every step of the chain: the scroll and the stored materials the bag lacks,
-// each stack's count cut to what the chain takes. With no such workshop it
+// every step of the chain, or every step but the scroll's own recipe where the
+// workshop could register the scroll (a hand-over names it): the scroll and the
+// stored materials the bag lacks, each stack's count cut to what the chain
+// takes. With no such workshop it
 // waits complete in the warehouse and the bot goes back to its spot.
 func TestSpecProjectWithdraws(t *testing.T) {
 	stored := []botclient.WarehouseItem{projectStoredScroll, projectStoredParts}
+	both := projectWorkshop(5, botclient.ProjectRecipe, botclient.ProjectMidRcp)
 	tests := []struct {
 		name     string
 		carried  []botclient.Item
-		workshop bool
+		workshop *botclient.MarketListing
 		heavy    bool
 		want     []botwire.WarehouseRow
 	}{
-		{name: "a workshop lists the steps", workshop: true, want: []botwire.WarehouseRow{{Object: 920, Count: 1}, {Object: 921, Count: 7}}},
-		{name: "the bag's parts first", workshop: true, carried: []botclient.Item{projectCarriedParts}, want: []botwire.WarehouseRow{{Object: 920, Count: 1}, {Object: 921, Count: 3}}},
+		{name: "a workshop lists the steps", workshop: both, want: []botwire.WarehouseRow{{Object: 920, Count: 1}, {Object: 921, Count: 7}}},
+		{name: "the bag's parts first", workshop: both, carried: []botclient.Item{projectCarriedParts}, want: []botwire.WarehouseRow{{Object: 920, Count: 1}, {Object: 921, Count: 3}}},
 		// The parts weigh 100 each of a limit of 1000: the chain's seven would put
 		// the bot in the half-speed band, its first step's six would not.
-		{name: "the half-speed band splits it by steps", workshop: true, heavy: true, want: []botwire.WarehouseRow{{Object: 920, Count: 1}, {Object: 921, Count: 6}}},
+		{name: "the half-speed band splits it by steps", workshop: both, heavy: true, want: []botwire.WarehouseRow{{Object: 920, Count: 1}, {Object: 921, Count: 6}}},
 		{name: "no workshop lists them"},
+		// The scroll's own recipe is registered by the workshop that takes the
+		// scroll (a hand-over), so a workshop that lists the other step and could
+		// register it is enough.
+		{name: "a workshop that lists the middle step and could register the scroll", workshop: projectWorkshop(3, botclient.ProjectMidRcp), want: []botwire.WarehouseRow{{Object: 920, Count: 1}, {Object: 921, Count: 7}}},
+		{name: "a workshop of the middle step too low to register the scroll", workshop: projectWorkshop(2, botclient.ProjectMidRcp)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -444,6 +461,67 @@ func TestSpecScrollSaleTradeCancels(t *testing.T) {
 				l.feed(botclient.TradeOtherAdd{Item: row})
 			}
 			l.wantsCancel(10 * time.Second)
+		})
+	}
+}
+
+// Features: shop, project, market.
+//
+// The grocer's sale leaves out what the bot keeps for a recipe: an open
+// project's scroll and parts, and a recipe scroll it keeps for a sale (the
+// reference price the scroll sale asks); only the junk beside them is sold.
+// The same scroll with the sale off is junk like any other.
+func TestSpecShopKeepsForRecipes(t *testing.T) {
+	junked := junk(6)
+	saleScroll := botclient.Item{ObjectID: scrollSaleObj, TemplateID: botclient.SaleScroll, Count: 1}
+	tests := []struct {
+		name    string
+		edit    func(*botclient.BrainConfig)
+		carried []botclient.Item // listed beside the junk
+		sold    bool             // carried is sold with the junk
+		project bool             // the project opens
+	}{
+		{
+			name: "the project's scroll and parts", carried: []botclient.Item{projectCarriedScroll, projectCarriedParts}, project: true,
+			edit: func(cfg *botclient.BrainConfig) {
+				cfg.Travel = botclient.ProjectTownTravel()
+				cfg.Persona.Project = botclient.DefaultProjectPolicy()
+				cfg.Persona.Project.SellScrolls = false
+			},
+		},
+		{
+			name: "a scroll kept for a sale", carried: []botclient.Item{saleScroll},
+			edit: func(cfg *botclient.BrainConfig) {
+				botclient.SetSaleRecipes(cfg.Travel)
+				cfg.Persona.Project = botclient.DefaultProjectPolicy()
+				cfg.Persona.Project.Enabled = false
+			},
+		},
+		{
+			name: "the scroll with the sale off", carried: []botclient.Item{saleScroll}, sold: true,
+			edit: func(cfg *botclient.BrainConfig) {
+				botclient.SetSaleRecipes(cfg.Travel)
+				cfg.Persona.Project = botclient.DefaultProjectPolicy()
+				cfg.Persona.Project.Enabled, cfg.Persona.Project.SellScrolls = false, false
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := shopConfig(t)
+			tt.edit(&cfg)
+			botclient.AddShops(cfg.Travel, map[int32][]botclient.Point{grocerNPC: {grocerSpawn}}, grocerBuyList)
+			listed := append(slices.Clone(tt.carried), junked...)
+			sold := junked
+			if tt.sold {
+				sold = listed
+			}
+			s := newSpec(t, cfg)
+			s.enter(me(botclient.ClassHumanMystic, 15, 0), carrying(append([]botclient.Item{adena(5000), potions(20), spirits(100)}, listed...)...), grocerInSight)
+			s.sells(listed, sold)
+			if open := s.d.Bot().Status().Project != nil; open != tt.project {
+				t.Fatalf("project open %v, want %v", open, tt.project)
+			}
 		})
 	}
 }
