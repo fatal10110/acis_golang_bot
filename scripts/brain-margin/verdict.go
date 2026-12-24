@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"sort"
+	"strings"
 )
 
 // noPreset is the preset of an account with a meter line and no `bot
@@ -158,18 +159,24 @@ func reading(f figure, d float64, byBot, byParty float64) string {
 	if a <= lo {
 		return "inside both"
 	}
-	worse := d > 0 // more deaths
+	favours := side(f, d)
+	if a <= hi {
+		return "beyond one, " + favours
+	}
+	return "beyond both, " + favours
+}
+
+// side names the half a difference d (new less present) favours: more deaths
+// is worse; less exp or adena is worse.
+func side(f figure, d float64) string {
+	worse := d > 0
 	if f != deaths {
 		worse = d < 0
 	}
-	side := "new better"
 	if worse {
-		side = "new worse"
+		return "new worse"
 	}
-	if a <= hi {
-		return "beyond one, " + side
-	}
-	return "beyond both, " + side
+	return "new better"
 }
 
 func signed(v float64) string {
@@ -179,10 +186,98 @@ func signed(v float64) string {
 	return fmt.Sprintf("%+.2f %%", v)
 }
 
+// minMarginBots is the least number of bots a half needs for a margin to be
+// taken from it (the present half, or the present half of one preset).
+const minMarginBots = 4
+
+// halfScale is the factor that takes a margin of two simulated halves, each
+// half the present half's bot-hours hp, to the real halves of hp and hn
+// bot-hours. The variance of a half's rate goes with 1/hours, so the
+// difference of the real halves has 1/hp + 1/hn and the simulated one
+// 2/hp + 2/hp = 4/hp: the margin falls with the square root of the bot-hours
+// (the law of leastHours). It is below 1 for halves of one size, 1 for a new
+// half a third of the present one and above 1 for a smaller one.
+func halfScale(hp, hn float64) float64 {
+	if hp <= 0 || hn <= 0 {
+		return math.NaN()
+	}
+	return math.Sqrt((1 + hp/hn) / 4)
+}
+
+// scaled is m times factor.
+func (m margins) scaled(factor float64) margins {
+	for f := range m {
+		m[f] *= factor
+	}
+	return m
+}
+
+// readingOne puts a signed difference (percent) beside one margin: inside
+// it, or beyond it and which half it favours.
+func readingOne(f figure, d, margin float64) string {
+	if math.IsNaN(d) || math.IsNaN(margin) {
+		return "n/a"
+	}
+	if math.Abs(d) <= margin {
+		return "inside the margin"
+	}
+	return "beyond the margin, " + side(f, d)
+}
+
+// onlyPreset is the part of l whose accounts have preset (noPreset: no start
+// line), as onlyBrain keeps a brain's.
+func onlyPreset(l *runLog, preset string) *runLog {
+	out := &runLog{
+		Accounts:  map[string]*account{},
+		Character: map[string]string{},
+		Joins:     map[string]map[string]int{},
+		Brain:     map[string]string{},
+		Preset:    map[string]string{},
+
+		AccountSessions: map[string]int{},
+	}
+	for name, a := range l.Accounts {
+		p, started := l.Preset[name]
+		if !started {
+			p = noPreset
+		}
+		if p != preset {
+			continue
+		}
+		out.AccountSessions[name] = l.AccountSessions[name]
+		out.Sessions += l.AccountSessions[name]
+		out.Accounts[name] = a
+		out.Brain[name] = l.Brain[name]
+		if started {
+			out.Preset[name] = p
+		}
+	}
+	return out
+}
+
+// rateText writes a figure's rate per bot-hour.
+func rateText(f figure, v float64) string {
+	if math.IsNaN(v) {
+		return "n/a"
+	}
+	if f == deaths {
+		return fmt.Sprintf("%.3f", v)
+	}
+	return thousands(v)
+}
+
+// diffPercent is b less a, in percent of a's magnitude; NaN when a is 0.
+func diffPercent(a, b float64) float64 {
+	if a == 0 {
+		return math.NaN()
+	}
+	return (b - a) / math.Abs(a) * 100
+}
+
 // verdict prints the halves of a run by brain and, when the log holds both,
-// each difference beside the margin. The margin comes from the present
-// half's own units, split at random into two halves of half its size (so it
-// is wider than one at the size of the real halves).
+// each difference beside the margin, in all and by preset. The margin comes
+// from the present half's own units, split at random into two halves of half
+// its size and scaled to the real halves' bot-hours (halfScale).
 func verdict(w io.Writer, l *runLog, cfg config) error {
 	h := groupByBrain(l)
 	fmt.Fprintln(w, "\n== the halves of the run, by brain ==")
@@ -211,61 +306,32 @@ func verdict(w io.Writer, l *runLog, cfg config) error {
 		return nil
 	}
 	present := onlyBrain(l, brainPresent)
-	if len(present.Accounts) < 4 {
+	if len(present.Accounts) < minMarginBots {
 		return fmt.Errorf("%d accounts on the present half: too few to take a margin from", len(present.Accounts))
 	}
 
 	pu, nu := h.Brain[brainPresent], h.Brain[brainNew]
 	rp, rn := pu.rate(), nu.rate()
 	weighted, used, only := h.presetDiff()
-
-	fmt.Fprintln(w, "\n== per preset, new half against present half ==")
-	fmt.Fprintln(w, "difference: percent of the preset's present rate")
-	fmt.Fprintf(w, "%-16s %11s %13s %9s %9s %9s\n", "preset", "bots p/n", "bot-hours p/n", "deaths", "exp", "adena")
-	presets := make([]string, 0, len(h.Preset))
-	for p := range h.Preset {
-		presets = append(presets, p)
-	}
-	sort.Strings(presets)
-	for _, p := range presets {
-		pp, nn := h.Preset[p][brainPresent], h.Preset[p][brainNew]
-		if pp == nil || nn == nil {
-			continue
-		}
-		a, b := pp.rate(), nn.rate()
-		fmt.Fprintf(w, "%-16s %5d/%-5d %6s/%-6s", p, pp.Bots, nn.Bots, thousands(pp.Hours), thousands(nn.Hours))
-		for f := range figures {
-			d := math.NaN()
-			if a[f] != 0 {
-				d = (b[f] - a[f]) / math.Abs(a[f]) * 100
-			}
-			fmt.Fprintf(w, " %9s", signed(d))
-		}
-		fmt.Fprintln(w)
-	}
-	if len(only) > 0 {
-		fmt.Fprintf(w, "on one half only, left out of the weights: %v\n", only)
-	}
-	if len(used) == 0 {
-		fmt.Fprintln(w, "no preset is on both halves: no weighted difference")
-	}
+	scale := halfScale(pu.Hours, nu.Hours)
 
 	rngBot := rand.New(rand.NewPCG(cfg.Seed, 100))
 	rngParty := rand.New(rand.NewPCG(cfg.Seed, 101))
-	byBot := marginOf(botUnits(present), cfg.Reps, rngBot)
-	byParty := marginOf(partyUnits(present), cfg.Reps, rngParty)
+	byBot := marginOf(botUnits(present), cfg.Reps, rngBot).scaled(scale)
+	byParty := marginOf(partyUnits(present), cfg.Reps, rngParty).scaled(scale)
 
 	fmt.Fprintln(w, "\n== verdict: new half less present half, against the margin ==")
-	fmt.Fprintf(w, "margin: P90 of the difference between two random halves of the present half (%s bot-hours, %d bots; each simulated half is half of that,\n",
-		thousands(pu.Hours), pu.Bots)
-	fmt.Fprintf(w, "so it is wider than one at the real halves' size), %d splits, seed %d; difference and margin in percent of the present half's rate\n",
-		cfg.Reps, cfg.Seed)
+	fmt.Fprintf(w, "margin: P90 of the difference between two random halves of the present half (%s bot-hours, %d bots), %d splits, seed %d;\n",
+		thousands(pu.Hours), pu.Bots, cfg.Reps, cfg.Seed)
+	fmt.Fprintf(w, "each simulated half is half of the present half, so the margin is scaled to the real halves (present %s bot-hours, new %s) by\n",
+		thousands(pu.Hours), thousands(nu.Hours))
+	fmt.Fprintf(w, "sqrt((1/present + 1/new) / (4/present)) = %.2f (the 1/sqrt(bot-hours) law); difference and margin in percent of the present half's rate\n", scale)
 	fmt.Fprintf(w, "%-7s %10s %10s %10s %10s   %-28s %s\n",
 		"figure", "raw", "weighted", "by bot", "by party", "raw reading", "weighted reading")
 	for f := range figures {
 		raw, wgt := math.NaN(), math.NaN()
 		if rp[f] != 0 {
-			raw = (rn[f] - rp[f]) / math.Abs(rp[f]) * 100
+			raw = diffPercent(rp[f], rn[f])
 			wgt = weighted[f] / math.Abs(rp[f]) * 100
 		}
 		fmt.Fprintf(w, "%-7s %10s %10s %10s %10s   %-28s %s\n",
@@ -273,5 +339,66 @@ func verdict(w io.Writer, l *runLog, cfg config) error {
 			reading(f, raw, byBot[f], byParty[f]), reading(f, wgt, byBot[f], byParty[f]))
 	}
 	fmt.Fprintf(w, "weighted: the presets on both halves (%d), each by its share of the bot-hours of both halves together\n", len(used))
+	fmt.Fprintln(w, "limit: the halves of a real run are not independent (they share spots, parties, the market and the ground); this margin does not include that")
+
+	h.printPresets(w, l, cfg)
+	if len(only) > 0 {
+		fmt.Fprintf(w, "on one half only, left out of the weights: %v\n", only)
+	}
+	if len(used) == 0 {
+		fmt.Fprintln(w, "no preset is on both halves: no weighted difference")
+	}
 	return nil
+}
+
+// printPresets prints, per preset and figure, the present half's rate, the
+// new half's, the difference (percent of the present rate) and the margin of
+// that preset: the P90 of two random halves of the present half's bots of the
+// preset, scaled to the preset's real halves (halfScale), by bot, with the
+// reading. A preset on one half is listed with that half's numbers. A preset
+// with fewer than minMarginBots bots on the present half has no margin.
+func (h *halves) printPresets(w io.Writer, l *runLog, cfg config) {
+	fmt.Fprintln(w, "\n== per preset, new half against present half ==")
+	fmt.Fprintln(w, "difference and margin: percent of the preset's present rate; margin: by bot, P90 of two random halves of the preset's present bots")
+	fmt.Fprintf(w, "%-16s %11s %13s %-7s %12s %12s %10s %9s  %s\n",
+		"preset", "bots p/n", "bot-hours p/n", "figure", "present", "new", "difference", "margin", "reading")
+	presets := make([]string, 0, len(h.Preset))
+	for p := range h.Preset {
+		presets = append(presets, p)
+	}
+	sort.Strings(presets)
+	for i, p := range presets {
+		pp, nn := h.Preset[p][brainPresent], h.Preset[p][brainNew]
+		var m margins
+		for f := range m {
+			m[f] = math.NaN()
+		}
+		if pp != nil && nn != nil && pp.Bots >= minMarginBots {
+			rng := rand.New(rand.NewPCG(cfg.Seed, uint64(200+i)))
+			m = marginOf(botUnits(onlyPreset(onlyBrain(l, brainPresent), p)), cfg.Reps, rng).scaled(halfScale(pp.Hours, nn.Hours))
+		}
+		nan := [figures]float64{math.NaN(), math.NaN(), math.NaN()}
+		a, b := nan, nan
+		var botsP, botsN int
+		var hoursP, hoursN float64
+		if pp != nil {
+			a, botsP, hoursP = pp.rate(), pp.Bots, pp.Hours
+		}
+		if nn != nil {
+			b, botsN, hoursN = nn.rate(), nn.Bots, nn.Hours
+		}
+		for f := range figures {
+			head := strings.Repeat(" ", 16+1+11+1+13)
+			if f == 0 {
+				head = fmt.Sprintf("%-16s %5d/%-5d %6s/%-6s", p, botsP, botsN, thousands(hoursP), thousands(hoursN))
+			}
+			d := diffPercent(a[f], b[f])
+			read := readingOne(f, d, m[f])
+			if pp == nil || nn == nil {
+				read = "one half only"
+			}
+			fmt.Fprintf(w, "%s %-7s %12s %12s %10s %9s  %s\n", head, figureNames[f],
+				rateText(f, a[f]), rateText(f, b[f]), signed(d), percent(m[f]), read)
+		}
+	}
 }

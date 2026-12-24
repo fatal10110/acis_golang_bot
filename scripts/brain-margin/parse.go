@@ -53,7 +53,8 @@ const maxLine = 16 << 20
 
 // parseLog reads a slog text log. It keeps the `session meter` lines (with
 // their brain), the presets of `bot starts`, the join orders of `party
-// order` and the account-to-character pairs; every other line is skipped. An error names a line number, never its content.
+// order` and the account-to-character pairs; every other line is skipped. An error names
+// a line number, never its content.
 func parseLog(r io.Reader) (*runLog, error) {
 	l := &runLog{
 		Accounts:  map[string]*account{},

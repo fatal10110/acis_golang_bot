@@ -192,8 +192,13 @@ A split home run (`-brain-new-share`, `docs/cli.md`) writes `brain=` on every me
   the accounts with a meter line and no start line (no preset). An account seen on both brains is
   refused (exit 1, the line number and no name): the share is drawn by account, so it never
   happens in a real run.
-- **Each preset on both halves**: its bots, its bot-hours and the difference of the new half from
-  the present half, percent of the preset's present rate.
+- **Each preset**: its bots and bot-hours on each half and, per figure, the present half's rate,
+  the new half's, the difference (percent of the preset's present rate) and the margin of that
+  preset beside it, with the reading ("inside the margin", "beyond the margin, new worse|better").
+  The preset's margin is by bot, from the present half's bots of that preset (P90 of two random
+  halves of them), scaled as below to the preset's own halves; with fewer than four bots of the
+  preset on the present half it is "n/a". A preset on one half only is listed with that half's
+  numbers and "one half only".
 - **The difference beside the margin**, per figure, new half less present half, percent of the
   present half's rate, twice: raw, and weighted by preset. Weighted is direct standardization: the
   difference of each preset that is on both halves, weighted by the preset's share of the bot-hours
@@ -209,10 +214,18 @@ A split home run (`-brain-new-share`, `docs/cli.md`) writes `brain=` on every me
 
 The margin of a split run is taken from its **present half** alone: random halves of the present
 half's bots, the same computation as above, so a real effect of the new brain is not in it. Each
-simulated half is half the real half's size, so this margin is wider than one at the real halves'
-size (about 1.4 times: the margin falls with the square root of the bot-hours): it errs on the
-side of "no worse". The difference and the margin are both in percent of the present half's rate,
-so they are read against the same figure.
+simulated half is half the present half's size, so the simulated difference has a variance that
+goes with 4 / Hp (Hp: the present half's bot-hours), while the real difference of a present half
+and a new half of Hn bot-hours goes with 1 / Hp + 1 / Hn. The margin is therefore scaled by
+sqrt((1 / Hp + 1 / Hn) / (4 / Hp)), the 1 / sqrt(bot-hours) law of the least sizes above: 0.71 for
+halves of one size, 1 for a new half a third of the present one, and more for a smaller one
+(1.32 for a sixth). The output names the factor. Without it the margin would be too narrow for a
+new half under a third of the present one, which is where a switch "from a small share up" starts:
+a no-effect simulation on `54a3822` (random "new" halves of its bots, the unscaled margin, by bot)
+read a deaths difference beyond the margin 51 % of the time at a share of 0.05, 33 % at 0.10, 11 %
+at 0.25 and 3 % at 0.50, where a P90 is meant to give 10 %. The difference and the margin are both
+in percent of the present half's rate (of the preset's, in the per-preset table), so they are read
+against the same figure. Every verdict also prints the limit below: the halves are not independent.
 
 ## Limits
 
@@ -226,7 +239,7 @@ so they are read against the same figure.
   where it can; that is not simulated here.
 - **The halves here are random, not matched.** The spread is most of the margin (above), and
   the judged run's halves can be balanced by preset or by party before the run. Nothing here
-  measures how much that would gain. The verdict weights by preset after the fact (below), which
+  measures how much that would gain. The verdict weights by preset after the fact (above), which
   the margin does not: a weighted difference has less noise than the margin it is read against.
 - **The party groups are an approximation** (above): the log has no party at a time, so a group
   is the bots that were most often ordered to join one leader. The share of bot-hours in a group

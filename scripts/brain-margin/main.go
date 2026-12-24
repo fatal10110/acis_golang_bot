@@ -4,6 +4,10 @@
 // bots, for deaths, exp and adena per bot-hour, and the least bot-hours at
 // which that quantile is smaller than an effect worth catching.
 //
+// Of a split run (`brain=` on the meter lines, the preset on `bot starts`) it
+// prints the verdict too: each half, each preset, and the new half's
+// difference from the present half beside the margin of the present half.
+//
 // It prints aggregates only: no account or character name leaves memory.
 package main
 
