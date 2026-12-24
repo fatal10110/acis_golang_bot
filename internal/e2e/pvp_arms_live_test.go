@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -78,12 +79,103 @@ func pvpClericGroup(arm supplyArm) string {
 	return "pc" + arm.suffix
 }
 
+// pvpHuntWeapon is the Falchion (68: a sword, no grade, P. Atk 31 and attack speed 379): the weapon
+// that lifts the level 1 fighter's engage estimate over the margin. Below level 20 the reference
+// opponent is bare, and the starter gear's ratio is 2.05 (kill 33.6 s, die 69.1 s), which passes
+// with no headroom; a weapon of P. Atk 31 gives about 10.8 (docs/pvp/model.md, "Engage estimate").
+// It is a sword because the gear errand replaces a weapon only with one of its type (the starter
+// sword): the Buzdygan (155) of the same stats is a blunt, which it never wears.
+const pvpHuntWeapon = 68
+
+// TestLivePvPHunt has a client with karma (set by the GM) stand in sight of a pvp bot (docs/pvp/
+// targets.md, "Hunting"): the bot attacks it by its rule "hunt", the client never having
+// attacked.
+func TestLivePvPHunt(t *testing.T) {
+	t.Parallel()
+	livePvPHunt(t, armPresent)
+}
+
+// TestLivePvPHuntHunterPvP is TestLivePvPHunt for the hunter at the PvP modes on the present
+// brain (part of #1164).
+func TestLivePvPHuntHunterPvP(t *testing.T) {
+	t.Parallel()
+	livePvPHunt(t, armPvPPresent)
+}
+
+// TestLivePvPHuntPvPNewBrain is TestLivePvPHuntHunterPvP on the new brain (internal/brain): the
+// same persona, character, steps and assertions, a bot of an account of its own.
+func TestLivePvPHuntPvPNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPHunt(t, armPvPNewBrain)
+}
+
+// livePvPHunt is the scenario of TestLivePvPHunt for the bot of arm. The GM gives the bot the
+// Falchion and waits until it is worn, so the engage estimate against the bare level 1 reference
+// opponent passes; it then sets the client's karma, which makes it a target of the bot's rule
+// "hunt" (not an offered duel or a fight back). The scenario ends at the bot's first hit on the
+// client and takes the karma off again: the client's account is the duel scenarios' too.
+func livePvPHunt(t *testing.T, arm supplyArm) {
+	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &pvpField)
+	ctx := scenarioCtx(t, 12*time.Minute)
+	travel := travelMap(t, tg)
+	gm := enterGM(t, ctx, tg)
+	_, client := pvpAccounts(tg, "pvd", arm)
+	acc, _ := pvpAccounts(tg, "pvk", arm)
+	c := enter(t, ctx, tg, client, unmarkedCharacter(t, client, pvpNames), nil)
+	// The PvP cut has the gear errand off (cutErrands); the hunt wants the bot to wear what the GM
+	// gives it, and nothing else of the errand (no buying): Equip alone, the class table the build's.
+	persona := func() botclient.Persona {
+		p := arm.pvp()()
+		p.Gear = botclient.GearPolicy{Equip: true}
+		return p
+	}
+	// An unpinned base class draws its line from the hash of its account: a new account could draw
+	// the Rogue line, which wields a dagger and would never put the sword on. The Warrior's line
+	// (branch 1) keeps the base class's sword or blunt with a shield.
+	bot := bpRunOn(t, ctx, tg, arm, acc, &botclient.HumanFighter, persona, func(cfg *botclient.BrainConfig) {
+		withTravel(travel)(cfg)
+		cfg.Branch = 1
+	})
+	// The client's account is shared: whatever happens, it leaves with no karma.
+	t.Cleanup(func() {
+		off, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = gm.OnTarget(off, c.Self.ObjectID, "set karma 0")
+	})
+	pvpMeet(t, ctx, tg, gm, c, bot)
+
+	gmGiveGear(t, ctx, gm, bot, pvpHuntWeapon, 1)
+	waitForBy(t, ctx, bot.name+" wielding the Falchion", time.Now().Add(2*time.Minute), func() bool { return bot.wields(pvpHuntWeapon) })
+
+	self := &pvpSelf{id: c.Self.ObjectID}
+	keep := keepAlive(t, ctx, gm, c, self)
+	gmSetKarma(t, ctx, gm, c, 100)
+	from := bot.seen()
+	var rule string
+	watchUntilBy(t, ctx, c, bot.name+" hunting "+c.Self.Name, time.Now().Add(2*time.Minute), func() bool {
+		keep()
+		if r := bot.bot.Status().Rule; r == "hunt" {
+			rule = r
+		}
+		return seenSince(bot, from, hitOn(bot.id, c.Self.ObjectID))
+	}, self.note)
+	gmSetKarma(t, ctx, gm, c, 0)
+	if rule != "hunt" {
+		t.Errorf("%s hit %s under the rule %q, not \"hunt\"", bot.name, c.Self.Name, rule)
+	}
+	if seenSince(bot, 0, hitOn(c.Self.ObjectID, bot.id)) {
+		t.Errorf("%s attacked %s: the hunt was a fight back, not the rule \"hunt\"", c.Self.Name, bot.name)
+	}
+	t.Logf("%s hunted %s, the karma player, under the rule %q", bot.name, c.Self.Name, rule)
+}
+
 // TestLivePvPChallenge has a client whisper "duel" to a pvp bot (docs/pvp/finding.md, X5, "A
 // whispered duel"): the bot challenges it (the row "challenge": a RequestDuelStart the server
 // relays to the client as an ExDuelAskStart naming the bot), the client accepts, and the duel
 // starts and ends with no death. It is the bot-challenges-client direction TestLivePvPDuel does
-// not play; the bot's own challenge, with no whisper, waits for the engage estimate to pass, which
-// two fighters of one level and class do not (docs/e2e-live.md).
+// not play. The bot's own challenge, with no whisper, also needs the engage estimate to pass and
+// a held spot (roams, #1520); the whisper skips both.
 func TestLivePvPChallenge(t *testing.T) {
 	t.Parallel()
 	livePvPChallenge(t, armPresent)
@@ -134,23 +226,28 @@ func livePvPChallenge(t *testing.T, arm supplyArm) {
 	}
 
 	// The bot's reaction (PvPReactMin..PvPReactMax) then its RequestDuelStart: the client reads
-	// the ask the server relays, naming the bot.
+	// the ask the server relays, naming the bot. The server sends a refusal of the request to its
+	// challenger, the bot, so the bot's own watch is where one shows.
+	from := bot.seen()
 	tell(t, ctx, c, bot.name, "duel")
-	ev, err := c.Await(ctx, 60*time.Second, func(ev botclient.Event) bool {
-		track(ev)
-		switch e := ev.(type) {
-		case botclient.ExDuelAskStart:
-			return e.Requester == bot.name
-		case botclient.SystemMessage:
-			return duelRefused(e.ID)
+	var asked bool
+	var refusal botclient.SystemMessage
+	watchUntilBy(t, ctx, c, bot.name+" asking "+c.Self.Name+" for a duel by its whisper", time.Now().Add(60*time.Second), func() bool {
+		for _, s := range bot.watch.Seen(from) {
+			if m, ok := s.Event.(botclient.SystemMessage); ok && duelRefused(m.ID) {
+				refusal = m
+				return true
+			}
 		}
-		return false
+		return asked
+	}, func(ev botclient.Event) {
+		track(ev)
+		if e, ok := ev.(botclient.ExDuelAskStart); ok && e.Requester == bot.name {
+			asked = true
+		}
 	})
-	if err != nil {
-		t.Fatalf("%s asked for a duel by %s's whisper: %v", bot.name, c.Self.Name, err)
-	}
-	if m, ok := ev.(botclient.SystemMessage); ok {
-		t.Fatalf("the server refused %s's challenge of %s: system message %d %q", bot.name, c.Self.Name, m.ID, m.Text)
+	if !asked {
+		t.Fatalf("the server refused %s's challenge of %s: system message %d %q", bot.name, c.Self.Name, refusal.ID, refusal.Text)
 	}
 	if err := c.Send(ctx, botwire.EncodeRequestDuelAnswerStart(false, true)); err != nil {
 		t.Fatal(err)
@@ -165,7 +262,7 @@ func livePvPChallenge(t *testing.T, arm supplyArm) {
 	t.Logf("%s challenged %s by its whisper; the duel started (the bot's rule %q)", bot.name, c.Self.Name, bot.bot.Status().Rule)
 
 	// Duellists attack each other without force once both are Duelling (TestLivePvPDuel).
-	from := bot.seen()
+	from = bot.seen()
 	for _, p := range [][]byte{botwire.EncodeAction(bot.id, c.Pos()), botwire.EncodeAttackRequest(bot.id, c.Pos())} {
 		if err := c.Send(ctx, p); err != nil {
 			t.Fatal(err)

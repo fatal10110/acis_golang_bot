@@ -26,8 +26,13 @@ locks and `TestLivePvPChallenge`; the other arms are beside their scenarios in `
 - Challenge (new): the client whispers `duel`; the bot's `challenge` row answers it with a `RequestDuelStart`, which is
   the bot-challenges-client direction. The whispered duel skips the engage estimate and the `roams` test that the bot's
   own challenge needs.
-- Not written: the hunt and the bot's own challenge (the engage estimate, #1520); the siege (#735); the CP store (the
-  market's).
+- Hunt (new, `TestLivePvPHunt`): the GM gives the bot a Falchion (68, a sword, no grade) and waits until it is worn (the
+  scenario's persona has `Gear.Equip` on: the PvP cut turns the gear errand off), which lifts the engage estimate over
+  the margin (below level 20 the reference opponent is bare: starter gear ratio 2.05, with the Falchion about 10.8);
+  the GM then sets the client's karma, the bot's `hunt` hits the client, which never attacked, and the karma is taken
+  off again (the client's account is the duel's).
+- Not written: the bot's own challenge (the engage estimate and a held spot, `roams`, #1520); the siege (#735); the CP
+  store (the market's).
 
 ## Locks and names
 

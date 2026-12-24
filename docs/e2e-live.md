@@ -347,9 +347,11 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveValuablesWarehouse` | GM, datapack | #402 with `RoundGap` lowered, the merchant (its cap off, so what earlier runs left goes in too) deposits the unsold sword at Rolfe after its round (30 adena a row), the GM gives it Tears of Eva, and its next round withdraws the sword at Rolfe before one Trade line naming both; no `_DepositP`/`_WithdrawP` names Rant |
 | `TestLiveValuablesRelease` | GM, datapack | #402 with `HoldRows` 1, a round with both valuables releases them: no deposit, the store lists only released valuables at their floor, and the buyer buys them there at the listed prices (what earlier runs left listed too) |
 | `TestLivePvPDuel`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X5) GM, client, `pvp` bot on open ground west of Gludin: the bot accepts the client's duel and fights it, the duel ends without a death and both get their CP, HP and MP back |
-| `TestLivePvPFightBack` | GM, datapack | #420 (X4) GM, client, `pvp` bot: the client force-attacks the bot, which fights back; the client stops, its flag runs out, and the bot leaves it be |
-| `TestLivePvPArena` | GM, datapack | #420 (X4b, X5, X11) GM, client, two `pvp` fighter bots sent on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back into the arena |
-| `TestLivePvPHealer` | GM, datapack, class master | #420 (X9, M11) GM, client, an M11 bot party of a `farmer` leader and a `support` Cleric (`SupportFlagged`): the GM attacks the leader and the client heals the GM (flagging itself); the leader fights back and targets the client, and the Cleric heals the flagged leader |
+| `TestLivePvPChallenge`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | the client whispers `duel` to the `pvp` bot, which challenges it (the client reads the ask naming the bot; a refusal reads on the bot's watch), the client accepts, the duel starts and ends with no death |
+| `TestLivePvPHunt`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | the GM gives the `pvp` bot a Falchion (68) and waits until it is worn, then sets the client's karma: the bot's rule `hunt` hits the client, which never attacked |
+| `TestLivePvPFightBack`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X4) GM, client, `pvp` bot: the client force-attacks the bot, which fights back; the client stops, its flag runs out, and the bot leaves it be |
+| `TestLivePvPArena`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X4b, X5, X11) GM, client, two `pvp` fighter bots sent on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back into the arena |
+| `TestLivePvPHealer`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack, class master | #420 (X9, M11) GM, client, an M11 bot party of a `farmer` leader and a `support` Cleric (`SupportFlagged`): the GM attacks the leader and the client heals the GM (flagging itself); the leader fights back and targets the client, and the Cleric heals the flagged leader |
 | `TestLiveStrandedCarry` | GM, datapack | #956 (part), #957, #1045 a broke level 4 human mystic (Damage, 1,000 adena, fresh) recalled to Gludio and logged in again is stranded (`Status.Stranded`); it joins the bot party of a fresh level 29 fighter, 25 levels above it, with no class master errand (the invitation under a refusal check), reads `Status.Carried`, not `Stranded`. Gludio has no spot of level 10 or under within 57,000 and no jump under 1,000 adena reaches one: the GM gives the leader 100,000 adena, the leader hands the mystic the fare it lacks by a trade inside the party (#970; the trade request under a refusal check, a settled `SendTradeDone` on the mystic within 4 minutes), the leader's status reads `CarryTrip` on the way (#1045), the party jumps, and within 12 minutes the mystic stands within 2,000 of its leader, which holds a spot of the band 10,000 or more from Gludio; it farms there carried for 2 minutes, never dying on the way |
 | `TestLiveStrandedCarryHunterMarket`, `TestLiveStrandedCarryMarketNewBrain` | GM, datapack | #1162, #1163 `TestLiveStrandedCarry` for the hunter at the market on both brains: the mystic and its leader play the arm's persona (the leader's fare hand-over is a trade) |
 | `TestLiveDemandParty` | GM, datapack | #1060 (DH7, part) a Gludio workshop (where the escape from the Turek lands, #1077) without the Soulshot D recipe wants its scroll (1804), so the demand ledger lists it with a hunt worth; a level 27 Scavenger farming a lower spot 24,000 from the Turek with no wanted item (adena alone) and a level 30 Cleric of no spot registry are formed into a demand party on the Turek War Hound by the organizer (demand parties on, a 0 margin, a 30,000 reach, the workshop at weight 0), the Scavenger leading and receiving, the Cleric its non-hitter; the GM grants the Scavenger the scroll, it marks its want claim found and the party ends on the find; the Scavenger then takes its sale trip and sells the scroll to the workshop, which learns recipe 20 |
@@ -479,6 +481,7 @@ arm's suffix, `pvdh`, `pvdn`, ...), the original test unchanged on its own perso
 | --- | --- | --- |
 | `PvPDuel` | `duel` | #420 (X5) the client challenges the bot, which accepts and fights it; the duel ends without a death and both get their CP, HP and MP back |
 | `PvPChallenge` | `challenge` | the client whispers `duel` to the bot, which challenges it (the client reads the ask naming the bot), the client accepts, the duel starts and ends without a death: the bot-challenges-client direction |
+| `PvPHunt` | `hunt` | the GM gives the bot a Falchion (68, a sword, no grade, `Gear.Equip` on for the scenario) and waits until it is worn, so the engage estimate passes (below level 20 the reference opponent is bare: ratio about 10.8 against the margin 2.0); it then sets the client's karma, and the bot hunts it (rule `hunt`, a hit on the client, which never attacked); the karma is taken off again |
 | `PvPFightBack` | the fight rules | #420 (X4) the client force-attacks the bot, which fights back; its flag runs out and the bot leaves it be |
 | `PvPArena` | `arena`, `arena fight`, `arena leave` | #420 (X4b, X5, X11) two bots on their arena trip into the Gludin arena: a bot that dies there keeps its experience, restarts in Gludin village and walks back in |
 | `PvPHealer` | `party fight`, `party buff` | #420 (X9) the party's PvP: a leader and a Cleric (`SupportFlagged`) attacked by the GM; the leader turns on the enemy healer and the Cleric heals the flagged leader |
@@ -498,12 +501,12 @@ What the PvP arms change beside the persona, and why:
   there is its own.
 - The Olympiad scenario takes `townNPCs` and checks the window again once it has it.
 
-Not played on the preset, each with its reason:
+Not played, each with its reason:
 
-- `TestLivePvPHunt` does not exist: the hunt and the bot's own challenge gate on the engage estimate against the
-  reference opponent of the player's class at the bot's level, which two fighters of one level and class never pass
-  (an even fight against the margin 2.0), and a pairing that passes it cannot be shown without the stack (#1520).
-  The whispered `duel` (`PvPChallenge`) skips the estimate and plays the row `challenge`.
+- The bot's own challenge (no whisper): it needs the engage estimate to pass and `roams`, a held spot (#1520); the whispered
+  `duel` (`PvPChallenge`) skips both and plays the row `challenge`. Two fresh fighters of one class and level do pass the
+  estimate when the bot wears a no-grade weapon better than its starter's (below level 20 the reference opponent is
+  bare, `PvPHunt` does that), but the scenario has no held spot.
 - `TestLivePvPSiege` stays skipped (`siegeUnsafe`: the GM filter has no `//siege`, #735 waits on #5).
 - `TestLivePvPCPStore`: its buyer's CP buy is the market errand, which the persona has no part for; it is the market
   arms' business.
