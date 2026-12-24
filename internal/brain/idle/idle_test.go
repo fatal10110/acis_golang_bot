@@ -191,9 +191,11 @@ func TestDriftCenter(t *testing.T) {
 		name  string
 		hooks Hooks
 		warp  *botclient.Point
+		spot  *botclient.Point
 		want  botclient.Point
 	}{
 		{name: "the start", want: start},
+		{name: "at a spot", spot: &landed, want: landed},
 		{name: "after a teleport", warp: &landed, want: landed},
 		{name: "a town", hooks: Hooks{Town: func(botclient.Point) (botclient.Point, bool) { return town, true }}, want: town},
 		{name: "no town found", hooks: Hooks{Town: func(botclient.Point) (botclient.Point, bool) { return botclient.Point{}, false }}, want: start},
@@ -202,6 +204,9 @@ func TestDriftCenter(t *testing.T) {
 			r := newRig(t, nil, botclient.Persona{IdleChance: 1, IdleRadius: radius}, start, tt.hooks, false)
 			if tt.warp != nil {
 				r.i.Warped(facts.OwnWarp{Pos: *tt.warp})
+			}
+			if tt.spot != nil {
+				r.i.Anchor(*tt.spot)
 			}
 			for k := range 50 {
 				to, ok := r.i.Drift(start, float64(k))
@@ -339,4 +344,5 @@ func TestNilReceivers(t *testing.T) {
 	}
 	i.Start(t0)
 	i.Warped(facts.OwnWarp{})
+	i.Anchor(botclient.Point{})
 }
