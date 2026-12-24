@@ -51,13 +51,14 @@ func TestValuableSeam(t *testing.T) {
 	if _, ok := r.s.ListedPrice(skinObj); ok {
 		t.Error("ListedPrice of a loot row")
 	}
-	// One unit sold for 150: the adena and one valuable row are told, and none goes to the loot's sales.
+	// One unit sold, its row priced 150 but the adena gained 100 (a part went elsewhere): what the valuable rows
+	// count is capped by the adena gained, one valuable row is told, and none goes to the loot's sales.
 	r.w.Apply(botclient.InventoryUpdate{Changes: []botclient.ItemChange{
-		{State: botclient.ItemModified, Item: adena(1150)}, {State: botclient.ItemModified, Item: botclient.Item{ObjectID: 200, TemplateID: 9999, Count: 1, SubCategory: 5}},
+		{State: botclient.ItemModified, Item: adena(1100)}, {State: botclient.ItemModified, Item: botclient.Item{ObjectID: 200, TemplateID: 9999, Count: 1, SubCategory: 5}},
 	}}, at(time.Minute))
 	r.s.CloseStore(at(time.Minute))
-	if told.adena != 150 || told.rows != 1 || r.s.Sold() != 0 {
-		t.Errorf("told %+v, loot sold %d, want 150 adena in one row and none for the loot", told, r.s.Sold())
+	if told.adena != 100 || told.rows != 1 || r.s.Sold() != 0 {
+		t.Errorf("told %+v, loot sold %d, want 100 adena in one row and none for the loot", told, r.s.Sold())
 	}
 }
 

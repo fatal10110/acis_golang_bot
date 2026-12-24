@@ -353,6 +353,11 @@ func TestOpensOnlyWithRoom(t *testing.T) {
 	if a, ok := r.decide(at(time.Second)); ok || a.Kind() != 0 {
 		t.Fatalf("a town with no room: %v %v, want no opening", a.Kind(), ok)
 	}
+	// A seated bot in a town with no room stays seated: it does not stand up for a store it cannot open.
+	r.w.Self.Sitting = true
+	if a, ok := r.decide(at(time.Second)); ok || a.Kind() != 0 {
+		t.Fatalf("seated in a town with no room: %v %v, want no decision", a.Kind(), ok)
+	}
 	r = newRig(t, 1000, adena(1000), skinLoot)
 	r.w.Self.Sitting = true
 	r.stoodAt = at(-time.Hour)
