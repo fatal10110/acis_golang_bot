@@ -210,7 +210,7 @@ func TestStampProductsGates(t *testing.T) {
 	}{
 		{name: "a D-grade product", edit: dGear, items: []Item{stack(40, wsSword, 1)}, skill: true, want: true},
 		{name: "equipped", edit: dGear, items: []Item{{ObjectID: 40, TemplateID: wsSword, Count: 1, Equipped: true}}, skill: true},
-		{name: "not a target's product", edit: dGear, items: []Item{stack(40, wsStone, 1)}, skill: true},
+		{name: "D-grade gear no target makes", edit: gearEdit, items: []Item{stack(40, wsShield, 1)}, skill: true},
 		{name: "not D-grade", items: []Item{stack(40, wsSword, 1)}, skill: true},
 	}
 	for _, tt := range tests {

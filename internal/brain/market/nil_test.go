@@ -164,3 +164,15 @@ func TestErrandInFlight(t *testing.T) {
 		}
 	})
 }
+
+// TestWorkshopExportsNoBoard: with no market board the workshop's reads answer as nothing tracked,
+// and a find is noted nowhere.
+func TestWorkshopExportsNoBoard(t *testing.T) {
+	w, _ := botclient.NewWorld(botclient.Self{ObjectID: 0x10000001}, t0)
+	p := botclient.DefaultPersona()
+	m := New(Deps{World: w, Persona: &p, Cfg: &botclient.BrainConfig{}})
+	if m.ScrollTracked(chainX) {
+		t.Error("a scroll is tracked with no board")
+	}
+	m.NoteFound(chainX, t0)
+}
