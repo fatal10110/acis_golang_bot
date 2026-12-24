@@ -160,6 +160,10 @@ var presets = []preset{
 		name: presetHunterTown, help: "the hunter with the supplies and the town errands, a damage dealer: the hunting core and the supplies, and in town it learns its skills from the trainers, wears and buys better gear, changes class and draws its dyes at the class master and the symbol maker, enchants its gear, rents a shadow weapon or exchanges for a dual one, asks the Newbie Guide, and stores at a warehouse; no gatekeeper hops (they need a town policy) and no Seven Signs sign-up (it needs named members), no clan, party or market (needs -datapack)",
 		datapack: true, persona: botclient.HunterTownPersona,
 	}, farms, walks),
+	profile(preset{
+		name: presetHunterParty, help: "the hunter in a party, a damage dealer: the hunter with the supplies and the town errands, and the party: it leads a bot party, joins one, follows its leader, takes a player's or a GM's invitation, lists and joins in the party rooms and casts the party's buffs; its weight in -party-weights is 0, so a run puts it in bot parties only when it names it; no clan or market (needs -datapack)",
+		datapack: true, persona: botclient.HunterPartyPersona,
+	}, farms, walks),
 }
 
 // presetWorkshop is the workshop preset's name (-persona, -workshops).
@@ -170,6 +174,9 @@ const presetHunterSupplies = "hunter-supplies"
 
 // presetHunterTown is the hunter-town preset's name (-persona).
 const presetHunterTown = "hunter-town"
+
+// presetHunterParty is the hunter-party preset's name (-persona).
+const presetHunterParty = "hunter-party"
 
 // damagePersona is the farmer and merchant presets' persona: the default
 // one in the Damage role, which farms alone and takes its race's damage

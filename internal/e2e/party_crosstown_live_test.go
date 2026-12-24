@@ -43,6 +43,24 @@ const (
 // run.
 func TestLiveBotPartyCrossTown(t *testing.T) {
 	t.Parallel()
+	liveBotPartyCrossTown(t, armPresent)
+}
+
+// TestLiveBotPartyCrossTownHunterParty is TestLiveBotPartyCrossTown for the hunter in a party on
+// the present brain (#1162): the healer plays its persona in the Support role.
+func TestLiveBotPartyCrossTownHunterParty(t *testing.T) {
+	t.Parallel()
+	liveBotPartyCrossTown(t, armPartyPresent)
+}
+
+// TestLiveBotPartyCrossTownNewBrain is TestLiveBotPartyCrossTownHunterParty on the new brain.
+func TestLiveBotPartyCrossTownNewBrain(t *testing.T) {
+	t.Parallel()
+	liveBotPartyCrossTown(t, armPartyNewBrain)
+}
+
+// liveBotPartyCrossTown is the scenario of TestLiveBotPartyCrossTown for the bots of arm.
+func liveBotPartyCrossTown(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 20*time.Minute)
 	spots, travel, claims := spotRegistry(t, tg), travelMap(t, tg), botclient.NewPartyClaims()
@@ -51,9 +69,13 @@ func TestLiveBotPartyCrossTown(t *testing.T) {
 	// The healer runs with no spot registry: stranded in Gludio with no
 	// adena, it would join carried (#946), which its leader takes instead.
 	healerBrain := func(cfg *botclient.BrainConfig) { cfg.Travel, cfg.PartyClaims = travel, claims }
-	healerAcc, leaderAcc := freshAccount(tg, "xth"), freshAccount(tg, "xtl")
-	runHealer := func() *farmer { return bpRun(t, ctx, tg, healerAcc, &botclient.HumanMystic, partyPersona, healerBrain) }
-	runLeader := func() *farmer { return bpRun(t, ctx, tg, leaderAcc, &botclient.HumanFighter, bpLeaderPersona, brain) }
+	healerAcc, leaderAcc := freshAccount(tg, "xth"+arm.suffix), freshAccount(tg, "xtl"+arm.suffix)
+	runHealer := func() *farmer {
+		return bpRunOn(t, ctx, tg, arm, healerAcc, &botclient.HumanMystic, arm.member(), healerBrain)
+	}
+	runLeader := func() *farmer {
+		return bpRunOn(t, ctx, tg, arm, leaderAcc, &botclient.HumanFighter, arm.leader(), brain)
+	}
 	healer, leader := runHealer(), runLeader()
 	levelTo(t, ctx, gm, healer, crossLevel)
 	levelTo(t, ctx, gm, leader, crossLevel)

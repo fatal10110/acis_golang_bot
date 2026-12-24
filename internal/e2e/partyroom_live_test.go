@@ -38,21 +38,40 @@ const roomJoinBound = 3 * time.Minute
 // leads (#485).
 func TestLivePartyRoomJoin(t *testing.T) {
 	t.Parallel()
+	livePartyRoomJoin(t, armPresent)
+}
+
+// TestLivePartyRoomJoinHunterParty is TestLivePartyRoomJoin for the hunter in a party on the present brain (#1162).
+func TestLivePartyRoomJoinHunterParty(t *testing.T) {
+	t.Parallel()
+	livePartyRoomJoin(t, armPartyPresent)
+}
+
+// TestLivePartyRoomJoinNewBrain is TestLivePartyRoomJoinHunterParty on the new brain (internal/brain): the same persona,
+// steps and assertions, a bot of an account of its own.
+func TestLivePartyRoomJoinNewBrain(t *testing.T) {
+	t.Parallel()
+	livePartyRoomJoin(t, armPartyNewBrain)
+}
+
+// livePartyRoomJoin is the scenario of TestLivePartyRoomJoin for the bot of arm.
+func livePartyRoomJoin(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &partyRooms)
 	ctx := scenarioCtx(t, 6*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	gmToOpenGround(t, ctx, gm)
 	w := NewWatch(botclient.SystemClock{})
-	acc, _ := tg.Account("pr", 1)
+	acc, _ := tg.Account("pr"+arm.suffix, 1)
 	volunteer := func() botclient.Persona {
-		p := partyPersona()
+		p := arm.member()()
 		p.Rooms.ListEvery = 30 * time.Second
 		return p
 	}
 	claims := botclient.NewPartyClaims()
-	b := runBotWith(t, ctx, tg, acc, botSetup{persona: volunteer, tap: w, brain: claims.Apply})
+	b := runBotWith(t, ctx, tg, acc, botSetup{persona: volunteer, tap: w, brain: claims.Apply, session: arm.session})
 	name := botOnline(t, ctx, tg, b)
-	leaderAcc, _ := tg.Account("pr", 2)
+	leaderAcc, _ := tg.Account("pr"+arm.suffix, 2)
 	leader := enter(t, ctx, tg, leaderAcc, unmarkedCharacter(t, leaderAcc, roomLeaderNames), nil)
 	if botnames.DefaultMarker.Marks(leader.Self.Name) {
 		t.Fatalf("the room leader %s carries the bot marker: no bot enters its room", leader.Self.Name)
@@ -153,21 +172,40 @@ func heardEntered(t *testing.T, ctx context.Context, c *Client, names ...string)
 // lists are a day apart, so it enters by the invitation alone.
 func TestLivePartyRoomInvite(t *testing.T) {
 	t.Parallel()
+	livePartyRoomInvite(t, armPresent)
+}
+
+// TestLivePartyRoomInviteHunterParty is TestLivePartyRoomInvite for the hunter in a party on the present brain (#1162).
+func TestLivePartyRoomInviteHunterParty(t *testing.T) {
+	t.Parallel()
+	livePartyRoomInvite(t, armPartyPresent)
+}
+
+// TestLivePartyRoomInviteNewBrain is TestLivePartyRoomInviteHunterParty on the new brain (internal/brain): the same persona,
+// steps and assertions, a bot of an account of its own.
+func TestLivePartyRoomInviteNewBrain(t *testing.T) {
+	t.Parallel()
+	livePartyRoomInvite(t, armPartyNewBrain)
+}
+
+// livePartyRoomInvite is the scenario of TestLivePartyRoomInvite for the bot of arm.
+func livePartyRoomInvite(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &partyRooms)
 	ctx := scenarioCtx(t, 6*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	gmToOpenGround(t, ctx, gm)
 	w := NewWatch(botclient.SystemClock{})
-	acc, _ := tg.Account("pr", 3)
+	acc, _ := tg.Account("pr"+arm.suffix, 3)
 	invitee := func() botclient.Persona {
-		p := partyPersona()
+		p := arm.member()()
 		p.Rooms.ListEvery = 24 * time.Hour
 		return p
 	}
 	claims := botclient.NewPartyClaims()
-	b := runBotWith(t, ctx, tg, acc, botSetup{persona: invitee, tap: w, brain: claims.Apply})
+	b := runBotWith(t, ctx, tg, acc, botSetup{persona: invitee, tap: w, brain: claims.Apply, session: arm.session})
 	name := botOnline(t, ctx, tg, b)
-	leaderAcc, _ := tg.Account("pr", 4)
+	leaderAcc, _ := tg.Account("pr"+arm.suffix, 4)
 	leader := enter(t, ctx, tg, leaderAcc, unmarkedCharacter(t, leaderAcc, roomLeaderNames), nil)
 	if botnames.DefaultMarker.Marks(leader.Self.Name) {
 		t.Fatalf("the room leader %s carries the bot marker", leader.Self.Name)
@@ -216,12 +254,31 @@ func TestLivePartyRoomInvite(t *testing.T) {
 // leader, and accept the GM's party invitation (#845).
 func TestLivePartyRoomGMFill(t *testing.T) {
 	t.Parallel()
+	livePartyRoomGMFill(t, armPresent)
+}
+
+// TestLivePartyRoomGMFillHunterParty is TestLivePartyRoomGMFill for the hunter in a party on the present brain (#1162).
+func TestLivePartyRoomGMFillHunterParty(t *testing.T) {
+	t.Parallel()
+	livePartyRoomGMFill(t, armPartyPresent)
+}
+
+// TestLivePartyRoomGMFillNewBrain is TestLivePartyRoomGMFillHunterParty on the new brain (internal/brain): the same persona,
+// steps and assertions, a bot of an account of its own.
+func TestLivePartyRoomGMFillNewBrain(t *testing.T) {
+	t.Parallel()
+	livePartyRoomGMFill(t, armPartyNewBrain)
+}
+
+// livePartyRoomGMFill is the scenario of TestLivePartyRoomGMFill for the bot of arm.
+func livePartyRoomGMFill(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &partyRooms)
 	ctx := scenarioCtx(t, 7*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	gmToOpenGround(t, ctx, gm)
 	volunteer := func() botclient.Persona {
-		p := partyPersona()
+		p := arm.member()()
 		p.Rooms.ListEvery = 30 * time.Second
 		return p
 	}
@@ -234,9 +291,9 @@ func TestLivePartyRoomGMFill(t *testing.T) {
 	var names []string
 	var watches []*Watch
 	for i := range 2 {
-		acc, _ := tg.Account("pr", 5+i)
+		acc, _ := tg.Account("pr"+arm.suffix, 5+i)
 		w := NewWatch(botclient.SystemClock{})
-		b := runBotWith(t, ctx, tg, acc, botSetup{persona: volunteer, tap: w, brain: setup})
+		b := runBotWith(t, ctx, tg, acc, botSetup{persona: volunteer, tap: w, brain: setup, session: arm.session})
 		bots, watches = append(bots, b), append(watches, w)
 		names = append(names, botOnline(t, ctx, tg, b))
 	}

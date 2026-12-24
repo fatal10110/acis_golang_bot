@@ -31,7 +31,20 @@ var (
 // its own geodata, never the server's pathfinder (#141, #159).
 func TestLiveFollowAcrossBand(t *testing.T) {
 	t.Parallel()
-	followAcross(t, "fb", bandWest, beyondBand)
+	followAcross(t, armPresent, "fb", bandWest, beyondBand)
+}
+
+// TestLiveFollowAcrossBandHunterParty is TestLiveFollowAcrossBand for the hunter in a party on the
+// present brain (#1162).
+func TestLiveFollowAcrossBandHunterParty(t *testing.T) {
+	t.Parallel()
+	followAcross(t, armPartyPresent, "fb", bandWest, beyondBand)
+}
+
+// TestLiveFollowAcrossBandNewBrain is TestLiveFollowAcrossBandHunterParty on the new brain.
+func TestLiveFollowAcrossBandNewBrain(t *testing.T) {
+	t.Parallel()
+	followAcross(t, armPartyNewBrain, "fb", bandWest, beyondBand)
 }
 
 // TestLiveFollowLedge has a bot at beyondBand follow the GM to ledgeLeader,
@@ -39,23 +52,36 @@ func TestLiveFollowAcrossBand(t *testing.T) {
 // never walks off a ledge it would have to climb back (#147).
 func TestLiveFollowLedge(t *testing.T) {
 	t.Parallel()
-	followAcross(t, "fl", beyondBand, ledgeLeader)
+	followAcross(t, armPresent, "fl", beyondBand, ledgeLeader)
 }
 
-// followAcross has a bot of account prefix prefix recalled to the GM at
+// TestLiveFollowLedgeHunterParty is TestLiveFollowLedge for the hunter in a party on the present
+// brain (#1162).
+func TestLiveFollowLedgeHunterParty(t *testing.T) {
+	t.Parallel()
+	followAcross(t, armPartyPresent, "fl", beyondBand, ledgeLeader)
+}
+
+// TestLiveFollowLedgeNewBrain is TestLiveFollowLedgeHunterParty on the new brain.
+func TestLiveFollowLedgeNewBrain(t *testing.T) {
+	t.Parallel()
+	followAcross(t, armPartyNewBrain, "fl", beyondBand, ledgeLeader)
+}
+
+// followAcross has a bot of arm, of account prefix prefix and the arm's suffix, recalled to the GM at
 // from, then invited into the GM's party once the GM teleported to to, out
 // of its sight: it follows the GM there within 8 minutes. The GM teleports
 // before the invite, since a leader seen teleporting away is waited for
 // where the bot stands (rule "leader", #24). runWatched asserts the walk
 // desynced from the server nowhere.
-func followAcross(t *testing.T, prefix string, from, to botclient.Point) {
+func followAcross(t *testing.T, arm supplyArm, prefix string, from, to botclient.Point) {
 	t.Helper()
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	gmTeleport(t, ctx, gm, from)
-	account, _ := tg.Account(prefix, 1)
-	f := runWatched(t, ctx, tg, account, botSetup{persona: partyPersona})
+	account, _ := tg.Account(prefix+arm.suffix, 1)
+	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), session: arm.session})
 	b, name := f.bot, f.name
 	recallBot(t, ctx, tg, gm, name)
 	botLanded(t, ctx, gm, b, gm.Pos())

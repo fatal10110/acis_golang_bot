@@ -23,19 +23,37 @@ const (
 // MagicSkillUse of the scroll's skill on it.
 func TestLiveBotPartyScrollRaise(t *testing.T) {
 	t.Parallel()
+	liveBotPartyScrollRaise(t, armPresent)
+}
+
+// TestLiveBotPartyScrollRaiseHunterParty is TestLiveBotPartyScrollRaise for the hunter in a party
+// on the present brain (#1162): the member plays its persona in the Support role.
+func TestLiveBotPartyScrollRaiseHunterParty(t *testing.T) {
+	t.Parallel()
+	liveBotPartyScrollRaise(t, armPartyPresent)
+}
+
+// TestLiveBotPartyScrollRaiseNewBrain is TestLiveBotPartyScrollRaiseHunterParty on the new brain.
+func TestLiveBotPartyScrollRaiseNewBrain(t *testing.T) {
+	t.Parallel()
+	liveBotPartyScrollRaise(t, armPartyNewBrain)
+}
+
+// liveBotPartyScrollRaise is the scenario of TestLiveBotPartyScrollRaise for the bots of arm.
+func liveBotPartyScrollRaise(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	gm := enterGM(t, ctx, tg)
 
-	acc := func(n int) string { a, _ := tg.Account("bprs", n); return a }
-	leader := bpRun(t, ctx, tg, acc(1), &botclient.HumanFighter, func() botclient.Persona {
-		p := bpLeaderPersona()
+	acc := func(n int) string { a, _ := tg.Account("bprs"+arm.suffix, n); return a }
+	leader := bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, func() botclient.Persona {
+		p := arm.leader()()
 		// The read lands well inside it; a restart would end the
 		// scenario failed, not race the member.
 		p.Recover.ResurrectWait = 5 * time.Minute
 		return p
 	}, nil)
-	member := bpRun(t, ctx, tg, acc(2), &botclient.HumanFighter, partyPersona, nil)
+	member := bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanFighter, arm.member(), nil)
 	bpGather(t, ctx, tg, gm, leader, member)
 	bpForm(t, ctx, leader, member)
 	gmGive(t, ctx, gm, member, bpScrollResurrection, 1)

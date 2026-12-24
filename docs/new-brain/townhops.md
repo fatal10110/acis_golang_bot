@@ -50,11 +50,10 @@ and then `FarmNow`, and never overwrites. `chainToSpot` is tested with and witho
 
 ## Decisions
 
-- **`inTown`** has no home on the new brain (`party_town.go`'s `townOf` is the party's, enchant's
-  `inTown` is enchant's, both unported). The package holds the small body privately: a town zone of
-  the travel map (`Zones().Towns`, `HoldsXY`, horizontal) that holds a town of the map, else a town
-  within `StoreTownRadius`. It is not `view.InTown`, which is banded by height. The two tests are
-  equal to the present `townOf` (nearest within a radius is the same as any within it).
+- **`inTown`** reads `view.TownOf` (#1469): a town zone of the travel map (`Zones().Towns`, `HoldsXY`,
+  horizontal) that holds a town of the map, else a town within `StoreTownRadius`. It is not
+  `view.InTown`, which is banded by height. The test is equal to the present `townOf` (nearest within a
+  radius is the same as any within it).
 - **Gatekeepers** are the standard ones only (`Gatekeepers()`, then `Gate(gi)`): the dungeon gates
   are never a hop's source.
 - **`PlanHop` keeps `Has(FeatureGatekeeperTrip)`**. The hook is called only from the trip's rule, so

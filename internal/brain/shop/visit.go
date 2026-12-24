@@ -541,13 +541,8 @@ func dist2(a, b Point) int64 {
 	return dx*dx + dy*dy
 }
 
-// townOf is the town at lies in: the town of the travel map (a gatekeeper's
-// place) whose town zone holds at's ground plan, else the one nearest to at within
-// StoreTownRadius; false outside every town. The zone carries a town past the
-// circle where it reaches farther (Gludio's west part: its gates stand 4,000 and
-// more from its gatekeeper, #974); the circle still holds where it reaches past
-// the zone, and for a town with no zone or a map loaded with none. A private copy
-// of party's townOf, which the shop reads for its reach until party lands.
+// townOf is the town at lies in (view.TownOf: the town zone of the travel map, then
+// the circle of botclient.StoreTownRadius); false outside every town.
 func (s *Shop) townOf(at Point) (Point, bool) {
 	m := s.d.Travel
 	if m == nil {
@@ -556,31 +551,7 @@ func (s *Shop) townOf(at Point) (Point, bool) {
 	if s.towns == nil {
 		s.towns = m.Towns()
 	}
-	for _, z := range m.Zones().Towns {
-		if !z.HoldsXY(at.X, at.Y) {
-			continue
-		}
-		var best Point
-		found := false
-		for _, t := range s.towns {
-			if z.HoldsXY(t.X, t.Y) && (!found || botclient.Dist2D(at, t) < botclient.Dist2D(at, best)) {
-				best, found = t, true
-			}
-		}
-		if found {
-			return best, true
-		}
-	}
-	var nearest *Point
-	for i := range s.towns {
-		if nearest == nil || botclient.Dist2D(at, s.towns[i]) < botclient.Dist2D(at, *nearest) {
-			nearest = &s.towns[i]
-		}
-	}
-	if nearest == nil || botclient.Dist2D(at, *nearest) > botclient.StoreTownRadius {
-		return Point{}, false
-	}
-	return *nearest, true
+	return view.TownOf(m, s.towns, at)
 }
 
 // Event moves the visit on with the server's answer ev (the handler shop: the

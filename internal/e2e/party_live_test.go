@@ -13,11 +13,29 @@ import (
 // (#17, #19).
 func TestLivePartyGMInviteLeave(t *testing.T) {
 	t.Parallel()
+	livePartyGMInviteLeave(t, armPresent)
+}
+
+// TestLivePartyGMInviteLeaveHunterParty is TestLivePartyGMInviteLeave for the hunter in a party on the present brain (#1162).
+func TestLivePartyGMInviteLeaveHunterParty(t *testing.T) {
+	t.Parallel()
+	livePartyGMInviteLeave(t, armPartyPresent)
+}
+
+// TestLivePartyGMInviteLeaveNewBrain is TestLivePartyGMInviteLeaveHunterParty on the new brain (internal/brain): the same persona,
+// character, steps and assertions, a bot of an account of its own.
+func TestLivePartyGMInviteLeaveNewBrain(t *testing.T) {
+	t.Parallel()
+	livePartyGMInviteLeave(t, armPartyNewBrain)
+}
+
+// livePartyGMInviteLeave is the scenario of TestLivePartyGMInviteLeave for the bot of arm.
+func livePartyGMInviteLeave(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 5*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("pt", 1)
-	b := runBotWith(t, ctx, tg, account, botSetup{persona: partyPersona, brain: commandedBy(gm)})
+	account, _ := tg.Account("pt"+arm.suffix, 1)
+	b := runBotWith(t, ctx, tg, account, botSetup{persona: arm.member(), brain: commandedBy(gm), session: arm.session})
 	name := botOnline(t, ctx, tg, b)
 
 	if r := invite(t, ctx, gm.Client, name); r != 1 {
@@ -40,14 +58,32 @@ func TestLivePartyGMInviteLeave(t *testing.T) {
 // player as its leader; once the first left, the second joins (#72).
 func TestLivePartySwarmOneJoins(t *testing.T) {
 	t.Parallel()
+	livePartySwarmOneJoins(t, armPresent)
+}
+
+// TestLivePartySwarmOneJoinsHunterParty is TestLivePartySwarmOneJoins for the hunter in a party on the present brain (#1162): the two bots of the swarm share the claims.
+func TestLivePartySwarmOneJoinsHunterParty(t *testing.T) {
+	t.Parallel()
+	livePartySwarmOneJoins(t, armPartyPresent)
+}
+
+// TestLivePartySwarmOneJoinsNewBrain is TestLivePartySwarmOneJoinsHunterParty on the new brain (internal/brain): the same persona,
+// character, steps and assertions, a bot of an account of its own.
+func TestLivePartySwarmOneJoinsNewBrain(t *testing.T) {
+	t.Parallel()
+	livePartySwarmOneJoins(t, armPartyNewBrain)
+}
+
+// livePartySwarmOneJoins is the scenario of TestLivePartySwarmOneJoins for the bot of arm.
+func livePartySwarmOneJoins(t *testing.T, arm supplyArm) {
 	tg := Live(t)
 	ctx := scenarioCtx(t, 5*time.Minute)
-	acc, _ := tg.Account("sw", 1)
+	acc, _ := tg.Account("sw"+arm.suffix, 1)
 	player := enter(t, ctx, tg, acc, character(t, acc, &botclient.HumanFighter), nil)
 	claims := botclient.NewPartyClaims()
-	swarm := botSetup{persona: partyPersona, brain: claims.Apply}
-	acc1, _ := tg.Account("sw", 2)
-	acc2, _ := tg.Account("sw", 3)
+	swarm := botSetup{persona: arm.member(), brain: claims.Apply, session: arm.session}
+	acc1, _ := tg.Account("sw"+arm.suffix, 2)
+	acc2, _ := tg.Account("sw"+arm.suffix, 3)
 	b1 := runBotWith(t, ctx, tg, acc1, swarm)
 	b2 := runBotWith(t, ctx, tg, acc2, swarm)
 	n1 := botOnline(t, ctx, tg, b1)

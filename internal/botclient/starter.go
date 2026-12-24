@@ -84,6 +84,6 @@ func (b *Brain) takeStarter(cands []spotCand) bool {
 	}
 	b.trip.onward = 0
 	b.leaveSpot()
-	v.idx, v.held, v.at, v.weight = i, true, candAt(cands, i), 1
+	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), 1, false
 	return true
 }

@@ -10,13 +10,13 @@ import (
 
 // TestPresetRoles checks the role each preset's persona compiles its build
 // for (#323, #328, #331, D21): support and town are Support, farmer,
-// merchant, pvp, hunter, hunter-supplies and hunter-town are Damage (they farm alone), crafter and workshop are
+// merchant, pvp, hunter, hunter-supplies, hunter-town and hunter-party are Damage (they farm alone), crafter and workshop are
 // Crafter.
 func TestPresetRoles(t *testing.T) {
 	want := map[string]botclient.Role{
 		"farmer": botclient.RoleDamage, "support": botclient.RoleSupport, "merchant": botclient.RoleDamage,
 		"town": botclient.RoleSupport, "crafter": botclient.RoleCrafter, "workshop": botclient.RoleCrafter, "pvp": botclient.RoleDamage,
-		"hunter": botclient.RoleDamage, "hunter-supplies": botclient.RoleDamage, "hunter-town": botclient.RoleDamage,
+		"hunter": botclient.RoleDamage, "hunter-supplies": botclient.RoleDamage, "hunter-town": botclient.RoleDamage, "hunter-party": botclient.RoleDamage,
 	}
 	for _, p := range presets {
 		if got := p.persona().Role; got != want[p.name] {

@@ -214,7 +214,26 @@ func skill(id, target int32) func(botclient.Event) bool {
 // renews its buffs once under RebuffBefore (#22).
 func TestLiveSupport(t *testing.T) {
 	t.Parallel()
+	liveSupport(t, armPresent)
+}
+
+// TestLiveSupportHunterParty is TestLiveSupport for the hunter in a party on the present brain
+// (#1162), in the Support role. It is flaky beside other party scenarios (#950) and gates nothing.
+func TestLiveSupportHunterParty(t *testing.T) {
+	t.Parallel()
+	liveSupport(t, armPartyPresent)
+}
+
+// TestLiveSupportNewBrain is TestLiveSupportHunterParty on the new brain.
+func TestLiveSupportNewBrain(t *testing.T) {
+	t.Parallel()
+	liveSupport(t, armPartyNewBrain)
+}
+
+// liveSupport is the scenario of TestLiveSupport for the bot of arm.
+func liveSupport(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
+	alone(t, &supportField)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	gm := enterGM(t, ctx, tg)
 	// The leader, the bot and the orc meet at the GM: a pooled GM stands
@@ -227,15 +246,16 @@ func TestLiveSupport(t *testing.T) {
 	// the mystic's 2 or 3 drew the orc, which killed the bot and then the
 	// leader before any heal (#282); and two runs at once would drop each
 	// other's login.
-	acc, _ := tg.Account("su", 3)
+	acc, _ := tg.Account("su"+arm.suffix, 3)
 	leader := enter(t, ctx, tg, acc, character(t, acc, &botclient.HumanFighter), nil)
-	account, _ := tg.Account("su", 2)
+	account, _ := tg.Account("su"+arm.suffix, 2)
 	bw := NewWatch(botclient.SystemClock{})
 	b := runBotWith(t, ctx, tg, account, botSetup{
-		tap:   bw,
-		class: &botclient.HumanMystic,
+		tap:     bw,
+		class:   &botclient.HumanMystic,
+		session: arm.session,
 		persona: func() botclient.Persona {
-			p := partyPersona()
+			p := arm.member()()
 			p.RebuffBefore = supportRebuff
 			return p
 		},

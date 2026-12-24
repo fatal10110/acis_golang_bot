@@ -20,14 +20,32 @@ import (
 // (Authority.ask refuses a non-commander at once) (#19).
 func TestLiveWhisperCommands(t *testing.T) {
 	t.Parallel()
+	liveWhisperCommands(t, armPresent)
+}
+
+// TestLiveWhisperCommandsHunterParty is TestLiveWhisperCommands for the hunter in a party on the present brain (#1162).
+func TestLiveWhisperCommandsHunterParty(t *testing.T) {
+	t.Parallel()
+	liveWhisperCommands(t, armPartyPresent)
+}
+
+// TestLiveWhisperCommandsNewBrain is TestLiveWhisperCommandsHunterParty on the new brain (internal/brain): the same persona,
+// character, steps and assertions, a bot of an account of its own.
+func TestLiveWhisperCommandsNewBrain(t *testing.T) {
+	t.Parallel()
+	liveWhisperCommands(t, armPartyNewBrain)
+}
+
+// liveWhisperCommands is the scenario of TestLiveWhisperCommands for the bot of arm.
+func liveWhisperCommands(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 6*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("wh", 1)
-	f := runWatched(t, ctx, tg, account, botSetup{persona: partyPersona, brain: commandedBy(gm)})
+	account, _ := tg.Account(whisperGroup(arm), 1)
+	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), brain: commandedBy(gm), session: arm.session})
 	b := f.bot
 	name := botOnline(t, ctx, tg, b)
-	acc, _ := tg.Account("wh", 2)
+	acc, _ := tg.Account(whisperGroup(arm), 2)
 	other := enter(t, ctx, tg, acc, character(t, acc, &botclient.HumanFighter), nil)
 	gmToOpenGround(t, ctx, gm)
 	recallBot(t, ctx, tg, gm, name)
@@ -117,4 +135,14 @@ func walkOffBy(t *testing.T, ctx context.Context, c *Client, from botclient.Poin
 	if got := dist(c.Pos(), from); got < d {
 		t.Fatalf("%s walked %.0f off, geodata cut it short of %.0f", c.Self.Name, got, d)
 	}
+}
+
+// whisperGroup is the account group of the scenario for arm: "wh" for the zero arm, as it was; the
+// clan warehouse's scenarios hold the accounts of "wh" and a suffix, and a second login to an account
+// in game evicts the first, so the hunter's arms take another.
+func whisperGroup(arm supplyArm) string {
+	if arm.suffix == "" {
+		return "wh"
+	}
+	return "wp" + arm.suffix
 }

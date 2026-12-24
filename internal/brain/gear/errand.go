@@ -162,22 +162,6 @@ func (g *Gear) Until() time.Time {
 	return g.run.until
 }
 
-// HeldSwing is how the weapon the bot holds swings, which sets how long a swing of its own
-// lasts (World.SwingLength: the gear errand and the PvP guards wait it out): a single hit
-// with no weapon, no travel map or a template the map does not know (the present
-// Brain.heldSwing). The entry gives it to the world. Off: a single hit.
-func (g *Gear) HeldSwing() botclient.SwingKind {
-	if !g.on() || g.travel() == nil {
-		return botclient.SwingKind(0)
-	}
-	raw := g.rawWorn()
-	it := raw[slotWeapon]
-	if it.ObjectID == 0 {
-		return botclient.SwingKind(0)
-	}
-	return g.travel().Weapons()[it.TemplateID].Swing()
-}
-
 // useItem is the action that uses it, marked with its object, as the errand's UseItem.
 func useItem(it Item) botclient.Action {
 	a := view.UseItemAction(it)
