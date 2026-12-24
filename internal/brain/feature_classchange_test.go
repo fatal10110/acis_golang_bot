@@ -40,7 +40,7 @@ func classRig(t *testing.T, changed *int, fs ...botclient.Feature) *rig {
 // the place classchange with the tag classchange; on, the row "classchange", the
 // handler of the master's page, the sent hook and a named town errand are
 // supplied; off, none of them is. The hook it reads, the olympiad's NobleDue, is
-// nil until olympiad sets it.
+// nil in a set without the olympiad, which sets it (feature_olympiad_test.go).
 func TestClassChangeEntry(t *testing.T) {
 	var entry *featureEntry
 	for _, e := range features() {
@@ -58,7 +58,7 @@ func TestClassChangeEntry(t *testing.T) {
 		t.Fatal("the persona names classchange and the brain holds none")
 	}
 	if c.Hooks().NobleDue != nil {
-		t.Error("the olympiad's hook is set before olympiad lands")
+		t.Error("the olympiad's hook is set in a set without the olympiad")
 	}
 	if _, ok := on.b.rules.play["classchange"]; !ok {
 		t.Error("no row classchange is supplied")
