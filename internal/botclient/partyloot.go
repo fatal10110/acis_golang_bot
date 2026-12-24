@@ -273,7 +273,7 @@ func (b *Brain) recvTick(now time.Time) {
 	case c.to != 0:
 		b.log.Info("party loot: a hand-over runs, the order's items owed to the receiver stay", "receiver", c.recv, "items", len(owed))
 	default:
-		c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = c.recv, owed, now.Add(craftGiveWait), time.Time{}, 0, true
+		c.to, c.at, c.owed, c.until, c.sent, c.tries, c.toRecv = c.recv, c.recvAt, owed, now.Add(craftGiveWait), time.Time{}, 0, true
 		g.Give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
 		b.log.Info("party loot: handing the order's items to the receiver", "receiver", c.to, "items", len(owed))
 	}

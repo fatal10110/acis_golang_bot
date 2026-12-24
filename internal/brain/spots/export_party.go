@@ -55,3 +55,7 @@ func (s *Spots) RetryLeft(now time.Time) time.Duration {
 	}
 	return s.visit.retryAt.Sub(now)
 }
+
+// HuntHolds reports whether the spot the bot holds is its party's hunt spot (huntHolds, DH5):
+// the party's crafting loot keeper leases its receiver's order there. Off: false.
+func (s *Spots) HuntHolds() bool { return s.active() && s.huntHolds() }

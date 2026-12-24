@@ -48,6 +48,7 @@ type Hooks struct {
 
 	FollowHooks
 	SpotsHooks
+	FareHooks
 }
 
 // Deps is what New takes. FollowDeps and SpotsDeps are the dependencies of the
@@ -86,6 +87,7 @@ type Deps struct {
 
 	FollowDeps
 	SpotsDeps
+	FareDeps
 }
 
 // Party is the party feature of one bot: the lead, the slot, the players, the
@@ -120,6 +122,7 @@ type Party struct {
 
 	follow follow
 	side   spotSide
+	fare   fareSide
 }
 
 // New is the party of the bot in d.World. The holds are made here: kit.Holds
@@ -132,6 +135,7 @@ func New(d Deps) *Party {
 	}
 	p.follow = newFollow(p, d.FollowDeps)
 	p.side = newSpotSide(p, d.SpotsDeps)
+	p.fare.d = d.FareDeps
 	return p
 }
 
