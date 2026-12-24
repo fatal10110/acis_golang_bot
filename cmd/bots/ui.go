@@ -469,6 +469,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
 		NewBrain:      o.brains().halves(),
+		BrainName:     o.brains().nameOf,
 		Log:           log,
 		Party:         &party,
 		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots},
@@ -522,12 +523,19 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 			cancel()
 		}
 	})
-	log.Info("panel starts", append([]any{"url", "http://" + ln.Addr().String() + "/", "data_dir", dir, "max_online", o.maxOnline, "allowlisted", o.allowlisted}, procs.attrs()...)...)
+	log.Info("panel starts", panelStartAttrs("http://"+ln.Addr().String()+"/", dir, o, procs)...)
 	err = sup.Run(ctx)
 	cancel()
 	wg.Wait()
 	log.Info("panel stopped")
 	return err
+}
+
+// panelStartAttrs are the attributes of the "panel starts" line: where the panel serves, what it
+// keeps and runs on, the brain setting of the run (brainChoice.attrs, as "swarm starts" logs it) and
+// the CPU cap.
+func panelStartAttrs(url, dir string, o uiOptions, procs maxProcs) []any {
+	return slices.Concat([]any{"url", url, "data_dir", dir, "max_online", o.maxOnline, "allowlisted", o.allowlisted}, o.brains().attrs(), procs.attrs())
 }
 
 // presetClasses is the line of classes the named preset fixes, nil for a
