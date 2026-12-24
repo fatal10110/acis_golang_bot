@@ -46,8 +46,7 @@ func namesAll(t *testing.T, but ...botclient.Feature) []botclient.Feature {
 // TestPartyEntry holds the entry to its form: the feature Party at the place party with the tag
 // party; on, the rows of the play table, the handlers on both sides of World.Apply, the calls and
 // the filter before the first rule, the send hooks and the hooks it sets on the packages below are
-// supplied; off, none of them is. The rows "fare" and "craftgive" run inside the trade (group 4)
-// and are absent on purpose: no set supplies them.
+// supplied; off, none of them is. The rows "fare" and "craftgive" are the fares' (the tag "fares").
 func TestPartyEntry(t *testing.T) {
 	var entry *featureEntry
 	for _, e := range features() {
@@ -55,30 +54,25 @@ func TestPartyEntry(t *testing.T) {
 			entry = &e
 		}
 	}
-	if entry == nil || entry.feature != botclient.FeatureParty || entry.wire == nil || !slices.Equal(entry.tags, []string{"party"}) {
-		t.Fatalf("the table holds %+v for party, want the Party feature with a wire and the tag party", entry)
+	if entry == nil || entry.feature != botclient.FeatureParty || entry.wire == nil || !slices.Equal(entry.tags, []string{"party", "fares"}) {
+		t.Fatalf("the table holds %+v for party, want the Party feature with a wire and the tags party and fares", entry)
 	}
 	on := placesRig(t, everyPlace(), namesAll(t)...)
 	if peek[*party.Party](on.b, "party") == nil {
 		t.Fatal("the persona names party and the brain holds none")
 	}
-	rows := []string{"raise", "party", "channel", "assist", "leader", "pull", "follow"}
+	rows := []string{"raise", "party", "channel", "assist", "fare", "craftgive", "leader", "pull", "follow"}
 	for _, row := range rows {
 		if _, ok := on.b.rules.play[row]; !ok {
 			t.Errorf("no row %q is supplied", row)
 		}
 	}
-	for _, row := range []string{"fare", "craftgive"} {
-		if _, ok := on.b.rules.play[row]; ok {
-			t.Errorf("the row %q is supplied: it runs inside the trade and stays absent until it lands", row)
-		}
-	}
-	for _, name := range []string{"holdParty", "partyLead", "partyTrip", "slotParty", "spotJoin", "partyEnd", "raiseProposed", "mateHit"} {
+	for _, name := range []string{"holdParty", "partyLead", "partyTrip", "fare", "craftGive", "slotParty", "spotJoin", "partyEnd", "raiseProposed", "mateHit"} {
 		if _, ok := on.b.lists.handlers[name]; !ok {
 			t.Errorf("no handler %q is supplied", name)
 		}
 	}
-	for _, name := range []string{"endJoinTrip", "partyStrandTick", "carryTick", "headBackTick", "tripToBotLeader"} {
+	for _, name := range []string{"endJoinTrip", "partyStrandTick", "carryTick", "purseTick", "keeperTick", "headBackTick", "tripToBotLeader"} {
 		if _, ok := on.b.rules.calls[name]; !ok {
 			t.Errorf("no call %q is supplied", name)
 		}
@@ -106,8 +100,8 @@ func TestPartyEntry(t *testing.T) {
 	if h := peek[*spots.Spots](on.b, "spots").Hooks(); h.Crew == nil || h.ClaimHunt == nil || h.PartyExpRates == nil || h.MemberDie == nil || h.LogNoCarryTrip == nil || h.Left == nil {
 		t.Error("a spots' hook of the party is not set")
 	}
-	if h := peek[*trip.Trip](on.b, "trip").Hooks(); h.GatherHold == nil || h.Regrouping == nil || h.CannotFollow == nil || h.FareHold != nil {
-		t.Error("a trip's hook of the party is not set, or the fare hold is: it is the trade's")
+	if h := peek[*trip.Trip](on.b, "trip").Hooks(); h.GatherHold == nil || h.Regrouping == nil || h.CannotFollow == nil || h.FareHold == nil {
+		t.Error("a trip's hook of the party is not set")
 	}
 	if peek[*farming.Farming](on.b, "farming").Hooks().Gathering == nil || peek[*combat.Combat](on.b, "combat").Hooks().DefendTarget == nil ||
 		peek[*training.Training](on.b, "training").Hooks().Held == nil {
@@ -129,7 +123,7 @@ func TestPartyEntry(t *testing.T) {
 			t.Errorf("the row %q is supplied with the feature off", row)
 		}
 	}
-	for _, name := range []string{"holdParty", "partyLead", "slotParty", "spotJoin", "partyEnd", "mateHit", "room"} {
+	for _, name := range []string{"holdParty", "partyLead", "slotParty", "spotJoin", "partyEnd", "mateHit", "room", "fare", "craftGive"} {
 		if _, ok := off.b.lists.handlers[name]; ok {
 			t.Errorf("the handler %q is supplied with the feature off", name)
 		}

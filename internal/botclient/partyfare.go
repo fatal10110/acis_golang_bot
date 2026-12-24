@@ -319,8 +319,10 @@ func (b *Brain) ruleFare(now time.Time) (Action, bool) {
 		to = m.Pos
 	} else {
 		// Neither in sight nor reported yet: the call's fareWait bounds the
-		// wait.
-		return Action{}, true
+		// wait, which fareHold enforces from the leader's trip. A leader that
+		// gives its own call must not hold the turn, or that trip never runs
+		// (#1484); a member holds it, its leader's call ends it.
+		return Action{}, !b.leadsBotParty()
 	}
 	a, st := b.goTo(to, inviteArrive, walkPlace, now)
 	switch st {
@@ -330,7 +332,9 @@ func (b *Brain) ruleFare(now time.Time) (Action, bool) {
 		if b.world.Objects[g.to] != nil {
 			return tradeRequestAction(g.to), true
 		}
-		return Action{}, true
+		// At the reported place and still out of sight: the same wait, bounded
+		// the same way.
+		return Action{}, !b.leadsBotParty()
 	}
 	b.giveUp(errandFare, stepWalk, reasonUnreachable, now)
 	b.fareFailed("no walk to the member")

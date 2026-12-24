@@ -159,11 +159,9 @@ errand fact), `partyslot.go` 207, `partyplayers.go` 105, `partycall.go` 40, `cha
 sets and calls; this section is what the entry decided.
 
 **Rows.** `raise`, `party`, `channel`, `assist`, `leader` (death's body, `Death.Leader`; the row is the
-party's), `pull`, `follow`. `fare` and `craftgive` run inside the trade (group 4) and stay absent: no set
-supplies them, `TestPartyEntry` names both as absent on purpose, and so is `FareHold` of trip (unset).
-The keeper and receiver hooks of loot (`partyloot.go`, the workshop's crafting loot) and the workshop,
-arena, store and hunt hooks of `party.Hooks` stay off for the same reason: the feature that owns each sets
-it when it lands.
+party's), `pull`, `follow`. `fare` and `craftgive` were absent until the party-fares lane (docs/new-brain/party-fares.md): they, `FareHold`
+of trip and the keeper and receiver hooks of loot are the party's now, under the tag `fares`. The workshop,
+arena, store and hunt hooks of `party.Hooks` stay off: the feature that owns each sets it when it lands.
 
 **Both sides of `World.Apply`.** Before: `holdParty` (a template name: it writes `Record.InParty` and
 `Record.Member`, the membership as it stood), `partyLead` (SystemMessage, JoinParty, the two deletions),
@@ -210,9 +208,9 @@ covers a set like that.
 **The specs.** The specs due with the party are registered (`spec_brains_party_test.go`,
 `spec_brains_partyrooms_test.go`), the limits check on each. Retags and splits, the assertions unchanged:
 
-- `TestSpecPartyCarryTrip` split: its member-carried row holds the leader's trip for the fare, which is the
-  trade's, so it stays unregistered, tagged `trade`; the other two rows are `TestSpecPartyNoCarryTrip`
-  (registered), both over the helper `psCarryTrip`.
+- `TestSpecPartyCarryTrip` split: its member-carried row holds the leader's trip for the fare, which was the
+  trade's, so it stayed unregistered, tagged `trade`; the other two rows are `TestSpecPartyNoCarryTrip`
+  (registered), both over the helper `psCarryTrip`. The party-fares lane registered the whole spec.
 - `TestSpecStatus` split: the 61 rows the brain covers stay in it (registered); the 14 whose histories need
   an absent feature (the fare's hold: `CarryTrip`; `EarnHour`; the workshop's `PartyCall`, `HuntTargets`,
   `Spoils`, `Attacks`; `SignsEvents`; the market's `Sells`, `Found`, `OrderKills`; `Crafter` twice;

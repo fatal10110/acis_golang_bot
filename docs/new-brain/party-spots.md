@@ -47,7 +47,7 @@ entry as the hook of the package that reads it:
 | spots | `Left` | `Left`, chained after farming's (`Arrived` is not the party's: the present arrival clears no gather clock) |
 | death | `Crew` | `Crew` |
 | farming | `Gathering` | `Gathering` |
-| trip | `GatherHold`, `Regrouping`, `CannotFollow` | the same names; `FareHold` stays unset (off: group 4) |
+| trip | `GatherHold`, `Regrouping`, `CannotFollow` | the same names; `FareHold` is the party-fares lane's (docs/new-brain/party-fares.md) |
 | status | `Stranded`, `Carried` | the same names |
 | prompts | `SetStrandLeft` | `StrandLeft` |
 | follow side | `FollowHooks.BotsBehind` | `BotsBehind` |
@@ -83,8 +83,9 @@ entry as the hook of the package that reads it:
 6. **The gather's buffs half** calls `PartyBuffer.SlotBuffsDue` and `BuffHold`; the lag half needs
    `bufferMate` and `partyBuffReach`, exported from partybuffer as `BufferMate` and `BuffReachRange`
    rather than copied.
-7. **Fares stay off.** `FareHold` is not set, `noTripUnpaid` is only a log reason, and the fare parts of
-   the present `TestPartyCarryingLeader` stay with group 4.
+7. **Fares were off here.** `FareHold` was not set, `noTripUnpaid` was only a log reason, and the fare parts of
+   the present `TestPartyCarryingLeader` stayed with group 4: the party-fares lane set the hook and ported
+   them (docs/new-brain/party-fares.md).
 8. **Not ported as package tests**: `TestKillFalloff*` (the falloff is `botclient`'s own type, which
    stays), the shipped-datapack healer test, and the wide-band fixtures that need the leader brain's
    squire builds (their rows are the specs of #1466, on the entry). Ported: the crew's composition

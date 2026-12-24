@@ -36,10 +36,10 @@ wire call; each nil field answers as the present brain does with the feature off
 | store | `StoreActive`, `StorePrice`, `LootPrice`, `StoreLoot`, `EndSession`, `StoreStands` |
 
 This PR sets none: the market, the project, the store, the workshop, the clan and the valuables are not on the new
-brain, and the party's fares are the next lane's. The party is **below** trade in the layer order, so the party's
-entry cannot `peek` trade (it panics); the party-fares lane fills the fares' and the crafting loot's fields from
-the trade's own wire call (`trade` peeks `party`), through party methods, once they exist. Nothing but that wire
-call sets a field.
+brain. The party is **below** trade in the layer order, so the party's entry cannot `peek` trade (it panics); the
+party-fares lane fills the fares' and the crafting loot's fields from the trade's own wire call (`wireFares`: `trade`
+peeks `party`), through party methods and kernel closures over `Hand()` (docs/new-brain/party-fares.md). Nothing but
+that wire call sets a field.
 
 ### Choices
 
@@ -84,9 +84,9 @@ started; everything is the brain's goroutine's.
 The specs whose tags are all on the new brain are registered in `spec_brains_trade_test.go` and pass unchanged:
 the sale, the answers, the range, the cancels, the exempt partner's trade, the errands' trade request (the hunter's
 rows play with `FeatureTrade` named: a set that names features answers a request only when it names trade), the
-prompts' session and the bot party's state. The twelve fare and crafting-gift specs (`party, trade`) wait for the
-party's fares: they are retagged `party, trade, fares`, and the party-fares lane adds `fares` to the party entry's
-tags when its rows `fare` and `craftgive` land. The hand-over's specs (`market`, `workshop`, `store`, `project`,
+prompts' session and the bot party's state. The twelve fare and crafting-gift specs (`party, trade`) were retagged
+`party, trade, fares`, and the party-fares lane added `fares` to the party entry's tags with its rows `fare` and
+`craftgive` (registered in `spec_brains_partyfare_test.go`). The hand-over's specs (`market`, `workshop`, `store`, `project`,
 `supplytrip`), the valuables' and the crafting loot's wait for their features.
 
 ## Rewrite rate
