@@ -144,8 +144,12 @@ worklog and the PR). Survivors:
   workshops hold the same rows); the own-listing test of `saleOwners` (the second pass tests it again); and
   `HandoverOrder`'s `Item() == 0` (a hand-over with items is built from unexported rows). The empty withdrawal's `return` in
   `Queue` was equivalent (the warehouse refuses an empty request) and is removed; `TestQueueEmptyWithdrawal` holds the result.
-- Untested, not equivalent: `Exhausted` in `margin`, `need` and `plan` (the planner's work bound; no test builds a chain
-  large enough to exhaust it). Tracked on #1525.
+- Killed after #1525: `Exhausted` in `margin`, `need` and `plan` (the planner's work bound). `TestExhaustedChain` builds a
+  graph of seven levels, two 100 % recipes per item from three items of the level below (`craftplan`'s
+  `TestBuildWorkBound` shape; five levels plan in some 22000 nodes, seven run out of the 200000), and reads it through
+  the three sites beside the five-level graph that plans: `margin` has no answer and `Tick` ends the project, `need` and
+  `covers` are false with everything carried, and `plan` hunts nothing though the exhausted plan lists a lack. Dropping
+  `|| need.Exhausted` of each site fails its subtest.
 - Killed after the review's first round (they were listed here as equivalent or deferred): `PostScrollSale`'s `BoardTown`
   answer (`outside every board town`), `workable`'s `Complete` (`TestQueueIncomplete`), the town tests of `saleOwners`'
   first pass and of `scrollSale`'s want (`a roster workshop whose listing is in another town` and its want), and the seven
