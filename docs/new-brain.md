@@ -1461,8 +1461,9 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
   Party's `ownTrip` also reads `!b.train.hop.driving()`, which the new package does not export: when
   party lands it needs a nil-safe `Training.HopDriving`, or a bot that joins a player's party mid-hop has
   its trip ended.
-- **The shop's `townOf`** is a private copy of party's (the town zone that holds the point and a
-  gatekeeper, else the nearest town within `StoreTownRadius`), replaced when party lands.
+- **The shop's town** is `view.TownOf` (#1469), the one in-town test shared with supplytrip, townhops,
+  enchant and party: the town zone that holds the point and a gatekeeper, else the nearest town within
+  `StoreTownRadius`.
 - **Section 6 additions** (`internal/botclient/surface_shop.go`): `shopList.ID`, `Products`, `Sells`,
   `crystalYield.Count` and the function `EnchantScroll`; `buyRow` and `sellRow` are `botwire.BuyRow` and
   `SellRow`, `supply` is `usemeter.Supply`.

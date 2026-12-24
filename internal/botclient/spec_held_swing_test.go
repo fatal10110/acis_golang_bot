@@ -53,10 +53,14 @@ func TestSpecHunterWaitsOutTheHeldSwing(t *testing.T) {
 			swung := s.now
 			for {
 				rule, p := s.next(tt.swing + late)
+				took := s.now.Sub(swung)
 				if _, ok := p.(botwire.ClientMoveBackwardToLocation); !ok || rule != "spot" {
+					if took >= tt.swing+late {
+						t.Fatalf("no walk to the spot %s after the swing started, want within %s of %s", took, late, tt.swing)
+					}
 					continue
 				}
-				if took := s.now.Sub(swung); took < tt.swing || took >= tt.swing+late {
+				if took < tt.swing || took >= tt.swing+late {
 					t.Fatalf("walked to the spot %s after the swing started, want within %s of %s", took, late, tt.swing)
 				}
 				return
