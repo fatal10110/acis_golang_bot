@@ -332,11 +332,13 @@ func TestSaleTown(t *testing.T) {
 			r.workshop(shopA, 100, 1, rShirt)
 			r.workshop(shopB, farX+100, 1, rShirt)
 		}},
-		{name: "a fare over the price", fare: 41000, items: scroll, mod: func(p *botclient.Persona) { p.Travel.MaxPrice = 100000 }, setup: func(r *rig) { r.workshop(shopA, farX+100, 1, rShirt) }},
+		{name: "a fare over the price", fare: 41000, items: []botclient.Item{adena(500000), scrollOf(10, scMid)}, mod: func(p *botclient.Persona) { p.Travel.MaxPrice = 100000 }, setup: func(r *rig) { r.workshop(shopA, farX+100, 1, rShirt) }},
 		{name: "a fare the adena past the floor does not pay", fare: 5000, items: []botclient.Item{adena(2000), scrollOf(10, scMid)}, setup: func(r *rig) {
 			r.workshop(shopA, farX+100, 1, rShirt)
 			r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 900000)})
 		}},
+		{name: "a fare the adena below the gear floor does not pay", fare: 1000, items: []botclient.Item{adena(1500), scrollOf(10, scMid)}, setup: func(r *rig) { r.workshop(shopA, farX+100, 1, rShirt) }},
+		{name: "a fare the adena above the gear floor pays", fare: 1000, items: []botclient.Item{adena(2500), scrollOf(10, scMid)}, setup: func(r *rig) { r.workshop(shopA, farX+100, 1, rShirt) }, want: far},
 		{name: "a fare over the persona's cap", fare: 1000, items: scroll, mod: func(p *botclient.Persona) { p.Travel.MaxPrice = 500 }, setup: func(r *rig) { r.workshop(shopA, farX+100, 1, rShirt) }},
 		{name: "no workshop anywhere", fare: 1000, items: scroll, setup: func(r *rig) {}},
 		{name: "no scroll", fare: 1000, items: []botclient.Item{adena(5000)}, setup: func(r *rig) { r.workshop(shopA, farX+100, 1, rShirt) }},
