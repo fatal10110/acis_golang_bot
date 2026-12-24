@@ -97,7 +97,7 @@ func TestLiveWorkshopCrystalCNewBrain(t *testing.T) {
 // TestLiveDemandPartyScavengerNewBrain is TestLiveDemandParty with the Scavenger, the party's
 // leader and the scroll's seller, and the healer on the new brain (#1163, #1164): the scroll sale
 // that seats the Scavenger as the organizer's receiver (Status.Sells) and hands the scroll to the
-// workshop. The workshop is the market scenarios' (marketSession).
+// workshop. The workshop is the zero arm's, on the present brain (demandWorkshop).
 func TestLiveDemandPartyScavengerNewBrain(t *testing.T) {
 	t.Parallel()
 	liveDemandParty(t, "dhp", armDemandNewBrain, armDemandNewBrain)

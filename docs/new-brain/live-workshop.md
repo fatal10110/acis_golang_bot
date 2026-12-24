@@ -28,7 +28,7 @@ scenario is a function over an arm (`liveMarketProject`, `liveMarketScrollSale`,
 | `TestLiveMarketProjectNewBrain` | new | the project farmer, new (`mkpn2`) |
 | `TestLiveMarketScrollSaleNewBrain` | new | the sale farmer, new (`mksn2`) |
 | `TestLiveWorkshopCrystalCNewBrain` | new (the only bot) | none (`wccn1`) |
-| `TestLiveDemandPartyScavengerNewBrain` | the market scenarios' (`marketSession`) | the Scavenger and the healer, new (`armDemandNewBrain`, suffix `s`) |
+| `TestLiveDemandPartyScavengerNewBrain` | the zero arm's, present (`demandWorkshop`) | the Scavenger and the healer, new (`armDemandNewBrain`, suffix `s`) |
 | `TestLiveDemandScrollShotsScavengerNewBrain` | the same | the Scavenger and the customer, new (`armDemandNewBrain`) |
 
 The workshop's own account is the group's, shared by the arms (`runWorkshop` trims what an earlier run left and

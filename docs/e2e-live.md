@@ -481,7 +481,7 @@ the group beside the suffix, the workshop's the group's (the arms run one at a t
 | `TestLiveMarketProjectNewBrain` | GM, datapack | #1163, #1164 `TestLiveMarketProject` with the farmer and the workshop on the new brain: the project from scroll to worn shirt (a deposit, the hand-over, the claim, the order); about twenty minutes |
 | `TestLiveMarketScrollSaleNewBrain` | GM, datapack | #1163, #1164 `TestLiveMarketScrollSale` on the new brain: the Tower Shield scroll sold to the workshop for adena by trade |
 | `TestLiveWorkshopCrystalCNewBrain` | GM, datapack | #1164 `TestLiveWorkshopCrystalC` on the new brain: the swords exchanged, the dual crystallized into Crystal C (`giranCrystal` keeps the arms apart) |
-| `TestLiveDemandPartyScavengerNewBrain` | GM, datapack | #1163, #1164 `TestLiveDemandParty` with the Scavenger (the leader and the scroll's seller) and the healer on the new brain (`armDemandNewBrain`, suffix `s`: the hunter at the market's persona), the workshop the market scenarios' |
+| `TestLiveDemandPartyScavengerNewBrain` | GM, datapack | #1163, #1164 `TestLiveDemandParty` with the Scavenger (the leader and the scroll's seller) and the healer on the new brain (`armDemandNewBrain`, suffix `s`: the hunter at the market's persona), the workshop the zero arm's, on the present brain |
 | `TestLiveDemandScrollShotsScavengerNewBrain` | GM, datapack | #1163, #1164 `TestLiveDemandScrollShots` with the Scavenger and the customer on the new brain (`armDemandNewBrain`) |
 
 The crafter and the clan member (#1164; `botclient.HunterCraftPersona`: the hunter with the town errands and the clan
