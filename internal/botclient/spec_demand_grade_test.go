@@ -28,19 +28,22 @@ func TestSpecDemandGradeAsksTheWearableGrade(t *testing.T) {
 		level int32
 		wears int32 // the grade worn, 0 for none
 		want  int32 // the grade asked on the new brain, 0 for none
+		off   bool  // the switch off: the grade above the Expertise's, on both brains
 	}{
-		{"level 63 in D gear asks A, not S", 63, 1, 4},
-		{"level 74, in the window, asks S", 74, 1, 5},
-		{"level 73 asks A", 73, 4, 0},
-		{"level 74 in the A set asks S", 74, 4, 5},
-		{"level 63 in the A set asks nothing", 63, 4, 0},
-		{"level 63 in the S set asks nothing", 63, 5, 0},
+		{"off: level 63 in D gear asks S", 63, 1, 5, true},
+		{"off: level 63 in the A set asks S", 63, 4, 5, true},
+		{"level 63 in D gear asks A, not S", 63, 1, 4, false},
+		{"level 74, in the window, asks S", 74, 1, 5, false},
+		{"level 73 in D gear asks A, the window is closed", 73, 1, 4, false},
+		{"level 74 in the A set asks S", 74, 4, 5, false},
+		{"level 63 in the A set asks nothing", 63, 4, 0, false},
+		{"level 63 in the S set asks nothing", 63, 5, 0, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := gearConfig()
 			cfg.Travel = botclient.DemandGradeTravel()
 			cfg.Market = botclient.NewStoreRegistry([]botclient.Point{{}}, cfg.Travel, 5, 150)
-			cfg.Persona.DemandWornGrade = true
+			cfg.Persona.DemandWornGrade = !tt.off
 			items := []botclient.Item{{ObjectID: 0x30000001, TemplateID: 57, Count: 1_000_000}}
 			if tt.wears > 0 {
 				items = append(items, wears(tt.wears)...)
@@ -50,7 +53,7 @@ func TestSpecDemandGradeAsksTheWearableGrade(t *testing.T) {
 				botclient.SkillList{Skills: []botclient.KnownSkill{{ID: gearExpertise, Level: 4, Passive: true}}})
 			s.played(5 * time.Minute)
 			want := tt.want
-			if !onNewBrain(t) {
+			if !onNewBrain(t) || tt.off {
 				want = 5 // Expertise A's next grade, worn or not
 			}
 			for grade := int32(1); grade <= 5; grade++ {

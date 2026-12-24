@@ -65,7 +65,7 @@ func wireMarket(b *Brain) {
 			Shop: peek[*shop.Shop](b, "shop"), Meter: peek[*usemeter.Meter](b, "usemeter"), Pvp: peek[*pvp.Pvp](b, "pvp"),
 			Gear: g, Multisell: ms, Warehouse: wh, SupplyTrip: sup, Spots: sp,
 			Shots: st, Trade: tr, Trip: peek[*trip.Trip](b, "trip"), Signs: peek[*sevensigns.SevenSigns](b, "sevensigns"),
-			Walker: b.walker(), Now: b.clock.Now, Log: b.log,
+			Walker: b.walker(), Now: b.clock.Now, Log: b.log, Build: func() facts.Build { return b.built },
 		})
 	})
 	m.Wire(g, st, ms, wh, in, b.needsList(), slices.Index(layerOrder, "market"))
