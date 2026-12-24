@@ -177,9 +177,18 @@ func TestStoreVisits(t *testing.T) {
 		name string
 		want bool
 	}{
-		{shop.ErrandName, true}, {trip.ErrandName, true}, {newbie.ErrandName, true}, {classchange.ErrandName, true},
-		{dyes.ErrandName, true}, {training.ErrandName, true},
-		{"warehouse", false}, {"supply", false}, {"gear", false}, {"enchant", false}, {"valuables", false}, {"market", false},
+		{shop.ErrandName, true},
+		{trip.ErrandName, true},
+		{newbie.ErrandName, true},
+		{classchange.ErrandName, true},
+		{dyes.ErrandName, true},
+		{training.ErrandName, true},
+		{"warehouse", false},
+		{"supply", false},
+		{"gear", false},
+		{"enchant", false},
+		{"valuables", false},
+		{"market", false},
 	} {
 		e := &fakeErrand{name: tt.name}
 		r.b.errands = []errand.Errand{e}
