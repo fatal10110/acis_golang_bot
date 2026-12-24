@@ -29,8 +29,8 @@ attribution and every condition are the present ones.
 1. **The walker is looked up, not taken.** The always part may not build the kernel's walker (`walker()` registers
    a handler, a call and a wake source, which `gated` refuses), and it runs before the walker of a set whose
    features have not wired yet. `Deps.Walker` is `func() *walk.Walker { return b.kernelValues().walker }`, read
-   when a rule runs; nil (no feature of the set walks) is an unreachable walk, so `siege leave` matches nothing
-   there and goes on, as the present brain's `goTo` with no navigation does. Every preset's walker is built by
+   when a rule runs; nil (no feature of the set walks) is an unreachable walk: `siege leave` holds one turn per exit (an empty
+   action) before it latches stuck and lets the later rules run, as the present brain's `goTo` with no navigation does. Every preset's walker is built by
    combat.
 2. **The own teleport reaches the siege through the wake source too.** The present `siegeTeleported` runs from
    `OwnWarp` for every bot. A handler may not be registered in the always part, so a set that does not name the

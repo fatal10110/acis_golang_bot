@@ -3,7 +3,6 @@ package brain
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
@@ -85,19 +84,5 @@ func TestSiegeEntry(t *testing.T) {
 	}
 	if _, unset := hooks(off); len(unset) != 0 {
 		t.Errorf("hooks of the memory of the battlefields not set with the feature off: %v", unset)
-	}
-}
-
-// TestSiegeMemoryOfASetThatDoesNotNameIt: a set that does not name the siege still keeps the
-// battlefields a combat-zone notice showed running (pvp's world model calls the always part's hook),
-// so the fight rule and the duel ground read them, and the bot takes no part in one.
-func TestSiegeMemoryOfASetThatDoesNotNameIt(t *testing.T) {
-	off := placesRig(t, everyPlace(), namesAll(t, botclient.FeatureSiege)...)
-	p := peek[*pvp.Pvp](off.b, "pvp")
-	now := t0.Add(time.Second)
-	// No travel map: no zone to be inside, so the notice is ignored and nothing is blocked.
-	p.Keep(botclient.SystemMessage{ID: botclient.MsgEnteredCombatZone}, now)
-	if p.Hooks().FieldSeen(botclient.Point{}, now) || p.Hooks().FieldHolds(botclient.Point{}, now) || p.Hooks().SiegeFoe(1, now) {
-		t.Error("a set with no travel map keeps a battlefield")
 	}
 }

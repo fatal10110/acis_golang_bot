@@ -60,7 +60,7 @@ type Deps struct {
 	// Cfg is the brain's configuration: the travel map's siege zones.
 	Cfg *botclient.BrainConfig
 	// Walker answers the kernel's walker when a rule runs, nil while none was built:
-	// the rows that walk then match nothing. The always part builds the value before
+	// the rows that walk then find no way ("siege leave" holds one turn per exit, then stuck). The always part builds the value before
 	// the kernel's walker may exist (it registers what an always part may not), so the
 	// walker is looked up, not taken.
 	Walker func() *walk.Walker
