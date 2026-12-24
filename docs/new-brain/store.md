@@ -6,7 +6,7 @@ handler, the threat and death handlers, the sent hook `storeSent`, the unsold me
 the listing on the market board, and the errand `store`. `storemsg.go` is not ported: its ids are the buy store's and
 the workshop's deal messages, which the market and the workshop read; the sell store learns that a list was refused
 from the manage list coming back. The buy, products and manufacture stores and the released valuables are typed seams
-(below), left for `store-sessions-port`.
+(below), which `store-sessions-port` filled (`storesessions.md`).
 
 ## The entry
 
@@ -91,7 +91,7 @@ themselves, and the packets by kind are `Hooks.Packets` (the present `storeKinds
 
 `Called` and `TradeReady` are exported for them (nil-safe, off: false), held by `TestExportedReadings`.
 
-### For `store-sessions-port` (the seams to fill, with the present name)
+### For `store-sessions-port` (the seams it filled, with the present name; done, see `storesessions.md`)
 
 - Buy store: `storeBuy`, `buySession`, `buyListed`, `startBuy`, `buyManageList`, `buyInventory`, `buyNeeds`
   (`store_buy.go`), `countBought`, `buyListRows`, `buyMarketRows`: `Hooks.Start`, `Packets`, `Counted`, `Ended`,

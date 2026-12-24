@@ -66,13 +66,15 @@ place and keeps the marks already made.
 | `StorePrice` | store (`storePrice`) | the session's markup, drawn once from `Persona.Store` (as `trade` does) |
 | `StoreListed` | store (`storeListed`) | none |
 
-## What the store takes of it (D71 row 32), not set here
+## What the store takes of it (D71 row 32), not set here (the store's lane set it: `storesessions.md`)
 
 The store is not on the new brain. Exported nil-safe for it, each the present function of the same name: `TradeReady`
 (`tradeReady`), `Called` (`called`), `StoreHeld` (`storeHeld`), `OwnTradeRequest` (`ownTradeRequest`), `Released`
 (`releasedValuable`), `ByScore` and `Floor` (`valuablesByScore`, `valuableFloor`, which `valuableStoreRows` reads),
 `Left`, `Sold` and `AddSold` (`valuablesLeft`, `valuablesSold`: the store counts the units its rows sold in the same
-budget). The store lane sets `StoreActive`, `StorePrice` and `StoreListed` in its own wire call and calls these.
+budget). The store lane sets `StoreActive`, `StorePrice` and `StoreListed` in its own wire call and calls these; it
+also sets `Hooks.TradeReady` to the store's own readiness (the party leader's call, which this package's copy lacks), and
+`HoldsStore` is the store's `Held`.
 
 ## Differences from the present brain
 

@@ -25,23 +25,13 @@ import (
 // unset, which the store reads as the feature off.
 func wireStoreSessions(b *Brain, s *store.Store) {
 	v, w := peek[*valuables.Valuables](b, "valuables"), peek[*workshop.Workshop](b, "workshop")
-	cr, mk := peek[*crafting.Crafting](b, "crafting"), peek[*market.Market](b, "market")
-	ms, wh, sh := peek[*multisell.Multisell](b, "multisell"), peek[*warehouse.Warehouse](b, "warehouse"), peek[*shop.Shop](b, "shop")
-	ss := store.NewSessions(s, store.SessionReads{
-		Gear: w.Gear, Keep: w.Keep, Scroll: w.Scroll, ScrollRefused: w.ScrollRefused,
-		StampProducts: w.StampProducts, MarkBought: w.MarkBought, TownDeadline: w.TownDeadline,
-		Released: cr.Released, CrystalDShort: cr.CrystalDShort, BuyGear: cr.BuyGear, GearWork: cr.GearWork,
-		Board:           mk.Board,
-		PlannedCrystals: func() ([2]int64, bool) { o, ok := ms.Planned(); return o.Crystals, ok },
-		Private:         wh.Private,
-		Floor:           func() int64 { return sh.Floor(needs.TierChain) },
-		OwnTradeRequest: v.OwnTradeRequest, ByScore: v.ByScore, ValuableFloor: v.Floor, AddSold: v.AddSold,
-	})
+	ms := peek[*multisell.Multisell](b, "multisell")
+	ss := store.NewSessions(s, storeSessionReads(b))
 	h := s.Hooks()
 	if v != nil {
 		h.Valuable, h.Released, h.ValuablesLeft = v.Valuable, v.Released, v.Left
 		h.ValuableRows, h.ValuablesSold = ss.ValuableRows, ss.ValuablesSold
-		h.Held = func(now time.Time) bool { return v.OwnTradeRequest(now) || v.StoreHeld(now) }
+		h.Held = v.HoldsStore
 		if vh := v.Hooks(); vh != nil {
 			vh.StoreActive, vh.StorePrice, vh.TradeReady = s.Active, s.Markup, s.TradeReady
 			vh.StoreListed = func(k valuables.Key) (int64, bool) { return s.ListedKey(k.Template(), k.Enchant()) }
@@ -71,4 +61,23 @@ func wireStoreSessions(b *Brain, s *store.Store) {
 			ss.BuyInventory()
 		}
 	}, botclient.BuyList{}, botclient.SellList{}, botclient.ItemList{}, botclient.InventoryUpdate{})
+}
+
+// storeSessionReads is what the sessions read of the packages below the store: a closure over each
+// of the valuables, the workshop, crafting, the market, multisell, the warehouse and the shop. A
+// package that is off is a nil peek, whose methods answer as the feature off.
+func storeSessionReads(b *Brain) store.SessionReads {
+	v, w := peek[*valuables.Valuables](b, "valuables"), peek[*workshop.Workshop](b, "workshop")
+	cr, mk := peek[*crafting.Crafting](b, "crafting"), peek[*market.Market](b, "market")
+	ms, wh, sh := peek[*multisell.Multisell](b, "multisell"), peek[*warehouse.Warehouse](b, "warehouse"), peek[*shop.Shop](b, "shop")
+	return store.SessionReads{
+		Gear: w.Gear, Keep: w.Keep, Scroll: w.Scroll, ScrollRefused: w.ScrollRefused,
+		StampProducts: w.StampProducts, MarkBought: w.MarkBought, TownDeadline: w.TownDeadline,
+		Released: cr.Released, CrystalDShort: cr.CrystalDShort, BuyGear: cr.BuyGear, GearWork: cr.GearWork,
+		Board:           mk.Board,
+		PlannedCrystals: func() ([2]int64, bool) { o, ok := ms.Planned(); return o.Crystals, ok },
+		Private:         wh.Private,
+		Floor:           func() int64 { return sh.Floor(needs.TierChain) },
+		OwnTradeRequest: v.OwnTradeRequest, ByScore: v.ByScore, ValuableFloor: v.Floor, AddSold: v.AddSold,
+	}
 }

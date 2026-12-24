@@ -89,6 +89,8 @@ func TestNilSessions(t *testing.T) {
 				m.Call(args)
 			}()
 		}
+		ss.Counted(Buy)
+		ss.Counted(Manufacture)
 		if a, ok := ss.Start(t0); ok || a.Kind() != 0 {
 			t.Errorf("%s: Start = %v %v, want no decision", name, a.Kind(), ok)
 		}

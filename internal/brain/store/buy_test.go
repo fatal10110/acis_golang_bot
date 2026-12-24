@@ -481,8 +481,8 @@ func TestBuyInventory(t *testing.T) {
 		s.w.Self.StoreType = 0
 		carry(s, 2, 3)
 		s.ss.BuyInventory()
-		if s.rig.s.step == quit {
-			t.Error("a buy store the server shows closed is ended by an inventory update")
+		if s.rig.s.step != open {
+			t.Errorf("step %d, want a buy store the server shows closed left to the closing handling", s.rig.s.step)
 		}
 	})
 	t.Run("not open", func(t *testing.T) {
