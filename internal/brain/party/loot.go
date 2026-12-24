@@ -1,0 +1,422 @@
+package party
+
+import (
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/fatal10110/acis_golang/shared/network/wireconst"
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+)
+
+// A workshop's crafting loot in its party (#1008, owner decision 2026-12-02, D27): a party that seats a
+// workshop is formed finders keepers (Command.Keepers), and the workshop collects every
+// crafting-related drop: every recipe scroll and every ingredient of a recipe (craftItem). While it is
+// in a finders keepers party the workshop holds a keeper lease on the process's GroundClaims
+// (KeeperTick). A bot mate of that party leaves those drops on the ground (KeptForKeeper) and the keeper
+// picks them up, by its own kills and its mates' and as ground items (KeeperTakes). One that would take
+// the keeper past the half-speed band (gear's LoadFits) it gives up (GroundClaims.Leave), and its mates
+// pick that one up as before; every other drop keeps the party's normal loot. What a member gained of
+// those items while the keeper was its mate (a spoiler's sweep, an item it picked up before the keeper
+// came in range, one the keeper gave up) it hands to the workshop by one trade, price 0, when the party
+// ends or the workshop leaves it (rule "craftgive", craftgive.go). A hand-over that does not settle sets
+// what it still owes aside (craftSetAside, #1020): no merchant, store, stash or valuables round takes it
+// (CraftAside), and a later town visit hands it over by the market board, price 0 (PostCraftHandover):
+// the workshop claims it in its town spell and takes those rows by trade as it takes a recipe
+// hand-over's scroll.
+//
+// A demand party (DH6, docs/demand-hunts.md "Demand parties") routes its order's items the same way to
+// the receiver its hunt names (PartyHunt.Receiver), a workshop or not: its leader, at the hunt spot,
+// holds an order lease for the receiver on the hunt's items (GroundClaims.KeepOrder, leaseOrder); the
+// receiver keeps them as a keeper keeps its crafting items (keeperItem), and its mates leave them on the
+// ground for it (keeperOf) and hand it what they gained of them when the party ends or the receiver
+// leaves (recvTick, rule "craftgive"). A hand-over to a receiver that is no workshop that does not
+// settle sets nothing aside: the member sells the items by its own customer sale, as the receiver would.
+//
+// This file is the port of partyloot.go's keeper, the receiver and the keep aside; the hand-over's rule
+// and trade are craftgive.go's. Pacing: at most craftGiveTries trade requests a hand-over, each sent
+// within inviteArrive of the keeper and its answer bounded by the server's request expiry
+// (tradeRequestTimeout), the whole hand-over by craftGiveWait; one add a row and one confirm a side (the
+// frame pacer). The board hand-over keeps the trade's bounds: one trade request per claim, the board's
+// post and claim TTLs, the workshop's handoverWait; at most craftAsidePosts posts, none past
+// craftAsideWait. The server has no trade flood gate (network/floodprotector.go). The brain's goroutine
+// owns the state; the keeper leases are GroundClaims.mu's.
+
+const (
+	// craftGiveWait bounds a member's hand-over from the party's end: its walk to the keeper, its
+	// requests and the trade.
+	craftGiveWait = 2 * time.Minute
+	// craftGiveTries is how many trade requests a hand-over sends.
+	craftGiveTries = 2
+	// craftAsideWait bounds how long a member keeps aside what a hand-over that did not settle left owed
+	// (craftSetAside), from that end: a workshop's hunt spell and town spell (WorkshopPersona, 30-60 and
+	// 20-40 minutes), so one of its town spells falls within it. A board hand-over of them that is live
+	// then runs on to the board's TTLs.
+	craftAsideWait = 2 * time.Hour
+	// craftAsidePosts is how many board hand-overs of them it posts.
+	craftAsidePosts = 2
+
+	// lootFindersKeepers is the party loot rule under which the picker keeps what it fought for.
+	lootFindersKeepers = int32(wireconst.LootFindersKeepers)
+)
+
+// craftLoot is the bot's part in its party's crafting loot, as a member that leaves it for its keeper
+// and hands it over. The brain goroutine owns it.
+type craftLoot struct {
+	// items are the crafting-related templates (craftItem), built once from the travel map's recipes.
+	items map[int32]bool
+	// keeping is set while the bot holds a keeper lease.
+	keeping bool
+	// keeper is the workshop mate the bot leaves crafting drops for, 0 for none, at where it was last
+	// seen; base is what the bot held of the crafting items when it met it.
+	keeper int32
+	at     Point
+	base   map[int32]int32
+	// kept are the queued items the bot left for the keeper, and whether each was a drop of a creature
+	// it fought (the loot's own).
+	kept map[int32]bool
+	// to is the keeper the bot hands owed to, 0 for none, at its last seen place at, until until; sent
+	// is when its pending trade request went out, tries how many went out.
+	to    int32
+	owed  map[int32]int32
+	until time.Time
+	sent  time.Time
+	tries int
+	// aside is what a hand-over that did not settle left owed to workshop asideTo, 0 for none (#1020):
+	// kept from every sale, stash and valuables round (CraftAside) until asideUntil, and past it while
+	// its board hand-over is live (PostCraftHandover); posts counts those posted.
+	aside      map[int32]int32
+	asideTo    int32
+	asideUntil time.Time
+	posts      int
+	// orders are the order's items of the bot's own order lease (DH6): it is its demand party's
+	// receiver; nil for none.
+	orders []int32
+	// recv is the receiver mate the bot leaves its order's items for (DH6), 0 for none, at where it was
+	// last seen; recvItems are its lease's items, recvBase what the bot held of them when it met it.
+	recv      int32
+	recvAt    Point
+	recvItems []int32
+	recvBase  map[int32]int32
+	// toRecv is set while the hand-over to `to` is a receiver's that no workshop's took in: its failure
+	// sets nothing aside.
+	toRecv bool
+}
+
+// craftItem reports whether template t is crafting-related: a recipe's scroll or one of its
+// ingredients. A product that is no other recipe's ingredient is not.
+func (p *Party) craftItem(t int32) bool {
+	c := &p.fare.loot
+	if c.items == nil {
+		c.items = make(map[int32]bool)
+		if m := p.cfg.Travel; m != nil {
+			for _, r := range m.Recipes() {
+				c.items[r.ScrollID] = true
+				for _, g := range r.Materials {
+					c.items[g.ItemID] = true
+				}
+			}
+		}
+	}
+	return t != 0 && c.items[t]
+}
+
+// keepsCraft reports whether the bot is a keeper: a workshop in a finders keepers party.
+func (p *Party) keepsCraft() bool {
+	pt := &p.w.Party
+	return view.Workshops(p.p, p.cfg.Travel) && pt.In() && pt.Loot == lootFindersKeepers
+}
+
+// KeeperTick renews a keeper's lease and finds a member's keeper: the first mate of its finders keepers
+// party, by object id, that holds one (the kernel's call before the first rule). A member whose keeper
+// left the party, or whose party ended, owes it what it gained of the crafting items since it met it
+// (craftOwed). A demand party's leader renews its receiver's order lease (leaseOrder), the receiver reads
+// it, and a member finds its receiver (recvTick, DH6). Off: nothing.
+func (p *Party) KeeperTick(now time.Time) {
+	if !p.active() {
+		return
+	}
+	p.craftAsideTick(now)
+	g, c, self := p.cfg.Ground, &p.fare.loot, p.w.Self.ObjectID
+	p.leaseOrder(now)
+	c.orders = g.OrderItems(self, now)
+	if p.keepsCraft() {
+		g.Keep(self, now)
+		c.keeping, c.keeper, c.base = true, 0, nil
+		p.recvTick(now)
+		return
+	}
+	if g == nil {
+		return
+	}
+	if c.keeping {
+		g.Unkeep(self)
+		c.keeping = false
+	}
+	p.craftKeeperTick(now)
+	p.recvTick(now)
+}
+
+// craftKeeperTick finds a member's workshop keeper (KeeperTick).
+func (p *Party) craftKeeperTick(now time.Time) {
+	g, c, self := p.cfg.Ground, &p.fare.loot, p.w.Self.ObjectID
+	pt, log := &p.w.Party, p.side.logger()
+	var keeper int32
+	if pt.In() && pt.Loot == lootFindersKeepers {
+		for _, id := range slices.Sorted(maps.Keys(pt.Members)) {
+			if g.Keeper(id, now) {
+				keeper = id
+				break
+			}
+		}
+	}
+	if keeper != 0 {
+		if c.keeper != keeper {
+			c.keeper, c.base = keeper, p.craftHeld()
+			log.Info("party loot: leaving crafting drops for the workshop", "workshop", keeper)
+		}
+		if o := p.w.Objects[keeper]; o != nil {
+			c.at = o.Position(now)
+		} else if m := pt.Members[keeper]; m != nil && !m.PosAt.IsZero() {
+			c.at = m.Pos
+		}
+		return
+	}
+	if c.keeper == 0 {
+		return
+	}
+	owed := p.craftOwed()
+	if len(owed) > 0 && c.to != 0 {
+		log.Info("party loot: a hand-over runs, crafting items owed to the earlier workshop stay", "workshop", c.keeper, "items", len(owed))
+	}
+	if len(owed) > 0 && c.to == 0 {
+		c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = c.keeper, owed, now.Add(craftGiveWait), time.Time{}, 0, false
+		g.Give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
+		log.Info("party loot: handing crafting items to the workshop", "workshop", c.to, "items", len(owed))
+	}
+	c.keeper, c.base = 0, nil
+}
+
+// leaseOrder renews, for the demand party the bot leads at its hunt spot (Spots.HuntHolds) with finders
+// keepers loot, its receiver's order lease on the hunt's items (DH6, GroundClaims.KeepOrder): the mates
+// leave those for it.
+func (p *Party) leaseOrder(now time.Time) {
+	slot := p.slot()
+	h := view.PartyHunt(p.w, slot)
+	if h == nil || len(h.Items) == 0 || p.w.Party.Loot != lootFindersKeepers || !p.spots.HuntHolds() {
+		return
+	}
+	if recv := view.HuntReceiver(p.w, slot); recv != 0 {
+		p.cfg.Ground.KeepOrder(recv, h.Items, now)
+	}
+}
+
+// recvTick finds a member's receiver: the mate of its finders keepers party, by object id, that holds an
+// order lease (DH6), none for the receiver itself. A member whose receiver left the party, or whose party
+// ended, owes it what it gained of the order's items since it met it: a hand-over to it, or, when the
+// same mate's workshop hand-over runs, part of that one.
+func (p *Party) recvTick(now time.Time) {
+	g, c, self, pt := p.cfg.Ground, &p.fare.loot, p.w.Self.ObjectID, &p.w.Party
+	var recv int32
+	var items []int32
+	if len(c.orders) == 0 && pt.In() && pt.Loot == lootFindersKeepers {
+		for _, id := range slices.Sorted(maps.Keys(pt.Members)) {
+			if items = g.OrderItems(id, now); len(items) > 0 {
+				recv = id
+				break
+			}
+		}
+	}
+	if recv != 0 {
+		if c.recv != recv {
+			c.recv, c.recvBase = recv, p.heldOf(items)
+			p.side.logger().Info("party loot: leaving the order's items for the receiver", "receiver", recv, "items", len(items))
+		}
+		c.recvItems = items
+		if o := p.w.Objects[recv]; o != nil {
+			c.recvAt = o.Position(now)
+		} else if m := pt.Members[recv]; m != nil && !m.PosAt.IsZero() {
+			c.recvAt = m.Pos
+		}
+		return
+	}
+	if c.recv == 0 {
+		return
+	}
+	var owed map[int32]int32
+	for t, n := range p.heldOf(c.recvItems) {
+		if n -= c.recvBase[t]; n > 0 {
+			if owed == nil {
+				owed = make(map[int32]int32)
+			}
+			owed[t] = n
+		}
+	}
+	switch {
+	case len(owed) == 0:
+	case c.to == c.recv:
+		for t, n := range owed {
+			c.owed[t] = max(c.owed[t], n)
+		}
+		g.Give(self, c.to, slices.Sorted(maps.Keys(c.owed)), c.until)
+	case c.to != 0:
+		p.side.logger().Info("party loot: a hand-over runs, the order's items owed to the receiver stay", "receiver", c.recv, "items", len(owed))
+	default:
+		c.to, c.owed, c.until, c.sent, c.tries, c.toRecv = c.recv, owed, now.Add(craftGiveWait), time.Time{}, 0, true
+		g.Give(self, c.to, slices.Sorted(maps.Keys(owed)), c.until)
+		p.side.logger().Info("party loot: handing the order's items to the receiver", "receiver", c.to, "items", len(owed))
+	}
+	c.recv, c.recvItems, c.recvBase = 0, nil, nil
+}
+
+// heldOf is what the bot carries of each of items, unequipped.
+func (p *Party) heldOf(items []int32) map[int32]int32 {
+	held := make(map[int32]int32)
+	for _, it := range p.w.Inventory.Items {
+		if !it.Equipped && slices.Contains(items, it.TemplateID) {
+			held[it.TemplateID] += it.Count
+		}
+	}
+	return held
+}
+
+// craftHeld is what the bot carries of each crafting item, but for its own supplies: the shots of every
+// grade (the shot table) and its trip targets (the use meter's), which a restock adds to while it is in
+// the party and it spends itself.
+func (p *Party) craftHeld() map[int32]int32 {
+	own := make(map[int32]bool)
+	for _, s := range p.fare.d.Meter.Targets() {
+		own[s.Item] = true
+	}
+	shots := view.ShotTable(p.cfg.Travel)
+	held := make(map[int32]int32)
+	for _, it := range p.w.Inventory.Items {
+		t := it.TemplateID
+		if _, shot := shots[t]; it.Equipped || shot || own[t] || !p.craftItem(t) {
+			continue
+		}
+		held[t] += it.Count
+	}
+	return held
+}
+
+// craftOwed is what the bot holds of each crafting item past what it held when it met its keeper.
+func (p *Party) craftOwed() map[int32]int32 {
+	var owed map[int32]int32
+	for t, n := range p.craftHeld() {
+		if n -= p.fare.loot.base[t]; n > 0 {
+			if owed == nil {
+				owed = make(map[int32]int32)
+			}
+			owed[t] = n
+		}
+	}
+	return owed
+}
+
+// KeptForKeeper reports whether the bot leaves ground item id for its keeper at now (the loot's
+// Hooks.KeptForKeeper): an item its keeper mate (keeperOf: its receiver for an order's item, its
+// workshop for a crafting one) did not give up, while that mate is in sight, alive and within the bot's
+// loot radius of the item. A keeper that is dead, away or out of sight does not leave it to decay: the
+// bot picks it up and hands it over later (craftOwed, recvTick). Off: false.
+func (p *Party) KeptForKeeper(id int32, now time.Time) bool {
+	if !p.active() {
+		return false
+	}
+	it, ok := p.w.Ground[id]
+	if !ok {
+		return false
+	}
+	k := p.keeperOf(it.TemplateID)
+	if k == 0 || p.w.Party.Members[k] == nil || p.cfg.Ground.Left(id, now) {
+		return false
+	}
+	o := p.w.Objects[k]
+	if o == nil || o.Dead {
+		return false
+	}
+	r := int64(p.p.Loot.Radius)
+	return dist2(o.Position(now), it.Pos) <= r*r
+}
+
+// keeperOf is the mate the bot leaves ground item template t for: its receiver for an item of its order
+// (DH6), else its workshop keeper for a crafting item, 0 for none.
+func (p *Party) keeperOf(t int32) int32 {
+	c := &p.fare.loot
+	if c.recv != 0 && slices.Contains(c.recvItems, t) {
+		return c.recv
+	}
+	if c.keeper != 0 && p.craftItem(t) {
+		return c.keeper
+	}
+	return 0
+}
+
+// keeperItem reports whether the bot keeps template t for its party: a keeper's crafting item
+// (keepsCraft) or an item of the order it receives (DH6, craftLoot.orders).
+func (p *Party) keeperItem(t int32) bool {
+	return p.keepsCraft() && p.craftItem(t) || slices.Contains(p.fare.loot.orders, t)
+}
+
+// KeepForKeeper records that the loot queue's head id, a drop of a creature the bot fought if own, is
+// set aside for the keeper (the loot's Hooks.KeepForKeeper): the loot takes it out of its queue itself,
+// and RequeueKept gives it back once the keeper gives it up or leaves. Off: nothing.
+func (p *Party) KeepForKeeper(id int32, own bool) {
+	if !p.active() {
+		return
+	}
+	c := &p.fare.loot
+	if c.kept == nil {
+		c.kept = make(map[int32]bool)
+	}
+	c.kept[id] = own
+}
+
+// RequeueKept queues again the items set aside for the keeper that the bot no longer leaves
+// (KeptForKeeper) and forgets those gone from the ground, which bounds them by what lies in sight (the
+// loot's Hooks.RequeueKept, called before its queue is read). Off: nothing.
+func (p *Party) RequeueKept(now time.Time) {
+	if !p.active() {
+		return
+	}
+	c := &p.fare.loot
+	for _, id := range slices.Sorted(maps.Keys(c.kept)) {
+		if _, ok := p.w.Ground[id]; !ok {
+			delete(c.kept, id)
+			continue
+		}
+		if p.KeptForKeeper(id, now) {
+			continue
+		}
+		p.fare.d.Loot.Requeue(id, c.kept[id])
+		delete(c.kept, id)
+	}
+}
+
+// KeeperFits reports whether the bot may pick up ground item id (the loot's Hooks.KeeperFits): anything
+// but a keeper's item (keeperItem) that it has no room for (the loot's Fits) or that would take it past
+// the half-speed band (LoadFits), which it gives up for its mates (GroundClaims.Leave). Off: true.
+func (p *Party) KeeperFits(id int32, now time.Time) bool {
+	if !p.active() {
+		return true
+	}
+	it, ok := p.w.Ground[id]
+	if !ok || !p.keeperItem(it.TemplateID) ||
+		p.fare.d.Loot.Fits(it) && p.follow.d.Gear.LoadFits([]botwire.BuyRow{{Item: it.TemplateID, Count: max(it.Count, 1)}}) {
+		return true
+	}
+	if !p.cfg.Ground.Left(id, now) {
+		p.side.logger().Info("party loot: a crafting drop too heavy, left for the party", "item", it.TemplateID, "count", it.Count)
+	}
+	p.cfg.Ground.Leave(id, now)
+	return false
+}
+
+// KeeperTakes reports whether the keeper takes ground item it, which it did not fight for (the loot's
+// Hooks.KeeperTakes): every crafting item, and a receiver every item of its order (keeperItem). Off:
+// false.
+func (p *Party) KeeperTakes(it botclient.GroundItem) bool {
+	return p.active() && p.keeperItem(it.TemplateID)
+}
