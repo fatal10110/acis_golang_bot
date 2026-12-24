@@ -4,8 +4,7 @@ package botclient
 // have a port on the new brain (#1164): craftingPart also holds the recipe project and the
 // workshop, which have none, so the persona that plays on the new brain declares the smaller
 // part. It sets no value: the crafter's cycle, the clan invitation and the member option are the
-// persona's roles' (HunterCraftPersona), configured by the preset or the
-// scenario.
+// persona's roles' (HunterCraftPersona), configured by the preset or the scenario.
 var clanCraftPart = personaPart{
 	name:     "clan crafting",
 	features: []Feature{FeatureClanMember, FeatureCrafting},

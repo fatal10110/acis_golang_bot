@@ -480,8 +480,6 @@ function over an arm with the zero arm's test unchanged, an account of the scena
 | `TestLiveCrystallizeHunterCraft`, `TestLiveCrystallizeNewBrain` | GM | #1164 `TestLiveCrystallize` with the crafter of the arm's persona: the Saber crystallized, the Soulshots D crafted and deposited |
 | `TestLiveClanMemberHunterCraft`, `TestLiveClanMemberNewBrain` | GM, datapack | #1164 `TestLiveClanMember` with the crafter and the member of the arm's persona (the leader a scripted client): the member's visit, the order, the delivery and the withdrawal; the three arms run one at a time (`newbieSpots`) |
 
-Their rows are the live server's and the new brain's: a run on a machine without the stack reports them as not run.
-
 CharCreateFail 2 is exercised on the run that creates `e2ec6`'s character; later runs adopt it.
 
 ### Refusal checks

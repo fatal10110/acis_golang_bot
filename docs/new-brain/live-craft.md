@@ -50,6 +50,9 @@ craft from ore and the Crystal D the crafter carries).
 
 ## What ran
 
-Recorded in the PR: the unit tests of the persona and the set, `go vet ./internal/e2e/`, and the live rows. The rows
-need the live server (`BOT_E2E_LOGIN`, and the datapack for `TestLiveClanMember`, whose server also needs
-`MembersCanWithdrawFromClanWH`); a machine without it reports them as not run.
+The nine scenarios ran on the live server at `ca08191` and all passed, none skipped (the review agent's run, log
+`e2e-ca08191-review1.log`): `TestLiveCrafter` 326 s, `TestLiveCrafterHunterCraft` 328 s, `TestLiveCrafterNewBrain`
+344 s, `TestLiveCrystallize` 331 s, `TestLiveCrystallizeHunterCraft` 330 s, `TestLiveCrystallizeNewBrain` 331 s,
+`TestLiveClanMember` 967 s, `TestLiveClanMemberHunterCraft` 1782 s (it includes the wait for the `newbieSpots` lock
+while the new-brain arm ran), `TestLiveClanMemberNewBrain` 1065 s. `TestLiveClanMember` needs the datapack and a server
+with `MembersCanWithdrawFromClanWH`.
