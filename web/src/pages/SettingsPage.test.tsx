@@ -76,6 +76,11 @@ describe("parseWeights", () => {
     expect(parseWeights(" Workshop=2, farmer=1.5 role:Healer=3 town=0")).toBe("farmer=1.5 town=0 workshop=2 role:healer=3");
     expect(parseWeights("farmer=100")).toBe("farmer=100");
   });
+  it("reads the hunter presets, hyphen and all, in botparty's order", () => {
+    expect(parseWeights("town=1 hunter-party=2 hunter=3 farmer=1 hunter-town=0 hunter-market=4 hunter-supplies=5")).toBe(
+      "farmer=1 hunter=3 hunter-market=4 hunter-party=2 hunter-supplies=5 hunter-town=0 town=1",
+    );
+  });
   it("refuses an unknown name, a name twice and a value out of bounds", () => {
     for (const t of ["", "farmer", "farmer=-1", "farmer=101", "wizard=1", "role:tank=1", "farmer=1 farmer=2", "role:damage=1,role:damage=2"])
       expect(parseWeights(t)).toBeNull();
@@ -152,6 +157,21 @@ describe("SettingsView", () => {
     await user.click(screen.getByRole("button", { name: "Save Party weights" }));
     expect(await screen.findByText("done")).toBeInTheDocument();
     expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { party_weights: "farmer=1 workshop=2" } }]);
+  });
+
+  it("saves a hunter preset's hyphenated name in botparty's order", async () => {
+    const user = userEvent.setup();
+    const next: Settings = { settings: data.settings.map((s) => (s.name === "party_weights" ? { ...s, value: "farmer=2 hunter-party=1" } : s)) };
+    const calls = answers([200, next]);
+    show();
+    const weights = row("Party weights");
+    expect(within(weights).getByText(/hunter-market, hunter-party, hunter-supplies, hunter-town/)).toBeInTheDocument();
+    const field = within(weights).getByRole("textbox");
+    await user.clear(field);
+    await user.type(field, "hunter-party=1 farmer=2");
+    await user.click(screen.getByRole("button", { name: "Save Party weights" }));
+    expect(await screen.findByText("done")).toBeInTheDocument();
+    expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { party_weights: "farmer=2 hunter-party=1" } }]);
   });
 
   it("saves the kill falloff factor as a number in (0, 1], refusing 0, past 1 or a fraction", async () => {
