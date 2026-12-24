@@ -1,7 +1,6 @@
 package valuables
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -138,7 +137,7 @@ func TestNoPrivateShared(t *testing.T) {
 	if !r.book.NoPrivate()[rolfeTp] {
 		t.Error("the errand's mark is not in the Bot's map")
 	}
-	if !slices.Contains([]int32{rolfeTp}, rolfeTp) || !r.wh.NoPrivate(rolfeTp) {
+	if !r.wh.NoPrivate(rolfeTp) {
 		t.Error("the errand lost its mark")
 	}
 }

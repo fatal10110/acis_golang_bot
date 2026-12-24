@@ -94,6 +94,9 @@ budget). The store lane sets `StoreActive`, `StorePrice` and `StoreListed` in it
   the loot prices. With the store on both read the store's (`Hooks.StorePrice`, `trade.Hooks.LootPrice`): the store lane
   sets both from one draw.
 - The wake of a queued reply is a `wakeSource` of the package (`Due`, `Spend`), as chat's alarm is.
+- With the shop off `Keeps` is nil and the valuable test keeps nothing for the shop (as `trade.md` item 4); with the gear off
+  `Wears` is nil and nothing is worn next. With the warehouse off the package has no look and no round: they run through
+  its private requests.
 
 ## Specs
 
@@ -107,3 +110,8 @@ the three rows of `spec_errand_rows_test.go` (`TestSpecErrandPartyInvitationValu
 than this one: `TestSpecStatusLater` (workshop), `TestSpecInspection` (workshop, project) and `TestSpecBrainMetrics`
 (its tag `walk` is no feature of `brain.Tags()` yet). The live scenarios of `internal/e2e/valuables_live_test.go` need the
 merchant preset (store, clan, valuables) and cannot play on the new brain until the store lands.
+
+The package tests the cut-off with the request sent, the closing's wait for a pending request, the round's end and its Grace,
+the re-queue on a mark, the off-round release withdrawal and the `, which?` reply by driving the steps with the warehouse's
+own events (`round_steps_test.go`); the entry's calls and the handler `invite` and the `Keeps` and `Wears` wiring through
+the brain (`feature_valuables_test.go`).
