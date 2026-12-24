@@ -91,12 +91,16 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
    their readers as the warehouse's own are.
 7. **The needs.** The project tier's wants come from `Lacks(true)` (the lacks a spawned merchant sells) and the keeps from
    `Keeps`, as `budget.go` has them: no `Ingredient` flag.
-9. **The customer item sale's trip town (declared difference, #1163).** `saleTown` serves two features: the scroll sale
-   and the customer item sale (DH6, `Market.ItemSaleOn`: a board and a travel map, no project needed). In the present brain
-   it runs for any bot. Here the only setter of the trip's `SaleTown` is this entry, so a persona with the market and
-   without the project (`HunterMarketPersona`) gets no goal town for a found item sale: its trip ends in its own town, where
-   no one may buy the item. It happens when a run has a board, which `-workshops` builds, and `-brain new` accepts that flag since this PR (the table has every feature): `hunter-market` with `-workshops 1 -brain new` has a board and no project. Moving the item half into the market is not this
-   lane's; it is recorded on #1163 and the PR's gap audit names it.
+9. **`saleTown` serves two features, and the market holds one loop** (#1163). The present `saleTown` serves the scroll sale
+   and the customer item sale (DH6, `Market.ItemSaleOn`: a board and a travel map, no project needed) for any bot. Here the
+   loop over the board's towns (karma, the trip's start, the gear floor, the cheapest fare, the own town that already
+   buys) is `Market.SaleTownWith`, and the market's own `Market.SaleTown` is it with the item half alone: the market's
+   entry sets it as the trip's `Hooks.SaleTown`, so `hunter-market` with `-workshops 1 -brain new` (a board, no project)
+   has its goal town for a found item sale. This entry's `Project.SaleTown` gives the loop the scrolls' half as its town
+   test (`scrollSale`: the workshops that may buy, at the price over the fare) and replaces the market's hook, as the
+   entry sits above the market; with both halves the town is the present one. The declared difference this decision was
+   is gone. `TestSaleTown`, `TestSaleTownCheapest` and `TestSaleTownWith` of the market and the project's `TestSaleTown`
+   hold both halves.
 8. **`PostScrollSale` checks the option before it reads the trade.** The present code reads `h.Post` first; a nil project
    must answer false (found by the nil test), so the order is the other way. The answer is the same.
 

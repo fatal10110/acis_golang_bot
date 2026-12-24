@@ -64,10 +64,12 @@ a sourced piece above what it wears there, falling to the grade below where a sl
 Left unset, waiting for their feature (the market reads them, the answer is the off one): `Hooks.ProjectUnits`,
 `HuntScrolls`, `HuntShortfall`, `WorkshopFinds` (the workshop's and the project's `projectPieces`, `huntScrolls`,
 `huntShortfall` and `workshopFinds`), and the market's other project and workshop hooks of market-core. The trade's
-project, workshop, store, clan and valuables hooks are those features'. A found scroll has no sale until the project:
-the trip's `Hooks.SaleTown` (the sale town of a found scroll) and the trade's `Hooks.PostScrollSale` (the visit's scroll
-sale) are the project's (#1164; D71 row 30), so a scroll the bot found waits for it; the customer sale of every other item
-works.
+project, workshop, store, clan and valuables hooks are those features'. A found scroll's sale is the project's (#1526, on main):
+the trip's `Hooks.SaleTown` for a scroll and the trade's `Hooks.PostScrollSale` (the visit's scroll sale) are the project's
+(D71 row 30); the customer sale of every other item works without it, and its trip town, `Hooks.SaleTown`, is the market's
+(`Market.SaleTown`, the item half of the present `saleTown`: a bot with the market and no project, `hunter-market`, gets
+its goal town; the project's hook, when it is in the set, replaces it with the scrolls' half added over the market's loop,
+`Market.SaleTownWith`).
 
 ## Decisions
 
@@ -90,8 +92,8 @@ works.
    refusal state (the spots' visit has none), reads the candidate scan, `SpotOpen`, `PackFits` and the deaths' bar
    through exports, claims in the registry and ends in `Spots.TakeHunt` (the path a trip was on ends, the spot held
    goes back with its want claims, the new one is held): the present order.
-6. **`WorkshopCovers` is inert until the project lands**: the trade returns before asking it while its
-   `ProjectRecipe` is nil.
+6. **`WorkshopCovers` is inert without the project**: the trade returns before asking it while its
+   `ProjectRecipe` is nil (the project's entry sets it, #1526).
 7. **Loads.** The customer sale's load test is `Gear.LoadFits` (true with the gear off, as the multisell's), where the
    present one reads the travel map's weights whatever the features.
 
@@ -134,9 +136,9 @@ and the tick by `demandCheck` (5 s).
   scenarios of the market, the trade, the carry and the demand's customer and healer play on the new brain with
   `hunter-market` (the market-live lane, docs/e2e-live.md); the scroll sale's halves of the demand scenarios, the
   project's, the store's and the workshop's wait for the next wave.
-- #1164 (the project): the trip's `Hooks.SaleTown`, the trade's `Hooks.PostScrollSale` and the open project's
-  `Hooks.ProjectOpen` / `ProjectUnits` of the market stay unset; a found recipe scroll has no sale, and no scroll sale
-  town, until the project lands. The warehouse's `SaleScroll` is set here (the market's `saleScroll`).
+- The project's hooks (the trip's scroll `SaleTown`, the trade's `PostScrollSale`, the market's `ProjectOpen` and
+  `ProjectUnits`) are set by the project's entry (#1526); a set without the project has no scroll sale. The warehouse's
+  `SaleScroll` is set here (the market's `saleScroll`).
 - #1166: the cheapest-source step (NR2) needs its design doc; the market's wants are on the list.
 - #1092: the rows of the market's errand are held by `TestSpecErrand*Market` and `*Workshop`; the owner questions
   stay open.

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
-	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
@@ -121,56 +120,32 @@ func (p *Project) PostScrollSale(now time.Time) bool {
 // lands, else the town it walks to). It is another town of the board only when no workshop of the own
 // town may buy any of them (saleOwners) and a workshop of that town may buy one whose price is over the
 // gatekeepers' fare there (the trip's TownFare, within Travel.MaxPrice), a fare the adena past the gear
-// floor pays: the cheapest such fare. A bot with karma takes no gatekeeper. The carried items a
-// customer sale may post (the market's SaleItems, DH6) count the same way: a town takes one whose
-// buyers there (ItemBuyers: a customer in any town, a workshop of that town) offer more than both the
-// fare and what a merchant pays for it (MerchantPays), the post's own floor. The sale adds no trip of
+// floor pays: the cheapest such fare. A bot with karma takes no gatekeeper. The sale adds no trip of
 // its own but a found one's (the market's DemandFound, the supply trip's causeSale): the supply trip
 // asks otherwise only for a trip a restock or the load started, so a scroll is never what sends the bot
-// to town, and once there the post (PostScrollSale, the market's PostItemSale) holds it only when some
-// buyer of that town may buy it. It is the trip's Hooks.SaleTown. Off: the zero point.
+// to town, and once there the post (PostScrollSale) holds it only when some workshop of that town may
+// buy it. The loop over the towns is the market's, which answers for the customer sale's carried items
+// too (Market.SaleTownWith, DH6: a bot with no project has that half alone, the market's own
+// SaleTown); the scrolls' half is the town test given to it. It is the trip's Hooks.SaleTown, which
+// replaces the market's. Off: the zero point.
 func (p *Project) SaleTown(now time.Time) Point {
-	if !p.on() || p.d.Cfg.Market == nil || p.travel() == nil || p.d.World.Self.Karma > 0 {
+	if !p.on() || p.travel() == nil {
 		return Point{}
 	}
-	r := p.d.Cfg.Market
-	var scrolls, items []int32
+	var scrolls []int32
 	if p.scrollSaleOn() {
 		scrolls = p.saleScrolls()
 	}
-	if p.d.Market.ItemSaleOn() {
-		items = p.d.Market.SaleItems()
-	}
-	near := p.d.Trip.TripStart()
-	if len(scrolls)+len(items) == 0 || near == nil {
-		return Point{}
-	}
-	home, inBoard := r.Town(*near)
-	takes := func(town int, fare int64) bool {
-		return slices.ContainsFunc(scrolls, func(t int32) bool {
-			owners, _, price := p.scrollSale(t, town, now)
-			return int64(price) > fare && len(owners) > 0
-		}) || slices.ContainsFunc(items, func(t int32) bool {
-			buyers, price := p.d.Market.ItemBuyers(t, town, now)
-			return len(buyers) > 0 && price > max(fare, p.d.Market.MerchantPays(t))
-		})
-	}
-	if inBoard && takes(home, -1) {
-		return Point{}
-	}
-	left := int64(p.carried(adenaID)) - p.d.Shop.Floor(needs.TierGear)
-	town, best := Point{}, int64(-1)
-	for i := range r.Towns() {
-		if inBoard && i == home {
-			continue
-		}
-		at := r.TownPoint(i)
-		fare, ok := p.d.Trip.TownFare(*near, at)
-		if ok && fare <= left && (best < 0 || fare < best) && takes(i, fare) {
-			town, best = at, fare
+	var takes func(town int, fare int64) bool
+	if len(scrolls) > 0 {
+		takes = func(town int, fare int64) bool {
+			return slices.ContainsFunc(scrolls, func(t int32) bool {
+				owners, _, price := p.scrollSale(t, town, now)
+				return int64(price) > fare && len(owners) > 0
+			})
 		}
 	}
-	return town
+	return p.d.Market.SaleTownWith(now, takes)
 }
 
 // scrollSale is the sale of scroll in town at now (PostScrollSale): the workshops it names

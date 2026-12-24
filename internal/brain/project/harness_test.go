@@ -18,6 +18,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trade"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
@@ -127,8 +128,11 @@ type rig struct {
 	meter   *usemeter.Meter
 	visitor *errand.Visitor
 	metrics *botmetrics.Bot
-	log     bytes.Buffer
-	clock   *fakeClock
+	// log2 and metrics2 are the logger and metrics of the collaborators built over the rig's own.
+	log2     *slog.Logger
+	metrics2 *botmetrics.Bot
+	log      bytes.Buffer
+	clock    *fakeClock
 }
 
 // newRig is a rig carrying items, its persona the default one with the project on, its book holding
@@ -178,10 +182,8 @@ func newRigDP(t *testing.T, dp *datapack.Datapack, kept *botclient.Project, mod 
 			return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}}}, Role: r.p.Role}}
 		},
 	})
-	r.mk = market.New(market.Deps{
-		World: w, Persona: r.p, Cfg: cfg, Visitor: visitor, Recorder: errand.NewRecorder(w, log, metrics), Metrics: metrics,
-		Shop: r.shop, Meter: meter, Gear: r.gear, Warehouse: r.wh,
-	})
+	r.log2, r.metrics2 = log, metrics
+	r.mk = r.newMarket(nil)
 	r.tr = trade.New(trade.Deps{
 		World: w, Persona: r.p, Cfg: cfg, Walker: wk, Recorder: errand.NewRecorder(w, log, nil),
 		Rand: rand.New(rand.NewPCG(1, 2)), Log: log, Shop: r.shop,
@@ -192,6 +194,15 @@ func newRigDP(t *testing.T, dp *datapack.Datapack, kept *botclient.Project, mod 
 	})
 	r.wire()
 	return r
+}
+
+// newMarket is the rig's market over trip tp (nil for none): the market answers the customer sale's town
+// (SaleTown) through the trip's.
+func (r *rig) newMarket(tp *trip.Trip) *market.Market {
+	return market.New(market.Deps{
+		World: r.w, Persona: r.p, Cfg: r.cfg, Visitor: r.visitor, Recorder: errand.NewRecorder(r.w, r.log2, r.metrics2), Metrics: r.metrics2,
+		Shop: r.shop, Meter: r.meter, Gear: r.gear, Warehouse: r.wh, Trip: tp,
+	})
 }
 
 // wire sets the hooks the entry sets, the ones the project's methods read of the packages below: the

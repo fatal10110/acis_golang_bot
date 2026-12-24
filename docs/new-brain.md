@@ -379,8 +379,8 @@ hunters' presets do. The hunter at the market is the hunter in a party and the m
 hand-overs and the party's fares): `botclient.HunterMarketPersona()`, the preset `hunter-market` (the same parts, the
 Damage role and weight 0), and `TestNewAcceptsTheHunterMarketSet`, which finds the market and the trade wired with the
 party's and the trade's hooks of the fares set. Its persona has no store, workshop, crafting, project or valuables, so
-it sells no recipe scroll (the new brain sets none of `Hooks.PostScrollSale`, `SaleTown`, `ProjectOpen`) and opens no
-store; the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`; the
+it sells no recipe scroll (the project, which sets `Hooks.PostScrollSale` and `ProjectOpen`, is not in its set) and opens no
+store; its trip's `Hooks.SaleTown` is the market's, the customer sale's item half (#1163); the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`; the
 new brain takes `-workshops` now (the workshop preset is one it plays, #1165), and what it reads of the board is
 `StoreRegistry.Snapshot` and `StoreRegistry.Town` (read in `internal/brain/market/board.go`; `docs/new-brain/market.md`).
 The hunter at the clan's crafting is the town hunter and the clan member's and the crafting's two features (`clanCraftPart`:
@@ -1068,8 +1068,8 @@ them there:
   off answer on each field: party (`Regrouping`, `GatherHold`, `FareHold` (D71 row 29), `CannotFollow`;
   `LeaderTeleported` is death's: `wireDeath` sets it from the leader watch it owns), townhops (`PlanHop`: it starts its trip with `Trip.Begin`; `hopAt` is its own),
   sevensigns (`SignsEnters`, `SignsRefused`), and, for the supply trip's goal town, supplytrip
-  (`SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`), gear (`GearTown`), project (`SaleTown`, D71 row 30)
-  and market (`BuyTown`). What the features above call down: `Active`, `Gone`, `Follow`, `Gatekeeper`,
+  (`SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`), gear (`GearTown`), project (`SaleTown`, D71 row 30: the scroll half, over the market's loop `Market.SaleTownWith`)
+  and market (`BuyTown`, and `SaleTown`: the customer sale's item half, which the project's hook replaces). What the features above call down: `Active`, `Gone`, `Follow`, `Gatekeeper`,
   `Dest`, `Price`, `Goal`, `EndedAt`, `Onward`/`SetOnward` (the planners reset it; a caller whose plan
   failed gives it back), `Begin` and `BeginFollow` (the party's join trip and the trip to a player
   leader's town; `leaderTownAt` is the party's), `End`, `Shun`/`Shunned`, `Fare()` (the leader's call
