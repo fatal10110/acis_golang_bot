@@ -379,6 +379,8 @@ The hunter at the clan's crafting is the town hunter and the clan member's and t
 `craftingPart` without the recipe project and the workshop, which have no entry): `botclient.HunterCraftPersona()`, a
 persona with no preset (the crafter's cycle, the clan invitation and the member option are the scenario's: the
 crafter's and the clan member's live scenarios, `docs/new-brain/live-craft.md`), and `TestNewAcceptsTheHunterCraftSet`.
+The store's, the valuables' and the CP store's live scenarios need no persona of their own: they play the scenario's persona with the
+new brain's session (`docs/new-brain/live-store.md`, `TestNewAcceptsTheStoreLivePersonas`).
 No preset names the new brain: it is reached by `-brain new` or by a share of the bots (`-brain-new-share`). Every spec whose tags
 the table covers runs on the new brain (`TestNewBrainSpecs`, registered by `TestBrainRegistration`, the
 limits check on each as on the present brain). 106 more carry a tag the table covers together with one of a

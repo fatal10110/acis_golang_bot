@@ -343,9 +343,9 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveSevenSignsJoinHunterTown`, `TestLiveSevenSignsJoinNewBrain` | GM, datapack, class master | #1161 `TestLiveSevenSignsJoin` (X18: a member named in `Persona.SevenSigns` signs up with Dusk and is let into a catacomb) for the hunter with the town errands on both brains, the member named by the scenario (the preset names none); skipped outside the Competition period, as the original is |
 | `TestLiveNavPickUpObstacle` | GM, datapack | #239 a level 5 farmer kills wolves the GM spawns and paralyses (a spawned monster wanders) at a measured site, recalled to its spot before each one, until it turns to a drop where the straight walk from where it stands fails: its kill spot for the first drop, the drop before for each next one (no site closes every drop spot: a scatter step blocked at once leaves the item on the corpse); it walks to a `StandPickUp` stand point, picks the item up from there, and the item reaches its inventory |
 | `TestLiveLongLines` | GM | #502 the GM stands where the server held the bot in each of the 11 long-line desyncs of the 2026-11-25 home run and clicks the bot's target, twice: the server walks straight to the click exactly where the bot's `CanMove` opens the line (all 11) |
-| `TestLiveValuablesTradeSale` | GM, datapack | #402 a merchant-preset mystic given a Sword of Watershadow says a Trade line the unmarked buyer hears; the buyer's offer gets a counter, the counter an agreement and the merchant's TradeRequest, which the buyer accepts and pays: settled at that price (both inventories); private links at Rolfe only, the sword never worn |
-| `TestLiveValuablesWarehouse` | GM, datapack | #402 with `RoundGap` lowered, the merchant (its cap off, so what earlier runs left goes in too) deposits the unsold sword at Rolfe after its round (30 adena a row), the GM gives it Tears of Eva, and its next round withdraws the sword at Rolfe before one Trade line naming both; no `_DepositP`/`_WithdrawP` names Rant |
-| `TestLiveValuablesRelease` | GM, datapack | #402 with `HoldRows` 1, a round with both valuables releases them: no deposit, the store lists only released valuables at their floor, and the buyer buys them there at the listed prices (what earlier runs left listed too) |
+| `TestLiveValuablesTradeSale`, `...NewBrain` | GM, datapack | #402 a merchant-preset mystic given a Sword of Watershadow says a Trade line the unmarked buyer hears; the buyer's offer gets a counter, the counter an agreement and the merchant's TradeRequest, which the buyer accepts and pays: settled at that price (both inventories); private links at Rolfe only, the sword never worn |
+| `TestLiveValuablesWarehouse`, `...NewBrain` | GM, datapack | #402 with `RoundGap` lowered, the merchant (its cap off, so what earlier runs left goes in too) deposits the unsold sword at Rolfe after its round (30 adena a row), the GM gives it Tears of Eva, and its next round withdraws the sword at Rolfe before one Trade line naming both; no `_DepositP`/`_WithdrawP` names Rant |
+| `TestLiveValuablesRelease`, `...NewBrain` | GM, datapack | #402 with `HoldRows` 1, a round with both valuables releases them: no deposit, the store lists only released valuables at their floor, and the buyer buys them there at the listed prices (what earlier runs left listed too) |
 | `TestLivePvPDuel`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | #420 (X5) GM, client, `pvp` bot on open ground west of Gludin: the bot accepts the client's duel and fights it, the duel ends without a death (a death before `ExDuelEnd`, a hit leaving under 0.5 HP, is the server's own case: #1527, the duel is played once more) and both get their CP, HP and MP back |
 | `TestLivePvPChallenge`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | the client whispers `duel` to the `pvp` bot, which challenges it (the client reads the ask naming the bot; a refusal reads on the bot's watch), the client accepts, the duel starts and ends with no death (the #1527 case ends the scenario as passed) |
 | `TestLivePvPHunt`, `...HunterPvP`, `...PvPNewBrain` | GM, datapack | the GM gives the `pvp` bot a Falchion (68) and waits until it is worn, then sets the client's karma: the bot's rule `hunt` hits the client, which never attacked |
@@ -466,8 +466,7 @@ of the brains (#1507 was filed on that reading).
 
 Not played on the preset, each with its reason (waiting for the ports of the next wave, #1163, #1164):
 `TestLiveMarketProject`, `TestLiveMarketScrollSale` (the recipe project and the scroll sale),
-`TestLiveStoreSale`, `TestLiveBuyStoreSale`, `TestLiveStoreClosesOnFollow`, `TestLiveMerchantSwarm`, the CP store
-(the bot's own store), the workshop scenarios (the workshop), and the scroll sale
+the workshop scenarios (the workshop), and the scroll sale
 steps of `TestLiveDemandParty` and `TestLiveDemandScrollShots` (the present brain's Scavenger plays them on every
 arm, so they run, but not on the new brain).
 
@@ -481,6 +480,25 @@ function over an arm with the zero arm's test unchanged, an account of the scena
 | `TestLiveCrafterHunterCraft`, `TestLiveCrafterNewBrain` | GM | #1164 `TestLiveCrafter` with the crafter of the arm's persona (cut as `partyPersona` is, the cycle's checks a minute apart): the steel craft from the clan warehouse's materials and the order delivered |
 | `TestLiveCrystallizeHunterCraft`, `TestLiveCrystallizeNewBrain` | GM | #1164 `TestLiveCrystallize` with the crafter of the arm's persona: the Saber crystallized, the Soulshots D crafted and deposited |
 | `TestLiveClanMemberHunterCraft`, `TestLiveClanMemberNewBrain` | GM, datapack | #1164 `TestLiveClanMember` with the crafter and the member of the arm's persona (the leader a scripted client): the member's visit, the order, the delivery and the withdrawal; the three arms run one at a time (`newbieSpots`) |
+
+The store's, the valuables' and the CP store's scenarios (part of #1164; `docs/new-brain/live-store.md`) play the scenario's
+own persona on the new brain, with no persona of the arm's: with every feature ported `brain.Session` takes
+`DefaultPersona()` and the scenarios' cuts of it (`TestNewAcceptsTheStoreLivePersonas`). Each is a function over an arm
+(`armStoreNewBrain`, suffix `n`, `internal/e2e/store_arms_live_test.go`) with the zero arm's test unchanged, the account
+group beside the suffix (`stn`, `msn`, `vmn`, `bssn`, `pcsn`):
+
+| Scenarios (`TestLive` and the suffix `NewBrain`) | Needs | What |
+| --- | --- | --- |
+| `StoreSale` | GM, datapack | #35 a client buys out the bot's sell store (steel powder) at the listed prices; the store closes sold out |
+| `StoreClosesOnFollow` | GM, datapack | #77 the GM, the bot's commander, whispers `follow` to a bot in its store: the store closes and the bot follows the GM |
+| `MerchantSwarm` | GM, datapack | #111 the merchant preset's bot (DefaultPersona, Damage role, spots, valuables, ad board) opens its store in Talking Island with loot |
+| `ValuablesTradeSale`, `ValuablesWarehouse`, `ValuablesRelease` | GM, datapack | the valuables rows above, the merchant on the new brain |
+| `BuyStoreSale` | GM, datapack | #792 a bot carrying Animal Skins sells them to a client's buy store, one `RequestPrivateStoreSell` |
+| `PvPCPStore` | GM, datapack | #612 the buyer with `CPStock` 10 buys 2 Greater CP Potions and 2 CP Potions at a client's sell store |
+
+The arms differ from the zero arm in the session only. `TestLiveBuyStoreSale` and `TestLivePvPCPStore` take
+`openGroundStore` (their client's store stands on `openGround`, where a bot buys or sells at any store in sight), which the
+zero arms gain as a harness lock; the store, follow, swarm and valuables scenarios hold `townNPCs` as before.
 
 The scenarios of the hunter at the PvP modes (part of #1164; `botclient.HunterPvPPersona`, no preset: the hunter in a
 party and the duels, the Olympiad, the party's PvP, the arena, the siege and the player hunting) are the
@@ -519,8 +537,8 @@ Not played, each with its reason:
   estimate when the bot wears a no-grade weapon better than its starter's (below level 20 the reference opponent is
   bare, `PvPHunt` does that), but the scenario has no held spot.
 - `TestLivePvPSiege` stays skipped (`siegeUnsafe`: the GM filter has no `//siege`, #735 waits on #5).
-- `TestLivePvPCPStore`: its buyer's CP buy is the market errand, which the persona has no part for; it is the market
-  arms' business.
+- `TestLivePvPCPStore`: its buyer's CP buy is the market errand, which the PvP persona has no part for; it plays on the
+  store arms below, the scenario's own persona on the new brain.
 - The lane ran every arm of the duel, challenge, fight back, arena and healer scenarios on the documented stack, each
   passing, the zero arms too; the Olympiad arms did not run (outside the window, 18:00 to 23:30 UTC, they skip).
 - The healer's Cleric is a fresh account each run (`freshAccount` adds seven digits): its group is `pc` and the

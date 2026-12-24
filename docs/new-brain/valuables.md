@@ -111,8 +111,8 @@ off, so with the store off the leader still calls the bot away (#1529, closed by
 the three rows of `spec_errand_rows_test.go` (`TestSpecErrandPartyInvitationValuables`, `...TradeRequestValuables`,
 `...StatusValuables`). No assertion changed and no spec was retagged or split by this lane. Still waiting, on tags other
 than this one: `TestSpecStatusLater` (workshop), `TestSpecInspection` (workshop, project) and `TestSpecBrainMetrics`
-(its tag `walk` is no feature of `brain.Tags()` yet). The live scenarios of `internal/e2e/valuables_live_test.go` need the
-merchant preset (store, clan, valuables) and cannot play on the new brain until the store lands.
+(its tag `walk` is no feature of `brain.Tags()` yet). The live scenarios of `internal/e2e/valuables_live_test.go` play on the new brain
+since the store landed (`...NewBrain`, `docs/new-brain/live-store.md`).
 
 The package tests the cut-off with the request sent, the closing's wait for a pending request, the round's end and its Grace,
 the re-queue on a mark, the off-round release withdrawal and the `, which?` reply by driving the steps with the warehouse's
