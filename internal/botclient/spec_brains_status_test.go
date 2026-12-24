@@ -18,6 +18,7 @@ package botclient_test
 //     trainer's with training, spec_brains_training_test.go).
 func init() {
 	registerSpecs(
+		TestSpecErrandStatusDyes,
 		TestSpecStatusFields,
 		TestSpecStatusReaders,
 		TestSpecRuleAttribution,
