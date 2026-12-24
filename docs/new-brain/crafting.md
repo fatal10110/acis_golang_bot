@@ -1,11 +1,11 @@
-# The clan crafter on the new brain, without an entry
+# The clan crafter on the new brain
 
 `internal/brain/crafting/` is the port of `internal/botclient/crafter.go`, `crafter_make.go`, `craftorder.go`,
-`recipe.go` and `crafter_status.go` (#1164, lane craft-cycle): rule `recipe` (learning recipe scrolls), rule
-`craft` (the cycle: check, plan, withdraw under the board's lease, make, deposit), rule `announce` (the queue of
-lines that answer craft orders), the craft orders, and `CrafterStatus`. It has **no entry**: no
-`feature_crafting.go`, no registered spec, no change to `rules.go` or `events.go`. The entry, the crystallizing
-and the specs are the lane `crafting-clan`'s, which writes them against the names below.
+`recipe.go`, `crafter_status.go` (#1164, lane craft-cycle), `crystallize.go`, `crystal_c.go` and
+`crystal_supply.go` (lane crafting-clan): rule `recipe` (learning recipe scrolls), rule `craft` (the cycle: check,
+plan, withdraw under the board's lease, make, deposit, crystallize), rule `announce` (the queue of lines that answer
+craft orders), the craft orders, `CrafterStatus`, the crystallizing and the crystal supply C and D. The entry is
+`internal/brain/feature_crafting.go` (below); the clan member is `docs/new-brain/clan.md`.
 
 What stays in botclient, shared by both brains: the craft board and its leases (`craftboard.go`: `CraftBoard`,
 `CraftOrder`, `CrafterEntry`), the persona's `CrafterPolicy` with the crafter line and the trainer tables, the
@@ -64,13 +64,28 @@ with zero arguments, and `TestOffReceivers` holds a value with no world off too)
 
 ## Seams the next lanes fill
 
-**The crystallizing** (`crystal.go`, crafting-clan). The cycle calls it from six places, and its code calls back
-into `phase` and `plan` (`crystallize.go:327-366`), which a `Hooks` field could not express without exporting the
-cycle. `crystal.go` therefore holds the calls with the answers of a cycle that crystallizes nothing
-(`planCrystallize`, `crystalsDue`, `crystalLeftovers`, `crystalTargets`, `notePoolGear`, `crystallizeNext`,
-`crystallizeSent`, and `crystalStep` with `want`, `rows()` and `stopped`), under the names and signatures the
-cycle calls. crafting-clan replaces the file with the port of `crystallize.go`, `crystal_c.go` and
-`crystal_supply.go`; the cycle compiles and plays without it. No interface: one implementation.
+**The crystallizing** (`crystal.go`, crafting-clan) replaced the seam file with the port of `crystallize.go`. The
+cycle still calls it from six places under the names the seam had (`planCrystallize`, `crystalsDue`,
+`crystalLeftovers`, `crystalTargets`, `notePoolGear`, `crystallizeNext`, `crystallizeSent`, and `crystalStep` with
+`want`, `rows()` and `stopped`), and its code calls back into `phase` and `plan`, so it is methods of the cycle, not
+a `Hooks` field. The system messages of a crystallize (562 level too low, 1258 crystallized) are `CrystallizeMessage`
+(handler `crystallize`). The request is `RequestCrystallizeItem` with count 1 (the server drops a count <= 0
+silently); it shares the craft gate (`CraftGap` and the jitter) with crafts, so it is bound by the same limit and
+adds no sender of its own.
+
+**The crystal supply** (`crystal_c.go`, `crystal_supply.go`): the exports the other features read. `CrystalGearWants`
+(the needs provider `crafting`, below), `CrystalExchange` and `BatchGear` (the multisell's C batch: `CrystalBatch`),
+`GearWork`, `BuyGear`, `DGear`, `Released`, `CrystalDShort`, `NoteBuy` (the shop's buy note) and `NoteShopGear`.
+What they read of the workshop and the store (the workshop's keep sets, `loot`, `worth`, `unwanted`, the aged and
+bought marks, the buy list) is `Hooks.Workshop` (`WorkshopReads`, a struct of funcs); the workshop and store lanes
+set it. **Off, it answers as a bot with no workshop**: no keep set, no store, nothing aged or bought. The new `Deps`
+fields are `Private` (the warehouse's private-store status), `Planned` and `Refused` (the multisell's planned
+offer and refused sources) and `Floor` (the shop's floor at `TierWorkshop`).
+
+**What is not ported.** `stampProducts` and `noteBought` write the workshop's and the store's marks (aged, bought,
+product seen): they belong to those ports, which use `DGear`. `NoteShopGear` is a method here and has **no event
+handler yet**: `inventoryArm` in `events.go` names no handler for it, and that file is not this lane's. The workshop
+lane adds the name and the call.
 
 **The workshop's own cycle.** `cycle.own` and its branches (the replan, the weight guard and the overload end the
 step with no deposit, the trip, the end, no clan-made count) are ported as they are and called through the three
@@ -80,32 +95,59 @@ cycle) and the exports it needs (`current`, `next`, `openBook`, `bookPending`). 
 **`craftAside`** (party loot's, `partyloot.go:689`) is not set: `warehouse.Hooks.CraftAside` stays off for
 trade-handover, which owns the state it reads (#1162).
 
-## What the entry (crafting-clan) writes
+## The entry (`feature_crafting.go`)
 
-A value `valueOf(b, "crafting", ...)` with the deps above (the warehouse's `Running` and `Clan` methods are method
-values on a possibly nil `*Warehouse`, which are safe), and:
+The place `crafting` (after `market`, before `clan`), `FeatureCrafting`, the tag `crafting`. A value
+`valueOf(b, "crafting", ...)` with the deps above, and:
 
-- rows: `announce` (before `party`), `recipe` (karma), `craft` (`stop: c.Stop`, which gives the board back; a
-  lease the brain kept would block the clan's other crafters);
-- handlers: `recipe` for `SystemMessage` (`RecipeMessage`) and `RecipeBookItemList` (`RecipePage`), `craft` for
-  `SystemMessage` (`CraftMessage`) and `RecipeItemMakeInfo` (`CraftMade`), in the kernel's order
-  (`recipe`, `craft`, `crystallize`: `events.go` already reserves the names);
-- send hooks: `announceSent` (ActAnswer, ActAnnounce: `AnnounceSent` pops the queue's head), `learnSent`
-  (ActRecipeBook, ActUseItem: `LearnSent`), and `craftSent` for **every** kind with `supplySentEvery`
-  (`CraftSent` renews the board's lease on each frame the withdrawal's errand sends, and notes a craft);
-- the session start: `b.starts = append(b.starts, c.Start)` (the last cycle end and the breaker's hold come back
-  from the link);
-- the hooks of the packages below: `orders.Hooks.CraftOrder/HeardCraft/HeardClan` (`CraftOrder`, `HeardCraft`,
-  `HeardClan`), `status.Hooks.Crafter` (`Status`), `warehouse.Hooks.Crafting` and `CrafterWant` (`Plays`,
-  `Want`); valuables' busy check reads `Busy`.
+- rows: `announce`, `recipe` and `craft`; the **stop** of row `craft` (`c.Stop`, which gives the board back; a lease
+  the brain kept would block the clan's other crafters) comes from the entry's `always` part, which supplies stops
+  only: the present brain's `Run` runs every row's stop for every persona, so a persona without the feature still
+  gives the board back;
+- handlers: `recipe` for `SystemMessage` and `RecipeBookItemList`, `craft` for `SystemMessage` and
+  `RecipeItemMakeInfo`, and `crystallize` for `SystemMessage` (`events.go` reserves the three names in that
+  order);
+- send hooks: `announceSent` (ActAnswer, ActAnnounce), `learnSent` (ActRecipeBook, ActUseItem), and `craftSent` for
+  every kind with `supplySentEvery`;
+- the session start (`b.starts`), and the errand `craft` (`Errand()`: active while the cycle is busy, a town errand,
+  no visits, `Drop` does nothing). The present `errandRunning` counted `craft.phase != idle`; `errandOrder` has `craft`
+  as `errandCounted` (`internal/brain/errands.go`);
+- the needs provider `crafting` for `CrystalGearWants`: its Layer is the index of `market` minus one, so its wants
+  come before the workshop's ore (#981), tier `TierWorkshop`;
+- the hooks of the packages below: `orders.Hooks.CraftOrder/HeardCraft/HeardClan`, `status.Hooks.Crafter`,
+  `warehouse.Hooks.Crafting/CrafterWant`, `shop.Hooks.NoteBuy` and `multisell.Hooks.CrystalBatch`.
 
-No spec is registered in this change, since nothing plays the package: the 26 specs tagged `crafting` alone and
-the mixed ones are crafting-clan's to register, with the retags and splits the crystal specs need
-(`TestSpecCrafterCrystallizes`, `TestSpecCrafterCrystallizeTooLow`, `TestSpecCrafterPublishesShotGrades` need the
-crystallizing). `TestBrainRegistration` passes unchanged.
+Every hook this feature owns is set. Not set, because their owners are not on the new brain: the workshop's calls
+into the cycle (`WorkshopLearn`, `OwnReplan/OwnTrip/OwnEnd`) and `Hooks.Workshop`, which stay off.
+
+## Specs
+
+Registered (`spec_brains_crafting_test.go`, 32 specs, and the 6 of `spec_brains_clan_test.go`): the specs of the
+cycle, the orders, the recipes, the crystallizing (`TestSpecCrafterCrystallizes`,
+`TestSpecCrafterCrystallizeTooLow`, `TestSpecCrafterPublishesShotGrades` with the clan's entry), the errand specs
+that carry `craft` (`TestSpecErrandPartyInvitationCraft`, `TestSpecErrandStatusCraft`,
+`TestSpecErrandTradeRequestCraft`) and `TestSpecRestCrafter`. `TestSpecRestPartyCraftRest` was built on the present
+brain only: its harness now builds on both (`newSpecBuilt`, the new brain through `brain.NewPartial` and the
+`KeepRest` seam in `step.go`), its assertions unchanged.
+
+**Retagged:** the seven party-loot specs that play a craft while a hand-over is pending
+(`PartyLootLeavesCraftingForWorkshop`, `HandsOverToWorkshop`, `GiverCancels`, `GiverCloses`,
+`AsideAfterFailedHandOver`, `HandOverFails`, `AsideIsNotSold`) carry `fares` in their Features line: they need the
+party's `craftAside` and fares hooks, which the party-fares lane writes. Assertions are untouched.
+
+**Waiting**, because they also carry a tag of a feature that is not on the new brain (`workshop`, `market`,
+`store`, `valuables`): `TestSpecCrafterCrystalCExchange`, `CrafterCrystalCBuysSwords`, `CrafterCrystalCNone`,
+`CrafterCrystalDBoots` (workshop), `TestSpecSwitchFeatureOff`, `TestSpecHandoverCrafterRegisters`,
+`TestSpecPartyLootPostsTheKeptOre`, `PartyLootBoardHandOverTrade`, `PartyLootBoardHandOverCancels`,
+`PartyLootBoardPostLapses`, `PartyLootWorkshopClaimsCraftHandOver`, `PartyLootWorkshopTakesCraftHandOver`,
+`TestSpecStatusLater`, `TestSpecSessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`.
 
 ## Declared differences
 
+- A persona with crafting but no clan member publishes no shot grades (`ShotGrades` is clan's hook; no preset has
+  that combination).
+- The crystal supply reads the workshop and the store through `Hooks.Workshop`, off until those ports set it; the
+  present brain read their live state. Every spec that plays it carries the `workshop` tag and waits.
 - A nil chat log queues no order line; the present brain would panic (`cfg.chat` is never nil there).
 - The announce row reads the gate from the queued action (`a.Gate()`, `GateChat` for both kinds), the same bucket.
 - The leader's other commands (`follow`, `stay`, `logout`) stay GM-only: that is orders' `Heard`, which sends only
@@ -127,6 +169,8 @@ learn attempts, the craft row's book opens (#652), `craftFailure` and the craft 
 the reconnect and `Stop`; `own_test.go` the workshop's hooks; `nil_test.go` the off answers.
 What the scripted errand does not pin is the errand's own timing (`MinOpenGap` between opens, the keeper's pages):
 that is the warehouse package's, and crafting-clan's registered specs play it end to end on the new brain.
+`crystal_test.go` pins the crystallizing (the plan, the pool gear, the sends and the answers) and
+`crystal_supply_test.go` the supply C and D, off and on; `feature_crafting_test.go` the entry and the needs provider.
 `surface_crafting_test.go` holds the wrappers. The present white-box tests of the ported code stay where they
 are, green, until the present brain is retired.
 
@@ -134,7 +178,7 @@ are, green, until the present brain is retired.
 
 Present: `crafter.go` 720, `crafter_make.go` 373, `craftorder.go` 284, `recipe.go` 316 and `crafter_status.go` 154
 lines (1847), of which about 390 stay in botclient (the persona's policy and trainer tables, the shared types, the
-grammar and the indexes). New non-test: `cycle.go` 550, `make.go` 390, `order.go` 260, `recipe.go` 215,
-`crafting.go` 214, `status.go` 78, `crystal.go` 47, `doc.go` 33 (1787), plus the 50-line `surface_crafting.go`.
-About 1.2 times the lines of the ported part, the extra being the nil-safety, the hooks, the seams and the
-docs. Tests: 2124 lines in the package.
+grammar and the indexes), plus `crystallize.go` 378, `crystal_c.go` 145 and `crystal_supply.go` 330 (853). New
+non-test, first lane: 1787 lines. This lane: `crystal.go` 250, `crystal_c.go` 152, `crystal_supply.go` 323,
+`errand.go` 34 (759, 0.9 times the ported part: the workshop's reads are a struct of funcs and `stampProducts`
+and `noteBought` are left to their owners), `feature_crafting.go` 128 and a 40-line growth of `surface_crafting.go`.
