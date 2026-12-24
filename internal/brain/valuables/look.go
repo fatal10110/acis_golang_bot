@@ -33,8 +33,12 @@ type look struct {
 
 // called reports whether the bot follows or assists another player (a GM order or its party
 // leader): it stays with that player, and a seated store would leave it behind. The store reads it
-// too.
+// too. With the panel orders off (LeaderCalls) it is the party leader, as the store's called.
 func (v *Valuables) called() bool {
+	if v.d.LeaderCalls {
+		p := &v.d.World.Party
+		return p.In() && p.LeaderID != v.d.World.Self.ObjectID
+	}
 	var followed, assisted int32
 	if v.d.Followed != nil {
 		followed = v.d.Followed()
@@ -57,6 +61,9 @@ func (v *Valuables) errand(name string) bool { return v.d.Errand != nil && v.d.E
 // not casting, still, no trade prompt or window, no shop, trip, newbie, class, dyes or train visit,
 // and not called away.
 func (v *Valuables) tradeReady(now time.Time) bool {
+	if f := v.hooks.TradeReady; f != nil {
+		return f(now)
+	}
 	w := v.d.World
 	s := &w.Self
 	if v.d.Cfg.Stores == nil || v.travel() == nil {

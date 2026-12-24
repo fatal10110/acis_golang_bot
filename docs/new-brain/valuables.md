@@ -66,13 +66,16 @@ place and keeps the marks already made.
 | `StorePrice` | store (`storePrice`) | the session's markup, drawn once from `Persona.Store` (as `trade` does) |
 | `StoreListed` | store (`storeListed`) | none |
 
-## What the store takes of it (D71 row 32), not set here
+## What the store takes of it (D71 row 32), not set here (the store's lane set it: `storesessions.md`)
 
 The store is not on the new brain. Exported nil-safe for it, each the present function of the same name: `TradeReady`
 (`tradeReady`), `Called` (`called`), `StoreHeld` (`storeHeld`), `OwnTradeRequest` (`ownTradeRequest`), `Released`
 (`releasedValuable`), `ByScore` and `Floor` (`valuablesByScore`, `valuableFloor`, which `valuableStoreRows` reads),
 `Left`, `Sold` and `AddSold` (`valuablesLeft`, `valuablesSold`: the store counts the units its rows sold in the same
-budget). The store lane sets `StoreActive`, `StorePrice` and `StoreListed` in its own wire call and calls these.
+budget). The store lane sets `StoreActive`, `StorePrice` and `StoreListed` in its own wire call and calls these; it
+also sets `Hooks.TradeReady` to the store's own readiness, and `HoldsStore` is the store's `Held`. The party leader's
+call (the present `called()`) is in this package's own copy too: the entry sets `Deps.LeaderCalls` with the panel orders
+off, so with the store off the leader still calls the bot away (#1529, closed by the store-sessions lane).
 
 ## Differences from the present brain
 
@@ -82,8 +85,8 @@ budget). The store lane sets `StoreActive`, `StorePrice` and `StoreListed` in it
   store's hook. Each of those errands' `Active` was ported to the present predicate by its lane. The errand fact is not
   used: it also holds `valuables` itself, the shadow rental, the exchange, the arena and the supply trip, which the list
   never counted. `tradeReady`'s visits are the errands `shop`, `travel`, `newbie`, `classchange`, `dyes` and `train`.
-- `called` reads `Orders.Followed` and `Assisted`; with the orders off nobody is called away (the present `followed` reads
-  the party's leader from the world itself: a bot of a player's party with no panel orders is the difference).
+- `called` reads `Orders.Followed` and `Assisted`, and with the panel orders off (`Deps.LeaderCalls`) the party leader
+  another than the bot, as the present `followed` does from the world itself: no difference.
 - `!b.castAt.IsZero()` is `Combat.CastPending(now)`, which also gives up on a cast whose answer never came (`castTimeout`).
 - The cut-off steps a request to its answer only when it is the round's own: `Warehouse.From() == SourceValuables`
   where the present code asked `req.Private`; a look or a clan request is none of the round's.

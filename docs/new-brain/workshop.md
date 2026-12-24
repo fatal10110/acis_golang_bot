@@ -68,7 +68,7 @@ Every exported method is nil-safe and called on nil in `TestNilReceivers`; every
    facts it reads are `Hooks` closures the entry sets over a `peek[*store.Store]` that runs after the wiring (a
    runtime peek of a higher place is allowed; the wiring peek is not): `Active`, `Called`, `Products`, `Kind` and
    `Figures` (the sales are `Sold()+ProductsSold()`, the gain only while the store counts).
-2. **The store sessions are store-sessions-port's.** What stays nil here, each with its off answer: `Hooks.Ready`
+2. **The store sessions were store-sessions-port's** (done: `storesessions.md` sets all of it). What stayed nil on this lane, each with its off answer: `Hooks.Ready`
    and `Hooks.Pick` (the store's opening and the kind it is told), `Hooks.BuyListable` and `Hooks.BuyNeeds` (the buy
    store's reads), and no kind is registered with `Sessions().Register`. With none registered the selector is idle
    and picks nothing, so a workshop on this lane crafts, looks, stocks, rotates and farms, and opens no store of
@@ -97,7 +97,7 @@ Every exported method is nil-safe and called on nil in `TestNilReceivers`; every
 7. **Crystal gear before the ore.** `crystalGearWants` precedes the workshop's ore in the needs because crafting's
    provider sits on the layer below the market's (#981, `TestCraftingNeeds`); the workshop adds none of its own.
 
-## For store-sessions-port
+## For store-sessions-port (done: `storesessions.md`)
 
 What that lane fills, in one list: `Hooks.Ready`, `Hooks.Pick`, `Hooks.BuyListable`, `Hooks.BuyNeeds`; the kinds it
 registers with `Sessions().Register`; the callers of `MarkBought` (the buy store's gear rows) and `StampProducts` (the

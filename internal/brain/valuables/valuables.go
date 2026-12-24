@@ -78,6 +78,9 @@ type Deps struct {
 	CastPending func(now time.Time) bool
 	// Followed and Assisted are whom the bot follows and assists (the orders'); nil: nobody.
 	Followed, Assisted func() int32
+	// LeaderCalls is set with the panel orders off: the party leader another than the bot calls it
+	// away, as the store's called reads it, and Followed and Assisted are not read (D71 row 32).
+	LeaderCalls bool
 	// Errand reports whether the errand called name is under way (the kernel's list); nil: none
 	// is.
 	Errand func(name string) bool
@@ -99,6 +102,10 @@ type Hooks struct {
 	// StoreListed is the price at which the open store lists entry k, a released valuable with
 	// units left of its row (storeListed): none.
 	StoreListed func(k Key) (int64, bool)
+	// TradeReady holds the state checks a store opening and the valuables errands share (the
+	// store's tradeReady, D71 row 32), which count a party leader another than the bot as a call
+	// away with the panel orders off: the package's own copy of the checks.
+	TradeReady func(now time.Time) bool
 }
 
 // Valuables is the valuables option of one bot, owned by the brain's goroutine.

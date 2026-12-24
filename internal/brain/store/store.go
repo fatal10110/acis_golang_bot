@@ -41,6 +41,12 @@ const (
 	typePackageSell = 8
 )
 
+// The store types the buy store and the workshop show once open.
+const (
+	typeBuy         = 3
+	typeManufacture = 5
+)
+
 // step is where an opening or an open store stands.
 type step uint8
 
@@ -147,6 +153,11 @@ type Store struct {
 	// products marks a workshop's sell store session of its products, apart from the merchant's
 	// of its loot.
 	products bool
+	// bought and spent are the units the bot's buy stores took in and the adena they cost, fees
+	// the adena its workshops brought in and orders the orders they took: the totals of its life,
+	// which the sessions' ends keep (the inspect's workshop figures).
+	bought, spent, fees int64
+	orders              int
 }
 
 // listedRow is a row a sell list carried: its item and enchant, and the units of its object

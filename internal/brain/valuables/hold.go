@@ -104,6 +104,13 @@ func (v *Valuables) holdTurn(now time.Time) bool {
 	return pending && v.holding(now) && timers
 }
 
+// HoldsStore reports whether the valuables hold the store's opening at now: the bot's own trade request
+// awaits its answer (OwnTradeRequest), or a pending round holds the store (StoreHeld). It is the
+// store's Hooks.Held. Off: false.
+func (v *Valuables) HoldsStore(now time.Time) bool {
+	return v.OwnTradeRequest(now) || v.StoreHeld(now)
+}
+
 // OwnTradeRequest reports whether the bot's own trade request awaits its answer at now: sent under
 // the trade request timeout ago, no TradeStart or refusal since (Answered). The server refuses a
 // store's set-up meanwhile (network/privatestore.go storeOpenState, ProcessingRequest). The store

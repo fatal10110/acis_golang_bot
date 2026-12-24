@@ -63,7 +63,8 @@ func (s *Store) valuableRows(room *int64) []Row {
 	}
 	rows := f(s.candidates, room)
 	for _, r := range rows {
-		s.valuables = append(s.valuables, listedRow{row: r, atList: int64(s.d.World.Inventory.Items[r.Object].Count)})
+		it := s.d.World.Inventory.Items[r.Object]
+		s.valuables = append(s.valuables, listedRow{row: r, item: it.TemplateID, enchant: it.Enchant, atList: int64(it.Count)})
 	}
 	return rows
 }
