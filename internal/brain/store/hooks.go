@@ -39,8 +39,7 @@ type Packets struct {
 
 // Hooks are the answers and the work of the features the store does not hold: the buy,
 // products and manufacture stores, the released valuables and the market. Each is set by that
-// feature's own wire call (store-sessions-port for the stores and the valuables, the market's
-// entry for Leave); each nil one is that feature off, with the answer written on its field.
+// feature's own wire call (store-sessions-port); each nil one is that feature off, with the answer written on its field.
 type Hooks struct {
 	// Valuable reports whether carried item it is a valuable (valuable): false with the valuables
 	// off. Released reports whether it is a valuable of a released entry (releasedValuable), which
@@ -60,10 +59,6 @@ type Hooks struct {
 	// valuables round or release withdrawal keeps the store from opening at now
 	// (ownTradeRequest, storeHeld): false.
 	Held func(now time.Time) bool
-
-	// Leave is the market's part of the store row's stop (leaveMarket): the customer's demand
-	// the bot dropped as it left the board (b.demand = customerDemand{}). Nothing.
-	Leave func()
 
 	// Start is the opening of a session of another kind than the loot sell store: the buy
 	// store, the workshop and the sell store of its products (startBuy, startManufacture,

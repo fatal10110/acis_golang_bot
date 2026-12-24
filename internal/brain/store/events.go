@@ -176,8 +176,9 @@ func (s *Store) release() {
 }
 
 // Stop is the store row's stop: when Run ends the store place goes back (release), and the bot
-// leaves the market board with its listings, demand and hand-overs (StoreRegistry.Leave); the
-// market's own demand goes through Hooks.Leave. Off: nothing.
+// leaves the market board with its listings, demand and hand-overs (StoreRegistry.Leave): the
+// present stop runs for every set, so this one does; the market's own stop forgets what the
+// market published (market.Stop). Off: nothing.
 func (s *Store) Stop() {
 	if !s.on() {
 		return
@@ -185,9 +186,6 @@ func (s *Store) Stop() {
 	s.release()
 	if m, id := s.d.Cfg.Market, s.d.World.Self.ObjectID; m != nil && id != 0 {
 		m.Leave(id)
-	}
-	if f := s.d.Hooks.Leave; f != nil {
-		f()
 	}
 }
 

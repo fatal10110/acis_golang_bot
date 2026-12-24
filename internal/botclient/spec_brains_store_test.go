@@ -5,15 +5,15 @@ package botclient_test
 // deadline and the unsold loot's lowered prices, the attack and the call that quit it, the price trades read, and
 // the errands, the status and the bot's state that read a store.
 //
-// The workshop's specs (store, workshop) and the ones that name the market, the project and the duels wait for
-// their features.
+// The session's two releases (store, market, crafting) became due when the market landed beside the store. The
+// workshop's specs (store, workshop) and the ones that name the project and the duels wait for their features.
 func init() {
 	registerSpecs(
 		TestSpecErrandPartyInvitationStore, TestSpecErrandStatusStore, TestSpecStateStore,
 		TestSpecStoreAnotherOwnersList, TestSpecStoreAttacked, TestSpecStoreAttackedAfterItClosed, TestSpecStoreClosedByTheServer,
 		TestSpecStoreDeadline, TestSpecStoreForgetsASoldTemplatesPrice, TestSpecStoreForgetsWhatIsNoLongerCarried,
 		TestSpecStoreHolds, TestSpecStoreLeavesOnACall, TestSpecStoreOpeningFails, TestSpecStoreOpens,
-		TestSpecStoreRelistsWhatTheServerKept, TestSpecStoreRepricesUnsold, TestSpecStoreRows, TestSpecStoreSoldInPartKeepsItsPrice,
+		TestSpecSessionReleasesAtEachEnd, TestSpecSessionRunReleasesBeforeItReturns, TestSpecStoreRelistsWhatTheServerKept, TestSpecStoreRepricesUnsold, TestSpecStoreRows, TestSpecStoreSoldInPartKeepsItsPrice,
 		TestSpecStoreTitle, TestSpecStoreWaitsForTheTownVisit, TestSpecTradeStorePrice,
 	)
 }

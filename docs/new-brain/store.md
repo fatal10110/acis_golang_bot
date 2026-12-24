@@ -5,15 +5,15 @@ Notes of the `store-core` lane (part of #1164 and #1092; closes #1488). `interna
 handler, the threat and death handlers, the sent hook `storeSent`, the unsold memory (#945), the loot rows and prices,
 the listing on the market board, and the errand `store`. `storemsg.go` is not ported: its ids are the buy store's and
 the workshop's deal messages, which the market and the workshop read; the sell store learns that a list was refused
-from the manage list coming back. The buy, products and manufacture stores, the released valuables and the market's
-demand reset are typed seams (below), left for `store-sessions-port`.
+from the manage list coming back. The buy, products and manufacture stores and the released valuables are typed seams
+(below), left for `store-sessions-port`.
 
 ## The entry
 
 `feature_store.go`: the place `store`, `FeatureStore`, the tag `store`, an always part and a wire.
 
 - **Always, for every set** (new-brain.md section 1, "the always-on part"): the play row `store` with its stop
-  (`Store.Stop`: the registry claim, `StoreRegistry.Leave` of the market's registry, and `Hooks.Leave`), the store row
+  (`Store.Stop`: the registry claim and `StoreRegistry.Leave` of the market's registry), the store row
   of the store table (a store row cannot carry a stop) and the store's fact (`facts.Store`, which `decide` reads to
   choose the table; `Store.Active` is its only writer, in `setStep`). The always part builds the value with
   `valueOf`, so `wire` finds the same one.
@@ -55,7 +55,6 @@ not open differ:
 | Seam | Fields | Off answer |
 | --- | --- | --- |
 | valuables | `Valuable`, `Released`, `ValuablesLeft`, `ValuableRows`, `ValuablesSold`, `Held` | no valuable, none released, 0 left, no rows, nothing told, never held (`ownTradeRequest || storeHeld`) |
-| market | `Leave` | the customer's demand stays (the stop calls the registry's `Leave` itself) |
 | buy store, workshop, products | `Start`, `Packets`, `Idle`, `Deadline`, `Listed`, `Counted`, `Ended`, `Publish` | no decision; the sell store's packets; false; the policy's deadline; nothing |
 
 `Store` exports what those lanes call: `Open(now, kind)` (the present `openStore`), `SetProducts`, `Products`, `Kind`,
@@ -99,17 +98,19 @@ the store's: the lowered markup of an unsold template, else the session's markup
    is registered on the new brain. The present `TestStoreExpire` case "a sold row is forgotten" asserted the stale
    price; it now wants none.
 2. **`called`** reads `Orders.Followed/Assisted` and, with no panel orders, the party leader alone.
-3. **The market's stop**: the registry's `Leave(id)` is a process registry call and stays in `Store.Stop`; the
-   market's `b.demand = customerDemand{}` is `Hooks.Leave`, for the market's entry (#1498).
+3. **The market's stop**: the registry's `Leave(id)` is a process registry call and stays in `Store.Stop`, which runs
+   for every set as the present `leaveMarket` does; the market's own stop (`market.Stop`, #1498) forgets what the market
+   published, so the store has no hook for the demand reset.
 4. **The errand's `Active`** counts a store the server shows (`Self.StoreType != 0`) as the present `errandRunning`
    does, so prompts decline a party invitation in it (`TestSpecStateStore`); it is no town errand and holds no visit.
-5. **Specs**: the twenty-one specs whose tags are all covered are registered in `spec_brains_store_test.go` and pass
-   unchanged (no retag, no split): `StoreOpens`, `StoreRows`, `StoreTitle`, `StoreOpeningFails`,
+5. **Specs**: the twenty-three specs whose tags are all covered are registered in `spec_brains_store_test.go` and pass
+   unchanged (no retag, no split), the two of the session's releases (`store, market, crafting`) among them, due once
+   the market (#1498) merged beside the store: `StoreOpens`, `StoreRows`, `StoreTitle`, `StoreOpeningFails`,
    `StoreAnotherOwnersList`, `StoreClosedByTheServer`, `StoreHolds`, `StoreRelistsWhatTheServerKept`,
    `StoreRepricesUnsold`, `StoreWaitsForTheTownVisit`, `StoreSoldInPartKeepsItsPrice`,
    `StoreForgetsWhatIsNoLongerCarried`, `StoreForgetsASoldTemplatesPrice`, `StoreDeadline`, `StoreAttacked`,
    `StoreAttackedAfterItClosed`, `StoreLeavesOnACall`, `TradeStorePrice`, `ErrandPartyInvitationStore`,
-   `ErrandStatusStore`, `StateStore`. The workshop's (`StoreManufactureOpens`, `StoreManufactureIdle`, `StoreBuys`,
+   `ErrandStatusStore`, `StateStore`, `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`. The workshop's (`StoreManufactureOpens`, `StoreManufactureIdle`, `StoreBuys`,
    `StoreSellsProducts`), the hand-overs' and the market's wait for their tags.
 
 ## Senders and their bounds

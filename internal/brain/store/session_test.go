@@ -388,16 +388,14 @@ func TestDiedClosesTheStore(t *testing.T) {
 // TestStop gives the claim back and tells the market what the store's stop holds.
 func TestStop(t *testing.T) {
 	r := newRig(t, 1000, adena(1000), skinLoot)
-	left := 0
-	r.s.Hooks().Leave = func() { left++ }
 	r.cfg.Market = botclient.NewStoreRegistry([]Point{{}}, nil, 5, 150)
 	r.opened(at(time.Second), skinCand)
 	if r.cfg.Stores.Open() != 1 {
 		t.Fatalf("%d places open, want the store's", r.cfg.Stores.Open())
 	}
 	r.s.Stop()
-	if r.s.claimed || r.cfg.Stores.Open() != 0 || left != 1 {
-		t.Errorf("claimed %v open %d left %d, want the place back and the market told once", r.s.claimed, r.cfg.Stores.Open(), left)
+	if r.s.claimed || r.cfg.Stores.Open() != 0 {
+		t.Errorf("claimed %v open %d, want the place back", r.s.claimed, r.cfg.Stores.Open())
 	}
 }
 
