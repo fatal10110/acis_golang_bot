@@ -507,8 +507,11 @@ Not played on the preset, each with its reason:
 - `TestLivePvPSiege` stays skipped (`siegeUnsafe`: the GM filter has no `//siege`, #735 waits on #5).
 - `TestLivePvPCPStore`: its buyer's CP buy is the market errand, which the persona has no part for; it is the market
   arms' business.
-- Not run here: no stack is reachable from the lane's machine (`BOT_E2E_LOGIN` unset), so none of the arms ran; the
-  Olympiad arms need the window besides (18:00 to 23:30 UTC).
+- The lane ran every arm of the duel, challenge, fight back, arena and healer scenarios on the documented stack, each
+  passing, the zero arms too; the Olympiad arms did not run (outside the window, 18:00 to 23:30 UTC, they skip).
+- The healer's Cleric is a fresh account each run (`freshAccount` adds seven digits): its group is `pc` and the
+  suffix on the arms (`pvpClericGroup`), because `pvhc` and the suffix make an account name of 15 characters, which
+  the login refuses (14 at most).
 
 CharCreateFail 2 is exercised on the run that creates `e2ec6`'s character; later runs adopt it.
 

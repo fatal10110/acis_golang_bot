@@ -35,7 +35,9 @@ The scenarios that meet at `pvpGround` hold `pvpField`, the arena's hold `pvpAre
 master's `townNPCs` first. The clients share the zero arm's account of each group on every arm (the candidate names of
 `pvpNames` are too few for one client per arm), which the lock makes safe.
 
-## Not run
+## Run
 
-No stack is reachable from the lane's machine: every row is "not run". A failure the brain causes on the first run is
-fixed inside its package if small, else filed.
+The arms of the duel, challenge, fight back, arena and healer scenarios ran on the documented stack (the lane's
+logs `e2e-4157e0a.log` and `e2e-8820f92-healer.log`) and passed on both brains, the zero arms too. The Olympiad's arms
+ran only to their skip: the window opens at 18:00 UTC, and they are "not run" until a run inside it. A failure the
+brain causes on a later run is fixed inside its package if small, else filed.
