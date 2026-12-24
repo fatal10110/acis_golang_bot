@@ -62,7 +62,8 @@ func withLog(l *records) func(*Config) {
 }
 
 // watchTick moves the clock on by d and returns once the supervisor ran
-// watchWorld for it: it re-arms the watch timer after.
+// watchWorld for it: it re-arms the watch timer after. It does not wait for
+// another timer that falls due at the same clock reading.
 func (h *harness) watchTick(t *testing.T, d time.Duration) {
 	t.Helper()
 	h.list(t) // Run set the timer before it served this request.
@@ -176,8 +177,10 @@ func TestSupervisorOutAlarm(t *testing.T) {
 	// drop comes between two ticks. The first tick after it only reaches the
 	// next tick boundary, so the alarm tick (OutAlarm after the last tick
 	// that saw a bot) falls half a tick before the cool-down ends: the
-	// two timers never come due at one clock reading (their order is not
-	// defined), and the alarm is the first.
+	// alarm is logged first. The last tick then makes the cool-down timer
+	// and the watch timer due at one clock reading and the supervisor takes
+	// them in no defined order, so the test takes the restarted run (wake
+	// logs the restart before it starts the run) before it counts records.
 	h.clock.Advance(WatchTick / 2)
 	back["hz2"].end <- botclient.ErrRepeatedAborts
 	h.settle(t, "hz2", RunActive)
@@ -186,6 +189,7 @@ func TestSupervisorOutAlarm(t *testing.T) {
 		h.watchTick(t, WatchTick)
 	}
 	h.watchTick(t, WatchTick) // the cool-down ends
+	restarted := h.next(t)
 	alarms = logs.find("no bot in the world")
 	if len(alarms) != 2 || attr(alarms[1], "running") != "2" || !strings.Contains(attr(alarms[1], "reasons"), "1 cooling down: "+botclient.ErrRepeatedAborts.Error()) {
 		t.Fatalf("second outage: %d alarms, last running %q reasons %q", len(alarms), attr(alarms[len(alarms)-1], "running"), attr(alarms[len(alarms)-1], "reasons"))
@@ -194,7 +198,7 @@ func TestSupervisorOutAlarm(t *testing.T) {
 	if got := logs.find("bot restarts after its cool-down"); len(got) != 1 || attr(got[0], "account") != "hz2" {
 		t.Fatalf("cool-down restarts %v", got)
 	}
-	h.stop(t, back["hz1"], back["hz3"], h.next(t))
+	h.stop(t, back["hz1"], back["hz3"], restarted)
 }
 
 func TestSupervisorEndLogs(t *testing.T) {
