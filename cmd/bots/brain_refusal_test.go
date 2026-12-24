@@ -14,9 +14,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
 )
 
-// TestBrainFlagOnTheHunterAndTheWorkshops: -persona hunter -brain new
-// parses, and -workshops beside it is refused at start (the workshop preset
-// lacks features of the new brain), as is every other persona with the flag.
+// TestBrainFlagOnTheHunterAndTheWorkshops: -brain new parses beside every
+// preset of the catalog (#1165) and beside -workshops, whose workshop preset
+// the new brain takes; the flag's refusals are TestBrainFlag's (brain_flag_test.go) and TestCheckPanelPreset's.
 func TestBrainFlagOnTheHunterAndTheWorkshops(t *testing.T) {
 	base := []string{"-secret-file", "s", "-prefix", "hz", "-bots", "4", "-datapack", "dp"}
 	for _, tt := range []struct {
@@ -30,6 +30,14 @@ func TestBrainFlagOnTheHunterAndTheWorkshops(t *testing.T) {
 		{"hunter-town on the new brain", []string{"-persona", "hunter-town", "-brain", "new"}, ""},
 		{"hunter-party on the new brain", []string{"-persona", "hunter-party", "-brain", "new"}, ""},
 		{"hunter-market on the new brain", []string{"-persona", "hunter-market", "-brain", "new"}, ""},
+		{"farmer on the new brain", []string{"-persona", "farmer", "-brain", "new"}, ""},
+		{"support on the new brain", []string{"-persona", "support", "-brain", "new"}, ""},
+		{"town on the new brain", []string{"-persona", "town", "-brain", "new"}, ""},
+		{"merchant on the new brain", []string{"-persona", "merchant", "-brain", "new"}, ""},
+		{"crafter on the new brain", []string{"-persona", "crafter", "-brain", "new"}, ""},
+		{"workshop on the new brain", []string{"-persona", "workshop", "-brain", "new"}, ""},
+		{"pvp on the new brain", []string{"-persona", "pvp", "-brain", "new"}, ""},
+		{"workshops beside the farmer on the new brain", []string{"-persona", "farmer", "-workshops", "1", "-brain", "new"}, ""},
 		{"workshops beside the hunter on the new brain", []string{"-persona", "hunter", "-workshops", "1", "-brain", "new"}, ""},
 		{"workshops beside the hunter on the present brain", []string{"-persona", "hunter", "-workshops", "1"}, ""},
 	} {
@@ -51,9 +59,9 @@ func TestBrainFlagOnTheHunterAndTheWorkshops(t *testing.T) {
 	}
 }
 
-// TestCheckPanelPreset: the panel's preset check takes the hunter on the new
-// brain and refuses the others, and an unknown preset or one that needs the
-// datapack as before.
+// TestCheckPanelPreset: the panel's preset check takes every preset of the
+// catalog on the new brain (#1165) and refuses a preset that lacks a feature
+// of it, and an unknown preset or one that needs the datapack as before.
 func TestCheckPanelPreset(t *testing.T) {
 	withLackingPreset(t)
 	for _, tt := range []struct {
@@ -69,7 +77,14 @@ func TestCheckPanelPreset(t *testing.T) {
 		{"hunter-market on the new brain", presetHunterMarket, "dp", "new", ""},
 		{"hunter-market without a datapack", presetHunterMarket, "", "new", "needs -datapack"},
 		{"farmer on the new brain", "farmer", "dp", "new", ""},
+		{"support on the new brain", "support", "dp", "new", ""},
+		{"town on the new brain", "town", "dp", "new", ""},
+		{"town without a datapack", "town", "", "new", "needs -datapack"},
 		{"merchant on the new brain", "merchant", "dp", "new", ""},
+		{"crafter on the new brain", "crafter", "dp", "new", ""},
+		{"workshop on the new brain", presetWorkshop, "dp", "new", ""},
+		{"workshop without a datapack", presetWorkshop, "", "new", "needs -datapack"},
+		{"pvp on the new brain", presetPvP, "dp", "new", ""},
 		{"a preset the new brain lacks a feature of", presetLacking, "dp", "new", "-brain new: preset lacking"},
 		{"farmer on its own brain", "farmer", "", "", ""},
 		{"farmer on the present brain", "farmer", "", "present", ""},

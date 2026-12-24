@@ -116,8 +116,9 @@ func TestMarketBoardViewBuild(t *testing.T) {
 		}
 		got, _ := r.Snapshot(0, now)
 		r.mu.Lock()
-		want := r.buildViewLocked()
+		snap := r.board.copyLocked()
 		r.mu.Unlock()
+		want := snap.build()
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: shared view %+v, a build gives %+v", st.name, got, want)
 		}

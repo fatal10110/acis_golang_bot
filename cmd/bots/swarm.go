@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -11,6 +10,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -206,6 +206,9 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	}
 	p, _ := findPreset(o.persona)
 	if err := o.brains().check(p); err != nil {
+		return o, err
+	}
+	if err := o.rest.checkBrains(o.brains()); err != nil {
 		return o, err
 	}
 	if !p.has(store) && flagSet(fs, "store-budget") {
@@ -406,7 +409,7 @@ func runSwarm(ctx context.Context, args []string, stderr io.Writer) int {
 	// Deferred after the bots are joined below: the profiles stay available
 	// until every bot returned.
 	defer servePprof(ctx, pln, log)()
-	log.Info("swarm starts", append([]any{"bots", len(bots), "support", o.support, "workshops", o.workshops, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted, "brain", cmp.Or(o.brain, "preset's own"), "brain_new_share", o.brainShare}, procs.attrs()...)...)
+	log.Info("swarm starts", append([]any{"bots", len(bots), "support", o.support, "workshops", o.workshops, "parties", parties != nil, "prefix", o.accounts.Prefix, "persistent", o.accounts.Persistent, "allowlisted", o.allowlisted}, slices.Concat(o.brains().attrs(), procs.attrs())...)...)
 	// The organizer plans until every bot returned (a signal, or the
 	// credential breaker), then it is stopped and joined.
 	partyCtx, stopParties := context.WithCancel(ctx)
@@ -596,8 +599,12 @@ func newBots(cfg botclient.SessionConfig, p preset, brain botclient.BrainConfig,
 // brain it draws from brains.
 func swarmBotConfig(p preset, brain botclient.BrainConfig, rest restShares, brains brainChoice, account string) botclient.BotConfig {
 	bot := botclient.BotConfig{Brain: brain, Preset: p.name}
-	brains.forAccount(p, account).forBrain(&bot)
+	own := brains.forAccount(p, account)
+	own.forBrain(&bot)
 	rest.apply(&bot.Brain.Persona, account)
+	if own.newBrain() {
+		rest.applyNewBrain(&bot.Brain.Persona, account)
+	}
 	return bot
 }
 

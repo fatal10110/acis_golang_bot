@@ -51,12 +51,25 @@ const (
 // price, the sword in the buyer's inventory and the adena in the merchant's.
 func TestLiveValuablesTradeSale(t *testing.T) {
 	t.Parallel()
+	liveValuablesTradeSale(t, armPresent)
+}
+
+// TestLiveValuablesTradeSaleNewBrain is TestLiveValuablesTradeSale with the merchant on the new brain (part of
+// #1164).
+func TestLiveValuablesTradeSaleNewBrain(t *testing.T) {
+	t.Parallel()
+	liveValuablesTradeSale(t, armStoreNewBrain)
+}
+
+// liveValuablesTradeSale is the scenario of TestLiveValuablesTradeSale for a merchant of arm, accounts of the group
+// beside the arm's suffix.
+func liveValuablesTradeSale(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("vm", 1)
-	f := valuablesMerchant(t, ctx, tg, gm, account, nil)
+	account, _ := tg.Account("vm"+arm.suffix, 1)
+	f := valuablesMerchant(t, ctx, tg, gm, account, arm.session, nil)
 	b := enterBuyer(t, ctx, tg, gm, f)
 	swords := f.carries(swordOfWatershadow)
 	from := f.seen()
@@ -100,16 +113,29 @@ func TestLiveValuablesTradeSale(t *testing.T) {
 // private link names Rant.
 func TestLiveValuablesWarehouse(t *testing.T) {
 	t.Parallel()
+	liveValuablesWarehouse(t, armPresent)
+}
+
+// TestLiveValuablesWarehouseNewBrain is TestLiveValuablesWarehouse with the merchant on the new brain (part of
+// #1164).
+func TestLiveValuablesWarehouseNewBrain(t *testing.T) {
+	t.Parallel()
+	liveValuablesWarehouse(t, armStoreNewBrain)
+}
+
+// liveValuablesWarehouse is the scenario of TestLiveValuablesWarehouse for a merchant of arm, accounts of the group
+// beside the arm's suffix.
+func liveValuablesWarehouse(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 30*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("vm", 2)
+	account, _ := tg.Account("vm"+arm.suffix, 2)
 	// The gift that starts the next round adds a Tears row each run:
 	// what earlier runs left goes first, so the deposit's rows and fee
 	// stay bounded.
 	trimCarried(t, ctx, tg, account, &botclient.HumanMystic, map[int32]int{swordOfWatershadow: 1, tearsOfEva: 0})
-	f := valuablesMerchant(t, ctx, tg, gm, account, func(v *botclient.ValuablePolicy) {
+	f := valuablesMerchant(t, ctx, tg, gm, account, arm.session, func(v *botclient.ValuablePolicy) {
 		// Persona defaults (D6): two rounds within the scenario, and no
 		// cap release, which would send what earlier runs left with the
 		// merchant to its store instead of the warehouse.
@@ -181,12 +207,25 @@ func TestLiveValuablesWarehouse(t *testing.T) {
 // at their floor; the buyer buys there at the listed prices.
 func TestLiveValuablesRelease(t *testing.T) {
 	t.Parallel()
+	liveValuablesRelease(t, armPresent)
+}
+
+// TestLiveValuablesReleaseNewBrain is TestLiveValuablesRelease with the merchant on the new brain (part of
+// #1164).
+func TestLiveValuablesReleaseNewBrain(t *testing.T) {
+	t.Parallel()
+	liveValuablesRelease(t, armStoreNewBrain)
+}
+
+// liveValuablesRelease is the scenario of TestLiveValuablesRelease for a merchant of arm, accounts of the group
+// beside the arm's suffix.
+func liveValuablesRelease(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("vm", 3)
-	f := valuablesMerchant(t, ctx, tg, gm, account, func(v *botclient.ValuablePolicy) {
+	account, _ := tg.Account("vm"+arm.suffix, 3)
+	f := valuablesMerchant(t, ctx, tg, gm, account, arm.session, func(v *botclient.ValuablePolicy) {
 		// Persona defaults (D6): two valuables take more rows than the
 		// cap holds, and a short round.
 		v.HoldRows, v.RoundWait, v.Grace = 1, time.Minute, 30*time.Second
@@ -239,14 +278,15 @@ func TestLiveValuablesRelease(t *testing.T) {
 	privateLinks(t, f, 0)
 }
 
-// valuablesMerchant runs the merchant of account: a human mystic with the
+// valuablesMerchant runs the merchant of account, its brain session's the present brain's when
+// session is nil: a human mystic with the
 // merchant preset's valuables policy (tune adjusts it), its shared ad board,
 // the travel map and a store registry, recalled to Talking Island village
 // with the GM next to it. Its persona is partyPersona's otherwise, so it
 // moves only for its valuables, with the gear errand's wearing on and,
 // persona defaults (D6), no market visits, supply trips or loot store: the
 // store opens only for released valuables.
-func valuablesMerchant(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, tune func(*botclient.ValuablePolicy)) *farmer {
+func valuablesMerchant(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, session botclient.SessionBrainFunc, tune func(*botclient.ValuablePolicy)) *farmer {
 	t.Helper()
 	travel := travelMap(t, tg)
 	stores := botclient.NewStoreRegistry(travel.Towns(), travel, storesPerTown, storeSpacing)
@@ -269,6 +309,7 @@ func valuablesMerchant(t *testing.T, ctx context.Context, tg *Target, gm *GMClie
 			cfg.Travel, cfg.Stores = travel, stores
 			cfg.Ads = botclient.NewAdBoard(botclient.DefaultAdRegionGap, botclient.DefaultAdProcessPerHour)
 		},
+		session: session,
 	})
 	toTown(t, ctx, tg, gm, f)
 	return f

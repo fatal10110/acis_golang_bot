@@ -70,6 +70,12 @@ type Outcome struct {
 	Beside  bool `json:"beside"`
 	Earning bool `json:"earning"`
 	Lower   bool `json:"lower"`
+	// Brain is the brain the bot played the stay with, "present" or "new",
+	// from the constructor its sessions use (Bot.brainName): the queue the bot
+	// hands its brain stamps it (OutcomeQueue.For), so that the records of a
+	// split run can be told apart afterwards. A record of a log written before
+	// it existed, or put on a queue of no brain, has none.
+	Brain string `json:"brain,omitempty"`
 }
 
 // OutcomeQueue hands the spot stay records of every brain of a process to
@@ -77,17 +83,36 @@ type Outcome struct {
 // blocks on it: a full queue drops the record and counts the drop.
 type OutcomeQueue struct {
 	ch      chan Outcome
-	dropped atomic.Int64
+	dropped *atomic.Int64
+	// brain is the brain a view of the queue (For) stamps on the records put
+	// through it, "" on the queue NewOutcomeQueue returns.
+	brain string
 }
 
 // NewOutcomeQueue returns an empty queue of OutcomeQueueLen records.
 func NewOutcomeQueue() *OutcomeQueue {
-	return &OutcomeQueue{ch: make(chan Outcome, OutcomeQueueLen)}
+	return &OutcomeQueue{ch: make(chan Outcome, OutcomeQueueLen), dropped: new(atomic.Int64)}
 }
 
-// Put queues o, or drops and counts it when the queue is full; it never
-// blocks.
+// For returns a view of q that stamps brain on every record put through it:
+// the same channel and drop count, so the one writer reads what every bot of
+// either brain put. A nil queue stays nil, as a brain records only while it
+// holds a queue.
+func (q *OutcomeQueue) For(brain string) *OutcomeQueue {
+	if q == nil {
+		return nil
+	}
+	v := *q
+	v.brain = brain
+	return &v
+}
+
+// Put queues o, with the view's brain when it has one, or drops and counts it
+// when the queue is full; it never blocks.
 func (q *OutcomeQueue) Put(o Outcome) {
+	if q.brain != "" {
+		o.Brain = q.brain
+	}
 	select {
 	case q.ch <- o:
 	default:

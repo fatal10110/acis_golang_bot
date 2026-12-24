@@ -172,6 +172,9 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	if err := o.brains().validate(); err != nil {
 		return o, err
 	}
+	if err := o.rest.checkBrains(o.brains()); err != nil {
+		return o, err
+	}
 	if err := validateSpotDryShare(o.spotDryShare); err != nil {
 		return o, err
 	}
@@ -326,6 +329,10 @@ func (u uiRunner) brain(p preset, r botregistry.Run) botclient.BrainConfig {
 	cfg := p.brain(sh)
 	cfg.Metrics, cfg.Branch = r.Metrics, r.Branch
 	u.rest.apply(&cfg.Persona, r.Account)
+	if p.newBrain() {
+		// p went through brainChoice.forAccount (botConfig).
+		u.rest.applyNewBrain(&cfg.Persona, r.Account)
+	}
 	if m := r.PvP; m != nil {
 		v := &cfg.Persona.PvP
 		v.Duels, v.Hunt, v.Arenas, v.ForceAttack, v.FightWar, v.Olympiad, v.Siege = m.Duels, m.Hunt, m.Arenas, m.PK, m.War, m.Olympiad, m.Siege
@@ -469,6 +476,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
 		NewBrain:      o.brains().halves(),
+		BrainName:     o.brains().nameOf,
 		Log:           log,
 		Party:         &party,
 		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots},
@@ -522,12 +530,19 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 			cancel()
 		}
 	})
-	log.Info("panel starts", append([]any{"url", "http://" + ln.Addr().String() + "/", "data_dir", dir, "max_online", o.maxOnline, "allowlisted", o.allowlisted}, procs.attrs()...)...)
+	log.Info("panel starts", panelStartAttrs("http://"+ln.Addr().String()+"/", dir, o, procs)...)
 	err = sup.Run(ctx)
 	cancel()
 	wg.Wait()
 	log.Info("panel stopped")
 	return err
+}
+
+// panelStartAttrs are the attributes of the "panel starts" line: where the panel serves, what it
+// keeps and runs on, the brain setting of the run (brainChoice.attrs, as "swarm starts" logs it) and
+// the CPU cap.
+func panelStartAttrs(url, dir string, o uiOptions, procs maxProcs) []any {
+	return slices.Concat([]any{"url", url, "data_dir", dir, "max_online", o.maxOnline, "allowlisted", o.allowlisted}, o.brains().attrs(), procs.attrs())
 }
 
 // presetClasses is the line of classes the named preset fixes, nil for a

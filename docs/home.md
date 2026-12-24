@@ -260,8 +260,8 @@ GOMEMLIMIT=1GiB bots swarm \
   on one host share the default file: each start appends its own header line.
 - `-outcome-log <file>` writes one JSON line per farming bot's spot stay (`docs/structure.md`,
   Design section 6), off by default; past 64 MiB the file becomes `<file>.1` and a new one
-  starts, so it stays under 128 MiB. It holds no account or character name and no chat text.
-  `bots ui` takes it too.
+  starts, so it stays under 128 MiB. It holds no account or character name and no chat text; each
+  record names the brain (`brain`) of the bot that wrote it. `bots ui` takes it too.
 - Each session that ends logs one `session meter` line (stderr, so keep it: section 7), with the
   account, `played_s` (bot-seconds in the world), `deaths`, `entry_deaths` (entered dead), `exp`
   (net) and `adena` earned, then `brain=present` or `brain=new`, the brain the bot's session
@@ -286,6 +286,64 @@ GOMEMLIMIT=1GiB bots swarm \
   `switches=` and the names it has on (after `brain=`), none without the key:
   group the lines by it, among the bots of one preset, and keep the same shares through the runs
   you compare.
+
+### The split run: two brains in one fleet
+
+A split run plays the present brain and the new one side by side on one fleet, so that the two are
+read against each other on the same server and hours (`docs/brain-margin.md` says how large a
+difference a run of this size can tell from chance, `docs/brain-baseline.md` what the present
+brain costs). Judge one change per run: before a split run, every other switch is at its default.
+
+- **Flags.** Start `bots swarm` or `bots ui` as for any home run (section 4) and add
+  `-brain-new-share S`, `0 < S < 1`, the share of the bots on the new brain (`0.5` for halves). An
+  account's half is drawn from its name, so it keeps it across restarts. Do not give `-brain`: it
+  sets the brain of every bot and is refused beside the share. Every preset of the run must be one
+  the new brain plays, or the start is refused. Add `-outcome-log FILE` so the spot stays are
+  recorded, `-metrics 127.0.0.1:6060` and `-pprof 127.0.0.1:6061` for the process figures, and keep
+  `-max-procs` as in the runs you compare it to.
+- **Every other new switch at 0.** Leave each of these at its default, so that the only difference
+  between the two halves is the brain: `-rest-on-need-share 0`, `-rest-plain-hit-share 0` and
+  `-rest-for-rebuff-share 0` (give none of them, or give them as `0`); no `-spot-table` (its
+  `-spot-table-death-hours` stays `0.25`, unused). `-rest-with-party-share` stays at its default
+  of 1, on for every bot of both halves, and any share you give stays the same through the runs you
+  compare. A switch a run changes beside the brain cannot be told from it afterwards.
+  The two `demand-*` switches ([`cli.md`](cli.md), Rest switches) are the exception: they are given
+  only to bots on the new brain, so with `-demand-worn-grade-share` or `-demand-near-level-share` above
+  0 the halves differ by more than the brain. Judge such a change among the new half, bots with
+  `switches=` naming it against bots without (the `session meter` line); the present half never has
+  them.
+- **What names the brain.** `panel starts` and `swarm starts` log `brain` (`preset's own` when
+  `-brain` is not given) and `brain_new_share`. `bot starts` (the panel) names each bot's brain, the
+  panel's bot list and a bot's page show it, each `session meter` line carries `brain=present` or
+  `brain=new`, and each outcome record of `-outcome-log` has a `brain` field, so the stays can be
+  split afterwards. All of them come from the constructor the bot's sessions use, never from a
+  brain. A record or a bot written before the field has none.
+- **Stop with Ctrl+C.** Stop `bots swarm` or `bots ui` with Ctrl+C (SIGINT or SIGTERM) and wait for
+  it to return: every session then ends and logs its `session meter` line, and the outcome log is
+  closed after the last bot. A killed process (SIGKILL, a closed terminal, a power loss) leaves no
+  figures: a session still running has no line, and the run is lost. Keep stderr (section 7).
+- **Read it by brain.** The tables are the `session meter` lines grouped by `brain=` (deaths,
+  exp and adena, summed over bot-hours, `played_s`), the same split of the outcome records, the CPU by
+  brain with `go tool pprof -tagfocus=brain=new FILE` (and `=present`), and the memory and the
+  stalls as the process total against `docs/brain-baseline.md` and the cap of this section: the
+  heap cannot be split by brain. Compare a difference against the margin of the run's own
+  present half, which `scripts/brain-margin` computes (by bot and by party group; `docs/brain-margin.md`,
+  "Run 54a3822"), not against an older run's figure and not by eye: the margin of a day of 1,000
+  bots was 11.5 % of deaths in one run and 8.6 % in another, so a figure is an example of the size
+  to expect. The halves are not independent: they share spots, parties, the market and the ground,
+  and the organizer keeps them out of each other's parties only with `0 < S < 1`
+  (`docs/parties/composition.md`, "Halves of a split run"). `go run ./scripts/brain-margin
+  [-profile cpu.pprof] LOG` reads the stderr log of the run and prints the halves against the
+  margin it computes (`docs/brain-margin.md`, "The verdict of a split run").
+- **Abort the run** (Ctrl+C, then look at the log) on any of: the swarm exits with code 3 (the
+  credential breaker; do not restart it in a loop); `closed at accept` (the 330 s wait, then one
+  probe: stop if it repeats); a bot stopped for good with `ErrBrainRefused`; `bots ui` refusing the
+  start; `last_gc_pause` of seconds or `heap_inuse_bytes` near `GOMEMLIMIT`; `wake_stalls` rising
+  or the WARN lines with `goroutines` or `heap_objects` growing (section 4); the process at its
+  `-max-procs` cores for long.
+- **Roll back.** Restart with `-brain-new-share 0` (or without the flag), or with `-brain present`:
+  every bot plays the present brain again, with no build or file change, and the registry keeps no
+  brain to clear. An account that returns to a split run later has the half it had.
 
 ## 5. Dead lines and reconnects
 

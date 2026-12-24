@@ -534,6 +534,9 @@ func (b *Bot) sessionBrain(skips BurstSkips) BrainConfig {
 	cfg.LogoutLimit = shutdownGrace
 	cfg.markers, cfg.chat, cfg.valuables, cfg.link, cfg.log = b.cfg.Markers, b.chat, b.valuables, &b.link, b.log
 	cfg.account, cfg.burstSkips, cfg.projects = b.account, skips, b.projects
+	// Both brains put their spot stay records on this queue: the stamp is the
+	// constructor's, outside both.
+	cfg.Outcomes = cfg.Outcomes.For(b.brainName())
 	return cfg
 }
 

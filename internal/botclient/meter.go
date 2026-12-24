@@ -5,13 +5,18 @@ import (
 	"time"
 )
 
-// The names of the FE2 rest switches (Persona.RestOnNeed and the three like
-// it) in the session meter line; cmd/bots names its share flags after them.
+// The names of the persona switches the session meter line lists: the FE2
+// rest switches (Persona.RestOnNeed and the three like it) and the demand
+// switches only the new brain reads (Persona.DemandWornGrade and
+// DemandNearLevel); cmd/bots names its share flags after them.
 const (
 	SwitchRestOnNeed    = "rest-on-need"
 	SwitchRestPlainHit  = "rest-plain-hit"
 	SwitchRestWithParty = "rest-with-party"
 	SwitchRestForRebuff = "rest-for-rebuff"
+
+	SwitchDemandWornGrade = "demand-worn-grade"
+	SwitchDemandNearLevel = "demand-near-level"
 )
 
 // The meter counts what a session's numbers are compared by when one brain is
@@ -129,8 +134,8 @@ func adenaNamed(m SystemMessage) int64 {
 // logSession reports the figures of a session that ended: one line per
 // session, so a run's numbers can be taken per bot (the log carries the
 // account). It names the bot's brain (brainName) after the figures, so a run
-// with both brains can be grouped by brain, and ends with the FE2 rest
-// switches the bot has on, so the figures can be grouped by switch.
+// with both brains can be grouped by brain, and ends with the persona
+// switches (rest and demand) the bot has on, so the figures can be grouped by switch.
 func (b *Bot) logSession(f SessionFigures) {
 	fields := []any{
 		"played_s", int64(f.Played / time.Second),
@@ -146,10 +151,11 @@ func (b *Bot) logSession(f SessionFigures) {
 	b.log.Info("session meter", fields...)
 }
 
-// restSwitchesOn lists, comma-separated, the names of the FE2 rest switches p
-// has on, empty with none. It is what the bot was given: whether a rule then
-// applies depends on its role, levels and party (restsByFight,
-// restsByParty, restsForRebuff).
+// restSwitchesOn lists, comma-separated, the names of the switches p has on
+// (the FE2 rest switches, then the demand switches), empty with none. It is
+// what the bot was given: whether a rule then applies depends on its role,
+// levels and party (restsByFight, restsByParty, restsForRebuff), and on the
+// brain for the demand switches, which the present brain does not read.
 func restSwitchesOn(p *Persona) string {
 	var on []string
 	for _, s := range []struct {
@@ -160,6 +166,8 @@ func restSwitchesOn(p *Persona) string {
 		{p.RestPlainHit, SwitchRestPlainHit},
 		{p.RestWithParty, SwitchRestWithParty},
 		{p.RestForRebuff, SwitchRestForRebuff},
+		{p.DemandWornGrade, SwitchDemandWornGrade},
+		{p.DemandNearLevel, SwitchDemandNearLevel},
 	} {
 		if s.on {
 			on = append(on, s.name)

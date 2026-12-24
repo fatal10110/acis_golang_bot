@@ -14,13 +14,25 @@ import (
 // sees the store close once sold out.
 func TestLiveStoreSale(t *testing.T) {
 	t.Parallel()
+	liveStoreSale(t, armPresent)
+}
+
+// TestLiveStoreSaleNewBrain is TestLiveStoreSale with the bot on the new brain (part of #1164).
+func TestLiveStoreSaleNewBrain(t *testing.T) {
+	t.Parallel()
+	liveStoreSale(t, armStoreNewBrain)
+}
+
+// liveStoreSale is the scenario of TestLiveStoreSale for a bot of arm, accounts of the group beside
+// the arm's suffix.
+func liveStoreSale(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("st", 1)
-	f := storeBot(t, ctx, tg, gm, account, storeSetup{})
-	buyerAccount, _ := tg.Account("st", 2)
+	account, _ := tg.Account("st"+arm.suffix, 1)
+	f := storeBot(t, ctx, tg, gm, account, storeSetup{session: arm.session})
+	buyerAccount, _ := tg.Account("st"+arm.suffix, 2)
 	c := enter(t, ctx, tg, buyerAccount, character(t, buyerAccount, nil), nil)
 	recallClient(t, ctx, gm, c)
 	giveClient(t, ctx, gm, c, adena, 10000)
@@ -74,12 +86,24 @@ func TestLiveStoreSale(t *testing.T) {
 // follows the GM when it walks off.
 func TestLiveStoreClosesOnFollow(t *testing.T) {
 	t.Parallel()
+	liveStoreClosesOnFollow(t, armPresent)
+}
+
+// TestLiveStoreClosesOnFollowNewBrain is TestLiveStoreClosesOnFollow with the bot on the new brain
+// (part of #1164).
+func TestLiveStoreClosesOnFollowNewBrain(t *testing.T) {
+	t.Parallel()
+	liveStoreClosesOnFollow(t, armStoreNewBrain)
+}
+
+// liveStoreClosesOnFollow is the scenario of TestLiveStoreClosesOnFollow for a bot of arm.
+func liveStoreClosesOnFollow(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("st", 3)
-	f := storeBot(t, ctx, tg, gm, account, storeSetup{brain: commandedBy(gm)})
+	account, _ := tg.Account("st"+arm.suffix, 3)
+	f := storeBot(t, ctx, tg, gm, account, storeSetup{brain: commandedBy(gm), session: arm.session})
 	tell(t, ctx, gm.Client, f.name, "follow")
 	if _, err := gm.Await(ctx, 30*time.Second, storeClosedOf(f.id)); err != nil {
 		t.Fatalf("%s quits its store on the follow order: %v", f.name, err)
@@ -105,12 +129,24 @@ func TestLiveStoreClosesOnFollow(t *testing.T) {
 // of minutes on live spawns. Cleanup logs it out, which closes the store.
 func TestLiveMerchantSwarm(t *testing.T) {
 	t.Parallel()
+	liveMerchantSwarm(t, armPresent)
+}
+
+// TestLiveMerchantSwarmNewBrain is TestLiveMerchantSwarm with the bot on the new brain (part of
+// #1164).
+func TestLiveMerchantSwarmNewBrain(t *testing.T) {
+	t.Parallel()
+	liveMerchantSwarm(t, armStoreNewBrain)
+}
+
+// liveMerchantSwarm is the scenario of TestLiveMerchantSwarm for a bot of arm.
+func liveMerchantSwarm(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &townNPCs)
 	ctx := scenarioCtx(t, 10*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	account, _ := tg.Account("ms", 1)
-	f := storeBot(t, ctx, tg, gm, account, storeSetup{merchant: true})
+	account, _ := tg.Account("ms"+arm.suffix, 1)
+	f := storeBot(t, ctx, tg, gm, account, storeSetup{merchant: true, session: arm.session})
 	if s := f.bot.Status(); s.Town == nil || dist(*s.Town, townTI) > 3000 {
 		t.Fatalf("%s's store stands in town %v, want Talking Island", f.name, s.Town)
 	}
