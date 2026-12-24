@@ -63,6 +63,8 @@ func TestPeek(t *testing.T) {
 		name  string
 		setup func(r *rig)
 		want  bool
+		// buys marks a visit that buys, so starts no peek gap.
+		buys bool
 	}{
 		{name: "a store to peek at", want: true},
 		{name: "peek gap running", setup: func(r *rig) { r.m.nextPeek = at(time.Minute) }},
@@ -75,7 +77,7 @@ func TestPeek(t *testing.T) {
 		{name: "no adena past the reserve", setup: func(r *rig) {
 			r.w.Apply(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemModified, Item: adena(500)}}}, t0)
 		}},
-		{name: "a merchant piece to buy", setup: func(r *rig) {
+		{name: "a piece to buy: a visit, not a peek", want: true, buys: true, setup: func(r *rig) {
 			r.w.Apply(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: 300, TemplateID: shirt}}}}, t0)
 		}},
 	}
@@ -92,7 +94,10 @@ func TestPeek(t *testing.T) {
 			if ok != tc.want || tc.want && a.Kind() != botclient.ActSelect {
 				t.Fatalf("rule = %v %v, want a peek: %v", a.Kind(), ok, tc.want)
 			}
-			if tc.want && !r.m.nextPeek.Equal(at(time.Second+r.p.Market.PeekGap)) {
+			if peeked := !r.m.nextPeek.IsZero(); peeked == tc.buys && tc.want {
+				t.Fatalf("nextPeek = %v, want a peek gap: %v", r.m.nextPeek, !tc.buys)
+			}
+			if tc.want && !tc.buys && !r.m.nextPeek.Equal(at(time.Second+r.p.Market.PeekGap)) {
 				t.Fatalf("nextPeek = %v, want one PeekGap on", r.m.nextPeek)
 			}
 		})
