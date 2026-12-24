@@ -317,17 +317,19 @@ ledger and every reader takes that as empty.
   grade, or with nothing hunted above what it wears, asks for nothing.
 
   Why per slot and not one grade (the ledger's numbers, run `54a3822`, `demand-final.json`, and
-  `GradeGoal` over the datapack for every class of `defaultGearClasses`): the grades are not
-  alike. A has sourced weapons (the sword scrolls of the classes, hunted from one to six
-  monsters: Tallum Blade 5470 spoiled by 6, Spell Breaker 8310 dropped by 1) and no sourced set
-  armor: every piece of every A set (Dark Crystal, Tallum, Nightmare, Majestic) has source
-  `none`, and the dual wielders' weapon and class 55's have none either. B and C have sourced
-  armor, each crafted from a recipe scroll with a drop or spoil source (Avadon Robe 4951 and
-  Leather 4952 are B). S has none: the recipe scrolls of every S weapon (6899, 6881, 6891, 6895;
-  518 customers in the run) have no source, which is the head of the panel's list. So one grade
-  would leave 798 of the 856 bots of levels 61 to 75, who wear a D chest, asking for no armor at
-  all: they ask the A weapon and the B armor instead, and the grades they have outgrown are
-  asked only where no better piece has a source.
+  `GradeGoal` with the ledger's source index over the datapack for every class of
+  `defaultGearClasses`): the grades are not alike. A has sourced weapons (the A weapons the
+  selector picks are 7894, 235, 288, 269, 98, 7899 and 80, their scrolls hunted from three to
+  six monsters) and no sourced set armor: every piece of every A set (Dark Crystal, Tallum,
+  Nightmare, Majestic) has source `none`, and so has the dual wielders' A weapon (5233) and class
+  55's (170). B and C have sourced armor, each piece crafted from a recipe scroll with a drop or
+  spoil source (the B robe and leather are Avadon, scrolls 4951 and 4948, with the circlet's
+  4952). S has no sourced set armor and no source for the recipe scrolls of the four crafted S
+  weapons (6899, 6881, 6891, 6895; 518 customers in the run), the head of the panel's list; the
+  dual swords 6580 are dropped by six monsters, so a dual wielder in the window asks for them.
+  One grade would leave 798 of the 856 bots of levels 61 to 75, who wear a D chest, asking for no
+  armor at all: they ask the A weapon and the B armor instead, and the grades they have outgrown
+  are asked only where no better piece has a source.
 - **The ledger.** Per item: its source, the bots wanting it (`Customers`), `Units`, `Supply`,
   `Outstanding` and `Worth` a unit (the highest price posted, else the reference price), its
   recipe when crafted and its monsters. The posted demand is supplied first by the workshops'

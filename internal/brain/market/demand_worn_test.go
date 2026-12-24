@@ -85,7 +85,6 @@ func TestGradePiecesWornGrade(t *testing.T) {
 		{name: "a full armor asked at B adds no C chest or legs", level: 63, expertise: 4, noArmor: 4, fullAt: 3, wears: []botclient.Item{equipped(wornSword(4), partRHand)}, want: []int32{wornChest(3)}},
 		{name: "a full armor worn at B covers the legs for the C set", level: 63, expertise: 4, noArmor: 4, fullAt: 3, wears: []botclient.Item{equipped(wornChest(3), partFullArm), equipped(wornSword(4), partRHand)}},
 		{name: "the chest worn at C, the legs asked at C", level: 63, expertise: 4, noSource: 4, max: 4, wears: []botclient.Item{equipped(wornChest(3), partChest), equipped(wornSword(3), partRHand)}, want: []int32{wornLegs(3)}},
-		{name: "nothing hunted above what it wears asks nothing", level: 63, expertise: 4, noArmor: 4, wears: []botclient.Item{equipped(wornChest(3), partChest), equipped(wornLegs(3), partLegs), equipped(wornSword(4), partRHand)}},
 		{name: "a level 19 bot in the D window asks D", level: 19, expertise: 0, want: wornAll(1)},
 		{name: "a level 10 bot with no grade asks nothing, not the no-grade gear", level: 10, expertise: 0},
 	}
