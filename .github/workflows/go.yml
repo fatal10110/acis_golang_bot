@@ -68,6 +68,12 @@ jobs:
             /aCis_datapack/data/html/
           sparse-checkout-cone-mode: false
 
+      # Go's test cache compares the files a test read by size and mtime, and
+      # a checkout dates them all anew: without this, no test that reads the
+      # datapack or a file of this repository is ever reused.
+      - name: Date the files by their content
+        run: .github/scripts/stable-mtimes.py . .acis-server
+
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod

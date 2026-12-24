@@ -15,6 +15,7 @@ import (
 	"go/token"
 	"go/types"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -33,7 +34,8 @@ import (
 
 const (
 	processWolf   int32 = 20001
-	botclientPath       = "github.com/fatal10110/acis_golang_bot/internal/botclient"
+	modulePath          = "github.com/fatal10110/acis_golang_bot"
+	botclientPath       = modulePath + "/internal/botclient"
 )
 
 // Features: status.
@@ -65,8 +67,18 @@ func TestSpecStatusReaders(t *testing.T) {
 // packages that select it, from the type-checked sources.
 func statusReaders(t *testing.T) map[string][]string {
 	t.Helper()
+	// Go's test cache does not see what the go command below reads. Walking
+	// the package directories makes their files inputs of this test, so a new
+	// reader of Status runs it again.
+	root := filepath.Join("..", "..")
+	roots := []string{"cmd", "internal"}
+	for _, dir := range roots {
+		if err := filepath.WalkDir(filepath.Join(root, dir), func(_ string, _ fs.DirEntry, err error) error { return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cmd := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Imports,Export,Module", "./...")
-	cmd.Dir = filepath.Join("..", "..")
+	cmd.Dir = root
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
@@ -87,7 +99,13 @@ func statusReaders(t *testing.T) map[string][]string {
 			t.Fatal(err)
 		}
 		exports[p.ImportPath] = p.Export
-		if p.Module != nil && p.Module.Main && slices.Contains(p.Imports, botclientPath) {
+		if p.Module == nil || !p.Module.Main {
+			continue
+		}
+		if dir, _, _ := strings.Cut(strings.TrimPrefix(p.ImportPath, modulePath+"/"), "/"); !slices.Contains(roots, dir) {
+			t.Fatalf("package %s is outside %v: walk its directory too", p.ImportPath, roots)
+		}
+		if slices.Contains(p.Imports, botclientPath) {
 			readers = append(readers, p)
 		}
 	}
