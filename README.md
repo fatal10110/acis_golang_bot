@@ -43,6 +43,7 @@ The bots are for gameplay, not load testing.
   | `hunter-supplies` | The hunter that also shops: buys its shots, potions and Scrolls of Escape, sells its loot and goes home by a scroll when it runs low. |
   | `hunter-town` | The hunter with the supplies that also runs the town errands: trainer, gear, class change and dyes, enchanting, shadow rental and exchange, Newbie Guide and warehouse. |
   | `hunter-party` | The hunter with the town errands that also plays in a party: leads, joins and follows one, takes invitations, uses the party rooms and casts the party's buffs. Weight 0 in `-party-weights` by default. |
+  | `hunter-market` | The hunter in a party that also plays the market and the trade: buys gear, shots and materials at players' stores and workshops, takes part in the demand hunts, trades with a player and hands over a party's fares. No store, workshop, project or clan. Weight 0 in `-party-weights` by default. |
 
 - **Finds its own way.** Bots plan routes on their own copy of the server's map data and check
   every step with the server's own movement rules.

@@ -155,6 +155,30 @@ runs agree on the order, not on the factor. A decision a second is under 40 micr
 sight, an invitation, a walk to the leader): that cost is the live scenarios' wall time, not a decision's. Nothing
 fails on these numbers; CI prints them.
 
+### One step, the hunter at the market on both brains (#1163)
+
+The same benchmarks with the hunter at the market (`botclient.HunterMarketPersona`: the party's persona and the market
+and the trade), `-bench BenchmarkBrains -benchmem -count=3`, the middle of the three, same box as above, 2026-12-24.
+The box was busy (load average 8 to 10, a live scenario running beside the run), so a time is good to about 50 %, and
+only the bytes and the allocations are exact. The sub-benchmark `market/<crowd>/<brain>` is the persona's; the bot has
+no board, no store in sight and no party, so the market's rule finds no store and the trade no partner, and a
+decision pays their own bookkeeping.
+
+| Step | Party, present | Party, new | Market, present | Market, new |
+| --- | --- | --- | --- | --- |
+| Decision, alone | 9,581 ns, 1,374 B, 16 allocs | 12,281 ns, 2,973 B, 15 allocs | 8,487 ns, 1,374 B, 16 allocs | 15,233 ns, 3,038 B, 18 allocs |
+| Decision, crowd of 30 | 14,941 ns, 1,374 B, 16 allocs | 19,816 ns, 2,973 B, 15 allocs | 15,763 ns, 1,374 B, 16 allocs | 20,673 ns, 3,038 B, 18 allocs |
+| Batch of 21 events, crowd of 30 | 7,025 ns, 352 B, 1 alloc | 8,756 ns, 352 B, 1 alloc | 6,223 ns, 352 B, 1 alloc | 5,761 ns, 352 B, 1 alloc |
+
+Read: the market adds no byte and no allocation on the present brain and 65 B and 3 allocations a decision on the
+new one. In the crowd a decision costs the party's plus 5 % on the present brain and plus 4 % on the new one, so the new
+brain's costs 1.3 times the present brain's, as the party's does (the party's own figure in its section, 1.8 times,
+was from a busier run; the three runs agree on the order, not on the factor). Alone, the market's three runs on the new
+brain read 12.6 to 15.4 microseconds, over the party's 11.7 to 12.5: the spread is the box's. The batch has no rule in
+it and stays within 1.1 times. A decision a second is under 40 microseconds of one core. This does not measure a
+visit, an order or a trade: that cost is the live scenarios' wall time, not a decision's. Nothing fails on these
+numbers; CI prints them.
+
 ## The meter beside the brain (ME5)
 
 The meter is one `session meter` line per session. The brain's own figures are its `bot: died`

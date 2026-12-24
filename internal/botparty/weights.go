@@ -22,6 +22,10 @@ const (
 	PresetHunterSupplies = "hunter-supplies"
 	// PresetHunterTown is the hunter with the supplies and the town errands (#1161).
 	PresetHunterTown = "hunter-town"
+	// PresetHunterMarket is the hunter in a party with the market and the trade (#1163): it has
+	// the party feature as hunter-party has, so a weight above 0 puts it in bot parties, as a
+	// damage dealer.
+	PresetHunterMarket = "hunter-market"
 	// PresetHunterParty is the hunter with the town errands and the party (#1162): the
 	// first of the hunter's presets with the party feature, so a weight above 0 puts it in
 	// bot parties, as a damage dealer.
@@ -29,7 +33,7 @@ const (
 )
 
 // weightPresets are the presets a weight names, in their text form's order.
-var weightPresets = []string{PresetCrafter, PresetFarmer, PresetHunter, PresetHunterParty, PresetHunterSupplies, PresetHunterTown, PresetMerchant, PresetPvP, PresetSupport, PresetTown, PresetWorkshop}
+var weightPresets = []string{PresetCrafter, PresetFarmer, PresetHunter, PresetHunterMarket, PresetHunterParty, PresetHunterSupplies, PresetHunterTown, PresetMerchant, PresetPvP, PresetSupport, PresetTown, PresetWorkshop}
 
 // Role is a candidate's role in a bot party (composition.md, "Roles"): a healer (Candidate.healer),
 // else Support for one that plays it (Candidate.PlaysSupport), else Damage.

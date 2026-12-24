@@ -181,13 +181,13 @@ func TestOfferedPresets(t *testing.T) {
 		return out
 	}
 	const noNav = "needs -geodata, -geoengine, -geodata-cache and -nav-cache"
-	if got := names(offeredPresets("", true)); !slices.Equal(got, []string{"farmer", "support", "town:needs -datapack", "merchant:needs -datapack", "crafter:needs -datapack", "workshop:needs -datapack", "pvp:needs -datapack", "hunter:needs -datapack", "hunter-supplies:needs -datapack", "hunter-town:needs -datapack", "hunter-party:needs -datapack"}) {
+	if got := names(offeredPresets("", true)); !slices.Equal(got, []string{"farmer", "support", "town:needs -datapack", "merchant:needs -datapack", "crafter:needs -datapack", "workshop:needs -datapack", "pvp:needs -datapack", "hunter:needs -datapack", "hunter-supplies:needs -datapack", "hunter-town:needs -datapack", "hunter-party:needs -datapack", "hunter-market:needs -datapack"}) {
 		t.Fatalf("without a datapack offered %q, want farmer and support only, the others disabled", got)
 	}
-	if got := names(offeredPresets("dp", true)); !slices.Equal(got, []string{"farmer", "support", "town", "merchant", "crafter", "workshop", "pvp", "hunter", "hunter-supplies", "hunter-town", "hunter-party"}) {
+	if got := names(offeredPresets("dp", true)); !slices.Equal(got, []string{"farmer", "support", "town", "merchant", "crafter", "workshop", "pvp", "hunter", "hunter-supplies", "hunter-town", "hunter-party", "hunter-market"}) {
 		t.Fatalf("with a datapack offered %q", got)
 	}
-	if got := names(offeredPresets("dp", false)); !slices.Equal(got, []string{"farmer:" + noNav, "support:" + noNav, "town:" + noNav, "merchant:" + noNav, "crafter:" + noNav, "workshop:" + noNav, "pvp:" + noNav, "hunter:" + noNav, "hunter-supplies:" + noNav, "hunter-town:" + noNav, "hunter-party:" + noNav}) {
+	if got := names(offeredPresets("dp", false)); !slices.Equal(got, []string{"farmer:" + noNav, "support:" + noNav, "town:" + noNav, "merchant:" + noNav, "crafter:" + noNav, "workshop:" + noNav, "pvp:" + noNav, "hunter:" + noNav, "hunter-supplies:" + noNav, "hunter-town:" + noNav, "hunter-party:" + noNav, "hunter-market:" + noNav}) {
 		t.Fatalf("without the navigation offered %q, want every walking preset disabled", got)
 	}
 }

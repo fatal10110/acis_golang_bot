@@ -517,10 +517,11 @@ func strip(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, items ma
 		}
 	}
 	t.Logf("%s stripped: destroyed %d pieces, kept %v, wears %s, carries %d adena", c.Self.Name, destroyed, refused, wornNames(inv, items), carriedOf(inv, adena))
-	lctx, cancel := context.WithTimeout(ctx, time.Minute)
+	// A character that logged in on its old spot may be hit there, and the server refuses a logout
+	// in the attack stance: Leave asks again after the stance (leaveLinger).
+	lctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	if err := c.Logout(lctx); err != nil {
+	if err := c.Leave(lctx); err != nil {
 		t.Fatalf("strip %s: logout: %v", c.Self.Name, err)
 	}
-	c.Close()
 }
