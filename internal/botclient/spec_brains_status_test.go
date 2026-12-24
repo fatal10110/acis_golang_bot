@@ -19,6 +19,12 @@ package botclient_test
 func init() {
 	registerSpecs(
 		TestSpecErrandStatusDyes,
+		TestSpecErrandStatusEnchant,
+		TestSpecErrandStatusExchange,
+		TestSpecErrandStatusNewbie,
+		TestSpecErrandStatusShadow,
+		TestSpecErrandStatusSigns,
+		TestSpecErrandStatusWarehouse,
 		TestSpecStatusFields,
 		TestSpecStatusReaders,
 		TestSpecRuleAttribution,

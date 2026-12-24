@@ -356,9 +356,10 @@ func (p *Party) TownTick(now time.Time) bool {
 // each errand's Drop ends its NPC visit, shuns no NPC, and the next visit is due
 // when the member stands in its leader's town again; a supply trip ends with the
 // gatekeeper trip it carries, no give-up recorded, a running warehouse request ends
-// unreachable (it went out to no keeper). The market visit of the present brain
-// tests an id it never sets (#1465) and is not ported: the errands the kernel
-// lists are all dropped.
+// unreachable (it went out to no keeper). The present brain ends the market visit
+// the same way (market.active(), #1465); the market errand, once on the new brain,
+// reports Town(), ends its visit in Drop and shows the awaited click in Visits().
+// The errands the kernel lists are all dropped.
 func (p *Party) dropTownErrands() {
 	if p.follow.d.Errands == nil {
 		return

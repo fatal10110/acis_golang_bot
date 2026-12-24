@@ -13,7 +13,10 @@ import (
 // its own feature on the new brain. A row is an errand in the state of its
 // first step: its frame sent, the leader in sight. The errands whose cell
 // differs between the two brains, or that no isolated state reaches, are no
-// row: the reasons are on #1092.
+// row: the reasons are on #1092. Table (c) of each errand reads the status
+// 1.5 s after the reach, the errands the status names only while a visit
+// stands (a "stays" rule) and the enchant, valuables, arena and craft rounds,
+// no rule of that kind, report "".
 
 // dyesRow is the visit to the Symbol Maker after its first click: the bot
 // stands in a town (callTown), a level 40 mage with three slots and 1 000 000
@@ -174,6 +177,34 @@ var arenaRow = errandRow{
 		s.skipsUndecoded = true // the room list a volunteering bot asks for has no decoder here
 		first, _ := arenaSpecTrip(s, arenaSpecFirst+10*time.Minute)
 		arenaSpecWalksIn(s, first, arenaSpecMiddle)
+		return s
+	},
+}
+
+// craftRow is the clan crafter's first craft sent, its ten Iron Ore withdrawn.
+var craftRow = errandRow{
+	name: "craft",
+	config: func(*testing.T) botclient.BrainConfig {
+		return craftConfig()
+	},
+	reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+		t.Helper()
+		s, _ := craftStarted(t, cfg, craftSelf())
+		s.feed(leader)
+		return s
+	},
+}
+
+// workshopRow is the customer's first order at a crafter's workshop, its
+// window read.
+var workshopRow = errandRow{
+	name:   "workshop",
+	config: chainConfig,
+	reach: func(t *testing.T, cfg botclient.BrainConfig) *spec {
+		t.Helper()
+		s := chainOrdering(t, cfg, 300000, 300)
+		s.marketWantRaw(5*time.Second, chainOrder(botclient.ChainLow))
+		s.feed(leader)
 		return s
 	},
 }
@@ -343,4 +374,84 @@ func TestSpecErrandPartyInvitationArena(t *testing.T) {
 // Features: kernel, arena, trade.
 func TestSpecErrandTradeRequestArena(t *testing.T) {
 	specErrandTradeRequest(t, []tradeRequestRow{{arenaRow, false}})
+}
+
+// Features: kernel, crafting, prompts, party, partyrooms.
+func TestSpecErrandPartyInvitationCraft(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{{craftRow, false, false}})
+}
+
+// Features: kernel, crafting, trade.
+func TestSpecErrandTradeRequestCraft(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{{craftRow, false}})
+}
+
+// Features: kernel, workshop, prompts, party, partyrooms.
+func TestSpecErrandPartyInvitationWorkshop(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{{workshopRow, false, false}})
+}
+
+// Features: kernel, workshop, trade.
+func TestSpecErrandTradeRequestWorkshop(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{{workshopRow, false}})
+}
+
+// Features: kernel, arena, party.
+func TestSpecErrandHoldsInTownArena(t *testing.T) {
+	specErrandHoldsInTown(t, []holdsRow{{arenaRow, 600, false}})
+}
+
+// Features: kernel, warehouse, status.
+func TestSpecErrandStatusWarehouse(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{warehouseRow, "warehouse"}})
+}
+
+// Features: kernel, newbie, status.
+func TestSpecErrandStatusNewbie(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{newbieRow, "newbie"}})
+}
+
+// Features: kernel, sevensigns, status.
+func TestSpecErrandStatusSigns(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{signsRow, "signs"}})
+}
+
+// Features: kernel, multisell, status.
+func TestSpecErrandStatusShadow(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{shadowRow, "shadow"}})
+}
+
+// Features: kernel, multisell, status.
+func TestSpecErrandStatusExchange(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{exchangeRow, "exchange"}})
+}
+
+// Features: kernel, enchant, status.
+func TestSpecErrandStatusEnchant(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{enchantRow, ""}})
+}
+
+// Features: kernel, market, status.
+func TestSpecErrandStatusMarket(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{marketRow, "market"}})
+}
+
+// Features: kernel, workshop, status.
+func TestSpecErrandStatusWorkshop(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{workshopRow, "market"}})
+}
+
+// Features: kernel, valuables, status.
+func TestSpecErrandStatusValuables(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{valuablesRow, ""}})
+}
+
+// Features: kernel, arena, status.
+func TestSpecErrandStatusArena(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{arenaRow, ""}})
+}
+
+// Features: kernel, crafting, status.
+func TestSpecErrandStatusCraft(t *testing.T) {
+	specErrandStatus(t, []errandStatusRow{{craftRow, ""}})
 }
