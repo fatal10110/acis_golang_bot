@@ -18,9 +18,10 @@ import (
 // handlers of the priestess's page, of the multisell list pages, of the
 // inventory changes (all four inventory kinds are declared, the handler reads
 // the InventoryUpdate) and of the system messages that answer the priest stop's
-// choices, and the sent hook of the visit's clicks, links and choices. It holds no
-// errand of the kernel's list: the present brain counts the visit in none, and
-// the status shows it through the last rule.
+// choices, and the sent hook of the visit's clicks, links and choices. The visit is
+// an errand of the kernel's list (errandCounted and errand.Below, the owner's answers of 2026-12-24,
+// #1519): it declines invitations and trades and holds a member of a player's
+// party in its leader's town until it ends. The present brain counts it in none.
 //
 // It sets what the packages below read of it: the gatekeeper trip's dungeon gate
 // (SignsEnters) and refusal (SignsRefused), and the spots' dungeon spots
@@ -44,6 +45,7 @@ func wireSevenSigns(b *Brain) {
 			Pvp: peek[*pvp.Pvp](b, "pvp"), Shop: peek[*shop.Shop](b, "shop"),
 		})
 	})
+	b.addErrand(s.Errand())
 	b.supplyRule(botclient.FeatureSevenSigns, "signs", rule{run: s.Rule})
 	handleKind(b, "signsPage", func(e botclient.NpcHtmlMessage, now time.Time) { s.Page(e, now) })
 	handleKind(b, "signsList", func(e botclient.MultiSellList, _ time.Time) { s.List(e) })

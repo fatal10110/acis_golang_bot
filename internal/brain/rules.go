@@ -264,6 +264,13 @@ var staysRows = skipSet{
 	"signs",
 }
 
+// belowRows are the rows below "follow" whose errand is a visit that holds a member
+// of a player's party in its leader's town (party.BelowHold): they are kept from the
+// turn while one of those visits is under way, but the visit's own row, so that the
+// member neither wanders off nor starts another visit while the visit gives up. The
+// party's filter returns them.
+var belowRows = skipSet{"newbie", "signs", "travel", "spot", "farm", "goal", "idle"}
+
 // wakeBefore are the calls of wake before the decision's own, in the order
 // they run: the party claim's tidy, the order's resolve, and the walk's
 // question cleared.

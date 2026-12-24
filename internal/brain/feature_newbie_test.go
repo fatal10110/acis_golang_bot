@@ -60,7 +60,7 @@ func TestNewbieEntry(t *testing.T) {
 }
 
 // TestNewbieVisitCountsAsAnErrand holds the visit as the kernel reads it: a
-// visit under way is an errand that counts and is no town errand, and Drop of
+// visit under way is an errand that counts and is a town errand (#1519), and Drop of
 // the kernel's list ends it.
 func TestNewbieVisitCountsAsAnErrand(t *testing.T) {
 	r := placesRig(t, []string{"errand", "orders", "newbie"}, botclient.FeatureNewbieGuide)
@@ -71,8 +71,8 @@ func TestNewbieVisitCountsAsAnErrand(t *testing.T) {
 	if _, ok := n.Rule(t0); !ok {
 		t.Fatal("no frame for a guide in sight")
 	}
-	if f := r.b.errandFact(); !f.Active || f.Name != "newbie" || f.Town || !slices.Equal(f.Visits, []int32{30598}) {
-		t.Errorf("fact %+v, want an active newbie visit that is no town errand", f)
+	if f := r.b.errandFact(); !f.Active || f.Name != "newbie" || !f.Town || !slices.Equal(f.Visits, []int32{30598}) {
+		t.Errorf("fact %+v, want an active newbie visit that is a town errand", f)
 	}
 	if r.b.statusErrandName() != "" {
 		t.Error("the status names the newbie errand")

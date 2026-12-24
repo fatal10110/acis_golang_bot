@@ -71,17 +71,17 @@ func TestTownLeashAndSpawnWalk(t *testing.T) {
 }
 
 // TestTownTickDropsTheErrandsOfALeaderThatLeft: a member whose leader left its town
-// finishes the step in flight, then drops every town errand (never the Newbie Guide's
-// by the list, but by its own value) and the turn goes to rule "follow"; with its
-// leader in town nothing is dropped.
+// finishes the step in flight, then drops every town errand, and the turn goes to
+// rule "follow"; the Newbie Guide's visit (#1519) is ended at once, as its rule no
+// longer runs (TestTownTickEndsAVisitBelowOfALeaderThatLeft); with its leader in town
+// nothing is dropped.
 func TestTownTickDropsTheErrandsOfALeaderThatLeft(t *testing.T) {
 	far := Point{X: townGK.X + 50000, Y: townGK.Y}
 	shop := &fakeErrand{name: "shop", active: true, town: true}
 	bank := &fakeErrand{name: "warehouse", active: true, town: true}
-	guide := &fakeErrand{name: "newbie", active: true}
+	guide := &fakeVisit{fakeErrand{name: "newbie", active: true, town: true}}
 	f := townLed(t)
 	f.errands = []errand.Errand{shop, bank, guide}
-	f.p.follow.d.Newbie = guide
 
 	if f.p.TownTick(t0) {
 		t.Error("ticked with its leader in town")
@@ -89,8 +89,8 @@ func TestTownTickDropsTheErrandsOfALeaderThatLeft(t *testing.T) {
 	if shop.dropped+bank.dropped != 0 {
 		t.Fatalf("dropped the town errands (%d, %d) with its leader in town", shop.dropped, bank.dropped)
 	}
-	if guide.dropped != 1 {
-		t.Errorf("the Newbie Guide visit was dropped %d times, want it ended as the bot became a player's member", guide.dropped)
+	if guide.dropped != 0 {
+		t.Errorf("the Newbie Guide visit was dropped %d times with its leader in town, want it held (#1519)", guide.dropped)
 	}
 	f.w.Apply(botclient.CharInfo{ObjectID: leaderID, Name: "Lead", Pos: far}, at(time.Second))
 	// A visit awaiting its answer is a step in flight.
@@ -107,8 +107,8 @@ func TestTownTickDropsTheErrandsOfALeaderThatLeft(t *testing.T) {
 	if !f.p.TownTick(at(3 * time.Second)) {
 		t.Fatal("did not take the turn for its leader that left town")
 	}
-	if shop.dropped != 1 || bank.dropped != 1 {
-		t.Errorf("dropped shop %d, warehouse %d, want each once", shop.dropped, bank.dropped)
+	if shop.dropped != 1 || bank.dropped != 1 || guide.dropped != 1 {
+		t.Errorf("dropped shop %d, warehouse %d, guide %d, want each once", shop.dropped, bank.dropped, guide.dropped)
 	}
 }
 

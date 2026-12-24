@@ -18,9 +18,10 @@
 // takes the party's leash from the party feature when that is wired
 // (errand.Config.Party), nil until then.
 //
-// It holds no errand of the kernel's list: the present brain counts the visit in
-// no errand list (party's onErrand, townErrandUp, townVisits and endOwnVisits do
-// not name it), so the status shows it through the last rule only. The server is
+// The visit is an errand of the kernel's list (Errand, errand.Below): by the owner's
+// answers of 2026-12-24 (#1519) it declines invitations and trades and holds a
+// member of a player's party in its leader's town until it ends, where the present
+// brain counts it in no errand list. The status does not name it. The server is
 // the only record of the membership: after a restart the bot reads it from a
 // priest's page again. docs/new-brain/sevensigns.md has the note.
 //
