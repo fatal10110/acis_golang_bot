@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/rest"
 )
 
 // The arms of Run as exported methods, and the constructor of the spec suite.
@@ -82,6 +83,10 @@ func (b *Brain) FrameRule() string {
 	}
 	return ""
 }
+
+// KeepRest starts the rest a rule other than rest sets (the crafter's short MP, Rest.Keep): the
+// seam a spec holds the bot to a rest that no rule of its own began with. Off: nothing.
+func (b *Brain) KeepRest() { peek[*rest.Rest](b, "rest").Keep() }
 
 // MailWaiting is how many mails of the bot's mailbox wait for the loop.
 func (b *Brain) MailWaiting() int { return len(b.mailbox) }
