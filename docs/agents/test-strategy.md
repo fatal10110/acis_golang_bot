@@ -34,7 +34,7 @@ no network, no wall clock, no build tags.
 - **Navigation fixtures.** A `nav.Build` takes time in the number of clusters it builds, tens of
   milliseconds each and about 11 times that under `-race`: a fixture builds the few clusters its
   specs walk on, once per test binary where its tests run one after another (`flatNav`,
-  `splitNav`). CI deals `internal/botclient`'s tests out over four processes on two machines
+  `splitNav`). CI deals `internal/botclient`'s tests out over six processes on three machines
   (`GOTEST_SHARD` and `GOTEST_RUNNER`, `.github/workflows/go.yml`), and a process that passes 600 s
   there wants a cheaper fixture before another shard, as every shard builds its own fixtures again.
   `FixtureFlatNav` builds once per list of places, and
