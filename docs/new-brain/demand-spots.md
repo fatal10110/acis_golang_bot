@@ -29,7 +29,8 @@ A solo bot (DemandCands is none for a bot in or leading a bot party, DH5) takes 
 3. **Nearer level first among want spots** (`Spots.claimOrderWants`, `nearerWants`): the order the spot value gave
    (`claimOrder`) is kept, then each run of consecutive demand spots in it is put nearest the bot's level first (the gap
    to the highest monster of the spot). A plain spot between two keeps its place, so no want spot passes a plain one that
-   outranked it on the adena an hour.
+   outranked it on the adena an hour. The runs are cut within each claim part (the spots in reach, then those beyond
+   `MaxTravel`, claimed apart) and end where the undead tier changes (an undead hunter's undead spots stay first).
 
 ## The spot held
 
