@@ -26,9 +26,11 @@ import (
 // sell store of the bot's loot. The row "store" is present for every set, as the present brain's
 // is (it holds a bot the server shows in a store, and quits one on a call): the always part
 // supplies it in both tables with its stop and the store's fact, which chooses the store table.
-// Only a persona that names the store opens one, and only it has the rest: the handlers
-// threat, storeClose and storeManageList, the sent hook storeSent, the errand "store", the
-// stand-up toggle of the quit, and the hooks the features around the store read.
+// Only a persona that names the store or the workshop (the workshop's sessions run on the
+// store, `also`) has the rest: the handlers threat, storeClose and storeManageList, the sent
+// hook storeSent, the errand "store", the stand-up toggle of the quit, and the hooks the
+// features around the store read. The loot sell store opens only for a persona that names the
+// store (Store.start).
 //
 // The hooks it sets are the ones of the features below it: trade's six (StoreActive,
 // StorePrice, LootPrice, StoreLoot, EndSession, StoreStands), party's and partyrooms' StoreOpen

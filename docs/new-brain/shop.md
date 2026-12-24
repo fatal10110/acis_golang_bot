@@ -97,9 +97,10 @@ state (`v`, `step`, `sale`, `armed`, `nextAt`, `shunned`, `rounds`) is the visit
 Exported in `internal/botclient/surface_shop.go`: `shopList.ID`, `Products`, `Sells` (so
 `TravelMap.Shops()` can be ranged) and `crystalYield.Count` (for `Piece`) and the function `EnchantScroll` (the enchant scroll table's row, for the keep set). `buyRow` and `sellRow`
 are `botwire.BuyRow` and `SellRow`; `supply` is `usemeter.Supply`. Still unexported and read by
-the shop's later parts: `stepShare` and the gear types (`gearItem` fields are read through
-`GearItem.Part`, the gear slot is a copy of `slotOf` in `budget.go` until the gear package takes
-it), tracked on #1332.
+the shop's later parts: the gear slot, which is a copy of `slotOf` in `budget.go` until the
+gear package takes it (`gearItem` fields are read through `GearItem.Part`). `stepShare` is
+exported (`StepShare`, `NewStepShare`); section 6 of `docs/new-brain.md` records every name of
+#1332.
 
 ## The visit (`visit.go`, `errand.go`, `feature_shop.go`)
 

@@ -61,8 +61,8 @@ Trade is above the party in the layer order, so the trade's wire sets its own ho
 4. **`fareDebt`, `namedDebt` and `stepShare` are exported through `surface_party_fare.go`** (`FareDebt`, `NamedDebt`,
    `StepShare` with `NewFareDebt`, `NewNamedDebt`, `NewStepShare` and accessors, held to the fields by
    `TestPartyFareSurface`). The party uses the first two; no line of the fares or the loot uses `stepShare`, which
-   #1332 keeps open for the project's chain (`buyRow`/`supply`/`stepShare`): it is exported here because the lane
-   asked.
+   is the project's chain's (`buyRow`/`supply`/`stepShare`): it is exported here because the lane asked, and
+   section 6 of `docs/new-brain.md` records it among the names of #1332.
 5. **`Spots.HuntHolds`** (`spots/export_party.go`, nil-safe) is the export `leaseOrder` needs of the demand party's
    hunt spot.
 6. **`craftAside` lives here, not in the crafting** (warehouse.md:42 gave it to the crafting): the keep is the
