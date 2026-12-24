@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -263,5 +264,117 @@ func TestInspectTargetsCap(t *testing.T) {
 	}
 	if got.Targets[0].Value < got.Targets[len(got.Targets)-1].Value {
 		t.Error("the targets are not best first")
+	}
+}
+
+// planned gives the rig's workshop a multisell whose planned exchange is offer.
+func (r *rig) planned(offer multisell.Offer) {
+	ms := multisell.New(multisell.Deps{World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Clock: &fakeClock{now: t0}})
+	ms.Hooks().CrystalBatch = func() (multisell.Offer, bool) { return offer, true }
+	r.ws.d.Multisell = ms
+}
+
+// TestStockRequestExchange: the crystals of the planned exchange are withdrawn, Crystal D then C,
+// as far as the private warehouse holds them, and never deposited.
+func TestStockRequestExchange(t *testing.T) {
+	r := newRig(t)
+	r.planned(multisell.Offer{Crystals: [2]int64{3, 2}})
+	r.wh.private = botclient.WarehouseStatus{Known: true, Contents: []botclient.WarehouseItem{
+		{ObjectID: 800, TemplateID: botclient.CrystalD, Count: 5}, {ObjectID: 801, TemplateID: botclient.CrystalC, Count: 1},
+	}}
+	got := r.ws.stockRequest(t0)
+	want := []Row{{TemplateID: botclient.CrystalD, Count: 3}, {TemplateID: botclient.CrystalC, Count: 1}}
+	if !slices.Equal(got.Withdraw, want) {
+		t.Fatalf("withdraw %v, want %v: three of Crystal D's five, the one Crystal C of two", got.Withdraw, want)
+	}
+	r = newRig(t)
+	r.planned(multisell.Offer{Crystals: [2]int64{3, 2}})
+	r.wh.private = botclient.WarehouseStatus{Known: true, Contents: []botclient.WarehouseItem{
+		{ObjectID: 800, TemplateID: botclient.CrystalD, Count: 2}, {ObjectID: 801, TemplateID: botclient.CrystalC, Count: 1},
+	}}
+	got = r.ws.stockRequest(t0)
+	want = []Row{{TemplateID: botclient.CrystalD, Count: 2}, {TemplateID: botclient.CrystalC, Count: 1}}
+	if !slices.Equal(got.Withdraw, want) {
+		t.Fatalf("withdraw %v, want %v: what the warehouse holds, no more", got.Withdraw, want)
+	}
+}
+
+// TestCrystalLootExchange: gear the planned exchange takes as an ingredient is kept for it, not to
+// crystallize.
+func TestCrystalLootExchange(t *testing.T) {
+	r := newRigWith(t, dGear)
+	r.w.Skills[skillCrystallizeID] = botclient.KnownSkill{ID: skillCrystallizeID, Level: 1}
+	sword := Item{ObjectID: 40, TemplateID: wsSword, Count: 1}
+	if !r.ws.crystalLoot(sword) {
+		t.Fatal("a D-grade sword is not crystal loot")
+	}
+	r.planned(multisell.Offer{Gear: []int32{wsSword}})
+	if r.ws.crystalLoot(sword) || !r.ws.crystalWorth(sword) {
+		t.Fatalf("loot %v worth %v, want it kept for the exchange but worth crystallizing", r.ws.crystalLoot(sword), r.ws.crystalWorth(sword))
+	}
+}
+
+// gearEdit makes the sword, the shield and the helm D-grade gear worth crystallizing, of the
+// weights the room tests need.
+func gearEdit(dp *datapack.Datapack) {
+	for id, w := range map[int32]int32{wsSword: 100, wsShield: 10, wsHelm: 10} {
+		it := dp.Items[id]
+		it.Grade, it.CrystalCount, it.Weight = 1, 100, w
+		dp.Items[id] = it
+	}
+	dp.Prices[botclient.CrystalD] = 650
+}
+
+// TestGearRows: the stock request withdraws the unwanted gear of the private warehouse for the
+// craft step to crystallize, in template order, never a learned target's product (the helm), and no
+// more weight than half the load leaves room for (the weight guard).
+func TestGearRows(t *testing.T) {
+	tests := []struct {
+		name          string
+		maxLoad, load int32
+		level         int32
+		want          []Row
+	}{
+		{name: "no weight limit", level: 1, want: []Row{{TemplateID: wsSword, Count: 2}, {TemplateID: wsShield, Count: 1}}},
+		{name: "room for one sword", maxLoad: 1000, load: 400, level: 1, want: []Row{{TemplateID: wsSword, Count: 1}}},
+		{name: "no room", maxLoad: 1000, load: 500, level: 1},
+		{name: "no Crystallize", level: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRigWith(t, gearEdit)
+			r.w.Recipes.Dwarven = []int32{wsHelmRcp}
+			if tt.level > 0 {
+				r.w.Skills[skillCrystallizeID] = botclient.KnownSkill{ID: skillCrystallizeID, Level: tt.level}
+			}
+			r.w.Self.MaxLoad, r.w.Self.Load = tt.maxLoad, tt.load
+			r.wh.private = botclient.WarehouseStatus{Known: true, Contents: []botclient.WarehouseItem{
+				{ObjectID: 800, TemplateID: wsShield, Count: 1}, {ObjectID: 801, TemplateID: wsSword, Count: 2}, {ObjectID: 802, TemplateID: wsHelm, Count: 1},
+			}}
+			for range 30 {
+				if got := r.ws.gearRows(); !slices.Equal(got, tt.want) {
+					t.Fatalf("rows %v, want %v", got, tt.want)
+				}
+			}
+		})
+	}
+}
+
+// TestKeepSetsStepMaterials: the materials of a chain's steps are kept, the intermediate product
+// among them.
+func TestKeepSetsStepMaterials(t *testing.T) {
+	const blade, bladeRcp int32 = 9107, 9128
+	r := newRigWith(t, func(dp *datapack.Datapack) {
+		dp.Recipes[bladeRcp] = datapack.Recipe{
+			ID: bladeRcp, ScrollID: bladeRcp + 10, Level: 1, SuccessRate: 100, Dwarven: true,
+			Materials: []datapack.Ingredient{{ItemID: wsSword, Count: 1}}, Product: datapack.Ingredient{ItemID: blade, Count: 1},
+		}
+		dp.Items[blade] = datapack.Item{ID: blade, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD", Price: 9000}
+		dp.Prices[blade] = 9000
+	})
+	r.w.Recipes.Dwarven = []int32{wsSwordRcp, bladeRcp}
+	k := r.ws.keepSets(t0)
+	if !k.materials[wsSword] || !k.materials[wsOre] || k.base[wsSword] || !k.base[wsOre] {
+		t.Fatalf("materials %v base %v, want the sword among the materials and the ore alone a base", k.materials, k.base)
 	}
 }

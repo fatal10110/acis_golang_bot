@@ -124,7 +124,7 @@ func TestPublishStock(t *testing.T) {
 	r, reg := board(t)
 	r.w.Recipes.Dwarven = []int32{wsSwordRcp}
 	r.w.Apply(botclient.ItemList{Items: []Item{stack(200, wsOre, 3), stack(201, wsStone, 9)}}, t0)
-	r.wh.private = botclient.WarehouseStatus{Known: true, Contents: []botclient.WarehouseItem{{ObjectID: 700, TemplateID: wsGem, Count: 4}, {ObjectID: 701, TemplateID: wsStone, Count: 6}}}
+	r.wh.private = botclient.WarehouseStatus{Known: true, Contents: []botclient.WarehouseItem{{ObjectID: 700, TemplateID: wsGem, Count: 4}, {ObjectID: 701, TemplateID: wsStone, Count: 6}, {ObjectID: 702, TemplateID: wsHelm, Count: 0}}}
 	counts := func() map[int32]int64 {
 		out := make(map[int32]int64)
 		for _, c := range reg.StockOf(selfID) {
@@ -207,8 +207,13 @@ func TestFinds(t *testing.T) {
 		if found(reg) != 2 {
 			t.Fatalf("found %d, want a second rise noted", found(reg))
 		}
-		r.w.Apply(scroll(0), t0)
+		r.w.Apply(scroll(1), t0)
 		r.ws.Finds(t0.Add(4 * time.Second))
+		if found(reg) != 2 {
+			t.Fatalf("found %d after a copy was spent, want no find", found(reg))
+		}
+		r.w.Apply(scroll(0), t0)
+		r.ws.Finds(t0.Add(5 * time.Second))
 		if found(reg) != 2 {
 			t.Fatalf("found %d after the scroll was spent, want no find", found(reg))
 		}
@@ -221,6 +226,15 @@ func TestFinds(t *testing.T) {
 		r.ws.Finds(t0.Add(time.Second))
 		if found(reg) != 1 {
 			t.Fatalf("found %d, want the stored rise", found(reg))
+		}
+	})
+	t.Run("a warehouse not known", func(t *testing.T) {
+		r, reg := finder(t)
+		r.ws.Finds(t0)
+		r.wh.private = botclient.WarehouseStatus{Contents: []botclient.WarehouseItem{{ObjectID: 800, TemplateID: wsSwordScroll, Count: 1}}}
+		r.ws.Finds(t0.Add(time.Second))
+		if found(reg) != 0 {
+			t.Fatalf("found %d of a warehouse's list not known, want none", found(reg))
 		}
 	})
 	t.Run("the warehouse becomes known", func(t *testing.T) {

@@ -1,6 +1,7 @@
 package workshop
 
 import (
+	"math/rand/v2"
 	"testing"
 	"time"
 
@@ -481,5 +482,36 @@ func TestWorkshopSessions(t *testing.T) {
 	r.ws.Sessions().Register(Manufacture, func() bool { return false })
 	if k, ok := r.ws.Sessions().Next(); !ok || k != Manufacture {
 		t.Fatalf("forced pick = %d %v, want the manufacture kind", k, ok)
+	}
+}
+
+// TestSpell: a spell is a random length between its bounds, the shortest with no rng.
+func TestSpell(t *testing.T) {
+	r := newRig(t)
+	lo, hi := 10*time.Minute, 30*time.Minute
+	if got := r.ws.spell(lo, hi); got != lo {
+		t.Fatalf("spell with no rng = %v, want %v", got, lo)
+	}
+	r.ws.d.Rand = rand.New(rand.NewPCG(1, 2))
+	longer := false
+	for range 50 {
+		got := r.ws.spell(lo, hi)
+		if got < lo || got > hi {
+			t.Fatalf("spell %v outside %v..%v", got, lo, hi)
+		}
+		longer = longer || got > lo
+	}
+	if !longer {
+		t.Fatalf("50 spells all %v, want the draw", lo)
+	}
+}
+
+// TestKeep: the keep sets crafting's supply reads: the chains' materials, the learned targets'
+// products.
+func TestKeep(t *testing.T) {
+	r := newRig(t)
+	k := r.ws.Keep()
+	if !k.Materials[wsOre] || !k.Products[wsSword] || k.Products[wsOre] || k.Materials[wsStone] {
+		t.Fatalf("keep %+v, want the ore a material and the sword a product", k)
 	}
 }
