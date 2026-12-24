@@ -1,0 +1,113 @@
+package crafting
+
+import (
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
+)
+
+// steelInput is the planner's input of the steel recipe over what the workshop carries.
+func (r *rig) steelInput(inv map[int32]int64) craftplan.Input {
+	return view.WorkshopInput(r.w, &r.cfg.Persona, r.cfg.Travel, inv, nil)
+}
+
+// TestOwnStart: the workshop's starter sets the own cycle in its make phase and plans the make
+// from the carried stock (two ore make a steel: ten ore, five crafts at most); it reports
+// whether anything is left to make, and a plan with nothing leaves the cycle started for the
+// workshop to end. Its next decision is the craft; OwnReset ends the cycle with the last book
+// open kept.
+func TestOwnStart(t *testing.T) {
+	tests := []struct {
+		name  string
+		items []botclient.Item
+		want  bool
+	}{
+		{name: "ore to make from", items: []botclient.Item{adena(1000), carriedOre}, want: true},
+		{name: "nothing to make", items: []botclient.Item{adena(1000)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, tt.items...)
+			r.c.c.bookAt = at(time.Minute)
+			if got := r.c.OwnStart(t0, r.steelInput); got != tt.want {
+				t.Fatalf("OwnStart = %v, want %v", got, tt.want)
+			}
+			if !r.c.Own() || r.c.c.phase != craftMake || !r.c.c.bookAt.Equal(at(time.Minute)) {
+				t.Fatalf("cycle own %v phase %v book %v, want the own make phase with the book open kept", r.c.Own(), r.c.c.phase, r.c.c.bookAt)
+			}
+			a, ok := r.c.OwnNext(at(time.Second))
+			if crafted := ok && a.Kind() == botclient.ActCraft; crafted != tt.want || crafted && a.Item() != steelRecipe {
+				t.Fatalf("OwnNext = %d %v, want a craft of the steel recipe: %v", a.Kind(), ok, tt.want)
+			}
+			r.c.OwnReset()
+			if r.c.Own() || !r.c.c.bookAt.Equal(at(time.Minute)) {
+				t.Fatalf("after the reset own %v book %v, want idle with the book open kept", r.c.Own(), r.c.c.bookAt)
+			}
+			if _, ok := r.c.OwnNext(at(2 * time.Second)); ok {
+				t.Fatal("an idle cycle decided")
+			}
+		})
+	}
+}
+
+// TestOwnStartNoInput: no input builder starts nothing, and a cycle that is not the workshop's
+// own is neither stepped nor reset by the own entries.
+func TestOwnStartNoInput(t *testing.T) {
+	r := newRig(t, adena(1000), carriedOre)
+	if r.c.OwnStart(t0, nil) || r.c.OwnPlan(t0, nil) || r.c.Own() {
+		t.Fatal("a nil input started the own cycle")
+	}
+	r.c.c.phase = craftMake
+	if _, ok := r.c.OwnNext(t0); ok {
+		t.Fatal("OwnNext stepped a clan cycle")
+	}
+	r.c.OwnReset()
+	if r.c.c.phase != craftMake {
+		t.Fatal("OwnReset ended a clan cycle")
+	}
+}
+
+// TestOwnCrystal: the craft step crystallizes what the workshop's Unwanted hook names among the
+// unequipped items the bot carries, and every other item it carries is its own and stays.
+func TestOwnCrystal(t *testing.T) {
+	r := newRig(t, adena(1000),
+		botclient.Item{ObjectID: 210, TemplateID: 7001, Count: 1},
+		botclient.Item{ObjectID: 211, TemplateID: 7002, Count: 1, Equipped: true},
+		botclient.Item{ObjectID: 212, TemplateID: 7003, Count: 1})
+	r.c.Hooks().Workshop.Unwanted = func(it botclient.Item) bool { return it.TemplateID == 7001 || it.TemplateID == 7002 }
+	cz := r.c.ownCrystal()
+	if cz.want[7001] != 1 || len(cz.want) != 1 || cz.own[210] || !cz.own[211] || !cz.own[212] || !cz.own[100] {
+		t.Fatalf("crystallizing %+v, want 7001 only; the equipped, the wanted and adena stay its own", cz)
+	}
+	r.c.Hooks().Workshop.Unwanted = nil
+	if cz := r.c.ownCrystal(); len(cz.want) != 0 || len(cz.own) != 4 {
+		t.Fatalf("with no Unwanted hook crystallizing %+v, want nothing", cz)
+	}
+}
+
+// TestOwnBook: a page of the book is opened once per reply timeout while the cycle is the
+// workshop's, and none while a recipe attempt waits for its page.
+func TestOwnBook(t *testing.T) {
+	r := newRigWith(t, rigOpts{noBook: true}, adena(1000))
+	a, ok := r.c.OwnBook(t0)
+	if !ok || a.Kind() != botclient.ActRecipeBook {
+		t.Fatalf("OwnBook = %d %v, want the open of the book", a.Kind(), ok)
+	}
+	r.c.learn.scroll, r.c.learn.opening, r.c.learn.waitUntil = steelScroll, true, at(time.Minute)
+	if _, ok := r.c.OwnBook(at(time.Second)); ok {
+		t.Fatal("OwnBook opened a page while a recipe attempt waits for its own")
+	}
+}
+
+// TestClearShopGear: the note of the shop errand's purchase ends.
+func TestClearShopGear(t *testing.T) {
+	r := newRig(t, adena(1000))
+	r.c.shopGear = shopGearBuy{items: []int32{7001}, held: map[int32]bool{210: true}}
+	r.c.ClearShopGear()
+	if len(r.c.shopGear.items) != 0 || len(r.c.shopGear.held) != 0 {
+		t.Fatalf("the note %+v, want it cleared", r.c.shopGear)
+	}
+}

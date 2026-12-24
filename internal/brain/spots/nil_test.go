@@ -53,6 +53,9 @@ func TestNilSpotsAnswers(t *testing.T) {
 	if rich, low := s.EarnOrder([]Cand{{I: 1}}, t0); rich != nil || low != nil {
 		t.Errorf("EarnOrder = %v %v", rich, low)
 	}
+	if s.HuntScrolls() != nil || s.HuntShortfall() != nil {
+		t.Error("a nil Spots hunts scrolls or lacks materials")
+	}
 	if s.LowestFirst([]Cand{{I: 1}}) != nil || s.HuntWants(t0) != nil || s.HuntValues([]Cand{{I: 1}}, t0) != nil {
 		t.Error("a feature that is off orders or hunts")
 	}

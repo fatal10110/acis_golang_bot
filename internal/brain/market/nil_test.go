@@ -33,6 +33,9 @@ func TestNilReceivers(t *testing.T) {
 	if m.Active() || m.Visiting() != 0 || m.Errand(nil) != nil || m.Hooks() != nil || m.Wants() != nil || m.Keeps(chainX) {
 		t.Error("a nil Market is on")
 	}
+	if m.ScrollTracked(chainX) {
+		t.Error("a nil Market tracks a scroll")
+	}
 	if a, ok := m.Rule(t0); ok || a.Kind() != 0 {
 		t.Errorf("Rule of a nil Market = %v %v, want no match", a.Kind(), ok)
 	}
