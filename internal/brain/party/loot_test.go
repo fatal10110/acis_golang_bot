@@ -12,6 +12,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/loot"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -418,6 +419,26 @@ func TestCraftAsideStandsAndDone(t *testing.T) {
 	if r.p.CraftAsideStands(e, rows) {
 		t.Fatal("a hand-over that names no crafter stands")
 	}
+	// A hand-over of the board that names the workshop stands while every row is carried, and no longer
+	// once one is not.
+	r.cfg.Market = botclient.NewStoreRegistry([]Point{{}}, nil, 4, 0)
+	r.cfg.Market.PostCraftHandover(selfID, wsID, 0, rows, t0)
+	view, _ := r.cfg.Market.Snapshot(0, t0)
+	if len(view.Handovers()) != 1 {
+		t.Fatalf("%d hand-overs on the board, want 1", len(view.Handovers()))
+	}
+	posted := view.Handovers()[0]
+	if !r.p.CraftAsideStands(posted, rows) {
+		t.Error("a hand-over naming the workshop does not stand with every row carried")
+	}
+	if r.p.CraftAsideStands(posted, []botwire.BuyRow{{Item: lootOre, Count: 6}}) {
+		t.Error("a hand-over stands with a row no longer carried")
+	}
+	r.p.craftSetAside(abelID, map[int32]int32{lootOre: 5}, t0)
+	if r.p.CraftAsideStands(posted, rows) {
+		t.Error("a hand-over of another workshop stands")
+	}
+	r.p.craftSetAside(wsID, map[int32]int32{lootOre: 5}, t0)
 	r.p.CraftAsideDone([]botwire.BuyRow{{Item: lootOre, Count: 2}})
 	if got := r.p.fare.loot.aside[lootOre]; got != 3 {
 		t.Fatalf("aside %d after handing 2, want 3", got)
@@ -450,5 +471,46 @@ func TestRequeueKept(t *testing.T) {
 	r.p.RequeueKept(at(2 * time.Second))
 	if len(r.p.fare.loot.kept) != 0 {
 		t.Fatalf("an item the keeper gave up is still set aside: %v", r.p.fare.loot.kept)
+	}
+}
+
+// TestKeeperFits: a workshop keeper's item the bot cannot carry (no room, or past the load band) is given up for
+// the party (GroundClaims.Leave) and answered false; one it can carry, and every item that is no keeper's,
+// answer true.
+func TestKeeperFits(t *testing.T) {
+	ore := botclient.GroundItem{ObjectID: 0x40000011, TemplateID: lootOre, Pos: Point{X: home.X + 40, Y: home.Y}, Count: 3}
+	plate := botclient.GroundItem{ObjectID: 0x40000012, TemplateID: lootPlate, Pos: Point{X: home.X + 50, Y: home.Y}, Count: 1}
+	tests := []struct {
+		name  string
+		drop  botclient.GroundItem
+		room  bool
+		want  bool
+		after bool // the item is left to the party afterwards
+	}{
+		{name: "room for a keeper's item", drop: ore, room: true, want: true},
+		{name: "no room for a keeper's item", drop: ore, want: false, after: true},
+		{name: "an item no keeper keeps needs no room", drop: plate, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			claims := botclient.NewGroundClaims()
+			r := newLootRig(t, claims, asWorkshop)
+			r.p.KeeperTick(t0)
+			if tt.room {
+				r.p.fare.d.Loot = loot.New(loot.Deps{
+					World: r.w, Persona: &r.cfg.Persona, Cfg: r.cfg, Log: slog.New(slog.NewJSONHandler(r.logs, nil)), Walker: r.wk, Stand: r.stand,
+				})
+			}
+			r.drop(tt.drop)
+			if got := r.p.KeeperFits(tt.drop.ObjectID, at(time.Second)); got != tt.want {
+				t.Fatalf("KeeperFits = %v, want %v", got, tt.want)
+			}
+			if got := claims.Left(tt.drop.ObjectID, at(time.Second)); got != tt.after {
+				t.Fatalf("left for the party = %v, want %v", got, tt.after)
+			}
+		})
+	}
+	if !newLootRig(t, botclient.NewGroundClaims(), nil).p.KeeperFits(0x4fffffff, t0) {
+		t.Error("an item off the ground is not answered true")
 	}
 }

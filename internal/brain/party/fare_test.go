@@ -139,9 +139,9 @@ func TestFareRuleUnseenReceiver(t *testing.T) {
 	}
 }
 
-// TestFareRuleRequests: a giver in sight of its receiver sends one trade request, walks to a member
-// out of sight where the window last put it, and holds the turn for the answer, which it gives up on
-// after the server's expiry.
+// TestFareRuleRequests: a giver in sight of its receiver sends one trade request and holds the turn for
+// the answer, which it gives up on after the server's expiry. (Its walk to a member out of sight, where the
+// window last put it, is the spec TestSpecPartyFareGiverUnseenAtReportedPlace's.)
 func TestFareRuleRequests(t *testing.T) {
 	r := fareLeader(t, 5000)
 	r.call(1000, 1000, 0)

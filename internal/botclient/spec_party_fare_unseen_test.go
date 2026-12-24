@@ -61,3 +61,22 @@ func TestSpecPartyFareGiverUnseenReceiver(t *testing.T) {
 		t.Fatal("the failed call is kept")
 	}
 }
+
+// Features: party, trade, trip, spots, fares.
+//
+// The same holds when the party window reports where the member stands, the leader reaches that place
+// and the member is still out of sight: no hold of the turn for good (#1484), no trade request.
+func TestSpecPartyFareGiverUnseenAtReportedPlace(t *testing.T) {
+	claims := botclient.NewPartyClaims()
+	claims.Carry("Abel", true, 0)
+	l := pfLeaderUnseen(t, claims, 5000, specStart)
+	l.feed(psReport(psAbelID, 0))
+
+	fs := l.plPlay(pfFareWait + 30*time.Second)
+	if got, want := l.gaveUps("fare"), []string{"post/timeout"}; !slices.Equal(got, want) {
+		t.Fatalf("give-ups %v, want %v", got, want)
+	}
+	if n := fs.count(botwire.ClientTradeRequest{ObjectID: psAbelID}); n != 0 {
+		t.Fatalf("%d trade requests to a member out of sight, want none", n)
+	}
+}

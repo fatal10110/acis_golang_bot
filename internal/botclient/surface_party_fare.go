@@ -15,7 +15,7 @@ type (
 	StepShare = stepShare
 )
 
-// NewFareDebt is the debt a leader leader calls for the carried member receiver: amount is
+// NewFareDebt is the debt a leader calls for the carried member receiver: amount is
 // what the giver hands over, price the trip's fees and at where the trip ends. Nobody has
 // taken it, and it is neither paid nor failed.
 func NewFareDebt(leader string, receiver int32, amount, price int64, at Point) FareDebt {

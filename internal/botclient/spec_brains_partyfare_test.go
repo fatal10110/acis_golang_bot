@@ -12,7 +12,8 @@ func init() {
 	registerSpecs(
 		TestSpecCraftGiveGiveUp, TestSpecFareGiveUp, TestSpecOrderCraftGiveBeforeApply, TestSpecOrderFareBeforeApply,
 		TestSpecPartyCarryTrip, TestSpecPartyFareCall, TestSpecPartyFareFails, TestSpecPartyFareGiverGates,
-		TestSpecPartyFareGiverLeaves, TestSpecPartyFareGiverUnseenReceiver, TestSpecPartyFareHandOver,
+		TestSpecPartyFareGiverLeaves, TestSpecPartyFareGiverUnseenReceiver, TestSpecPartyFareGiverUnseenAtReportedPlace,
+		TestSpecCraftGiveWalksToTheReceiversLastPlace, TestSpecPartyFareHandOver,
 		TestSpecPartyFareReceiver, TestSpecPartyFareTradeRange,
 	)
 }
