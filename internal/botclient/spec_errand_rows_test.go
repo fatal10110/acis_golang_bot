@@ -386,12 +386,12 @@ func TestSpecErrandTradeRequestCraft(t *testing.T) {
 	specErrandTradeRequest(t, []tradeRequestRow{{craftRow, false}})
 }
 
-// Features: kernel, workshop, prompts, party, partyrooms.
+// Features: kernel, market, prompts, party, partyrooms.
 func TestSpecErrandPartyInvitationWorkshop(t *testing.T) {
 	specErrandPartyInvitation(t, []partyInvitationRow{{workshopRow, false, false}})
 }
 
-// Features: kernel, workshop, trade.
+// Features: kernel, market, trade.
 func TestSpecErrandTradeRequestWorkshop(t *testing.T) {
 	specErrandTradeRequest(t, []tradeRequestRow{{workshopRow, false}})
 }
@@ -436,7 +436,7 @@ func TestSpecErrandStatusMarket(t *testing.T) {
 	specErrandStatus(t, []errandStatusRow{{marketRow, "market"}})
 }
 
-// Features: kernel, workshop, status.
+// Features: kernel, market, status.
 func TestSpecErrandStatusWorkshop(t *testing.T) {
 	specErrandStatus(t, []errandStatusRow{{workshopRow, "market"}})
 }
