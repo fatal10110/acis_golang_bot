@@ -11,6 +11,8 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
@@ -34,6 +36,20 @@ const (
 	greater = int32(1539) // Greater Healing Potion, which no merchant sells
 	skinTpl = int32(1867) // animal skin, junk worth 10
 	thread  = int32(1868) // thread, junk worth 1
+	shirt   = int32(3)    // a chest piece the grocer sells at 2430
+	legs    = int32(6)    // a legs piece no merchant sells
+
+	// The workshop chain of the order tests: recipe chainLow makes the intermediate
+	// chainA from two chainX, chainMid makes chainB from a chainA and a chainY, and
+	// chainTop the shirt from a chainB and a chainZ.
+	chainLow int32 = 9001
+	chainMid int32 = 9002
+	chainTop int32 = 9003
+	chainX   int32 = 7001
+	chainA   int32 = 7002
+	chainY   int32 = 7003
+	chainB   int32 = 7004
+	chainZ   int32 = 7005
 )
 
 // fakeClock is a botclient.Clock that never fires: a visit sets no timer.
@@ -57,14 +73,21 @@ func datapackOf() *datapack.Datapack {
 			Spawns: []datapack.Spawn{{NPCID: grocer, Positions: []datapack.Position{{X: 5000}}}},
 		}}},
 		NPCs:     map[int32]datapack.NPC{grocer: {Type: "Merchant"}},
-		BuyLists: []datapack.BuyList{{ID: 14, NPCID: grocer, Products: []datapack.Product{{ItemID: lesser, Price: 103}}}},
+		BuyLists: []datapack.BuyList{{ID: 14, NPCID: grocer, Products: []datapack.Product{{ItemID: lesser, Price: 103}, {ItemID: shirt, Price: 2430}}}},
 		Items: map[int32]datapack.Item{
 			lesser:  {ID: lesser, Price: 100, Weight: 1},
 			greater: {ID: greater, Price: 300, Weight: 1},
 			skinTpl: {ID: skinTpl, Price: 10, Weight: 1},
 			thread:  {ID: thread, Price: 1, Weight: 1},
+			legs:    {ID: legs, Type: "Armor", BodyPart: "legs", Kind: "LIGHT", Price: 5000, Weight: 1},
+			shirt:   {ID: shirt, Type: "Armor", BodyPart: "chest", Kind: "LIGHT", Price: 2430, Weight: 1},
 		},
-		Prices:    map[int32]int32{greater: 300, lesser: 100, skinTpl: 10, thread: 1},
+		Prices:    map[int32]int32{greater: 300, lesser: 100, skinTpl: 10, thread: 1, shirt: 2430, legs: 5000, chainX: 100, chainA: 300, chainY: 200, chainB: 600, chainZ: 400},
+		Recipes: map[int32]datapack.Recipe{
+			chainLow: {ID: chainLow, Level: 1, MPCost: 10, SuccessRate: 100, Dwarven: true, Materials: []datapack.Ingredient{{ItemID: chainX, Count: 2}}, Product: datapack.Ingredient{ItemID: chainA, Count: 1}},
+			chainMid: {ID: chainMid, Level: 1, MPCost: 20, SuccessRate: 100, Dwarven: true, Materials: []datapack.Ingredient{{ItemID: chainA, Count: 1}, {ItemID: chainY, Count: 1}}, Product: datapack.Ingredient{ItemID: chainB, Count: 1}},
+			chainTop: {ID: chainTop, Level: 2, MPCost: 50, SuccessRate: 100, Dwarven: true, Materials: []datapack.Ingredient{{ItemID: chainB, Count: 1}, {ItemID: chainZ, Count: 1}}, Product: datapack.Ingredient{ItemID: shirt, Count: 1}},
+		},
 		Stackable: map[int32]bool{lesser: true, greater: true, skinTpl: true, thread: true},
 	}
 }
@@ -84,6 +107,7 @@ type rig struct {
 	meter   *usemeter.Meter
 	m       *Market
 	metrics *botmetrics.Bot
+	gear    *gear.Gear
 	sent    []Action
 	log     bytes.Buffer
 }
@@ -123,7 +147,7 @@ func (r *rig) rebuild() {
 		Visitor:  errand.NewVisitor(errand.Config{World: r.w, Walker: wk, Cfg: r.cfg, AppearedAt: func() time.Time { return t0 }}),
 		Recorder: errand.NewRecorder(r.w, slog.New(slog.NewTextHandler(&r.log, nil)), r.metrics),
 		Metrics:  r.metrics,
-		Shop:     r.shop, Meter: r.meter, Pvp: (*pvp.Pvp)(nil),
+		Shop:     r.shop, Meter: r.meter, Pvp: (*pvp.Pvp)(nil), Gear: r.gear,
 	})
 }
 
@@ -211,4 +235,65 @@ func (r *rig) gaveUp() []string {
 		out = append(out, step+" "+why)
 	}
 	return out
+}
+
+// useGear gives the bot the gear policy of a bot that equips and buys, the Expertise
+// grade D and the real gear package under the market, whose plan is to buy the grocer's
+// shirt for a bot that wears none; the market's listings are the gear's price hook.
+func (r *rig) useGear() {
+	r.t.Helper()
+	r.p.Gear = botclient.GearPolicy{Equip: true, Buy: true, MaxGrade: 5, KeepAdena: 1000}
+	r.w.Skills[botclient.ExpertiseSkill] = botclient.KnownSkill{ID: botclient.ExpertiseSkill, Level: 1}
+	r.gear = gear.New(gear.Deps{
+		World: r.w, Persona: r.p, Cfg: r.cfg, Shop: r.shop, Meter: r.meter,
+		Build: func() facts.Build { return facts.Build{Build: botclient.Build{Kit: botclient.ClassKit{Gear: botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}}}, Role: r.p.Role}} },
+	})
+	r.rebuild()
+	r.gear.Hooks().Listings = r.m.Listings
+}
+
+// publish puts a listing of the store of kind at (x, 0) on the market board.
+func (r *rig) publish(x int32, workshop bool, l botclient.MarketListing) {
+	r.t.Helper()
+	if r.cfg.Market == nil {
+		r.cfg.Market = botclient.NewStoreRegistry([]Point{{}}, nil, 5, 150)
+	}
+	claim, ok := r.cfg.Market.Claim(Point{X: x}, workshop)
+	if !ok || !r.cfg.Market.Publish(claim, l, t0) {
+		r.t.Fatal("the board refused a listing")
+	}
+}
+
+// sellListing is owner's sell store listing of rows.
+func sellListing(owner int32, rows ...botclient.MarketSellRow) botclient.MarketListing {
+	var l botclient.MarketListing
+	l.SetKind(botclient.StoreKindSell)
+	l.SetOwner(owner)
+	l.SetName("seller")
+	l.SetSell(rows)
+	return l
+}
+
+// sellRow is a sell store row of count units of item at price each.
+func sellRow(item, count, price int32) botclient.MarketSellRow {
+	var r botclient.MarketSellRow
+	r.SetItem(item)
+	r.SetCount(count)
+	r.SetPrice(price)
+	return r
+}
+
+// buyListing is owner's buy store listing of the row of item wanted at price.
+func buyListing(owner, item, count, price, wanted int32) botclient.MarketListing {
+	var row botclient.MarketBuyRow
+	row.SetItem(item)
+	row.SetCount(count)
+	row.SetPrice(price)
+	row.SetWanted(wanted)
+	var l botclient.MarketListing
+	l.SetKind(botclient.StoreKindBuy)
+	l.SetOwner(owner)
+	l.SetName("buyer")
+	l.SetBuy([]botclient.MarketBuyRow{row})
+	return l
 }
