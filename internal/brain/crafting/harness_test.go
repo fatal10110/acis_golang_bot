@@ -157,6 +157,10 @@ func (r *rig) decide(now time.Time) (string, Action) {
 		name string
 		run  func(time.Time) (Action, bool)
 	}{{"announce", r.c.Announce}, {"recipe", r.c.Recipe}, {"craft", r.c.Craft}} {
+		// Rule "recipe" is a karma row: the kernel's karma filter skips it.
+		if row.name == "recipe" && r.w.Self.Karma > 0 {
+			continue
+		}
 		if a, ok := row.run(now); ok {
 			return row.name, a
 		}
