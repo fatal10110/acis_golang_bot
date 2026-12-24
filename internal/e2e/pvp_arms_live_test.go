@@ -176,7 +176,7 @@ func livePvPHunt(t *testing.T, arm supplyArm) {
 // relays to the client as an ExDuelAskStart naming the bot), the client accepts, and the duel
 // starts and ends with no death. It is the bot-challenges-client direction TestLivePvPDuel does
 // not play. The bot's own challenge, with no whisper, also needs the engage estimate to pass and
-// a held spot (roams, #1520); the whisper skips both.
+// a held spot (roams); the whisper skips both (TestLivePvPOwnChallenge plays it, #1520).
 func TestLivePvPChallenge(t *testing.T) {
 	t.Parallel()
 	livePvPChallenge(t, armPresent)
@@ -242,6 +242,16 @@ func livePvPChallenge(t *testing.T, arm supplyArm) {
 	if !asked {
 		t.Fatalf("the server refused %s's challenge of %s: system message %d %q", bot.name, c.Self.Name, refusal.ID, refusal.Text)
 	}
+	playChallengedDuel(t, ctx, c, bot, &dd, "by its whisper")
+}
+
+// playChallengedDuel is the rest of a duel the bot asked c for, from c's acceptance of the ask (read
+// by the caller's watch): the duel starts, both duellists attack and it ends with no death or, inside
+// the duel, the death the server's under-half-a-point rule causes (#1527). dd holds the deaths the
+// caller's watch noted so far; how says how the bot came to ask (the log's).
+func playChallengedDuel(t *testing.T, ctx context.Context, c *Client, bot *farmer, dd *duelDeaths, how string) {
+	t.Helper()
+	track := dd.note
 	if err := c.Send(ctx, botwire.EncodeRequestDuelAnswerStart(false, true)); err != nil {
 		t.Fatal(err)
 	}
@@ -252,10 +262,10 @@ func livePvPChallenge(t *testing.T, arm supplyArm) {
 	}); err != nil {
 		t.Fatalf("the duel of %s and %s started: %v", bot.name, c.Self.Name, err)
 	}
-	t.Logf("%s challenged %s by its whisper; the duel started (the bot's rule %q)", bot.name, c.Self.Name, bot.bot.Status().Rule)
+	t.Logf("%s challenged %s %s; the duel started (the bot's rule %q)", bot.name, c.Self.Name, how, bot.bot.Status().Rule)
 
 	// Duellists attack each other without force once both are Duelling (TestLivePvPDuel).
-	from = bot.seen()
+	from := bot.seen()
 	for _, p := range [][]byte{botwire.EncodeAction(bot.id, c.Pos()), botwire.EncodeAttackRequest(bot.id, c.Pos())} {
 		if err := c.Send(ctx, p); err != nil {
 			t.Fatal(err)
@@ -272,8 +282,7 @@ func livePvPChallenge(t *testing.T, arm supplyArm) {
 	}
 	if killed {
 		// A hit that left under half a point of HP killed a duellist inside the duel (#1527); the
-		// scenario's subject, the ask and the start, is met, and the whisper holds the bot's next
-		// challenge of the player for 30 minutes.
+		// scenario's subject, the ask and the start, is met.
 		t.Logf("a duellist died inside the duel: a hit left under half a point of HP (#1527); %s %v, %s %v", c.Self.Name, dd.before[c.Self.ObjectID], bot.name, dd.before[bot.id])
 		return
 	}
