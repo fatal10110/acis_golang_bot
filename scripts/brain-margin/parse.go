@@ -27,18 +27,43 @@ type runLog struct {
 	// Joins counts, per account, the "join <leader> ..." party orders by
 	// the leader's character name.
 	Joins map[string]map[string]int
+	// Brain is the brain of each account with a meter line: brainPresent or
+	// brainNew. A line without brain= predates the new brain and counts as
+	// present.
+	Brain map[string]string
+	// AccountSessions counts each account's session meter lines.
+	AccountSessions map[string]int
+	// Unlabelled counts the session meter lines that carry no brain=.
+	Unlabelled int
+	// Preset is the preset of each account the log shows starting, from its
+	// first `bot starts` line.
+	Preset map[string]string
+	// PresetChanges counts the `bot starts` lines that name another preset
+	// than the account's first one; the first one stays.
+	PresetChanges int
 }
+
+// The two values of the meter's brain=, as botclient writes them.
+const (
+	brainPresent = "present"
+	brainNew     = "new"
+)
 
 const maxLine = 16 << 20
 
-// parseLog reads a slog text log. It keeps the `session meter` lines, the
-// join orders of `party order` and the account-to-character pairs; every
-// other line is skipped. An error names a line number, never its content.
+// parseLog reads a slog text log. It keeps the `session meter` lines (with
+// their brain), the presets of `bot starts`, the join orders of `party
+// order` and the account-to-character pairs; every other line is skipped. An error names
+// a line number, never its content.
 func parseLog(r io.Reader) (*runLog, error) {
 	l := &runLog{
 		Accounts:  map[string]*account{},
 		Character: map[string]string{},
 		Joins:     map[string]map[string]int{},
+		Brain:     map[string]string{},
+		Preset:    map[string]string{},
+
+		AccountSessions: map[string]int{},
 	}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 1<<20), maxLine)
@@ -49,6 +74,8 @@ func parseLog(r io.Reader) (*runLog, error) {
 			if err := l.addMeter(fieldsOf(line)); err != nil {
 				return nil, fmt.Errorf("line %d: %w", n, err)
 			}
+		case strings.Contains(line, `msg="bot starts"`):
+			l.addStart(fieldsOf(line))
 		case strings.Contains(line, `msg="party order"`):
 			l.addOrder(fieldsOf(line))
 		case strings.Contains(line, " account=") && strings.Contains(line, " character="):
@@ -71,6 +98,18 @@ func (l *runLog) addMeter(f map[string]string) error {
 	if name == "" {
 		return fmt.Errorf("session meter without account")
 	}
+	brain := f["brain"]
+	switch brain {
+	case "":
+		brain = brainPresent
+		l.Unlabelled++
+	case brainPresent, brainNew:
+	default:
+		return fmt.Errorf("session meter: bad brain")
+	}
+	if had, ok := l.Brain[name]; ok && had != brain {
+		return fmt.Errorf("session meter: an account on both brains")
+	}
 	var v [4]int64
 	for i, key := range [...]string{"played_s", "deaths", "exp", "adena"} {
 		n, err := strconv.ParseInt(f[key], 10, 64)
@@ -79,6 +118,8 @@ func (l *runLog) addMeter(f map[string]string) error {
 		}
 		v[i] = n
 	}
+	l.Brain[name] = brain
+	l.AccountSessions[name]++
 	a := l.Accounts[name]
 	if a == nil {
 		a = &account{}
@@ -90,6 +131,21 @@ func (l *runLog) addMeter(f map[string]string) error {
 	a.Adena += v[3]
 	l.Sessions++
 	return nil
+}
+
+// addStart notes the preset of a started bot. A line without account or
+// preset is skipped.
+func (l *runLog) addStart(f map[string]string) {
+	name, preset := f["account"], f["preset"]
+	if name == "" || preset == "" {
+		return
+	}
+	switch had, ok := l.Preset[name]; {
+	case !ok:
+		l.Preset[name] = preset
+	case had != preset:
+		l.PresetChanges++
+	}
 }
 
 func (l *runLog) addOrder(f map[string]string) {
