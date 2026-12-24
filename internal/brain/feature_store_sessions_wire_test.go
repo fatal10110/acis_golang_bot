@@ -69,25 +69,6 @@ func TestStoreSessionsSelector(t *testing.T) {
 	}
 }
 
-// openStore plays the store's rule from the opening's manage request to the server showing the store
-// (storeType), each frame the rule wrote told back through the sent hook.
-func openStore(t *testing.T, s *store.Store, storeType uint8) {
-	t.Helper()
-	s.Sent(storeAction(botclient.ActStoreManage), t0)
-	for range 4 {
-		if a, ok := s.Rule(t0); ok && a.Kind() != 0 {
-			s.Sent(a, t0)
-		}
-		if s.Counting() {
-			break
-		}
-	}
-	if !s.Counting() {
-		t.Fatal("the store never listed")
-	}
-	s.Rule(t0)
-}
-
 // TestStoreSessionsBuyInventory: the buy store ends once its shortfall is met on an InventoryUpdate;
 // the other events the inventory arm carries leave it open.
 func TestStoreSessionsBuyInventory(t *testing.T) {
