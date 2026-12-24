@@ -50,13 +50,30 @@ The `Visitor` carries `Following` (the orders' follow) and, until the party lane
 `Party`: `Pick` takes every spawn and no leash. The party lane sets `Party` on each visitor as
 `docs/new-brain.md` (section 5, corrections of #1160) says; this package needs nothing more.
 
-## No errand in the kernel's list
+## The visit is an errand of the kernel's list (decision of 2026-12-24, #1519)
 
 The present brain counts the Seven Signs visit in no errand list: `onErrand`, `townErrandUp`,
-`townVisits`, `endOwnVisits` and `statusErrand` do not name it, and `addErrand` would panic for
-the name (`errandOrder` has no `signs`). The status shows it through the last rule (`stays`).
-Counting it would change what a party member does, so the package has no `Errand()`;
-`TestSevenSignsEntry` holds that the list has no `signs`.
+`townVisits`, `endOwnVisits` and `statusErrand` do not name it. The owner decided on 2026-12-24
+(#1519, #1092) that the visit declines a party invitation, a party room invitation and a trade
+request, and holds a member of a player's party in its leader's town, as the other town errands
+do. So `Errand()` returns it (`errand.go`, name `signs`, kind `errandCounted` and `errand.Below`): `Active`
+and `Town` are the visit's, `Visits` the priestess visit, `Drop` ends the visit and the priest stop
+with no shun and no rest (`clear`), and the status does not name it (`Status.Errand` stays "").
+This is a difference from the present brain by decision, not a defect: the spec rows
+`TestSpecErrandPartyInvitationSigns`, `TestSpecErrandTradeRequestSigns` and
+`TestSpecErrandHoldsInTownSigns` assert the new answer on the new brain and today's on the
+present one. No preset or persona switch: a run's launch files have no Seven Signs members, and
+the hold is for a player's party.
+
+The rule runs below `follow`, so `Party.Follow` does not hold the turn for it (that would freeze
+the member): it holds no slot and returns no match while the visit is the only town errand under
+way (`belowOnly`), and rule `signs` takes the turn. The hold ends with the visit, a visit given up
+included (it is no longer `Active`): a give-up shuns the priestess and ends it, and a member with
+karma, or that is not in its leader's town (a leader that left it, a page open or a click awaited
+included: the rule no longer runs), has it ended by `endOwnVisits` at once. While it holds the
+member, `Party.BelowHold` keeps the rows below `follow` (`newbie`, `travel`, `spot`, `farm`, `goal`,
+`idle`) from the turn, the decision in which the visit gives up included (the filter `playerTown`). The visit's own time
+limits (`TalkWait`, `ReplyWait`, the clicks, `signsBypasses`) end it whenever its rule runs.
 
 ## The multisell trip helper
 

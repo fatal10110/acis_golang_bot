@@ -207,8 +207,9 @@ func TestSent(t *testing.T) {
 	}
 }
 
-// TestErrand holds the visit as an errand: named newbie, no town errand, its
-// visit while it runs, and Drop, which ends it with no shun and keeps the level.
+// TestErrand holds the visit as an errand: named newbie, a town errand while it
+// runs (#1519), its visit while it runs, and Drop, which ends it with no shun and
+// keeps the level.
 func TestErrand(t *testing.T) {
 	r := newRig(t, 8, nil)
 	e := r.n.Errand()
@@ -221,8 +222,11 @@ func TestErrand(t *testing.T) {
 	if !e.Active() || len(e.Visits()) != 1 || e.Visits()[0].NPCID() != guideA {
 		t.Fatalf("a visit: active %v visits %d", e.Active(), len(e.Visits()))
 	}
-	if f := errand.Fact([]errand.Errand{e}); !f.Active || f.Name != "newbie" || f.Town || len(f.Visits) != 1 {
-		t.Errorf("fact %+v, want the visit counted, no town errand", f)
+	if f := errand.Fact([]errand.Errand{e}); !f.Active || f.Name != "newbie" || !f.Town || len(f.Visits) != 1 {
+		t.Errorf("fact %+v, want the visit counted as a town errand", f)
+	}
+	if !errand.RunsBelow(e) {
+		t.Error("the visit's rule runs below follow, and the errand says so")
 	}
 	r.n.doneLevel = 5
 	e.Drop()

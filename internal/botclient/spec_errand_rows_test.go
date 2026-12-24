@@ -312,23 +312,68 @@ func TestSpecErrandTradeRequestNewbie(t *testing.T) {
 }
 
 // Features: kernel, newbie, party.
+//
+// The owner's answer of 2026-12-24 (#1519): the visit holds a member of a player's
+// party in its leader's town. The present brain ends the visit at once, so the
+// member follows.
 func TestSpecErrandHoldsInTownNewbie(t *testing.T) {
-	specErrandHoldsInTown(t, []holdsRow{{newbieRow, 600, true}})
+	specErrandHoldsInTown(t, []holdsRow{{newbieRow, 600, !onNewBrain(t)}})
 }
 
 // Features: kernel, sevensigns, prompts, party, partyrooms.
+//
+// The owner's answer of 2026-12-24 (#1519): the visit declines a party invitation and
+// a room invitation. The present brain counts it in no errand list and accepts both.
 func TestSpecErrandPartyInvitationSigns(t *testing.T) {
-	specErrandPartyInvitation(t, []partyInvitationRow{{signsRow, true, true}})
+	specErrandPartyInvitation(t, []partyInvitationRow{{signsRow, !onNewBrain(t), !onNewBrain(t)}})
 }
 
 // Features: kernel, sevensigns, trade.
+//
+// The owner's answer of 2026-12-24 (#1519): the visit declines a trade request. The
+// present brain accepts it.
 func TestSpecErrandTradeRequestSigns(t *testing.T) {
-	specErrandTradeRequest(t, []tradeRequestRow{{signsRow, true}})
+	specErrandTradeRequest(t, []tradeRequestRow{{signsRow, !onNewBrain(t)}})
 }
 
 // Features: kernel, sevensigns, party.
+//
+// The owner's answer of 2026-12-24 (#1519): the visit holds a member of a player's
+// party in its leader's town. The present brain does not, so the member follows.
 func TestSpecErrandHoldsInTownSigns(t *testing.T) {
-	specErrandHoldsInTown(t, []holdsRow{{signsRow, 600, true}})
+	specErrandHoldsInTown(t, []holdsRow{{signsRow, 600, !onNewBrain(t)}})
+}
+
+// Features: kernel, multisell, prompts, party, partyrooms.
+//
+// Table (a) for the shadow rental, by the owner's answer of 2026-12-24 (#1519): it
+// declines a party invitation and a room invitation. The present brain accepts both.
+func TestSpecErrandPartyInvitationShadow(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{{shadowRow, !onNewBrain(t), !onNewBrain(t)}})
+}
+
+// Features: kernel, multisell, prompts, party, partyrooms.
+//
+// Table (a) for the dual exchange, by the owner's answer of 2026-12-24 (#1519): it
+// declines a party invitation and a room invitation. The present brain accepts both.
+func TestSpecErrandPartyInvitationExchange(t *testing.T) {
+	specErrandPartyInvitation(t, []partyInvitationRow{{exchangeRow, !onNewBrain(t), !onNewBrain(t)}})
+}
+
+// Features: kernel, multisell, trade.
+//
+// Table (b) for the shadow rental (#1519): it declines a trade request. The present
+// brain accepts it.
+func TestSpecErrandTradeRequestShadow(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{{shadowRow, !onNewBrain(t)}})
+}
+
+// Features: kernel, multisell, trade.
+//
+// Table (b) for the dual exchange (#1519): it declines a trade request. The present
+// brain accepts it.
+func TestSpecErrandTradeRequestExchange(t *testing.T) {
+	specErrandTradeRequest(t, []tradeRequestRow{{exchangeRow, !onNewBrain(t)}})
 }
 
 // Features: kernel, multisell, party.

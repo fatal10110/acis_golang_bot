@@ -46,3 +46,20 @@ func Fact(errands []Errand) facts.Errand {
 	}
 	return f
 }
+
+// Below is what a town errand whose rule runs below the party's rule "follow"
+// implements besides Errand (the Newbie Guide and Seven Signs visits, #1519):
+// Party.Follow holds the member of a player's party in its leader's town for it
+// without holding the turn, which would freeze the member (the visit's rule never
+// runs), and the party ends it when it cannot hold the member (endOwnVisits).
+type Below interface {
+	Errand
+	// BelowFollow is true for such an errand.
+	BelowFollow() bool
+}
+
+// RunsBelow reports whether e is an errand whose rule runs below "follow".
+func RunsBelow(e Errand) bool {
+	b, ok := e.(Below)
+	return ok && b.BelowFollow()
+}

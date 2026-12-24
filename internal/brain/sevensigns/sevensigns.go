@@ -221,9 +221,15 @@ func (s *SevenSigns) giveUp(st errand.Step, why errand.Reason) {
 
 // end ends the visit; the next one starts no sooner than rest from now.
 func (s *SevenSigns) end(now time.Time, rest time.Duration) {
+	s.clear()
+	s.restUntil = now.Add(rest)
+}
+
+// clear drops the visit and what it held: the page, the seals read, the links
+// sent, the priest stop.
+func (s *SevenSigns) clear() {
 	s.v, s.page, s.held, s.statusRead, s.bypasses = errand.Visit{}, links, nil, false, 0
 	s.step, s.trip, s.row = priestNone, multisell.Trip{}, 0
-	s.restUntil = now.Add(rest)
 }
 
 // shun ends the visit and leaves its priest alone for errand.ShunFor.

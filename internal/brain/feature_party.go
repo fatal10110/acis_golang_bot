@@ -1,6 +1,7 @@
 package brain
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -13,7 +14,6 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/loot"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
-	"github.com/fatal10110/acis_golang_bot/internal/brain/newbie"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/partybuffer"
@@ -141,7 +141,11 @@ func wireParty(b *Brain) {
 		if pt.TownTick(now) {
 			return staysRows
 		}
-		return nil
+		holding := pt.BelowHold(now)
+		if len(holding) == 0 {
+			return nil
+		}
+		return slices.DeleteFunc(slices.Clone(belowRows), func(r string) bool { return slices.Contains(holding, r) })
 	})
 	b.supplyCall("tripToBotLeader", pt.TripToBotLeader)
 
@@ -172,10 +176,6 @@ func wireParty(b *Brain) {
 
 // newParty is the party of the brain, over the features below it.
 func newParty(b *Brain) *party.Party {
-	var newbieErrand errand.Errand
-	if n := peek[*newbie.Newbie](b, "newbie"); n != nil {
-		newbieErrand = n.Errand()
-	}
 	return party.New(party.Deps{
 		World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg,
 		Orders: peek[*orders.Orders](b, "orders"), Spots: peek[*spots.Spots](b, "spots"),
@@ -187,7 +187,7 @@ func newParty(b *Brain) *party.Party {
 			Walker: b.walker(), Combat: peek[*combat.Combat](b, "combat"), Rest: peek[*rest.Rest](b, "rest"),
 			PartyBuffer: peek[*partybuffer.PartyBuffer](b, "partybuffer"), Stand: b.sitStand(), Rand: b.rng, Log: b.log,
 			Build:  func() facts.Build { return b.built },
-			Errand: b.errandFact, Errands: func() []errand.Errand { return b.errands }, Newbie: newbieErrand,
+			Errand: b.errandFact, Errands: func() []errand.Errand { return b.errands },
 			Training: peek[*training.Training](b, "training"), SupplyTrip: peek[*supplytrip.SupplyTrip](b, "supplytrip"),
 			Gear: peek[*gear.Gear](b, "gear"), StoodAt: b.stoodAt, Escape: b.walker().Escape(),
 		},
