@@ -46,7 +46,8 @@ Hand-off to party: the present `ownTrip` (`party_town.go`) also reads `!b.train.
 member's `endOwnVisits` spares the trip the hop drives. `Training` exports nothing that answers it, and
 the errand fact does not either (`Active` is `npc != 0`). When party lands it needs a nil-safe reader of
 the hop's driving state (an exported `Training.HopDriving`, false on nil), or a bot that joins a player's
-party mid-hop has its trip ended.
+party mid-hop has its trip ended. Done: `Training.HopDriving` is exported and the party's own-trip test reads it
+(`party/town.go`).
 
 ## Small additions to `internal/brain/errand`
 

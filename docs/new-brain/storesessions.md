@@ -83,12 +83,17 @@ covers both, `TestLeaderCutsTheLook` and `TestLeaderCutsTheRound` the cut-offs).
 
 ## The store off (#1531)
 
-With `FeatureStore` off the new brain opens no workshop store: the sessions are wired by the store's entry, so the
-workshop's `Ready`, `Pick`, `BuyListable` and `BuyNeeds` stay unset, no kind is registered with the selector and
-multisell's `FreeCrystals` falls back to all free. The present brain's `startStore` handles the three kinds before it
-tests `FeatureStore` (docs/composition.md FM4b, "The switches", row `store`: the row runs whatever the set holds, "the
-workshop's stores too"). The difference is tracked as #1531; `TestStoreSessionsEntry` pins what is unset with the store
-off.
+The present brain's `startStore` handles the three kinds before it tests `FeatureStore` (docs/composition.md FM4b,
+"The switches", row `store`: the row runs whatever the set holds, "the workshop's stores too"), and its handlers, sent
+hook and stand-up toggle run for every persona. The new brain's store entry has a second feature, `also:
+FeatureWorkshop` (`featureEntry.also`, `features.go`): its place counts as wired and its `wire` runs, sessions and
+all, for a set that names the store or the workshop. The switch then gates the loot sell store alone, through
+`Store.start`'s `Persona.Has(FeatureStore)` test that mirrors `startStore`'s. A set with neither has no store wire, as
+before. With the store off and the valuables on beside the workshop, the valuables' hooks on the store are set too
+(the present brain's valuables read its store the same way; the store never opens a sell store of released rows then).
+`TestStoreSessionsEntry` pins the three sets; `TestSpecStoreOffManufactureOpens`, `TestSpecStoreOffBuys` and
+`TestSpecStoreOffSellsProducts` play each kind with the switch off on both brains and `TestSpecStoreOffNoLootStore`
+holds the loot sell store shut (#1531).
 
 ## Pacing
 

@@ -69,8 +69,8 @@ func TestMarketEntry(t *testing.T) {
 	if h := peek[*supplytrip.SupplyTrip](on.b, "supplytrip").Hooks(); h == nil || h.DemandFound == nil || h.BuyCalled == nil || h.DemandTripped == nil {
 		t.Error("a demand hook of the supply trip is not the market's")
 	}
-	if h := peek[*trip.Trip](on.b, "trip").Hooks(); h == nil || h.BuyTown == nil {
-		t.Error("the trip's BuyTown is not the market's")
+	if h := peek[*trip.Trip](on.b, "trip").Hooks(); h == nil || h.BuyTown == nil || h.SaleTown == nil {
+		t.Error("the trip's BuyTown or SaleTown (the customer sale's item half, #1163) is not the market's")
 	}
 	if h := peek[*trade.Trade](on.b, "trade").Hooks(); h == nil || h.ReadBoard == nil || h.WorkshopCovers == nil || h.ChainStock == nil ||
 		h.WantSaleOver == nil || h.ItemBuy == nil || h.BuysItem == nil || h.PostItemSale == nil {
@@ -107,7 +107,7 @@ func TestMarketEntry(t *testing.T) {
 	sh := peek[*spots.Spots](off.b, "spots").Hooks()
 	if peek[*status.Status](off.b, "status").Hooks().Demand != nil || sh.DemandWants != nil || sh.DemandCands != nil || sh.DemandHolds != nil ||
 		sh.HuntMoves != nil || sh.ClaimWantsAt != nil || sh.ReleaseWants != nil || sh.ClaimHuntSpot != nil ||
-		peek[*supplytrip.SupplyTrip](off.b, "supplytrip").Hooks().DemandFound != nil || peek[*trip.Trip](off.b, "trip").Hooks().BuyTown != nil ||
+		peek[*supplytrip.SupplyTrip](off.b, "supplytrip").Hooks().DemandFound != nil || peek[*trip.Trip](off.b, "trip").Hooks().BuyTown != nil || peek[*trip.Trip](off.b, "trip").Hooks().SaleTown != nil ||
 		th.ReadBoard != nil || th.ItemBuy != nil || th.BuysItem != nil || th.PostItemSale != nil || th.WantSaleOver != nil {
 		t.Error("a hook is set with the feature off")
 	}

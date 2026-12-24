@@ -321,10 +321,20 @@ func townsDP(fare int) *datapack.Datapack {
 func tripRig(t *testing.T, fare int, mod func(*botclient.Persona), items ...botclient.Item) *rig {
 	t.Helper()
 	r := newRigDP(t, townsDP(fare), nil, mod, items...)
-	st := status.New(status.Deps{World: r.w, Persona: r.p, Cfg: r.cfg})
-	r.pj.d.Trip = trip.New(trip.Deps{World: r.w, Persona: r.p, Cfg: r.cfg, Status: st})
+	r.withTrip()
 	r.cfg.Market = botclient.NewStoreRegistry(r.tm.Towns(), nil, 5, 150)
 	return r
+}
+
+// withTrip gives the rig the real trip, the project's and its market's (the market answers the
+// customer sale's town through it).
+func (r *rig) withTrip() {
+	st := status.New(status.Deps{World: r.w, Persona: r.p, Cfg: r.cfg})
+	tp := trip.New(trip.Deps{World: r.w, Persona: r.p, Cfg: r.cfg, Status: st})
+	r.pj.d.Trip = tp
+	r.mk = r.newMarket(tp)
+	r.pj.d.Market = r.mk
+	r.wire()
 }
 
 // TestSaleTown is the town a supply trip takes the carried sale scrolls to: another board town only

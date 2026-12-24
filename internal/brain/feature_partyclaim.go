@@ -29,8 +29,8 @@ func init() {
 // may not name, and supplyStop supplies only the owner's stop of a row; so the
 // release is an end call of the brain's own: it runs after the stop column,
 // before Run returns on every path, and giving back what is not held changes
-// nothing, so partyrooms' stop of its own row, when it lands, runs before it
-// harmlessly.
+// nothing, so partyrooms' row (which supplies no stop) runs
+// harmlessly beside it.
 func wirePartyClaim(b *Brain) {
 	c := valueOf(b, "partyclaim", func() *partyclaim.Claims {
 		return partyclaim.New(b.cfg.PartyClaims, b.world)

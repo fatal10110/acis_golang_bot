@@ -60,7 +60,8 @@ the source whose request it was and queues it again at once: `proj.due` and `que
 warehouse calling up into gear, project and the chain. On the new brain `Deps.Unlinked` tells the
 source, and the kernel emits a derived event (`facts.ProjectUnlinked`, `ChainUnlinked`,
 `SetFetchUnlinked`, handler names `projectUnlinked`, `chainUnlinked` and `gearUnlinked`, reserved in
-`derivedKinds`; a name with no handler is dropped, so they do nothing until those features land).
+`derivedKinds`; a name with no handler is dropped, so each does nothing without its feature, which registers it:
+the project, the market and the gear).
 The handler runs inside the rule, synchronously, and calls `StartPrivate`; the rule then steps the
 request that started (`if w.running { return w.Step(now) }`), as the present code does. The
 warehouse ends its own request (`endAll`) before it tells, so the handler finds it free.

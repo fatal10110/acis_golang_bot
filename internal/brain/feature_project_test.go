@@ -1,6 +1,7 @@
 package brain
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -72,7 +73,11 @@ func TestProjectEntry(t *testing.T) {
 			h := peek[*clan.Clan](b, "clan").Hooks()
 			return []bool{h.ProjectRows != nil, h.ProjectTo != nil, h.ProjectOpen != nil}
 		}},
-		{"trip", func(b *Brain) []bool { return []bool{peek[*trip.Trip](b, "trip").Hooks().SaleTown != nil} }},
+		{"trip", func(b *Brain) []bool {
+			// The market sets SaleTown too (the item half, #1163), so the hook is the project's when it is its method.
+			h, pj := peek[*trip.Trip](b, "trip").Hooks(), peek[*project.Project](b, "project")
+			return []bool{pj != nil && h.SaleTown != nil && reflect.ValueOf(h.SaleTown).Pointer() == reflect.ValueOf(pj.SaleTown).Pointer()}
+		}},
 		{"warehouse", func(b *Brain) []bool {
 			return []bool{peek[*warehouse.Warehouse](b, "warehouse").Hooks().QueueProject != nil}
 		}},

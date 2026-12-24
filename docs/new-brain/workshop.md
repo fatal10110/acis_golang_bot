@@ -81,7 +81,7 @@ Every exported method is nil-safe and called on nil in `TestNilReceivers`; every
 3. **`BuysScroll` is set here, not by the project.** The brief assigned the hook to the project; the sale's price
    check in `trade.takesHandover` needs it for a priced sale, `TestSpecWorkshopSaleCalls` fails without it, and the
    present `buysScroll` reads only the workshop's own state (the refused scrolls and the recipes' scrolls). The
-   project, when it lands, keeps its own `Hooks` on its own scrolls.
+   project (on main, #1526) keeps its own `Hooks` on its own scrolls.
 4. **Crafting's own cycle.** The workshop runs the clan crafter's make loop on crafting's cycle with `own` set.
    `crafting/own.go` adds the starter and the entries the workshop calls (`Own`, `OwnBook`, `OwnStart`, `OwnPlan`,
    `OwnNext`, `OwnReset`, `ClearShopGear`); the three callbacks (`OwnReplan`, `OwnTrip`, `OwnEnd`) were already
@@ -216,7 +216,7 @@ The 27 that stayed whole, by reason:
 | `Rotate`: the sale cut needs a spot registry | equivalent: with no registry `Rotate` never leaves a town spell |
 | `Rule`: the craft step holds the turn (`ok \|\| step == stepCraft`) | equivalent: the fall-through finds the step still `craft` and answers the same |
 | `keepSets`: the cache; a chain `Shortfall` can not plan | equivalent: the cache is cost only, a chain it can not plan needs nothing |
-| `stockRequest`: a craft past the plan's `Exhausted` cap; a recipe scroll among the carried materials | the cap is 200,000 nodes, no fixture reaches it; `CraftStock` holds no scroll, so the guard is defensive |
+| `stockRequest`: a craft past the plan's `Exhausted` cap; a recipe scroll among the carried materials | the cap is 200,000 nodes: the project's `TestExhaustedChain` reaches it, but the workshop's stock request has no fixture with a graph that deep (#1523); `CraftStock` holds no scroll, so the guard is defensive |
 | `gearRows`: no Crystallize skill | equivalent: `CrystallizeWant` returns none at level 0 itself |
 | `hold`, `Learn`, `BuysScroll`, `Learnable`, `StampProducts`: the guard on a nil recipes map | defensive: reading a nil map is empty; the answers are the same |
 | `Learn`: a refusal naming scroll 0 | equivalent: template 0 is no carried item |

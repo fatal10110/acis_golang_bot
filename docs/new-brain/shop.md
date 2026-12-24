@@ -97,9 +97,10 @@ state (`v`, `step`, `sale`, `armed`, `nextAt`, `shunned`, `rounds`) is the visit
 Exported in `internal/botclient/surface_shop.go`: `shopList.ID`, `Products`, `Sells` (so
 `TravelMap.Shops()` can be ranged) and `crystalYield.Count` (for `Piece`) and the function `EnchantScroll` (the enchant scroll table's row, for the keep set). `buyRow` and `sellRow`
 are `botwire.BuyRow` and `SellRow`; `supply` is `usemeter.Supply`. Still unexported and read by
-the shop's later parts: `stepShare` and the gear types (`gearItem` fields are read through
-`GearItem.Part`, the gear slot is a copy of `slotOf` in `budget.go` until the gear package takes
-it), tracked on #1332.
+the shop's later parts: nothing is left unexported. `stepShare` is exported (`StepShare`,
+`NewStepShare`), and the gear slot is `botclient.GearSlot` with `SlotOf` (`budget.go` aliases it
+and keeps no copy of the table); `gearItem` fields are read through `GearItem.Part`. Section 6
+of `docs/new-brain.md` records every name of #1332.
 
 ## The visit (`visit.go`, `errand.go`, `feature_shop.go`)
 
@@ -167,7 +168,7 @@ left out, without it the click bound would count talks alone.
 `TestSpecShopDue` is split by its two rows that depend on the supply trip's `loadSendsHome`
 (the half-speed band and the load past `ReturnLoad`, with the two rows beside them): the rows moved,
 unchanged, to `TestSpecShopDueLoad` (`Features: shop, supplytrip`), so the present brain plays
-every row as before and the new brain plays them when the supply trip lands.
+every row as before and the new brain plays them with the supply trip (registered in `spec_brains_supplytrip_test.go`).
 
 ## Rewrite rate
 

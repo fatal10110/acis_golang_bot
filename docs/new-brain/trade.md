@@ -87,7 +87,7 @@ rows play with `FeatureTrade` named: a set that names features answers a request
 prompts' session and the bot party's state. The twelve fare and crafting-gift specs (`party, trade`) were retagged
 `party, trade, fares`, and the party-fares lane added `fares` to the party entry's tags with its rows `fare` and
 `craftgive` (registered in `spec_brains_partyfare_test.go`). The hand-over's specs (`market`, `workshop`, `store`, `project`,
-`supplytrip`), the valuables' and the crafting loot's wait for their features.
+`supplytrip`) and the valuables' are registered now (`spec_brains_<feature>_test.go`).
 
 ## Rewrite rate
 

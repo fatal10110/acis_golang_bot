@@ -46,9 +46,10 @@ That is not a measured equivalence: the specs and the live scenarios name every 
 
 ## The party seam
 
-The `Visitor` carries `Following` (the orders' follow) and, until the party lane lands, no
-`Party`: `Pick` takes every spawn and no leash. The party lane sets `Party` on each visitor as
-`docs/new-brain.md` (section 5, corrections of #1160) says; this package needs nothing more.
+The `Visitor` carries `Following` (the orders' follow) and, with the party off, no
+`Party`: `Pick` takes every spawn and no leash. The party's wire sets `Party` on each visitor
+(`feature_party.go`: `SetParty`) as `docs/new-brain.md` (section 5, corrections of #1160) says; this
+package needs nothing more.
 
 ## The visit is an errand of the kernel's list (decision of 2026-12-24, #1519)
 

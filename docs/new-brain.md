@@ -91,6 +91,11 @@ feature that is off is its zero value; a derived event with no handler is droppe
 interface whose implementation is off is nil and its caller checks. The constructor still
 refuses a set that names a feature the brain lacks (NB2).
 
+One entry has a second feature (`featureEntry.also`, #1531): the store's place is wired, and its `wire`
+runs, when the set names the store or the workshop, since the workshop's stores are the store's on the present
+brain whatever the set holds of the store; `peek` finds the value then, and the loot sell store stays the store
+switch's own test.
+
 The exception is the always-on part of a feature (#1355). The present table has five rows that
 run whatever the persona names, `command` and `stay` (panel orders), `duel`, `siege leave` and
 `store` (`always: true`), and `Run` releases the stop of every row (`rooms`, `store`, `craft`,
@@ -374,8 +379,8 @@ hunters' presets do. The hunter at the market is the hunter in a party and the m
 hand-overs and the party's fares): `botclient.HunterMarketPersona()`, the preset `hunter-market` (the same parts, the
 Damage role and weight 0), and `TestNewAcceptsTheHunterMarketSet`, which finds the market and the trade wired with the
 party's and the trade's hooks of the fares set. Its persona has no store, workshop, crafting, project or valuables, so
-it sells no recipe scroll (the new brain sets none of `Hooks.PostScrollSale`, `SaleTown`, `ProjectOpen`) and opens no
-store; the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`; the
+it sells no recipe scroll (the project, which sets `Hooks.PostScrollSale` and `ProjectOpen`, is not in its set) and opens no
+store; its trip's `Hooks.SaleTown` is the market's, the customer sale's item half (#1163); the market board (`BrainConfig.Market`) is the run's store registry, which exists only with `-workshops`; the
 new brain takes `-workshops` now (the workshop preset is one it plays, #1165), and what it reads of the board is
 `StoreRegistry.Snapshot` and `StoreRegistry.Town` (read in `internal/brain/market/board.go`; `docs/new-brain/market.md`).
 The hunter at the clan's crafting is the town hunter and the clan member's and the crafting's two features (`clanCraftPart`:
@@ -1063,8 +1068,8 @@ them there:
   off answer on each field: party (`Regrouping`, `GatherHold`, `FareHold` (D71 row 29), `CannotFollow`;
   `LeaderTeleported` is death's: `wireDeath` sets it from the leader watch it owns), townhops (`PlanHop`: it starts its trip with `Trip.Begin`; `hopAt` is its own),
   sevensigns (`SignsEnters`, `SignsRefused`), and, for the supply trip's goal town, supplytrip
-  (`SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`), gear (`GearTown`), project (`SaleTown`, D71 row 30)
-  and market (`BuyTown`). What the features above call down: `Active`, `Gone`, `Follow`, `Gatekeeper`,
+  (`SupplyCause`, `SupplyWalk`, `SetGoal`, `SetWalk`), gear (`GearTown`), project (`SaleTown`, D71 row 30: the scroll half, over the market's loop `Market.SaleTownWith`)
+  and market (`BuyTown`, and `SaleTown`: the customer sale's item half, which the project's hook replaces). What the features above call down: `Active`, `Gone`, `Follow`, `Gatekeeper`,
   `Dest`, `Price`, `Goal`, `EndedAt`, `Onward`/`SetOnward` (the planners reset it; a caller whose plan
   failed gives it back), `Begin` and `BeginFollow` (the party's join trip and the trip to a player
   leader's town; `leaderTownAt` is the party's), `End`, `Shun`/`Shunned`, `Fare()` (the leader's call
@@ -1616,18 +1621,39 @@ does not change).
   `SpawnedSold()` and the world: first needed by spots (`hunt.go`) and inspect
   (`inspect_market.go`), then workshop and market. `spotPoint` (the cache's reader) goes with
   spots' `spotpoints.go`.
-- **Left on #1332, by name, for the feature that needs it.** `projectBook.open` and a
-  constructor of `projectBook` (project: the `ProjectOpen` hook of market is not wired yet;
-  `BrainConfig.SetProjects` takes a book, `restoreProject` builds one) and `projectScroll`
-  (a `Brain` method over `projectBook.open`, project); a constructor of `botLink` and a
-  `BrainConfig` setter for it (a test outside botclient cannot give a brain a party slot
-  without a session); guard's `frameBurst`, `gateGaps`, `gate*` and the `gate` type (pvp).
-  Already exported or ported, and no longer listed: `ChatLog.JoinAllows`, `Full` and `Count`;
-  `weapon`'s accessors (`surface_shots.go`), `shotsFor` (`internal/brain/shots`: `Shots.ShotsFor`), `firstShotRate` and
-  `attackPeriod` (`internal/brain/usemeter`: `Meter.FirstShotRate`); the `valuables` ledger (`surface_valuables.go`),
-  `valuableUnit` and `valuablesByScore` (`internal/brain/valuables`: `Unit`, `ByScore`),
-  `agreedDeal` (`internal/brain/trade`); `buyRow` (`botwire.BuyRow`), `supply`
-  (`usemeter.Supply`), `stepShare` (`StepShare`, `NewStepShare`); `botLink`'s setters.
+- **Every name of #1332 is exported or recorded here** (the issue's body and its three comments, name by name; the
+  frozen list was 7e34b1b's):
+  - *Exported (#1396 and the feature lanes):* `TravelMap.IsDance` and `SpotTable.Factors` (the methods); `Reagent`,
+    `ShotItem`/`BuiltinShots`, `ItemDrop`, `PotionHeal`, `ChatLog` (`Allows`, `Record`, `JoinAllows`, `Full`,
+    `Count`), `GearItem` (`Part`, `Kind`, `Grade`, `Tmpl`), `Worn`, `ProfessionKit`, `LineKits`, `SpotPoints` with
+    `SpotPointKey` and `SpotPointHit` (`NewSpotPointHit`); the weapon accessors (`surface_shots.go`) and `shotsFor`,
+    `firstShotRate`, `attackPeriod` (`internal/brain/shots`: `Shots.ShotsFor`; `internal/brain/usemeter`:
+    `Meter.FirstShotRate`); the valuables ledger (`surface_valuables.go`), `valuableUnit` and `valuablesByScore`
+    (`internal/brain/valuables`: `Unit`, `ByScore`), `agreedDeal` (`internal/brain/trade`); `shopList`
+    (`ID`, `Products`, `Sells`) and `crystalYield.Count` (`surface_shop.go`); `buyRow` and `sellRow`
+    (`botwire.BuyRow`, `SellRow`), `supply` (`usemeter.Supply`), `projectShare` and `reaches` (`view.ProjectShare`,
+    `Reaches`), `stepShare` (`StepShare`, `NewStepShare`); the project's book (`ProjectBook`, `NewProjectBook`,
+    `Open`, `SetOpen`, `AddPlayed`: `surface_project.go`, which `feature_project.go` and the market's `ProjectOpen`
+    hook read); `botLink` (`BrainConfig.AttachLink` builds the panel link a test gives a brain, `Link` reads it, and
+    its setters, `Stand` among them); the gear slot (`GearSlot`, `SlotOf` and the `Slot*` constants,
+    `surface_gear.go`: `shop` and `gear` each alias them; `shop` sits below `gear` in the layer order, so it cannot
+    call the gear's own `slotOf`, and the alias is not a copy of the logic).
+  - *Stays in `botclient`, no brain user:* the `SpotTable` fields `cells`, `pools` and `price` (the table's own
+    state under `mu`; `Feed`, `Cell`, `Rate` and `Factors` are the exported methods the brain's `outcome` and `spots`
+    call, and `stayFeed` and `stayDeathEvent`, which read `price`, stay with the stay record). No code under
+    `internal/brain` names one: `rg` finds none.
+  - *Stays kernel-internal, the guard under the session's sender:* `frameBurst`, `gateGaps`, the constants `gateNone`,
+    `gateEmote`, `gateBypass`, `gateCraft`, `gateMultiSell`, `gateCount` and the `gate` type. Their users are
+    `guard.go` (`guardBucket`, `guardGap`: the send guard the session owns), `harness.go` and the `Pacer`
+    (`pacing.go`). The brain only hands the value of `Action.Gate()` to `Pacer.Allow` and `Sent`, which needs no
+    name for the type; the gates a brain sets itself are exported (`GateChat`, `GateDrop`, `CraftGap`) with
+    `FrameRate`, `KeepaliveAfter`, `NewPacer` and `WriteInstant`. `internal/brain/pvp` names none of them: its
+    guards (`guards.go`) are the karma guards, not the sender's. The issue's open question, "the `gate` type is
+    #1330's decision", is answered: it stays unexported.
+  - *Nothing to export:* `projectScroll`, a method of the present brain over `projectBook.open` (the new brain has
+    `Project.Scroll` and the market's own `projectScroll` over the `ProjectOn` and `ProjectOpen` hooks); `giveUp`,
+    `penaltyLog`, `releaseCraftBoard`, `releasePartyClaim`, `partyClaimEvent`, `inviteSent` and `gatherHold` (impure,
+    above).
 - **The kernel's exports of #1360 (`surface_kernel.go`).** `NewConnLost(err)` builds a `ConnLost`
   with its cause, `NewDecodeSkipped(raw, err)` a `DecodeSkipped`, `opcodeKey.Op` and `Sub` read a
   key, `burstSkip.Count`, `Length` and `Err` read one opcode's burst skips and

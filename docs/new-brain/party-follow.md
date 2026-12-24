@@ -103,14 +103,13 @@ here as well.)
 3. **The gather's lag half of the pull is a hook** (`BotsBehind`), its buffs half calls
    `PartyBuffer.SlotBuffsDue/BuffHold` directly with the clocks in follow's state.
 4. **`errand.Visitor` gets a nil-safe `SetParty`** (additive, `errand/approach.go`): `Config.Party` is set
-   at construction, before the party is wired, and no entry sets it today.
+   at construction, before the party is wired; the party's wire sets it (`feature_party.go`).
 5. **Town errands are dropped through `errand.Errand.Drop`**, for every errand of the kernel's list whose
    `Town()` is true, not by name. Every `Drop` guards its own state (the shop's runs even when idle, as the
    present `shop.teleported`; warehouse fails only a running request). The present brain ends the market
-   visit the same way (`b.market.active()`, #1465, which tested an id nothing set before); the market errand is
-   not on the new brain yet, and when it is it reports `Town()`, its `Drop` ends the visit and its `Visits()`
-   shows the awaited click. The valuables round's phase of the present
-   `townErrandUp` has no package yet: the entry that adds it lists the round in `Errand().Town`.
+   visit the same way (`b.market.active()`, #1465, which tested an id nothing set before); the market errand
+   (on the new brain now) reports `Town()`, its `Drop` ends the visit and its `Visits()` shows the awaited click.
+   The valuables round's phase of the present `townErrandUp` is the valuables' `roundErrand`, whose `Town()` is true.
 6. **`townStep`** reads the visits of the `Town()` errands (`Visit.InFlight`), the supply trip's escape
    hold (`SupplyTrip.Escaping`) and, while the supply trip runs, the gatekeeper's visit (`Trip.Errand`),
    the gear's step (`Gear.Until`), an open trade and a cast.
