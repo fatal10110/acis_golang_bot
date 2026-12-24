@@ -302,7 +302,7 @@ func TestSpecInspection(t *testing.T) {
 	cfg.Persona.Valuables = botclient.DefaultValuablePolicy()
 	cfg.Persona.Workshop = botclient.WorkshopPersona().Workshop
 	cfg.Travel = botclient.FixtureRound()
-	s := newSpecOf(t, cfg, botclient.NewBrain, func(c *botclient.BotConfig) { c.Project = &botclient.Project{Recipe: statusRecipe} })
+	s := newSpecBuilt(t, cfg, specPlain, func(c *botclient.BotConfig) { c.Project = &botclient.Project{Recipe: statusRecipe} })
 	self := me(botclient.SorcererID, 41, 0)
 	self.HP, self.MP, self.CP, self.MaxCP, self.Load, self.MaxLoad = 90, 80, 50, 60, 600, 1000
 	items := botclient.ItemList{Items: []botclient.Item{

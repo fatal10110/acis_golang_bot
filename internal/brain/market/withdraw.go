@@ -76,10 +76,11 @@ func (m *Market) chainPending(now time.Time) bool {
 		!now.Before(w.RetryAt()) && len(m.StoredOf(c.keep)) > 0
 }
 
-// projectChain reports whether the chain is the open recipe project's (planChain).
+// projectChain reports whether the chain is the open recipe project's (planChain), while the
+// option is on.
 func (m *Market) projectChain() bool {
 	recipe, _ := m.project()
-	return recipe != 0 && m.chain.recipe == recipe
+	return m.d.Hooks.ProjectOn != nil && m.d.Hooks.ProjectOn() && recipe != 0 && m.chain.recipe == recipe
 }
 
 // StoredOf are the private warehouse's rows of the templates keep holds, as the bot knows

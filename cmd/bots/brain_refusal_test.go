@@ -30,7 +30,7 @@ func TestBrainFlagOnTheHunterAndTheWorkshops(t *testing.T) {
 		{"hunter-town on the new brain", []string{"-persona", "hunter-town", "-brain", "new"}, ""},
 		{"hunter-party on the new brain", []string{"-persona", "hunter-party", "-brain", "new"}, ""},
 		{"hunter-market on the new brain", []string{"-persona", "hunter-market", "-brain", "new"}, ""},
-		{"workshops beside the hunter on the new brain", []string{"-persona", "hunter", "-workshops", "1", "-brain", "new"}, "-workshops: -brain new: preset workshop"},
+		{"workshops beside the hunter on the new brain", []string{"-persona", "hunter", "-workshops", "1", "-brain", "new"}, ""},
 		{"workshops beside the hunter on the present brain", []string{"-persona", "hunter", "-workshops", "1"}, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -55,6 +55,7 @@ func TestBrainFlagOnTheHunterAndTheWorkshops(t *testing.T) {
 // brain and refuses the others, and an unknown preset or one that needs the
 // datapack as before.
 func TestCheckPanelPreset(t *testing.T) {
+	withLackingPreset(t)
 	for _, tt := range []struct {
 		name, preset, datapack, flag, wantErr string
 	}{
@@ -67,8 +68,9 @@ func TestCheckPanelPreset(t *testing.T) {
 		{"hunter-party without a datapack", presetHunterParty, "", "new", "needs -datapack"},
 		{"hunter-market on the new brain", presetHunterMarket, "dp", "new", ""},
 		{"hunter-market without a datapack", presetHunterMarket, "", "new", "needs -datapack"},
-		{"farmer on the new brain", "farmer", "dp", "new", "-brain new: preset farmer"},
-		{"merchant on the new brain", "merchant", "dp", "new", "-brain new: preset merchant"},
+		{"farmer on the new brain", "farmer", "dp", "new", ""},
+		{"merchant on the new brain", "merchant", "dp", "new", ""},
+		{"a preset the new brain lacks a feature of", presetLacking, "dp", "new", "-brain new: preset lacking"},
 		{"farmer on its own brain", "farmer", "", "", ""},
 		{"farmer on the present brain", "farmer", "", "present", ""},
 		{"hunter without a datapack", "hunter", "", "new", "needs -datapack"},
@@ -95,6 +97,7 @@ func TestCheckPanelPreset(t *testing.T) {
 // supervisor, which marks a bot whose run ends in a refusal offline for good,
 // never starts.
 func TestPanelStartWithTheNewBrainKeepsTheFleetOnline(t *testing.T) {
+	withLackingPreset(t)
 	key := make([]byte, 32)
 	_, _ = rand.Read(key)
 	secret := filepath.Join(t.TempDir(), "secret")
@@ -109,7 +112,7 @@ func TestPanelStartWithTheNewBrainKeepsTheFleetOnline(t *testing.T) {
 	if err := reg.SetPanel("home", botnames.DefaultMarker); err != nil {
 		t.Fatal(err)
 	}
-	for _, preset := range []string{"hunter", "farmer", "merchant"} {
+	for _, preset := range []string{"hunter", presetLacking, "merchant"} {
 		if _, err := reg.NewBot(botregistry.Bot{Preset: preset, Online: true}); err != nil {
 			t.Fatal(err)
 		}
@@ -120,8 +123,8 @@ func TestPanelStartWithTheNewBrainKeepsTheFleetOnline(t *testing.T) {
 
 	var stderr bytes.Buffer
 	code := runUI(t.Context(), []string{"-secret-file", secret, "-data-dir", dir, "-brain", "new"}, &stderr)
-	if code != 1 || !strings.Contains(stderr.String(), "bot home2 is marked online") || !strings.Contains(stderr.String(), "preset farmer") {
-		t.Fatalf("exit %d, %q; want 1 and the refusal of home2's farmer preset", code, stderr.String())
+	if code != 1 || !strings.Contains(stderr.String(), "bot home2 is marked online") || !strings.Contains(stderr.String(), "preset lacking") {
+		t.Fatalf("exit %d, %q; want 1 and the refusal of home2's preset", code, stderr.String())
 	}
 	reg, err = botregistry.Open(dir)
 	if err != nil {

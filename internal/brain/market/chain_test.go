@@ -86,6 +86,7 @@ func TestQueueChainHolds(t *testing.T) {
 	}{
 		{name: "the project's chain", setup: func(r *rig) {
 			r.m.d.Hooks.ProjectOpen = func() (int32, int32) { return chainTop, shirt }
+			r.m.d.Hooks.ProjectOn = func() bool { return true }
 		}},
 		{name: "a request running", setup: func(r *rig) {
 			r.wh.StartPrivate(warehouse.SourceLook, warehouse.Request{Look: true, Reach: 5000}, at(time.Hour))
@@ -109,6 +110,24 @@ func TestQueueChainHolds(t *testing.T) {
 				t.Fatalf("the chain's request started: running %v from %d", r.wh.Running(), r.wh.From())
 			}
 		})
+	}
+}
+
+// TestQueueChainKeptProject is that a kept project whose option is off does not own the chain: the
+// market withdraws it as the customer's, as the present brain does (projectChain reads the option).
+func TestQueueChainKeptProject(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		r := newStoredRig(t)
+		r.m.Arrived()
+		r.m.d.Hooks.ProjectOpen = func() (int32, int32) { return chainTop, shirt }
+		r.m.d.Hooks.ProjectOn = func() bool { return on }
+		if pending := r.m.chainPending(at(time.Hour)); pending == on {
+			t.Errorf("option on %v: the chain is pending = %v, want %v", on, pending, !on)
+		}
+		r.m.QueueChain(at(time.Hour))
+		if started := r.wh.Running() && r.wh.From() == warehouse.SourceChain; started == on {
+			t.Errorf("option on %v: the chain's request started = %v, want %v", on, started, !on)
+		}
 	}
 }
 
