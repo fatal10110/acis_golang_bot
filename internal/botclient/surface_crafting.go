@@ -1,6 +1,10 @@
 package botclient
 
-import "time"
+import (
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
 
 // What the new brain's crafting package takes from kept code that stays unexported here
 // (docs/new-brain/crafting.md, #1164): the chat log's cap, the craft order's words, the
@@ -48,3 +52,37 @@ func (e craftEnded) Last() CraftCycleEnd { return e.last }
 // HoldUntil returns until when a tripped breaker holds the next check, the zero time for
 // none.
 func (e craftEnded) HoldUntil() time.Time { return e.holdUntil }
+
+// Grade returns the crystal grade the template crystallizes into, 1 for D up to 5 for S, and
+// Crystal the crystal's template (crystalYield; Count is surface_shop.go's).
+func (c crystalYield) Grade() int { return c.grade }
+
+// Crystal returns the crystal template the item crystallizes into.
+func (c crystalYield) Crystal() int32 { return c.crystal }
+
+// OverBuyBack reports whether a store paying price for an item of reference price ref pays
+// over what a merchant pays back for it (overBuyBack): the fighters' sale errand sells their
+// junk to no store paying less, so the workshop's buy store must offer more.
+func OverBuyBack(price, ref int32) bool { return overBuyBack(price, ref) }
+
+// The shot ore of a clan member's orders (shotore.go, docs/new-brain/clan.md): wrappers of the
+// kept helpers, no logic of their own.
+
+// ShotRecipe is the recipe that makes shot: the lowest id of the ones whose product it is.
+func ShotRecipe(recipes map[int32]datapack.Recipe, shot int32) (datapack.Recipe, bool) {
+	return shotRecipe(recipes, shot)
+}
+
+// IsCrystal reports whether item is a crystal, which only crystallizing makes.
+func IsCrystal(item int32) bool { return isCrystal(item) }
+
+// ShotOre is the ore n shots of r need, the crystals left out.
+func ShotOre(r datapack.Recipe, n int64) map[int32]int64 { return shotOre(r, n) }
+
+// OreShots is how many shots of r the ore of carried covers.
+func OreShots(r datapack.Recipe, carried map[int32]int64) int64 { return oreShots(r, carried) }
+
+// ShotOreSupply is a clan member's extra supply hook over the shots orders names.
+func ShotOreSupply(recipes map[int32]datapack.Recipe, orders func(w *World) map[int32]int64) func(w *World) map[int32]int32 {
+	return shotOreSupply(recipes, orders)
+}
