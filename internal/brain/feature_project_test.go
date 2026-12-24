@@ -58,7 +58,7 @@ func TestProjectEntry(t *testing.T) {
 	}{
 		{"market", func(b *Brain) []bool {
 			h := peek[*market.Market](b, "market").Hooks()
-			return []bool{h.ProjectOpen != nil, h.ProjectWorkshopOrder != nil, h.ProjectKeepSet != nil, h.ProjectLacks != nil, h.ProjectShare != nil, h.Unsaved != nil, h.ProjectMore != nil, h.EndProject != nil, h.ProjectUnits != nil}
+			return []bool{h.ProjectOpen != nil, h.ProjectWorkshopOrder != nil, h.ProjectKeepSet != nil, h.ProjectLacks != nil, h.ProjectShare != nil, h.Unsaved != nil, h.ProjectMore != nil, h.EndProject != nil, h.ProjectUnits != nil, h.ProjectOn != nil}
 		}},
 		{"shop", func(b *Brain) []bool {
 			h := peek[*shop.Shop](b, "shop").Hooks()

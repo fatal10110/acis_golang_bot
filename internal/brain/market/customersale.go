@@ -62,9 +62,9 @@ func (m *Market) saleScroll(t int32) bool {
 	})
 }
 
-// projectScroll is the open recipe project's scroll, 0 for none.
+// projectScroll is the open recipe project's scroll, 0 for none or while the option is off.
 func (m *Market) projectScroll() int32 {
-	if m.d.Hooks.ProjectOpen == nil {
+	if m.d.Hooks.ProjectOpen == nil || m.d.Hooks.ProjectOn == nil || !m.d.Hooks.ProjectOn() {
 		return 0
 	}
 	recipe, _ := m.d.Hooks.ProjectOpen()

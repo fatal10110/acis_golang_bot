@@ -70,10 +70,8 @@ func (p *Project) Queue(now time.Time) {
 		req.Withdraw = p.withdraw()
 		p.clanStep = len(req.Withdraw) > 0
 	case p.workable(now):
+		// A chain the bot carries whole withdraws nothing: the warehouse starts no empty request.
 		req.Withdraw = p.withdraw()
-		if len(req.Withdraw) == 0 {
-			return
-		}
 	default:
 		p.more = false
 		req.Look = !w.Private().Known

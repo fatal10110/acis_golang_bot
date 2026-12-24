@@ -78,6 +78,15 @@ type Deps struct {
 	Shots      *shots.Shots
 }
 
+// Deps are the collaborators the project was built with, so that the entry's test holds that each is
+// the value its place holds (a Dep left out of the entry is a silent nil, that gate off). Nil: none.
+func (p *Project) Deps() Deps {
+	if p == nil {
+		return Deps{}
+	}
+	return p.d
+}
+
 // score is the verdict on a recipe as a project: whether it interests the bot (ok), as a gear
 // upgrade (gear) or by its margin, and its value: the product's reference value for gear, the chain
 // margin otherwise.

@@ -30,7 +30,7 @@ import (
 // of a town arrival ("projectArrival") and of the warehouse's way back ("projectUnlinked"), and the
 // provider "project" of the kernel's list of needs (the project tier's wants and the project's keeps).
 //
-// It sets every hook of the packages around it that the project owns: the market's ProjectOpen,
+// It sets every hook of the packages around it that the project owns: the market's ProjectOpen, ProjectOn,
 // ProjectWorkshopOrder, ProjectKeepSet, ProjectLacks, ProjectShare, Unsaved, ProjectMore, EndProject
 // and ProjectUnits; the shop's Unsaved; the trade's ProjectsOn, ProjectRecipe, ProjectScroll,
 // ProjectComplete, ProjectOrderable, HandoverOrder and PostScrollSale; the clan's ProjectRows,
@@ -68,6 +68,7 @@ func wireProject(b *Brain) {
 		h.ProjectOpen, h.ProjectWorkshopOrder, h.ProjectKeepSet = pj.Open, pj.WorkshopOrder, pj.KeepSet
 		h.ProjectLacks, h.ProjectShare, h.Unsaved = pj.Lacks, pj.Share, pj.Unsaved
 		h.ProjectMore, h.EndProject, h.ProjectUnits = pj.More, pj.End, pj.Units
+		h.ProjectOn = pj.On
 	}
 	if h := sh.Hooks(); h != nil {
 		h.Unsaved = pj.Unsaved

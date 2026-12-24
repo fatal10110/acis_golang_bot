@@ -55,7 +55,17 @@ func TestSaleScroll(t *testing.T) {
 		{name: "the option off", edit: func(r *rig) { r.p.Project.SellScrolls = false }},
 		{name: "a product under SellGrade", edit: func(r *rig) { r.p.Project.SellGrade = gradeC + 1 }},
 		{name: "no reference price", edit: func(r *rig) { delete(r.tm.Prices(), scrollTop) }},
-		{name: "the open project's scroll", edit: func(r *rig) { r.m.d.Hooks.ProjectOpen = func() (int32, int32) { return chainTop, shirt } }},
+		{name: "the open project's scroll", edit: func(r *rig) {
+			r.m.d.Hooks.ProjectOpen = func() (int32, int32) { return chainTop, shirt }
+			r.m.d.Hooks.ProjectOn = func() bool { return true }
+		}},
+		{name: "a kept project's scroll with the option off", edit: func(r *rig) {
+			r.m.d.Hooks.ProjectOpen = func() (int32, int32) { return chainTop, shirt }
+			r.m.d.Hooks.ProjectOn = func() bool { return false }
+		}, want: true},
+		{name: "a kept project's scroll with no answer to the option", edit: func(r *rig) {
+			r.m.d.Hooks.ProjectOpen = func() (int32, int32) { return chainTop, shirt }
+		}, want: true},
 		{name: "a workshop", edit: func(r *rig) { r.p.Workshop.TownMax = time.Hour }},
 		{name: "no board (the scroll sale reads the travel map and the option)", edit: func(r *rig) { r.cfg.Market = nil }, want: true},
 	}

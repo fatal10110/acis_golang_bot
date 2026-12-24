@@ -137,6 +137,19 @@ func TestPostScrollSale(t *testing.T) {
 			r.workshop(shopA, 100, 1, rShirt)
 			r.board().SetWants(shopB, []botclient.WantPiece{want(scMid, 99000)})
 		}, posted: true, price: 40000},
+		{name: "a roster workshop whose listing is in another town", items: scroll, setup: func(r *rig) {
+			r.rosterOf(shopA, 0, 1, nil, nil)
+			r.workshop(shopA, 20100, 1, rMid)
+		}, posted: true, price: 40000, away: true},
+		{name: "the want of a roster workshop whose listing is in another town", items: scroll, setup: func(r *rig) {
+			r.rosterOf(shopA, 0, 1, nil, nil)
+			r.workshop(shopA, 20100, 1, rShirt)
+			r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 55000)})
+		}, posted: true, price: 55000, away: true},
+		{name: "outside every board town", items: scroll, setup: func(r *rig) {
+			r.workshop(shopA, 100, 1, rShirt)
+			r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: -200000}, Fast: true}, t0)
+		}},
 		{name: "the post not armed", items: scroll, unarm: true, setup: func(r *rig) { r.workshop(shopA, 100, 1, rShirt) }},
 		{name: "no scroll carried", items: []botclient.Item{adena(5000)}, setup: func(r *rig) { r.workshop(shopA, 100, 1, rShirt) }},
 		{name: "the sale off", items: scroll, mod: func(p *botclient.Persona) { p.Project.SellScrolls = false }, setup: func(r *rig) { r.workshop(shopA, 100, 1, rShirt) }},

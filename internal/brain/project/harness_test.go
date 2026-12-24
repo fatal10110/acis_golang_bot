@@ -110,20 +110,25 @@ func datapackOf() *datapack.Datapack {
 // real ones; the clan, the trip, the supply trip, the spots, the valuables, the party and the shots are
 // off (nil) unless a test builds them.
 type rig struct {
-	t     *testing.T
-	w     *botclient.World
-	p     *botclient.Persona
-	cfg   *botclient.BrainConfig
-	tm    *botclient.TravelMap
-	book  *botclient.ProjectBook
-	shop  *shop.Shop
-	wh    *warehouse.Warehouse
-	gear  *gear.Gear
-	mk    *market.Market
-	tr    *trade.Trade
-	pj    *Project
-	log   bytes.Buffer
-	clock *fakeClock
+	t    *testing.T
+	w    *botclient.World
+	p    *botclient.Persona
+	cfg  *botclient.BrainConfig
+	tm   *botclient.TravelMap
+	book *botclient.ProjectBook
+	shop *shop.Shop
+	wh   *warehouse.Warehouse
+	gear *gear.Gear
+	mk   *market.Market
+	tr   *trade.Trade
+	pj   *Project
+	// wk, meter and visitor are the walker, the use meter and the visitor the real collaborators a test builds on top are given.
+	wk      *walk.Walker
+	meter   *usemeter.Meter
+	visitor *errand.Visitor
+	metrics *botmetrics.Bot
+	log     bytes.Buffer
+	clock   *fakeClock
 }
 
 // newRig is a rig carrying items, its persona the default one with the project on, its book holding
@@ -162,7 +167,9 @@ func newRigDP(t *testing.T, dp *datapack.Datapack, kept *botclient.Project, mod 
 	meter := usemeter.New(usemeter.Deps{World: w, Persona: r.p, Travel: tm})
 	r.shop = shop.New(shop.Deps{World: w, Persona: r.p, Travel: tm, Meter: meter})
 	wk := walk.New(w, r.clock, nil, metrics, nil, walk.Hooks{})
+	r.wk, r.meter = wk, meter
 	visitor := errand.NewVisitor(errand.Config{World: w, Walker: wk, Cfg: cfg, AppearedAt: func() time.Time { return t0 }})
+	r.visitor, r.metrics = visitor, metrics
 	log := slog.New(slog.NewJSONHandler(&r.log, nil))
 	r.wh = warehouse.New(warehouse.Deps{World: w, Persona: r.p, Cfg: cfg, Visitor: visitor, Recorder: errand.NewRecorder(w, nil, nil)})
 	r.gear = gear.New(gear.Deps{
@@ -195,7 +202,7 @@ func (r *rig) wire() {
 	h.ProjectComplete, h.ProjectOrderable = r.pj.Complete, r.pj.Orderable
 	h.ReadBoard, h.ChainStock, h.WorkshopCovers = r.mk.Board, r.mk.ChainStock, r.mk.WorkshopCovers
 	mh := r.mk.Hooks()
-	mh.ProjectOpen = r.pj.Open
+	mh.ProjectOpen, mh.ProjectOn = r.pj.Open, r.pj.On
 	r.wh.Hooks().QueueProject = r.pj.Queue
 }
 
