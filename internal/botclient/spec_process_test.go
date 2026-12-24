@@ -493,7 +493,11 @@ func processMoved(t *testing.T, counts map[string]uint64) {
 	}
 }
 
-// Features: kernel, rest, walk, spots, prompts, party, partybuffer, valuables, pvp.
+// Features: kernel, rest, spots, prompts, party, partybuffer, valuables, pvp.
+//
+// walk was a tag of this spec: it is a package of the kernel, not a feature (docs/new-brain.md
+// section 2), so the spec could never be covered; it is retagged without it (the Features line
+// only, no assertion), as the arena's and the supply trip's walk specs were.
 //
 // A brain counts what it does under those names: each history moves the
 // counters its row names.

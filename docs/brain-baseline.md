@@ -179,6 +179,35 @@ it and stays within 1.1 times. A decision a second is under 40 microseconds of o
 visit, an order or a trade: that cost is the live scenarios' wall time, not a decision's. Nothing fails on these
 numbers; CI prints them.
 
+### One step, the farmer on both brains (#1165)
+
+The same benchmarks with the farmer preset's persona (`cmpFarmerPersona` in `bench_brains_test.go`: the default persona
+in the Damage role, picking up any ground item, as `cmd/bots` builds it), `-bench 'BenchmarkBrains(Decision|Batch)/(market|farmer)'
+-benchmem -count=5`, the median of five, 2026-12-24, at 06570fbe plus the presets lane's tests (full output:
+`logs/bench2.log` of the lane). The load average was 1.0 at the start and 1.1 at the end of the run, so the five runs of
+each line agree within 3 % to 9 %. The default persona names every feature of the table, so the farmer is the widest
+persona the benchmarks hold: its decision reads the whole table and the new brain wires every feature. The market's
+columns are the same run's, for the order of the two (its own section above was measured at an earlier head, so its
+allocations differ). The bot has no spot registry, no navigation and no travel map, so no errand, trip, store or
+fight starts: a decision pays the rules' own bookkeeping.
+
+| Step | Market, present | Market, new | Farmer, present | Farmer, new |
+| --- | --- | --- | --- | --- |
+| Decision, alone | 4,253 ns, 1,374 B, 16 allocs | 5,805 ns, 3,078 B, 21 allocs | 4,909 ns, 1,374 B, 16 allocs | 7,896 ns, 3,078 B, 21 allocs |
+| Decision, crowd of 30 | 6,731 ns, 1,374 B, 16 allocs | 8,341 ns, 3,078 B, 21 allocs | 7,044 ns, 1,374 B, 16 allocs | 9,546 ns, 3,078 B, 21 allocs |
+| Batch of 21 events, crowd of 30 | 4,131 ns, 352 B, 1 alloc | 4,879 ns, 352 B, 1 alloc | 4,136 ns, 352 B, 1 alloc | 5,089 ns, 352 B, 1 alloc |
+
+Read: the farmer allocates what the market does, on both brains (1,374 B and 16 allocations on the present brain, 3,078 B
+and 21 on the new one). The farmer's persona has the widest set (above) and the market's a narrower one, so the equal
+bytes say that the extra features allocate nothing in an idle decision; they do cost time. On the new brain a farmer's
+decision costs 1.6 times the present brain's alone (7.9 against 4.9 microseconds), 1.4 times in the crowd (9.5 against 7.0)
+and the batch, which has no rule in it, 1.2 times (5.1 against 4.1); the five runs of the new brain and of the present
+brain do not overlap in any of the three lines. The market's ratios are 1.4, 1.2 and 1.2. A decision a second is under
+40 microseconds of one core on either brain, so the farmer's rate of decisions is not the limit on the owner's machine.
+This does not measure a fight, a loot or a walk: that cost is the live scenarios' wall time, not a decision's. The
+meter's figures per half of a split run are the home run's (`docs/brain-margin.md`). Nothing fails on these numbers; CI
+prints them.
+
 ## The meter beside the brain (ME5)
 
 The meter is one `session meter` line per session. The brain's own figures are its `bot: died`

@@ -167,7 +167,7 @@ var presets = []preset{
 		datapack: true, persona: botclient.HunterPartyPersona,
 	}, farms, walks),
 	profile(preset{
-		name: presetHunterMarket, help: "the hunter at the market, a damage dealer: the hunter in a party, and the market and the trade: it buys its gear, shots and materials at other players' stores and workshops, sells its finds to a buy store, orders at a workshop, takes part in the demand hunts, trades with a player or a party member and hands over a party's fares; its weight in -party-weights is 0, so a run puts it in bot parties only when it names it; it opens no store of its own and has no workshop, crafting, project or clan, and the market board exists only with -workshops, which the new brain refuses (needs -datapack)",
+		name: presetHunterMarket, help: "the hunter at the market, a damage dealer: the hunter in a party, and the market and the trade: it buys its gear, shots and materials at other players' stores and workshops, sells its finds to a buy store, orders at a workshop, takes part in the demand hunts, trades with a player or a party member and hands over a party's fares; its weight in -party-weights is 0, so a run puts it in bot parties only when it names it; it opens no store of its own and has no workshop, crafting, project or clan, and the market board exists only with -workshops (needs -datapack)",
 		datapack: true, persona: botclient.HunterMarketPersona,
 	}, farms, walks),
 }
