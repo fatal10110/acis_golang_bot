@@ -17,7 +17,9 @@ from the manage list coming back. The buy, products and manufacture stores and t
   of the store table (a store row cannot carry a stop) and the store's fact (`facts.Store`, which `decide` reads to
   choose the table; `Store.Active` is its only writer, in `setStep`). The always part builds the value with
   `valueOf`, so `wire` finds the same one.
-- **Wired only when the persona names the store**: the handlers `threat` (MoveToPawn of the bot), `storeClose` (the
+- **Wired only when the persona names the store or the workshop** (`also: FeatureWorkshop`, #1531: the workshop's
+  buy, products and manufacture stores are the store's whatever the set holds of the store, as on the present brain;
+  only the loot sell store is the store switch's, in `Store.start`): the handlers `threat` (MoveToPawn of the bot), `storeClose` (the
   bot's own Die) and `storeManageList`, the sent hook `storeSent` (the four store frames), the errand `store`, the
   stand-up toggle (`Store.Wire`) and the hooks of the features around the store. `stoodAt` is the kernel's: the
   store keeps no record of its own (`Deps.StoodAt` is `Brain.stoodAt`, the same ChangeWaitType the present
@@ -26,6 +28,8 @@ from the manage list coming back. The buy, products and manufacture stores and t
 - The `listing` arm of `PrivateStoreListSell` is the market's (`readListing`); it is not registered here.
 
 ### Declared differences (the store off in the persona, the row still on)
+
+These hold for a set that names neither the store nor the workshop; with the workshop the whole of the wire runs (#1531).
 
 The present brain runs `storeThreat`, `closeStore`, `storeManageList`, `storeSent` and the stand-up toggle for every
 persona; a handler, a sent hook and a call cannot be supplied in an always part. With `FeatureStore` off the store
@@ -143,7 +147,10 @@ the store's: the lowered markup of an unsold template, else the session's markup
    `StoreForgetsWhatIsNoLongerCarried`, `StoreForgetsASoldTemplatesPrice`, `StoreDeadline`, `StoreAttacked`,
    `StoreAttackedAfterItClosed`, `StoreLeavesOnACall`, `TradeStorePrice`, `ErrandPartyInvitationStore`,
    `ErrandStatusStore`, `StateStore`, `SessionReleasesAtEachEnd`, `SessionRunReleasesBeforeItReturns`. The workshop's (`StoreManufactureOpens`, `StoreManufactureIdle`, `StoreBuys`,
-   `StoreSellsProducts`), the hand-overs' and the market's wait for their tags.
+   `StoreSellsProducts`) are registered in `spec_brains_workshop_test.go` and `spec_brains_workshop_switch_test.go`, and so
+   are the crafter's hand-over specs (`TestSpecHandoverCrafterClaims`, `...Trade`,
+   `TestSpecHandoverClaimEndsTheStore` and the rest); the customer's side is in
+   `spec_brains_market_test.go` and the scroll sale's in `spec_brains_project_test.go`.
 
 ## Senders and their bounds
 

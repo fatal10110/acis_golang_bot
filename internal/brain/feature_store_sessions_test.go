@@ -93,7 +93,7 @@ func nilFields(p any) []string {
 }
 
 // TestStoreSessionsEntry holds each seam of the store's sessions to be set when its features are on,
-// and unset (the feature off) when not: every field of store.Hooks, the four seams of the workshop's
+// and unset (the feature off) when not (the store's wire runs for a set that names the store or the workshop): every field of store.Hooks, the four seams of the workshop's
 // Hooks that were nil, the valuables' three reads of the store and the trade readiness, and
 // multisell's free crystals; the handlers of the buy store and the workshop; and the three kinds
 // registered with the session selector.
@@ -157,12 +157,30 @@ func TestStoreSessionsEntry(t *testing.T) {
 			t.Errorf("the handler %s is supplied with the workshop off", name)
 		}
 	}
+	// The store switch gates the loot sell store alone (#1531): the workshop's stores are the store's
+	// whatever the set holds of it, as on the present brain, so the store's wire runs for the workshop.
 	noStore := sessionsRig(t, sessionsFeatures(botclient.FeatureStore)...)
-	if v := peek[*valuables.Valuables](noStore.b, "valuables").Hooks(); v.StoreActive != nil || v.StorePrice != nil || v.StoreListed != nil || v.TradeReady != nil {
-		t.Errorf("valuables' reads of the store %+v with the store off, want none", v)
+	if got := nilFields(peek[*store.Store](noStore.b, "store").Hooks()); len(got) != 0 {
+		t.Errorf("store hooks unset with the store off and the workshop on: %v", got)
 	}
-	if got := nilFields(peek[*workshop.Workshop](noStore.b, "workshop").Hooks()); !slices.Equal(got, []string{"Ready", "Pick", "BuyListable", "BuyNeeds"}) {
-		t.Errorf("workshop hooks unset with the store off: %v, want the sessions' four", got)
+	if got := nilFields(peek[*workshop.Workshop](noStore.b, "workshop").Hooks()); len(got) != 0 {
+		t.Errorf("workshop hooks unset with the store off: %v", got)
+	}
+	if peek[*multisell.Multisell](noStore.b, "multisell").Hooks().FreeCrystals == nil {
+		t.Error("multisell's FreeCrystals is not set with the store off and the workshop on")
+	}
+	for _, name := range handlers {
+		if _, ok := noStore.b.lists.handlers[name]; !ok {
+			t.Errorf("no handler %s with the store off and the workshop on", name)
+		}
+	}
+	// With both off nothing of the store is wired: the valuables read none of it.
+	neither := sessionsRig(t, sessionsFeatures(botclient.FeatureStore, botclient.FeatureWorkshop)...)
+	if peek[*store.Store](neither.b, "store") != nil {
+		t.Error("the store is wired with the store and the workshop off")
+	}
+	if v := peek[*valuables.Valuables](neither.b, "valuables").Hooks(); v.StoreActive != nil || v.StorePrice != nil || v.StoreListed != nil || v.TradeReady != nil {
+		t.Errorf("valuables' reads of the store %+v with the store and the workshop off, want none", v)
 	}
 }
 

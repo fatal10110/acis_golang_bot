@@ -63,8 +63,5 @@ change to a zero arm is the lock `giranCrystal` of `TestLiveWorkshopCrystalC`.
 
 ## What is left
 
-- `saleTown`'s item half lives only in the project's entry (`docs/new-brain/project.md` decision 9): a persona with the
-  market and without the project gets no goal town for a found item sale. The arms here play `DefaultPersona`'s cut, which
-  has both, so the scenarios do not reach it.
 - The workshop's untested branches (#1523), the stores of the bot's own (`TestLiveStoreSale` and the other store
   scenarios, store-live's) and the Olympiad (pvp-live's).

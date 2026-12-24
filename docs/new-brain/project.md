@@ -91,12 +91,16 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
    their readers as the warehouse's own are.
 7. **The needs.** The project tier's wants come from `Lacks(true)` (the lacks a spawned merchant sells) and the keeps from
    `Keeps`, as `budget.go` has them: no `Ingredient` flag.
-9. **The customer item sale's trip town (declared difference, #1163).** `saleTown` serves two features: the scroll sale
-   and the customer item sale (DH6, `Market.ItemSaleOn`: a board and a travel map, no project needed). In the present brain
-   it runs for any bot. Here the only setter of the trip's `SaleTown` is this entry, so a persona with the market and
-   without the project (`HunterMarketPersona`) gets no goal town for a found item sale: its trip ends in its own town, where
-   no one may buy the item. It happens when a run has a board, which `-workshops` builds, and `-brain new` accepts that flag since this PR (the table has every feature): `hunter-market` with `-workshops 1 -brain new` has a board and no project. Moving the item half into the market is not this
-   lane's; it is recorded on #1163 and the PR's gap audit names it.
+9. **`saleTown` serves two features, and the market holds one loop** (#1163). The present `saleTown` serves the scroll sale
+   and the customer item sale (DH6, `Market.ItemSaleOn`: a board and a travel map, no project needed) for any bot. Here the
+   loop over the board's towns (karma, the trip's start, the gear floor, the cheapest fare, the own town that already
+   buys) is `Market.SaleTownWith`, and the market's own `Market.SaleTown` is it with the item half alone: the market's
+   entry sets it as the trip's `Hooks.SaleTown`, so `hunter-market` with `-workshops 1 -brain new` (a board, no project)
+   has its goal town for a found item sale. This entry's `Project.SaleTown` gives the loop the scrolls' half as its town
+   test (`scrollSale`: the workshops that may buy, at the price over the fare) and replaces the market's hook, as the
+   entry sits above the market; with both halves the town is the present one. The declared difference this decision was
+   is gone. `TestSaleTown`, `TestSaleTownCheapest` and `TestSaleTownWith` of the market and the project's `TestSaleTown`
+   hold both halves.
 8. **`PostScrollSale` checks the option before it reads the trade.** The present code reads `h.Post` first; a nil project
    must answer false (found by the nil test), so the order is the other way. The answer is the same.
 
@@ -140,12 +144,16 @@ worklog and the PR). Survivors:
   answer anyway; `ClanRows` with no rows and the clan tally counted (the stepping flag already holds them); `Queue`'s
   keeper test and the row cap (the warehouse refuses the same request and caps its rows itself); `ClanTo`'s `st == 0` (an
   open project has a recipe); `Lacks`' `planFor == 0`; the market's own `scrollSaleOn` that `scrollSale` repeats;
-  `SaleTown`'s early return and its home-town skip; the workshop plan's manufacture and seen-workshop tests (the known
+  `SaleTown`'s early return and its home-town skip (the loop is `Market.SaleTownWith`'s now; so are the travel-map guard, which `ItemSaleOn` repeats, and `len(buyers) > 0`, which a price of 0 repeats); the workshop plan's manufacture and seen-workshop tests (the known
   workshops hold the same rows); the own-listing test of `saleOwners` (the second pass tests it again); and
   `HandoverOrder`'s `Item() == 0` (a hand-over with items is built from unexported rows). The empty withdrawal's `return` in
   `Queue` was equivalent (the warehouse refuses an empty request) and is removed; `TestQueueEmptyWithdrawal` holds the result.
-- Untested, not equivalent: `Exhausted` in `margin`, `need` and `plan` (the planner's work bound; no test builds a chain
-  large enough to exhaust it). Tracked on #1525.
+- Killed after #1525: `Exhausted` in `margin`, `need` and `plan` (the planner's work bound). `TestExhaustedChain` builds a
+  graph of seven levels, two 100 % recipes per item from three items of the level below (`craftplan`'s
+  `TestBuildWorkBound` shape; five levels plan in some 22000 nodes, seven run out of the 200000), and reads it through
+  the three sites beside the five-level graph that plans: `margin` has no answer and `Tick` ends the project, `need` and
+  `covers` are false with everything carried, and `plan` hunts nothing though the exhausted plan lists a lack. Dropping
+  `|| need.Exhausted` of each site fails its subtest.
 - Killed after the review's first round (they were listed here as equivalent or deferred): `PostScrollSale`'s `BoardTown`
   answer (`outside every board town`), `workable`'s `Complete` (`TestQueueIncomplete`), the town tests of `saleOwners`'
   first pass and of `scrollSale`'s want (`a roster workshop whose listing is in another town` and its want), and the seven
@@ -158,5 +166,5 @@ The recipe project is the last feature the new brain lacked: `brain.Supports` no
 the catalog (farmer, merchant, workshop and the rest). The tests of `cmd/bots` that held the refusal at
 start with a real preset (`farmer`, `merchant`, `workshop`) now hold it with `withLackingPreset`
 (`cmd/bots/brain_lacking_test.go`), a test-only preset whose persona names a feature bit no feature has;
-the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so, and that the workshop's own stores (manufacture, buy, products) do not open on the new brain until its store sessions land (#1164): `-workshops 1 -brain new` is accepted and the workshop crafts without opening a store. No default changes:
+the real presets are asserted accepted. `-brain` help and `docs/cli.md` say so, and that `-workshops 1 -brain new` is accepted (the workshop's own stores, manufacture, buy and products, open on the new brain since its store sessions landed, #1530, with the store switch off too, #1531). No default changes:
 every preset still plays the present brain unless a flag says otherwise (#1165).

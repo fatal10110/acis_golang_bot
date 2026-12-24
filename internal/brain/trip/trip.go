@@ -111,7 +111,8 @@ type Hooks struct {
 	SetGoal func(town Point)
 	SetWalk func()
 	// GearTown, SaleTown and BuyTown are the goal towns of the three causes
-	// (gear's gearTown, project's saleTown, market's buyTown): the zero point.
+	// (gear's gearTown, saleTown, market's buyTown): the zero point. The market sets SaleTown for
+	// the customer sale's items, and the project's, above it, for the scrolls too (Market.SaleTownWith).
 	GearTown func() Point
 	SaleTown func(now time.Time) Point
 	BuyTown  func(now time.Time) Point

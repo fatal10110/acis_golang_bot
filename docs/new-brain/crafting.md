@@ -83,9 +83,9 @@ fields are `Private` (the warehouse's private-store status), `Planned` and `Refu
 offer and refused sources) and `Floor` (the shop's floor at `TierWorkshop`).
 
 **What is not ported.** `stampProducts` and `noteBought` write the workshop's and the store's marks (aged, bought,
-product seen): they belong to those ports, which use `DGear`. `NoteShopGear` is a method here and has **no event
-handler yet**: `inventoryArm` in `events.go` names no handler for it, and that file is not this lane's. The workshop
-lane adds the name and the call.
+product seen): they belong to those ports, which use `DGear`. `NoteShopGear` is a method here whose event handler is the workshop's
+(`feature_workshop.go`: the handler `noteShopGear`); `stampProducts` and `noteBought` are the workshop's
+`StampProducts` and `MarkBought`, called by the store's sessions.
 
 **The workshop's own cycle.** `cycle.own` and its branches (the replan, the weight guard and the overload end the
 step with no deposit, the trip, the end, no clan-made count) are ported as they are and called through the three

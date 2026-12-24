@@ -30,7 +30,13 @@ type featureEntry struct {
 	// outcome, usemeter, partyclaim) has no feature, and its wire runs for
 	// every set.
 	feature botclient.Feature
-	wire    func(b *Brain)
+	// also is a second feature whose set wires the entry too: the place counts
+	// as wired, and wire runs, when the persona names feature or also. Only the
+	// store has one (the workshop, #1531): the workshop's stores are the
+	// store's, and the present brain runs them whatever the set holds of the
+	// store. Zero is none.
+	also botclient.Feature
+	wire func(b *Brain)
 	// always is the part of the feature that runs for every set, named or
 	// not: its rows and stops, which the present brain runs whatever the
 	// persona holds ("command", "stay", "duel", "siege leave", "store", and
@@ -207,7 +213,7 @@ func valueOf[T any](b *Brain, place string, build func() T) T {
 
 // peek returns the value of a place a lower layer built, for the entry that
 // calls it: the zero T (nil for a pointer) when the place's feature is off
-// (the set does not name it) or the place has no entry in the table yet. A
+// (the set does not name it, nor the entry's also feature) or the place has no entry in the table yet. A
 // feature that is off has no value to the others, even when its always part
 // built one. It panics for a place that is not in layerOrder, and, while an
 // entry is wired, for a place that is not below it (a layer-order mistake is
@@ -242,7 +248,8 @@ func (b *Brain) wire(table []featureEntry) {
 	p.wired = make(map[string]bool, len(table))
 	for _, e := range table {
 		p.placing = e.place
-		if e.feature == 0 || b.cfg.Persona.Has(e.feature) {
+		named := e.feature == 0 || b.cfg.Persona.Has(e.feature) || e.also != 0 && b.cfg.Persona.Has(e.also)
+		if named {
 			p.wired[e.place] = true
 		}
 		if e.always != nil {
@@ -250,7 +257,7 @@ func (b *Brain) wire(table []featureEntry) {
 			e.always(b)
 			b.rules.always = 0
 		}
-		if e.wire != nil && (e.feature == 0 || b.cfg.Persona.Has(e.feature)) {
+		if e.wire != nil && named {
 			e.wire(b)
 		}
 	}

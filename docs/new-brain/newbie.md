@@ -24,7 +24,8 @@ sight, else the nearest spawn within `Reach` of the travel map, a spawn never be
 sight, and the visit is built with `errand.NewVisit(npcID, at)`, whose `Approach` finds the guide
 in sight by its own position (the same object). The `Visitor` the entry gives it has no
 `Following` and no `Party`, as `Approach` reads neither. The test `TestStart` has the row of a
-party member walking out of sight. When the party lands, its filters take over as they do now.
+party member walking out of sight. With the party on, its wire gives the visitor its `Party`
+(`feature_party.go`: `SetParty`) and its filters take over as they do now.
 
 ## Hooks, errand
 

@@ -1,6 +1,6 @@
 # The store's, the valuables' and the CP store's live scenarios on the new brain
 
-Notes of the `store-live` lane (part of #1164; leaves #1092, #1150, #1523, #1531 and the other open items of the group
+Notes of the `store-live` lane (part of #1164; leaves #1092, #1150, #1523 and the other open items of the group
 open). The form is the town, market, craft and PvP lanes': a function over an arm per scenario, the original test
 unchanged as the zero arm (the scenario's own persona on the present brain), no `-race`, no default changed.
 

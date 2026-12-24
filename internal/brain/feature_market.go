@@ -99,7 +99,7 @@ func wireMarket(b *Brain) {
 		h.DemandFound, h.BuyCalled, h.DemandTripped = m.DemandFound, m.BuyCalled, m.DemandTripped
 	}
 	if h := peek[*trip.Trip](b, "trip").Hooks(); h != nil {
-		h.BuyTown = m.BuyTown
+		h.BuyTown, h.SaleTown = m.BuyTown, m.SaleTown
 	}
 	if h := wh.Hooks(); h != nil {
 		h.SaleScroll = m.SaleScroll

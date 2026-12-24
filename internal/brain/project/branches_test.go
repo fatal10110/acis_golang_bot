@@ -12,8 +12,6 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
-	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
-	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -431,8 +429,7 @@ func TestSaleTownCheapest(t *testing.T) {
 		{Kind: travel.KindStandard, PriceID: 57, PriceCount: 1000, Location: location.Location{X: int(2 * farX)}},
 	}
 	r := newRigDP(t, dp, nil, nil, adena(50000), scrollOf(10, scMid))
-	st := status.New(status.Deps{World: r.w, Persona: r.p, Cfg: r.cfg})
-	r.pj.d.Trip = trip.New(trip.Deps{World: r.w, Persona: r.p, Cfg: r.cfg, Status: st})
+	r.withTrip()
 	r.cfg.Market = botclient.NewStoreRegistry(r.tm.Towns(), nil, 5, 150)
 	r.workshop(shopA, farX+100, 1, rShirt)
 	r.workshop(shopB, 2*farX+100, 1, rShirt)

@@ -27,7 +27,7 @@ combat's engaged one, `Combat.EngagedOn`). Each is nil where the feature below i
    features set (the siege lane sets `FieldSeen`: pos lies in a siege zone of a siege the bot saw run, wherever
    it stands, the present `siegeState.fields`; `FieldHolds` stays the flag guard's "the battlefield the bot
    stands in"); the player hunting reads them through `pvp.ArenaTripActive` and `pvp.DuelGroundAt`, so those
-   features set nothing more when they land.
+   features set nothing more (both are wired).
 2. **The duel ground's point test is `pvp.DuelGroundAt`** (the present `duelGround`): the peace, town, Derby,
    arena and no-restart zones, the water, and the zone of a siege the bot saw run. pvp's step ground (`groundDist`,
    unchanged) keeps its own math; the point test is new beside it.

@@ -161,7 +161,8 @@ sets and calls; this section is what the entry decided.
 **Rows.** `raise`, `party`, `channel`, `assist`, `leader` (death's body, `Death.Leader`; the row is the
 party's), `pull`, `follow`. `fare` and `craftgive` were absent until the party-fares lane (docs/new-brain/party-fares.md): they, `FareHold`
 of trip and the keeper and receiver hooks of loot are the party's now, under the tag `fares`. The workshop,
-arena, store and hunt hooks of `party.Hooks` stay off: the feature that owns each sets it when it lands.
+arena, store and hunt hooks of `party.Hooks` are the owning feature's, set in its own wire (`WorkshopCall` by the
+workshop, `ArenaTrip` by the arena, `StoreOpen` by the store, `Hunted` by player hunting) and off with it.
 
 **Both sides of `World.Apply`.** Before: `holdParty` (a template name: it writes `Record.InParty` and
 `Record.Member`, the membership as it stood), `partyLead` (SystemMessage, JoinParty, the two deletions),
