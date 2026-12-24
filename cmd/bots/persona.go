@@ -164,6 +164,10 @@ var presets = []preset{
 		name: presetHunterParty, help: "the hunter in a party, a damage dealer: the hunter with the supplies and the town errands, and the party: it leads a bot party, joins one, follows its leader, takes a player's or a GM's invitation, lists and joins in the party rooms and casts the party's buffs; its weight in -party-weights is 0, so a run puts it in bot parties only when it names it; no clan or market (needs -datapack)",
 		datapack: true, persona: botclient.HunterPartyPersona,
 	}, farms, walks),
+	profile(preset{
+		name: presetHunterMarket, help: "the hunter at the market, a damage dealer: the hunter in a party, and the market and the trade: it buys its gear, shots and materials at other players' stores and workshops, sells its finds to a buy store, orders at a workshop, takes part in the demand hunts, trades with a player or a party member and hands over a party's fares; its weight in -party-weights is 0, so a run puts it in bot parties only when it names it; it opens no store of its own and has no workshop, crafting, project or clan, and the market board exists only with -workshops, which the new brain refuses (needs -datapack)",
+		datapack: true, persona: botclient.HunterMarketPersona,
+	}, farms, walks),
 }
 
 // presetWorkshop is the workshop preset's name (-persona, -workshops).
@@ -177,6 +181,9 @@ const presetHunterTown = "hunter-town"
 
 // presetHunterParty is the hunter-party preset's name (-persona).
 const presetHunterParty = "hunter-party"
+
+// presetHunterMarket is the hunter-market preset's name (-persona).
+const presetHunterMarket = "hunter-market"
 
 // damagePersona is the farmer and merchant presets' persona: the default
 // one in the Damage role, which farms alone and takes its race's damage

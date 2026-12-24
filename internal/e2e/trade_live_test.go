@@ -38,6 +38,20 @@ func TestLiveTradeFromBotNewBrain(t *testing.T) {
 	liveTradeFromBot(t, "td", armTownNewBrain)
 }
 
+// TestLiveTradeFromBotHunterMarket is TestLiveTradeFromBot for the hunter at the market on the
+// present brain (#1163), the trade and the market in its persona, a bot of an account of its own.
+func TestLiveTradeFromBotHunterMarket(t *testing.T) {
+	t.Parallel()
+	liveTradeFromBot(t, "tdm", armMarketPresent)
+}
+
+// TestLiveTradeFromBotMarketNewBrain is TestLiveTradeFromBotHunterMarket on the new brain
+// (internal/brain): the same persona, character, steps and assertions.
+func TestLiveTradeFromBotMarketNewBrain(t *testing.T) {
+	t.Parallel()
+	liveTradeFromBot(t, "tdm", armMarketNewBrain)
+}
+
 // liveTradeFromBot is the scenario of TestLiveTradeFromBot for a bot of arm, an account of the group
 // beside the arm's suffix. The arm's persona gets the trade feature and the trade policy the preset
 // has none of (a persona default, D6), and plays partyPersona's cut.

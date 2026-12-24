@@ -390,14 +390,34 @@ func orderRefused(w *Watch, crafter int32) RefusalCheck {
 // are marketSession long, so it takes about ten minutes.
 func TestLiveMarketWorkshop(t *testing.T) {
 	t.Parallel()
+	liveMarketWorkshop(t, "mkw", armPresent)
+}
+
+// TestLiveMarketWorkshopHunterMarket is TestLiveMarketWorkshop with the customer the hunter at the
+// market on the present brain (#1163); the workshop is the present brain's.
+func TestLiveMarketWorkshopHunterMarket(t *testing.T) {
+	t.Parallel()
+	liveMarketWorkshop(t, "mkw", armMarketPresent)
+}
+
+// TestLiveMarketWorkshopMarketNewBrain is TestLiveMarketWorkshopHunterMarket with the customer on
+// the new brain.
+func TestLiveMarketWorkshopMarketNewBrain(t *testing.T) {
+	t.Parallel()
+	liveMarketWorkshop(t, "mkw", armMarketNewBrain)
+}
+
+// liveMarketWorkshop is the scenario of TestLiveMarketWorkshop for a customer of arm, an account
+// of the group beside the arm's suffix.
+func liveMarketWorkshop(t *testing.T, group string, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketTI)
 	ctx := scenarioCtx(t, 14*time.Minute)
 	travel, items := townData(t, tg)
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
-	wsAcc, _ := tg.Account("mkw", 1)
-	custAcc, _ := tg.Account("mkw", 2)
+	wsAcc, _ := tg.Account(group, 1)
+	custAcc, _ := tg.Account(group+arm.suffix, 2)
 	mats := []int32{shirtTexture, gaitersTexture, animalSkin, animalBone, hardShirt, hardGaiters}
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), mats...)...), custAcc, &botclient.HumanFighter,
 		stripEnd{adena: customerAdena, level: customerLevel}, falchion, boneShield, squiresShirt, squiresPants)
@@ -415,7 +435,7 @@ func TestLiveMarketWorkshop(t *testing.T) {
 	// 1. The sell store: the customer, recalled to it once open, buys the
 	// shirt and wears it.
 	awaitStore(t, ctx, ws, storeModeSell, 0, 6*time.Minute)
-	cust := marketCustomer(t, ctx, tg, gm, custAcc, travel, board, ws)
+	cust := marketCustomerOn(t, ctx, tg, arm, gm, custAcc, travel, board, ws)
 	untilServed(t, ctx, cust.name+" buys the workshop's shirt", cust.watch, storeBuyRefused(cust.watch, ws.id), func() string {
 		switch {
 		case len(sentOf(cust.watch.Sent(), botclient.OpRequestPrivateStoreBuy)) == 0:
@@ -523,20 +543,17 @@ func capCarried(t *testing.T, ctx context.Context, tg *Target, account string, c
 	c.Close()
 }
 
-// marketCustomer runs a customer of account, a Human Fighter on board that
+// marketCustomerOn runs a customer of account and arm, a Human Fighter on board that
 // keeps its class, recalled next to the workshop ws. The GM runs cmds on it
 // first, where it logged in, out of the store's sight.
-func marketCustomer(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, account string, travel *botclient.TravelMap, board *botclient.StoreRegistry, ws *farmer, cmds ...string) *farmer {
+// Its persona is the arm's customer (supplyArm.customer) and its brain the arm's.
+func marketCustomerOn(t *testing.T, ctx context.Context, tg *Target, arm supplyArm, gm *GMClient, account string, travel *botclient.TravelMap, board *botclient.StoreRegistry, ws *farmer, cmds ...string) *farmer {
 	t.Helper()
 	f := runWatched(t, ctx, tg, account, botSetup{
-		class: &botclient.HumanFighter,
-		persona: func() botclient.Persona {
-			p := botclient.DefaultPersona()
-			p.IdleChance = 0
-			customerPersona(&p)
-			return p
-		},
-		brain: onBoard(travel, board),
+		class:   &botclient.HumanFighter,
+		persona: arm.customer(),
+		brain:   onBoard(travel, board),
+		session: arm.session,
 	})
 	t.Cleanup(func() {
 		if t.Failed() {

@@ -76,7 +76,7 @@ func TestBrainChoice(t *testing.T) {
 			t.Errorf("preset %s: constructor NewBrain %v, NewSession %v; want the present brain's", p.name, cfg.NewBrain != nil, cfg.NewSession != nil)
 		}
 	}
-	for _, name := range []string{"hunter", presetHunterSupplies, presetHunterTown, presetHunterParty} {
+	for _, name := range []string{"hunter", presetHunterSupplies, presetHunterTown, presetHunterParty, presetHunterMarket} {
 		h, _ := findPreset(name)
 		var cfg botclient.BotConfig
 		h.withBrain(brainNew).forBrain(&cfg)
@@ -102,7 +102,7 @@ func TestNewBrainPlaysTheHunter(t *testing.T) {
 	for _, p := range presets {
 		cfg := p.brain(s)
 		err := brain.Supports(cfg.Persona)
-		if p.name != "hunter" && p.name != presetHunterSupplies && p.name != presetHunterTown && p.name != presetHunterParty {
+		if p.name != "hunter" && p.name != presetHunterSupplies && p.name != presetHunterTown && p.name != presetHunterParty && p.name != presetHunterMarket {
 			if !errors.Is(err, brain.ErrMissingFeature) {
 				t.Errorf("%s: Supports = %v, want ErrMissingFeature", p.name, err)
 			}
