@@ -107,6 +107,7 @@ func wirePvPGuards(b *Brain, p *pvp.Pvp) {
 	handleKind(b, "castCool", func(e facts.OwnCastAnswered, now time.Time) { p.CastCool(e.Use, now) })
 	b.supplySentEvery("guardSent", p.GuardSent)
 	b.supplySentEvery("fightSent", p.FightSent)
+	b.supplySent("duelAnswerSent", []botclient.ActionKind{botclient.ActDuelAnswer}, p.DuelAnswerSent)
 	b.supplySent("interruptSent", []botclient.ActionKind{botclient.ActCast}, p.InterruptSent)
 	b.supplySent("cureSent", []botclient.ActionKind{botclient.ActUseItem}, p.CureSent)
 	b.walkHooks().KarmaArea = p.KarmaArea

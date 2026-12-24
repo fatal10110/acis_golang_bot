@@ -69,7 +69,7 @@ func TestWire(t *testing.T) {
 		"SameField": h.SameField != nil, "SiegeAlly": h.SiegeAlly != nil, "SiegeFoe": h.SiegeFoe != nil, "CombatZone": h.CombatZone != nil,
 		"DuelRefused": h.DuelRefused != nil, "UnableToDuel": h.UnableToDuel != nil, "WhisperDropped": h.WhisperDropped != nil,
 		"PartyStrike": h.PartyStrike != nil, "HealSeen": h.HealSeen != nil, "BuffedAt": h.BuffedAt != nil,
-		"FieldHolds": h.FieldHolds != nil, "SiegeDied": h.SiegeDied != nil, "ArenaActive": h.ArenaActive != nil, "ArenaEnd": h.ArenaEnd != nil,
+		"FieldHolds": h.FieldHolds != nil, "FieldSeen": h.FieldSeen != nil, "SiegeDied": h.SiegeDied != nil, "ArenaActive": h.ArenaActive != nil, "ArenaEnd": h.ArenaEnd != nil,
 		"ArenaDied": h.ArenaDied != nil, "PartyFight": h.PartyFight != nil, "PartySleep": h.PartySleep != nil, "Sleeps": h.Sleeps != nil,
 		"KarmaLifted": h.KarmaLifted != nil, "Forget": h.Forget != nil, "ForgetPet": h.ForgetPet != nil, "ForgetAll": h.ForgetAll != nil,
 	} {
