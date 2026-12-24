@@ -309,7 +309,7 @@ brain costs). Judge one change per run: before a split run, every other switch i
   compare. A switch a run changes beside the brain cannot be told from it afterwards.
 - **What names the brain.** `panel starts` and `swarm starts` log `brain` (`preset's own` when
   `-brain` is not given) and `brain_new_share`. `bot starts` (the panel) names each bot's brain, the
-  panel's bot list and a bot's page show it, each `session meter` line ends `brain=present` or
+  panel's bot list and a bot's page show it, each `session meter` line carries `brain=present` or
   `brain=new`, and each outcome record of `-outcome-log` has a `brain` field, so the stays can be
   split afterwards. All of them come from the constructor the bot's sessions use, never from a
   brain. A record or a bot written before the field has none.
@@ -321,13 +321,15 @@ brain costs). Judge one change per run: before a split run, every other switch i
   exp and adena, summed over bot-hours, `played_s`), the same split of the outcome records, the CPU by
   brain with `go tool pprof -tagfocus=brain=new FILE` (and `=present`), and the memory and the
   stalls as the process total against `docs/brain-baseline.md` and the cap of this section: the
-  heap cannot be split by brain. Compare a difference against the margin of `docs/brain-margin.md`
-  (11.5 % of deaths for 1,000 bots over a day, 23.8 k bot-hours), not by eye. The halves are not
-  independent: they share spots, parties, the market and the ground, and the organizer keeps them
-  out of each other's parties only with `0 < S < 1` (`docs/parties/composition.md`, "Halves of a
-  split run"). `go run ./scripts/brain-margin [-profile cpu.pprof] LOG` reads the stderr log of the
-  run and prints the halves against that margin (`docs/brain-margin.md`, "The verdict of a split
-  run").
+  heap cannot be split by brain. Compare a difference against the margin of the run's own
+  present half, which `scripts/brain-margin` computes (by bot and by party group; `docs/brain-margin.md`,
+  "Run 54a3822"), not against an older run's figure and not by eye: the margin of a day of 1,000
+  bots was 11.5 % of deaths in one run and 8.6 % in another, so a figure is an example of the size
+  to expect. The halves are not independent: they share spots, parties, the market and the ground,
+  and the organizer keeps them out of each other's parties only with `0 < S < 1`
+  (`docs/parties/composition.md`, "Halves of a split run"). `go run ./scripts/brain-margin
+  [-profile cpu.pprof] LOG` reads the stderr log of the run and prints the halves against the
+  margin it computes (`docs/brain-margin.md`, "The verdict of a split run").
 - **Abort the run** (Ctrl+C, then look at the log) on any of: the swarm exits with code 3 (the
   credential breaker; do not restart it in a loop); `closed at accept` (the 330 s wait, then one
   probe: stop if it repeats); a bot stopped for good with `ErrBrainRefused`; `bots ui` refusing the
