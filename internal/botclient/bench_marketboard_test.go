@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -60,11 +61,12 @@ func BenchmarkMarketBoardReaders(bm *testing.B) {
 		bm.Run(bc.name, func(bm *testing.B) {
 			now := time.Unix(1_700_000_000, 0)
 			r := benchBoard(bm, now)
-			flip := 0
+			var flip atomic.Int64
 			move := func() {
-				// One workshop's want changes between two prices.
-				flip++
-				r.SetWants(1, []WantPiece{{item: 1000, units: 5, price: int64(100 + flip%2)}})
+				// One workshop's want takes a price of its own each time,
+				// so every move moves the version whatever order the
+				// movers run in.
+				r.SetWants(1, []WantPiece{{item: 1000, units: 5, price: 100 + flip.Add(1)}})
 			}
 			bm.ReportAllocs()
 			for bm.Loop() {
