@@ -91,5 +91,5 @@ tags when its rows `fare` and `craftgive` land. The hand-over's specs (`market`,
 
 ## Rewrite rate
 
-Present `trade.go` 485 + `handover.go` 661 lines; new `trade` package about 1,000 lines (the hooks 200 of them),
-`errand/player.go` 80, `feature_trade.go` 55 and about 700 of tests.
+Present `trade.go` 485 + `handover.go` 661 lines; new `trade` package about 1,370 lines (the hooks 145 of them),
+`errand/player.go` 80, `feature_trade.go` 62 and about 1,700 of tests.

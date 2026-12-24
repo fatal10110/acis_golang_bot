@@ -304,6 +304,7 @@ Operational limits, not persona defaults; unit-tested with a fake target (`inter
 | `TestLiveNewbieGuideBuffs` | GM, datapack | #32 a level 8 bot asks the Newbie Guide and gets its buffs |
 | `TestLiveNewbieGuideBuffsHunterTown`, `TestLiveNewbieGuideBuffsNewBrain` | GM, datapack | #1161 `TestLiveNewbieGuideBuffs` for the hunter with the town errands on both brains, over the arm's persona with `partyPersona`'s cut |
 | `TestLiveTradeFromBot` | GM | #34, #82 a second client buys a bot's stems by trade; short of the price the bot cancels, never confirms |
+| `TestLiveTradeFromBotHunterTown`, `TestLiveTradeFromBotNewBrain` | GM | #1163 `TestLiveTradeFromBot` for the hunter with the town errands on both brains, the trade feature and the trade policy added to the preset's persona: the bot's answer, add, confirm and cancel of the trade |
 | `TestLiveStoreSale` | GM, datapack | #35 a second client buys out a bot's private store, which closes sold out |
 | `TestLiveStoreClosesOnFollow` | GM, datapack | #77 a GM's `follow` closes the bot's open store, and the bot follows |
 | `TestLiveMerchantSwarm` | GM, datapack | #111 a merchant-preset bot with loot in town opens its store, seen by the GM |

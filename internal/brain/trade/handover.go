@@ -123,7 +123,7 @@ func (t *Trade) giveUp(e errand.ID, step errand.Step, why errand.Reason) {
 
 func (t *Trade) carried(item int32) int32 { return view.Carried(t.d.World, item) }
 
-// board is the market board at now: the market's view when the market reads it, else the
+// readBoard is the market board at now: the market's view when the market reads it, else the
 // registry's snapshot, taken again only when the board's version moved; empty without a
 // board.
 func (t *Trade) readBoard(now time.Time) *MarketView {
