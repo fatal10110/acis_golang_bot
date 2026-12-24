@@ -9,8 +9,9 @@ package botclient_test
 // (party, trade, "fares") wait for the party's own fares, which set the trade's hooks.
 func init() {
 	registerSpecs(
-		TestSpecErrandTradeRequestHunter, TestSpecErrandTradeRequestShop, TestSpecErrandTradeRequestSupply,
-		TestSpecErrandTradeRequestTrainer, TestSpecSessionPrompts, TestSpecStateBotParty, TestSpecTradeAnswers,
+		TestSpecErrandTradeRequestDyes, TestSpecErrandTradeRequestEnchant, TestSpecErrandTradeRequestHunter,
+		TestSpecErrandTradeRequestNewbie, TestSpecErrandTradeRequestShop, TestSpecErrandTradeRequestSigns, TestSpecErrandTradeRequestSupply,
+		TestSpecErrandTradeRequestTrainer, TestSpecErrandTradeRequestWarehouse, TestSpecSessionPrompts, TestSpecStateBotParty, TestSpecTradeAnswers,
 		TestSpecTradeCancelForgotten, TestSpecTradeCancelledByServer, TestSpecTradeCancels,
 		TestSpecTradeExemptConfirmsAfterPartner, TestSpecTradeExemptLoad, TestSpecTradeExemptRange,
 		TestSpecTradeRange, TestSpecTradeRangeOutOfSight, TestSpecTradeSale, TestSpecTradeTimeout,
