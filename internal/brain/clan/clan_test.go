@@ -155,7 +155,7 @@ func TestHold(t *testing.T) {
 }
 
 // TestWireWraps: each persona hook runs the persona's own first and the member's after it, the
-// own keep hook is what OwnHold answers, and a second brain's persona is its own copy.
+// own keep hook is what OwnHold answers, before Wire from the persona's hook as it is.
 func TestWireWraps(t *testing.T) {
 	p := botclient.DefaultPersona()
 	p.ClanMember = true
@@ -168,7 +168,7 @@ func TestWireWraps(t *testing.T) {
 	w.Clan.ID = memberClan
 	cfg := &botclient.BrainConfig{Persona: p, Travel: botclient.NewTravelMap(&datapack.Datapack{Restarts: &restart.Table{}, Spawnlist: &datapack.Spawnlist{}}, botclient.SupplyConfig{}), CraftBoard: botclient.NewCraftBoard()}
 	c := New(Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
-	if got := c.OwnHold(stack(1, 2, 3)); got != (Hold{NoWear: true}) && c.st.wired {
+	if got := c.OwnHold(stack(1, 2, 3)); got != (Hold{NoWear: true}) {
 		t.Fatalf("OwnHold before Wire = %+v", got)
 	}
 	c.Wire()

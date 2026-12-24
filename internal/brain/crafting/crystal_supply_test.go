@@ -176,8 +176,11 @@ func TestCrystalSupplyOff(t *testing.T) {
 	if o, ok := c.CrystalExchange(); ok {
 		t.Errorf("CrystalExchange = %+v with no workshop", o)
 	}
-	if c.CrystalDShort() || c.GearWork(1<<40) || c.BuyGear(czWeapon, 1) || c.BatchGear(czWeapon) || c.Released(gotWeapon) || c.DGear(czWeapon) && !c.on() {
+	if c.CrystalDShort() || c.GearWork(1<<40) || c.BuyGear(czWeapon, 1) || c.BatchGear(czWeapon) || c.Released(gotWeapon) {
 		t.Error("the supply answers with no workshop")
+	}
+	if (*Crafting)(nil).DGear(czWeapon) {
+		t.Error("DGear answers on a nil Crafting")
 	}
 	c.NoteBuy([]botwire.BuyRow{{Item: csBoots, Count: 1}})
 	c.NoteShopGear()
