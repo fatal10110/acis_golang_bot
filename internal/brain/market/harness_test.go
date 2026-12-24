@@ -77,7 +77,7 @@ func datapackOf() *datapack.Datapack {
 			Spawns: []datapack.Spawn{{NPCID: grocer, Positions: []datapack.Position{{X: 5000}}}, {NPCID: keeper, Positions: []datapack.Position{{X: 100}}}},
 		}}},
 		NPCs:     map[int32]datapack.NPC{grocer: {Type: "Merchant"}, keeper: {Type: "WarehouseKeeper"}},
-		BuyLists: []datapack.BuyList{{ID: 14, NPCID: grocer, Products: []datapack.Product{{ItemID: lesser, Price: 103}, {ItemID: shirt, Price: 2430}}}},
+		BuyLists: []datapack.BuyList{{ID: 14, NPCID: grocer, Products: []datapack.Product{{ItemID: lesser, Price: 103}, {ItemID: shirt, Price: 2430}, {ItemID: chainX, Price: 100}}}},
 		Items: map[int32]datapack.Item{
 			lesser:  {ID: lesser, Price: 100, Weight: 1},
 			greater: {ID: greater, Price: 300, Weight: 1},
