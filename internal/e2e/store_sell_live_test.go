@@ -30,12 +30,26 @@ const (
 // sells every skin at the listed price.
 func TestLiveBuyStoreSale(t *testing.T) {
 	t.Parallel()
+	liveBuyStoreSale(t, armPresent)
+}
+
+// TestLiveBuyStoreSaleNewBrain is TestLiveBuyStoreSale with the seller on the new brain (part of
+// #1164).
+func TestLiveBuyStoreSaleNewBrain(t *testing.T) {
+	t.Parallel()
+	liveBuyStoreSale(t, armStoreNewBrain)
+}
+
+// liveBuyStoreSale is the scenario of TestLiveBuyStoreSale for a seller of arm, accounts of the
+// group beside the arm's suffix; the arms' stores open on openGround one at a time (openGroundStore).
+func liveBuyStoreSale(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &openGroundStore)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	sellerAcc, _ := tg.Account("bss", 1)
-	ownerAcc, _ := tg.Account("bss", 2)
+	sellerAcc, _ := tg.Account("bss"+arm.suffix, 1)
+	ownerAcc, _ := tg.Account("bss"+arm.suffix, 2)
 	strip(t, ctx, tg, gm, with(items, consumables...), sellerAcc, &botclient.HumanFighter,
 		stripEnd{at: openGround, adena: 100, carry: map[int32]int32{sellSkin: sellSkins}}, squiresSword, squiresShirt, squiresPants)
 
@@ -47,7 +61,7 @@ func TestLiveBuyStoreSale(t *testing.T) {
 	openBuyStore(t, ctx, gm, owner, sellSkin, sellSkinWanted, sellSkinPrice)
 	t.Logf("%s buys %d skins at %d", owner.Self.Name, sellSkinWanted, sellSkinPrice)
 
-	seller := runTownBot(t, ctx, tg, sellerAcc, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	seller := runTownBotOn(t, ctx, tg, sellerAcc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		// No merchant visit: a merchant in sight only, and none is.
 		p.Shop.Reach = 0
 		p.Gear.Buy = false

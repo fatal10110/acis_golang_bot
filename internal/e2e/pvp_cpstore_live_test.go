@@ -32,12 +32,26 @@ const (
 // CP Potions for the rest of its stock, at the listed prices, and no more.
 func TestLivePvPCPStore(t *testing.T) {
 	t.Parallel()
+	livePvPCPStore(t, armPresent)
+}
+
+// TestLivePvPCPStoreNewBrain is TestLivePvPCPStore with the buyer on the new brain (part of
+// #1164).
+func TestLivePvPCPStoreNewBrain(t *testing.T) {
+	t.Parallel()
+	livePvPCPStore(t, armStoreNewBrain)
+}
+
+// livePvPCPStore is the scenario of TestLivePvPCPStore for a buyer of arm, accounts of the group
+// beside the arm's suffix; the arms' stores open on openGround one at a time (openGroundStore).
+func livePvPCPStore(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
+	alone(t, &openGroundStore)
 	ctx := scenarioCtx(t, 12*time.Minute)
 	travel, items := townData(t, tg)
 	gm := enterGM(t, ctx, tg)
-	buyerAcc, _ := tg.Account("pcs", 1)
-	sellerAcc, _ := tg.Account("pcs", 2)
+	buyerAcc, _ := tg.Account("pcs"+arm.suffix, 1)
+	sellerAcc, _ := tg.Account("pcs"+arm.suffix, 2)
 	// Shots past their trip target: CP potions are the only thing it wants.
 	strip(t, ctx, tg, gm, with(items, soulshotNG, cpPotion, greaterCPPotion, adena), buyerAcc, &botclient.HumanFighter,
 		stripEnd{at: openGround, adena: cpBuyerAdena, carry: map[int32]int32{soulshotNG: cpBuyerShots}}, squiresSword, squiresShirt, squiresPants)
@@ -49,7 +63,7 @@ func TestLivePvPCPStore(t *testing.T) {
 	openSellStore(t, ctx, gm, seller, map[int32]int32{cpPotion: cpStorePlain, greaterCPPotion: cpStoreGreater}, cpStoreCount)
 	t.Logf("%s sells %d CP Potions at %d and %d Greater ones at %d", seller.Self.Name, cpStoreCount, cpStorePlain, cpStoreCount, cpStoreGreater)
 
-	buyer := runTownBot(t, ctx, tg, buyerAcc, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
+	buyer := runTownBotOn(t, ctx, tg, buyerAcc, arm, &botclient.HumanFighter, travel, func(p *botclient.Persona) {
 		// No merchant visit and no other supply: the store is the errand.
 		p.Shop.Reach = 0
 		p.Gear.Buy = false
