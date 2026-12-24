@@ -139,10 +139,9 @@ left out, without it the click bound would count talks alone.
   Visitor walks to none), so the party's one seam, `errand.Config.Party`, is the only thing that
   restricts the shop's spawns too (D71 row 5). The shop builds its own `Visitor` as the trip does;
   the party's lane sets `Config.Party` on each.
-- **The town of a point.** `townOf` is a private copy of party's (the town zone that holds the
+- **The town of a point.** `townOf` reads `view.TownOf` (#1469: the town zone that holds the
   point and a gatekeeper, else the nearest town within `StoreTownRadius`; the towns are
-  cached from `TravelMap.Towns()`), tested for a zone case and a circle case. The party lane
-  replaces it with its own when it lands.
+  cached from `TravelMap.Towns()`), tested for a zone case and a circle case.
 - **Hooks the visit added** (each with its off answer, set by its owner later, none set here):
   `LoadSendsHome` (supplytrip, row 19: false), `SupplyActive` (supplytrip's `Active`: false;
   `Landed`, the handler `shopWarp`, keeps a miss's wait at the landing of a supply trip that goes on,

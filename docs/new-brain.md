@@ -1419,12 +1419,11 @@ row it did not use. The sources are `docs/new-brain/shop.md`, `supplytrip.md`, `
   (#1446, in the warehouse lane's change; `TestTownHopsFarmOverIsTheSupplyTrips`, and the split spec
   `TestSpecSupplyCauseTownSpell` registered with supplytrip, townhops and spots), which supersedes the
   gap noted here and in `townhops.md`.
-- **`supplytrip | enchant`, `partybuffer | enchant`, `party | enchant` (`Brain.inTown`)**: `inTown` has
-  no home in `view` yet: the supply trip, townhops and enchant each hold a private copy of the
-  zone-then-circle test (`Enchant.InTown`; the shop keeps a fourth that returns the town point), and #1469
-  consolidates the four. Enchant's lane did not replace the others: they are lower layers. A lane that
-  reads `peek[*enchant.Enchant]`'s `InTown` must not read it on a persona without enchant (party,
-  partybuffer): it keeps its own copy or `view`'s once it exists.
+- **`supplytrip | enchant`, `partybuffer | enchant`, `party | enchant` (`Brain.inTown`)**: `inTown` is
+  `view.TownOf` (#1469), the one zone-then-circle test that returns the town point: the supply trip,
+  townhops, the shop, enchant (`Enchant.InTown`) and party (`Party.TownOf`, which is partybuffer's
+  `Hooks.TownOf`) read it. A lane never reads `peek[*enchant.Enchant]`'s `InTown` for another feature:
+  enchant may be off on its persona.
 - **The arrival of the supply trip is the derived event `facts.TownArrived`**, with the reserved
   hook names `stashArrival`, `projectArrival`, `chainArrival`, `gearArrival` and `handoverArrival` (rows
   `supplytrip | trade`, `market`, `gear`, `project`); the hooks of the same rows are `DemandFound`,

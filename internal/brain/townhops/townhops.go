@@ -209,12 +209,8 @@ func (t *TownHops) PlanHop(now time.Time) bool {
 // does not rotate.
 func (t *TownHops) hopFarms(at Point) bool { return !t.rotates() || t.d.Trip.FarmsNear(at) }
 
-// inTown reports whether the bot stands in a town at now: in the town zone of a
-// town of the travel map (the gatekeepers' spawns), or within
-// botclient.StoreTownRadius of one. The zone carries a town past the circle
-// where it reaches farther (Gludio's west part, #974); the circle still holds
-// where it reaches past the zone, and for a town with no zone or a map loaded
-// with none. It is not view.InTown, which is banded by height.
+// inTown reports whether the bot stands in a town at now (view.TownOf: the town zone of
+// a town of the travel map, then the circle of botclient.StoreTownRadius).
 func (t *TownHops) inTown(now time.Time) bool {
 	m := t.d.Cfg.Travel
 	if m == nil {
@@ -223,23 +219,8 @@ func (t *TownHops) inTown(now time.Time) bool {
 	if t.towns == nil {
 		t.towns = m.Towns()
 	}
-	at := t.d.World.Self.Position(now)
-	for _, z := range m.Zones().Towns {
-		if !z.HoldsXY(at.X, at.Y) {
-			continue
-		}
-		for _, p := range t.towns {
-			if z.HoldsXY(p.X, p.Y) {
-				return true
-			}
-		}
-	}
-	for _, p := range t.towns {
-		if botclient.Dist2D(at, p) <= botclient.StoreTownRadius {
-			return true
-		}
-	}
-	return false
+	_, ok := view.TownOf(m, t.towns, t.d.World.Self.Position(now))
+	return ok
 }
 
 // horizontal2 is the squared horizontal distance between a and b.

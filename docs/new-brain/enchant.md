@@ -32,15 +32,11 @@ OfTheGradeItWears` with shop) are registered for the new brain and pass unchange
 
 ## The town test
 
-`InTown` is the zone of a town of the travel map holding the bot's ground plan, then the circle of
-`StoreTownRadius` around a town (`townOf`), not `view.InTown`, which is banded by height
-(`TestSpecEnchantOnlyInTown`, `TestInTown`). It is a **private copy** (the third, with the supply trip's and
-the town hops'; the shop keeps one that returns the town point): docs/new-brain.md names enchant's lane as the
-one that replaces them, but the supply trip, the town hops and the shop are lower layers, so a shared body
-belongs in `view`, which this lane does not touch. The follow-up (#1469) consolidates the four. Until then
-the party, the partybuffer and the supply trip lanes read `peek[*enchant.Enchant]`'s `InTown` only if enchant
-is on, which is no safe read for a persona without it: they should keep reading the copy of their own layer
-or `view`'s once it exists.
+`InTown` is `view.TownOf` (#1469): the zone of a town of the travel map holding the bot's ground plan,
+then the circle of `StoreTownRadius` around a town (`townOf`), not `view.InTown`, which is banded by height
+(`TestSpecEnchantOnlyInTown`, `TestInTown`). The one body is in `view`; the supply trip, the town hops, the
+shop, the party and enchant read it, each with the towns it reads once. A lane never reads
+`peek[*enchant.Enchant]`'s `InTown` for another feature: enchant may be off on its persona.
 
 ## Hooks, errand
 
