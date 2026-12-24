@@ -156,6 +156,7 @@ func runWorkshop(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, ac
 		class:   &botclient.DwarvenFighter,
 		persona: func() botclient.Persona { return workshopPersona(s.session) },
 		brain:   onBoard(s.travel, s.board),
+		session: s.sessionBrain,
 	})
 	gmTeleport(t, ctx, gm, s.at)
 	recallBot(t, ctx, tg, gm, f.name)
@@ -258,6 +259,9 @@ type workshopSetup struct {
 	board   *botclient.StoreRegistry
 	at      botclient.Point
 	session time.Duration
+	// sessionBrain builds the brain of each of the workshop's sessions (botSetup.session); nil
+	// is the present brain. session above is the length of a store session, not a brain's.
+	sessionBrain botclient.SessionBrainFunc
 	// level, when above 0, and createItem are the levels the GM sets.
 	level, createItem int32
 	adena             int32
@@ -410,6 +414,14 @@ func TestLiveMarketWorkshopMarketNewBrain(t *testing.T) {
 // liveMarketWorkshop is the scenario of TestLiveMarketWorkshop for a customer of arm, an account
 // of the group beside the arm's suffix.
 func liveMarketWorkshop(t *testing.T, group string, arm supplyArm) {
+	t.Helper()
+	liveMarketWorkshopOn(t, group, arm, nil)
+}
+
+// liveMarketWorkshopOn is liveMarketWorkshop with the workshop on the brain wsBrain builds, nil
+// the present brain's (#1164, docs/new-brain/live-workshop.md).
+func liveMarketWorkshopOn(t *testing.T, group string, arm supplyArm, wsBrain botclient.SessionBrainFunc) {
+	t.Helper()
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketTI)
 	ctx := scenarioCtx(t, 14*time.Minute)
@@ -424,7 +436,7 @@ func liveMarketWorkshop(t *testing.T, group string, arm supplyArm) {
 	capCarried(t, ctx, tg, custAcc, &botclient.HumanFighter, map[int32]int32{adena: customerAdena, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0})
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: nearKeeper, session: marketSession,
+		travel: travel, board: board, at: nearKeeper, session: marketSession, sessionBrain: wsBrain,
 		level: workshopLevel, createItem: 1, adena: workshopAdena,
 		recipes: []workshopRecipe{{shirtRecipe, shirtScroll}, {gaitersRecipe, gaitersScroll}},
 		trim:    map[int32]int{hardShirt: 0, hardGaiters: 0, shirtTexture: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0, shirtScroll: 0, gaitersScroll: 0},

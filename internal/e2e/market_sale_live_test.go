@@ -58,6 +58,13 @@ func saleFarmerPersona() botclient.Persona {
 // recipe. No merchant is sold the scroll.
 func TestLiveMarketScrollSale(t *testing.T) {
 	t.Parallel()
+	liveMarketScrollSale(t, armPresent)
+}
+
+// liveMarketScrollSale is the scenario of TestLiveMarketScrollSale with the workshop and the
+// farmer on the arm's brain (the arm's session; its persona is the scenario's own), the farmer an
+// account of the group beside the arm's suffix.
+func liveMarketScrollSale(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketTI)
 	alone(t, &newbieSpots)
@@ -67,13 +74,13 @@ func TestLiveMarketScrollSale(t *testing.T) {
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
 	wsAcc, _ := tg.Account("mks", 1)
-	farmAcc, _ := tg.Account("mks", 2)
+	farmAcc, _ := tg.Account("mks"+arm.suffix, 2)
 	strip(t, ctx, tg, gm, with(items, append(slices.Clone(consumables), towerShieldScroll, towerShield)...), farmAcc, &botclient.HumanFighter,
 		stripEnd{at: nearKeeper, adena: projectAdena, level: customerLevel}, falchion, boneShield, squiresShirt, squiresPants)
 	capCarried(t, ctx, tg, farmAcc, &botclient.HumanFighter, map[int32]int32{adena: projectAdena, towerShieldScroll: 0})
 
 	ws := runWorkshop(t, ctx, tg, gm, wsAcc, workshopSetup{
-		travel: travel, board: board, at: nearKeeper, session: projectSession,
+		travel: travel, board: board, at: nearKeeper, session: projectSession, sessionBrain: arm.session,
 		level: workshopLevel, createItem: 5, adena: saleWorkshopAdena,
 		recipes: []workshopRecipe{{gaitersRecipe, gaitersScroll}}, forget: []int32{towerShieldRecipe},
 		trim: map[int32]int{towerShield: 0, towerShieldScroll: 0, hardGaiters: 0, gaitersTexture: 0, animalSkin: 0, animalBone: 0, gaitersScroll: 0},
@@ -85,6 +92,7 @@ func TestLiveMarketScrollSale(t *testing.T) {
 	f := runWatched(t, ctx, tg, farmAcc, botSetup{
 		class:   &botclient.HumanFighter,
 		persona: saleFarmerPersona,
+		session: arm.session,
 		brain: func(cfg *botclient.BrainConfig) {
 			onBoard(travel, board)(cfg)
 			cfg.Spots = spots

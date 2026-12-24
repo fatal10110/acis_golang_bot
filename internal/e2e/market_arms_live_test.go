@@ -16,9 +16,9 @@ import (
 // characters (a suffix is one).
 //
 // A scenario plays the arm in the role of the bot the new brain plays today: a customer, a
-// buyer, a carried or carrying member, a trading hunter. The roles that need the workshop, the
-// recipe project, the scroll sale or the bot's own store (the workshop, the scavenger that sells
-// a scroll) stay the zero arm's, on the present brain, until those ports land (docs/e2e-live.md).
+// buyer, a carried or carrying member, a trading hunter. The workshop and the Scavenger that sells
+// a scroll stay the zero arm's here (the workshop's and the Scavenger's arms are
+// workshop_arms_live_test.go's), and the bot's own store waits for its port (docs/e2e-live.md).
 var (
 	armMarketPresent  = supplyArm{suffix: "h", persona: botclient.HunterMarketPersona}
 	armMarketNewBrain = supplyArm{suffix: "n", persona: botclient.HunterMarketPersona, session: brain.Session}
