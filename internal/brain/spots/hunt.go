@@ -354,8 +354,12 @@ func (s *Spots) HuntValue(i int, want map[int32]float64) float64 {
 // the unit of the hunt orders (Ledger.Orders, #1549), which the organizer
 // weighs a demand party's earnings against: an hour of kills with no time
 // between them (the orders' kills an hour are the fight model's, OrderKill),
-// so the unit stays the orders' and the demand party's decision is not moved
-// (#1172, #1177); the share of the deaths is the pick's.
+// so the unit stays the orders' (#1172, #1177). The share of the deaths is
+// taken here too: one rule for all the worths (#1572). It lowers what a bot at a
+// thin spot gives up (earnHour, market/demandparty.go), which the organizer sums
+// against a party's worth, so a bot at a spot where it lasts under 3.5 kills
+// counts for nothing there and is drawn into a demand party more easily than
+// before; the orders' side has no share.
 func (s *Spots) HuntValueStock(i int, want map[int32]float64) float64 {
 	if !s.active() || s.travel() == nil || s.Spot(i) == nil {
 		return 0

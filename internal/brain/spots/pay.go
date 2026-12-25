@@ -29,7 +29,7 @@ import (
 // (deaths divided by the hours over ratio: 13.9 over all of them, 14.9 from ratio 2 to 12). A bot
 // dead deathSeconds a death earns the rest of the hour only: its worth is cut to
 // 1 - deathsAtRatioOne*deathSeconds/3600/ratio of itself (payPrice.share). A spot where it lasts no
-// more than deathsAtRatioOne*deathSeconds/3600 = 2.3 kills pays nothing.
+// more than deathsAtRatioOne*deathSeconds/3600 = 3.5 kills (at the 900 s of defaultDeathSeconds) pays nothing.
 //
 // The share multiplies the worth, so the spots keep their order among themselves in all but the odds;
 // nothing is refused: a spot that pays nothing keeps its place among those of no worth, and the
