@@ -41,6 +41,9 @@ func TestLootEntry(t *testing.T) {
 	if _, ok := on.b.rules.calls["groundLogTick"]; !ok {
 		t.Error("no call groundLogTick is supplied")
 	}
+	if len(on.b.ends) != 1 {
+		t.Errorf("%d end calls, want the loot's session line", len(on.b.ends))
+	}
 	if h := peek[*combat.Combat](on.b, "combat").Hooks(); h.LootQueued == nil {
 		t.Error("combat's LootQueued is not set by the loot")
 	}
@@ -59,6 +62,9 @@ func TestLootEntry(t *testing.T) {
 	}
 	if _, ok := off.b.sends.hooks["lootSent"]; ok {
 		t.Error("the hook lootSent is supplied with the feature off")
+	}
+	if len(off.b.ends) != 0 {
+		t.Errorf("%d end calls with loot off, want none", len(off.b.ends))
 	}
 	if h := peek[*combat.Combat](off.b, "combat").Hooks(); h.LootQueued != nil {
 		t.Error("LootQueued is set with loot off")

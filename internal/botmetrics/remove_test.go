@@ -31,6 +31,7 @@ func record(b *Bot, n int) {
 		b.NavDesync()
 		b.NavDoorReplan()
 		b.NavFollowWater()
+		b.Loot(LootPicked, true, true)
 		b.ValuablesAd()
 		b.ValuablesReply()
 		b.ValuablesSold(ViaTrade)

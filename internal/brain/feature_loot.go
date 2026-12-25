@@ -29,6 +29,9 @@ import (
 // Requeue down. The per-object forgetting the loot does is its own handler's:
 // pvp's Forget hooks are not used.
 //
+// The loot counters (loot.Deps.Metrics) and the session's line of what became of
+// the scrolls and wanted items (the end call) are the loot's own, #1550.
+//
 // The ground-pile line is written at every decision of a set that names loot,
 // which is every set: every persona is composed from the hunting part, which
 // holds Loot (TestEverySetNamesLoot, #1421), so the new brain writes it where
@@ -42,7 +45,7 @@ func wireLoot(b *Brain) {
 	c := peek[*combat.Combat](b, "combat")
 	l := valueOf(b, "loot", func() *loot.Loot {
 		return loot.New(loot.Deps{
-			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log,
+			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log, Metrics: b.metrics,
 			Walker: b.walker(), Stand: b.sitStand(),
 			Combat: c, Pvp: peek[*pvp.Pvp](b, "pvp"), Servitor: peek[*servitor.Servitor](b, "servitor"),
 			Build: func() facts.Build { return b.built },
@@ -74,4 +77,6 @@ func wireLoot(b *Brain) {
 	handleKind(b, "lootFailed", func(_ botclient.ActionFailed, now time.Time) { l.Failed(now) })
 	handleKind(b, "lootRefused", func(e botclient.SystemMessage, now time.Time) { l.Refused(e.ID, now) })
 	b.supplySentEvery("lootSent", l.Sent)
+	// The session's line of the recipe scrolls and wanted items the loot met.
+	b.ends = append(b.ends, l.End)
 }

@@ -42,6 +42,15 @@ func (l *Loot) Event(ev botclient.Event, now time.Time) {
 	case botclient.SpawnItem:
 		l.groundSeen(e.Item.ObjectID, now, lootGrace)
 	case botclient.GetItem:
+		switch {
+		case e.PickerID == self:
+			l.settle(e.ObjectID, evPicked)
+		case view.PartyMate(l.w, e.PickerID):
+			// The party has it: not a loss of the queue or the loot rule.
+			l.settle(e.ObjectID, evMate)
+		default:
+			l.settle(e.ObjectID, evLeft)
+		}
 		q.forget(e.ObjectID)
 		l.cfg.Ground.Drop(e.ObjectID)
 		if e.PickerID == self {
@@ -51,13 +60,18 @@ func (l *Loot) Event(ev botclient.Event, now time.Time) {
 		// The record forgets what World.Ground forgets (World.Apply), so it
 		// stays bounded by what lies in sight, also for a member that leaves
 		// the loot alone and never scans it (groundScan).
+		l.settle(e.ObjectID, evLeft)
 		q.forget(e.ObjectID)
 	case botclient.TeleportToLocation:
 		if e.ObjectID == self && !e.Fast {
+			for id := range l.counts {
+				l.settle(id, evLeft)
+			}
 			clear(q.ground)
 			clear(q.mates)
 			clear(q.told)
 			clear(q.passed)
+			clear(q.aside)
 		}
 	case botclient.DropItem:
 		l.dropped(e, now)
@@ -68,6 +82,9 @@ func (l *Loot) Event(ev botclient.Event, now time.Time) {
 // record of a ground item it may take later.
 func (l *Loot) dropped(e botclient.DropItem, now time.Time) {
 	q := &l.q
+	if e.DropperID != l.w.Self.ObjectID && l.foughtFor(e.DropperID, now) {
+		l.note(e.Item, evDropped)
+	}
 	if !l.lootable(e, now) {
 		if e.DropperID != l.w.Self.ObjectID {
 			l.mateDropped(e)
@@ -85,8 +102,9 @@ func (l *Loot) dropped(e botclient.DropItem, now time.Time) {
 		})
 	}
 	if !slices.Contains(q.items, e.Item.ObjectID) {
-		q.items = append(q.items, e.Item.ObjectID)
+		l.enqueue(e.Item, e.Item.ObjectID)
 	}
+	l.note(e.Item, evQueued)
 	if q.own == nil {
 		q.own = make(map[int32]bool)
 	}
@@ -117,6 +135,7 @@ func (l *Loot) fought(id int32, now time.Time) {
 	}
 	maps.DeleteFunc(q.fought, func(_ int32, t time.Time) bool { return now.Sub(t) > lootFoughtFor })
 	q.fought[id] = now
+	q.lastBlow = now
 }
 
 // mateFought records a hit or cast at now by party mate, or by a mate's

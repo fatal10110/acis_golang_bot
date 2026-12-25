@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
@@ -159,6 +160,8 @@ type Deps struct {
 	Cfg *botclient.BrainConfig
 	// Log takes the diagnostics.
 	Log *slog.Logger
+	// Metrics takes the loot counters (count.go); nil counts nothing.
+	Metrics *botmetrics.Bot
 	// Walker walks to the stand point of an item and tells whether a click
 	// reaches it; Stand stands the bot up.
 	Walker *walk.Walker
@@ -198,6 +201,7 @@ type Loot struct {
 	p        *botclient.Persona
 	cfg      *botclient.BrainConfig
 	log      *slog.Logger
+	metrics  *botmetrics.Bot
 	walker   *walk.Walker
 	stand    *kit.SitStand
 	combat   *combat.Combat
@@ -212,6 +216,12 @@ type Loot struct {
 	hooks    Hooks
 
 	q queue
+	// counts are the items the loot counted, by object id, bounded by what lies
+	// in sight (count.go); sess is the session's tally of them; scrolls is the
+	// recipe scrolls' template ids, built on first use (isScroll).
+	counts  map[int32]counted
+	sess    tally
+	scrolls map[int32]bool
 	// shedding is set from the immobile weight band until the load is under
 	// the half-speed band again (shedStep).
 	shedding bool
@@ -223,7 +233,7 @@ type Loot struct {
 // New is the loot of the bot in d.World.
 func New(d Deps) *Loot {
 	l := &Loot{
-		w: d.World, p: d.Persona, cfg: d.Cfg, log: d.Log, walker: d.Walker, stand: d.Stand, combat: d.Combat,
+		w: d.World, p: d.Persona, cfg: d.Cfg, log: d.Log, metrics: d.Metrics, walker: d.Walker, stand: d.Stand, combat: d.Combat,
 		pvp: d.Pvp, meter: d.Meter, shots: d.Shots, buildFn: d.Build, servitor: d.Servitor, allow: d.Allow, stood: d.StoodAt, react: d.React, hooks: d.Hooks,
 	}
 	if lk := d.Cfg.Link(); lk != nil {
@@ -278,6 +288,10 @@ type queue struct {
 	// passed are the items given up for another bot's claim (passOver), by
 	// object id, each true for a drop of a creature the bot fought (own).
 	passed map[int32]bool
+	// aside are the wanted items given up while an aggressive monster stood on
+	// the way (setAside), by object id, each true for a drop of a creature the
+	// bot fought (own): requeueAside queues them again once the way is clear.
+	aside map[int32]bool
 	// own are the queued drops of creatures the bot fought (Event), as
 	// against the ground items groundScan queues.
 	own map[int32]bool
@@ -292,20 +306,32 @@ type queue struct {
 	// picked is when the bot last saw its own pickup (GetItem), which starts
 	// the server's pickup lock (Failed).
 	picked time.Time
+	// lastBlow is when the bot last exchanged a blow with a creature it may
+	// fight (fought): a wanted head's time runs from it (next).
+	lastBlow time.Time
+	// expired are the items next retired for running out of time since the
+	// loot last counted them (nextLoot).
+	expired []int32
 }
 
 // next drops the head items that left the ground or ran out of time and
 // returns the first one left, 0 for none. One that ran out of time was
 // clicked and never picked up (missed).
-func (q *queue) next(ground map[int32]GroundItem, timeout time.Duration, now time.Time) int32 {
+//
+// A head the loot wants more than the rest (wanted) is fought away from: its
+// time counts from the last blow of the fight it waited out when that came
+// after the first click (clockFrom), so a fight does not cost the bot the
+// scroll it was on its way to.
+func (q *queue) next(ground map[int32]GroundItem, timeout time.Duration, now time.Time, clockFrom func(id int32) time.Time) int32 {
 	for len(q.items) > 0 {
 		id := q.items[0]
 		_, ok := ground[id]
-		if ok && (q.started.IsZero() || now.Sub(q.started) < timeout) {
+		if ok && (q.started.IsZero() || now.Sub(clockFrom(id)) < timeout) {
 			return id
 		}
 		if ok {
 			q.missed(id, now)
+			q.expired = append(q.expired, id)
 		}
 		q.items = q.items[1:]
 		delete(q.own, id)
@@ -328,6 +354,7 @@ func (q *queue) forget(id int32) {
 	delete(q.ground, id)
 	delete(q.mates, id)
 	delete(q.told, id)
+	delete(q.aside, id)
 }
 
 // groundPaused reports whether the bot leaves queued item id alone at now: a
@@ -393,6 +420,6 @@ func (l *Loot) Requeue(id int32, own bool) {
 		q.own[id] = true
 	}
 	if !slices.Contains(q.items, id) {
-		q.items = append(q.items, id)
+		l.enqueue(l.w.Ground[id], id)
 	}
 }
