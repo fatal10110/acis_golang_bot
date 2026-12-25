@@ -53,6 +53,8 @@ func (p *Project) refreshWanted(now time.Time) {
 		return
 	}
 	held := p.heldScrolls()
+	// The recipe drive counts a scroll held before it sends a group to hunt it (#1552).
+	p.d.Market.NoteHeld(held, now)
 	if len(held) == 0 {
 		p.wanted = nil
 		return

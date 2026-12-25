@@ -139,30 +139,32 @@ func (m *Market) orderKills(now time.Time) []botclient.OrderKill {
 	}
 	r := m.d.Cfg.Spots
 	led := m.registry().Ledger()
-	if !led.Hunting() {
+	drive := m.drive()
+	if !led.Hunting() && drive == nil {
 		return nil
 	}
-	spoils := m.d.Spots.Spoils()
 	all := r.Spots()
 	open := make([]bool, len(all))
 	for i := range all {
 		open[i] = m.d.Spots.SpotOpen(&all[i], now)
 	}
-	orders := led.OrdersOpen(all, int(m.d.World.Self.Level), spoils, open)
-	here, onNav := m.locate(now)
 	var out []botclient.OrderKill
-	for _, o := range orders[:min(len(orders), orderKillsTop)] {
-		s := &all[o.Spots[0].Spot]
-		one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(s.Monsters), func(mob datapack.Mob) bool { return mob.NPCID != o.NPC })}
-		if t, ok := m.d.Spots.KillTime(&one); ok {
-			k := botclient.OrderKill{NPC: o.NPC, Seconds: t}
-			if onNav {
-				k.Spots = m.walkSpots(here, o.Spots)
+	if led.Hunting() {
+		here, onNav := m.locate(now)
+		orders := led.OrdersOpen(all, int(m.d.World.Self.Level), m.d.Spots.Spoils(), open)
+		for _, o := range orders[:min(len(orders), orderKillsTop)] {
+			s := &all[o.Spots[0].Spot]
+			one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(s.Monsters), func(mob datapack.Mob) bool { return mob.NPCID != o.NPC })}
+			if t, ok := m.d.Spots.KillTime(&one); ok {
+				k := botclient.OrderKill{NPC: o.NPC, Seconds: t}
+				if onNav {
+					k.Spots = m.walkSpots(here, o.Spots)
+				}
+				out = append(out, k)
 			}
-			out = append(out, k)
 		}
 	}
-	return out
+	return m.driveKills(out, all, open, now)
 }
 
 // walkSpots are the makers of spots the bot can walk to from here: within its spot reach in
@@ -248,6 +250,8 @@ func (m *Market) ClaimHuntSpot(here *walk.NavPoint, now time.Time) bool {
 	far := max(float64(p.MaxTravel), float64(p.Wander))
 	// why is how far the spot got: the scan asks no filter of an avoided one.
 	why := huntNoSpot
+	// A hunt of the recipe drive is judged by the pack read as ReadAdded too (docs/recipe-drive.md).
+	driveHunt := m.driveHunt(h)
 	cands := sp.CandsWhere(*here, now, func(s *datapack.Spot, now time.Time) bool {
 		if s.Maker != h.Spot {
 			return false
@@ -255,7 +259,7 @@ func (m *Market) ClaimHuntSpot(here *walk.NavPoint, now time.Time) bool {
 		switch {
 		case !sp.SpotOpen(s, now):
 			why = huntClosed
-		case !sp.PackFits(s, now):
+		case !sp.PackFits(s, now), driveHunt && !sp.DemandReadFits(s, now):
 			why = huntPack
 		case sp.DeathBars(s, now):
 			why = huntDeaths

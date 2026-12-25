@@ -14,7 +14,9 @@ import (
 // sends no packet itself; each bot's brain paces what an order causes
 // (invites: docs/parties/server.md, "Pacing").
 func (s *Supervisor) partyPass() {
-	s.party = planPass(s.party, s.candidates(), s.demand.read(s.cfg.Demand, s.cfg.Party.Demand), *s.cfg.Party, s.cfg.Clock.Now(), s.cfg.Metrics, s.log, s.partyLink)
+	now := s.cfg.Clock.Now()
+	cands := s.candidates()
+	s.party = planPass(s.party, cands, s.demand.read(s.cfg.Demand, s.cfg.Party.Demand), s.drive.read(s.cfg.Demand, s.cfg.Party.Drive, now), *s.cfg.Party, now, s.cfg.Metrics, s.log, s.partyLink)
 	s.unpin(s.party.Unpin)
 }
 
@@ -31,6 +33,7 @@ func (s *Supervisor) candidates() []botparty.Candidate {
 		st.party.poll()
 		c := partyCandidateOf(s.cfg.PresetTraits, b.Account, b.Preset, st.bot.Status(), &st.party)
 		c.NewBrain = s.cfg.NewBrain != nil && s.cfg.NewBrain(b.Preset, b.Account)
+		c.DriveBrain = s.cfg.OnNewBrain != nil && s.cfg.OnNewBrain(b.Preset, b.Account)
 		c.Character = cmp.Or(c.Character, b.Name)
 		c.Mode, c.Group, c.Lead = b.PartyMode, b.PartyGroup, b.PartyLead
 		out = append(out, c)

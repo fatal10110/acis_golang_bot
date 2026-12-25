@@ -38,6 +38,8 @@ type StoreRegistry struct {
 	// tally is the C-grade scrolls' hunt tally (scrollhunt.go): its names
 	// are read-only, the rest is mu's.
 	tally scrollTally
+	// drive is the recipe drive's board and the scrolls held (surface_drive.go).
+	drive driveBoard
 }
 
 // storePlace is where a bot store stands, and in which town; workshop

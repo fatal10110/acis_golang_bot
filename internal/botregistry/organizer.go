@@ -185,9 +185,9 @@ func countParties(st botparty.State, next int, m *botmetrics.Registry, log *slog
 // holds no state and starts nothing: it runs on the caller's goroutine,
 // which owns st and the records, and returns the state for the caller to
 // keep, whose Unpin the caller applies or ignores.
-func planPass(st botparty.State, cands []botparty.Candidate, hunts []botparty.HuntOrder, policy botparty.Policy, now time.Time, m *botmetrics.Registry, log *slog.Logger, link func(account string) (*partyLink, Orderable)) botparty.State {
+func planPass(st botparty.State, cands []botparty.Candidate, hunts []botparty.HuntOrder, recipes []botparty.DriveRecipe, policy botparty.Policy, now time.Time, m *botmetrics.Registry, log *slog.Logger, link func(account string) (*partyLink, Orderable)) botparty.State {
 	next, unseated := st.NextID, st.Unseated
-	st, orders := botparty.PlanDemand(st, cands, hunts, policy, now)
+	st, orders := botparty.PlanDrive(st, cands, hunts, recipes, policy, now)
 	countParties(st, next, m, log)
 	for a, why := range st.Unseated {
 		if unseated[a] != why {
@@ -237,6 +237,9 @@ type OrganizerConfig struct {
 	// 1 on the new one): the organizer keeps the two halves out of each other's
 	// parties (Candidate.NewBrain). Nil for a run that is not split.
 	NewBrain func(preset, account string) bool
+	// OnNewBrain says whether account's run of preset plays the new brain, in any run, split or
+	// not: the recipe drive draws only those bots (Candidate.DriveBrain, #1552). Nil: none does.
+	OnNewBrain func(preset, account string) bool
 }
 
 // Organizer is the bot party organizer of a fixed set of bots with no
@@ -254,8 +257,9 @@ type Organizer struct {
 	links map[string]*partyLink
 	bots  map[string]Orderable
 	state botparty.State
-	// demand are the hunt orders the last pass read (DH5).
+	// demand are the hunt orders the last pass read (DH5); drive the recipe drive's state (#1552).
 	demand demandOrders
+	drive  driveState
 }
 
 // NewOrganizer returns the organizer of cfg; Run starts it.
@@ -313,9 +317,12 @@ func (o *Organizer) pass() {
 		l.poll()
 		c := partyCandidateOf(o.cfg.PresetTraits, b.Account, b.Preset, b.Bot.Status(), l)
 		c.NewBrain = o.cfg.NewBrain != nil && o.cfg.NewBrain(b.Preset, b.Account)
+		c.DriveBrain = o.cfg.OnNewBrain != nil && o.cfg.OnNewBrain(b.Preset, b.Account)
 		cands = append(cands, c)
 	}
-	o.state = planPass(o.state, cands, o.demand.read(o.cfg.Demand, o.cfg.Policy.Demand), o.cfg.Policy, o.cfg.Clock.Now(), o.cfg.Metrics, o.log, o.link)
+	now := o.cfg.Clock.Now()
+	recipes := o.drive.read(o.cfg.Demand, o.cfg.Policy.Drive, now)
+	o.state = planPass(o.state, cands, o.demand.read(o.cfg.Demand, o.cfg.Policy.Demand), recipes, o.cfg.Policy, now, o.cfg.Metrics, o.log, o.link)
 }
 
 // link is the record and the bot of account (planPass); an account of no

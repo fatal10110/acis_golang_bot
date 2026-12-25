@@ -55,8 +55,17 @@ func Plan(s State, cands []Candidate, p Policy, now time.Time) (State, []Order) 
 // for an order a party of free bots beats its earnings on (demand) before grouping the rest. With
 // no orders and no demand party it plans as Plan.
 func PlanDemand(s State, cands []Candidate, hunts []HuntOrder, p Policy, now time.Time) (State, []Order) {
+	return PlanDrive(s, cands, hunts, nil, p, now)
+}
+
+// PlanDrive is PlanDemand with the recipes the drive may hunt this pass (drive.go, #1552): it ends
+// the drive parties whose recipe is done and forms one for the first recipe a group of free
+// new-brain bots finds scrolls for, within Policy.Drive. With no recipes and no drive party it plans
+// as PlanDemand.
+func PlanDrive(s State, cands []Candidate, hunts []HuntOrder, recipes []DriveRecipe, p Policy, now time.Time) (State, []Order) {
 	pl := &planner{
 		hunts:   hunts,
+		recipes: recipes,
 		p:       p,
 		now:     now,
 		st:      s.clone(),
@@ -73,6 +82,7 @@ func PlanDemand(s State, cands []Candidate, hunts []HuntOrder, p Policy, now tim
 		pl.tend(&pl.st.Parties[i])
 	}
 	pl.demand(pl.free())
+	pl.drive()
 	pl.group()
 	for i := range pl.st.Parties {
 		if pl.st.Parties[i].State != Broken {
@@ -91,7 +101,9 @@ type planner struct {
 	cands []Candidate
 	// hunts are the demand ledger's hunt orders this pass (PlanDemand).
 	hunts []HuntOrder
-	by    map[string]*Candidate
+	// recipes are the recipes the drive may hunt this pass (PlanDrive).
+	recipes []DriveRecipe
+	by      map[string]*Candidate
 	// changed are the parties whose members changed this pass: they are not filled.
 	changed map[int]bool
 	orders  []Order
@@ -120,6 +132,11 @@ func (pl *planner) expire() {
 	for npc, until := range pl.st.OrderCool {
 		if !pl.now.Before(until) {
 			delete(pl.st.OrderCool, npc)
+		}
+	}
+	for k, until := range pl.st.DriveCool {
+		if !pl.now.Before(until) {
+			delete(pl.st.DriveCool, k)
 		}
 	}
 	pl.changed = make(map[int]bool)
@@ -369,7 +386,12 @@ func (pl *planner) tend(pt *Party) {
 		for _, m := range pt.Members {
 			pl.st.PairBans[pairKey(pt.Leader.Account, m.Account)] = pl.now.Add(pl.p.RePairAfter)
 		}
-		if pt.Hunt != nil {
+		switch {
+		case pt.Drive:
+			// Its source's spot out of the leader's claim (the fight model, the reach): the next best
+			// source is tried, this one again after the cooldown.
+			pl.st.DriveCool[DriveKey{pt.Hunt.Items[0], pt.Hunt.NPC}] = pl.now.Add(pl.p.Demand.Cooldown)
+		case pt.Hunt != nil:
 			// Its order's spot out of the leader's claim: the next free bots form it not again at once.
 			pl.st.OrderCool[pt.Hunt.NPC] = pl.now.Add(pl.p.Demand.Cooldown)
 		}
@@ -379,6 +401,8 @@ func (pl *planner) tend(pt *Party) {
 	case !pl.p.XPCutoff.Counts(pl.levels(pt)):
 		// A bot member the server's cutoff leaves out earns nothing there (#1007).
 		pl.breakParty(pt, WhyCutoff)
+	case pt.Drive:
+		pl.tendDrive(pt)
 	case pt.Hunt != nil:
 		pl.tendHunt(pt)
 	}

@@ -150,6 +150,10 @@ type Config struct {
 	// a run that is not split. It is drawn from the account, never saved in
 	// the registry.
 	NewBrain func(preset, account string) bool
+	// OnNewBrain says whether a bot of a preset plays the new brain, in any run: the recipe drive
+	// draws only those bots (Candidate.DriveBrain, #1552), read on the supervisor goroutine. Nil:
+	// none does.
+	OnNewBrain func(preset, account string) bool
 	// BrainName names the brain a bot of a preset plays in this run, from the
 	// constructor its sessions use: the "bot starts" line and the panel's bot
 	// list (Status.Brain) carry it, so that a run is read by brain. Unlike
@@ -307,7 +311,9 @@ type Supervisor struct {
 	// without an organizer (Config.Party).
 	party botparty.State
 	// demand are the hunt orders the party pass read last (DH5).
-	demand     demandOrders
+	demand demandOrders
+	// drive is the recipe drive's state (#1552).
+	drive      driveState
 	partyTimer botclient.Timer
 	// watch is the WatchTick timer of watchWorld; inWorldAt is when a bot
 	// was last seen in the world, or none was marked online; outAlarmed is
