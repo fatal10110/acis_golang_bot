@@ -355,6 +355,35 @@ targets, `ReadAdded` and `ReadSum` refuse the spot of 275 of them in reference g
 (77.5 %), 145 with potions, and of all 355 in D gear with no potion, 319 with potions (a model that
 ignores this fight cannot see a death that is the bot's own fight). 570 have `npc_of_spot` false, a
 median z of -2,456 (the Raiders of Pastureland of the makers around `rune06_2115_18m1`, a floor
-below): only these can be another floor's deaths, and no reading of the neighbors reaches them
-(#1539). The readings are for the demand spots' choice (#1501), where one spot is judged on what the
-bot would keep there, not for every spot, and what that choice uses is its lane's.
+below). They are neither a layer mix-up at the spot nor a wrong Z range (#1539): none lies within
+1,500 of its spot's territory, and the spots' own floor (z -1,411 to -1,161) is reached by the
+planned route itself. The walker's route from Rune town (`Hierarchy.Route` on the owner's nav
+cache, from both gatekeeper points, to each of the five spots; the planner returns one route, not
+proof that no other exists) goes down the dungeon to z -3,488, climbs the Raiders' floor (z -2,904
+at (50.7k, -81.4k), -2,728 at (51.4k, -86.0k), -2,408 at (53.3k, -88.3k)) and takes the ramp up to
+z -1,408 at (54.5k, -92.4k), the spots' floor (z -1,360) from (55.3k, -93.1k). A second approach,
+from Schuttgart town (`rune07_azit2115_25` from the Bilia point, 93 legs), comes in from the
+north-east ((59.0k, -79.3k), (57.5k, -83.1k), (55.6k, -85.5k)) and joins the same ramp. Of the 570
+deaths 226 lie within 1,000 of the Rune routes in 3D (369 within 1,500, 457 within 2,500; median
+1,194); with the Schuttgart route in the set it is 341, 403, 495 and 780 (115 of the 341 are
+near the Schuttgart route only). The Rune legs pass the territories of 16 aggressive
+`rune06_2115_*` makers (`_05m1`, `_06m1`, `_18m1`, `_19m1`, `_20m1`, `_22m1`, `_24m1`, `_25m1`,
+`_32m1` to `_36m1`, `_40m1` to `_42m1`; `AggroLevel` 63 to 68, range 1,000); the Schuttgart route
+passes `_18m1`, `_19m1`, `_20m1` and `_22m1` too. `routeSafe` refuses a route past a spot whose
+`AggroLevel` is above level + `AggroAboveOf` (`AggroAbove` is 0, `internal/botclient/spots.go`):
+nine of the makers have `AggroLevel` 68, so it refuses these routes at level 67 and passes them
+from level 68 up (checked with `routeSafe` over the logged routes and the owner's datapack). A bot
+of level 68 to 76 is not outleveled by them, so the same-level packs (`outnumbered` 153 of the
+deaths, `critical` 194, `attacked` 170) are no risk to it. 199 of the 570 deaths are logged at
+level 67, the largest level group, while none of the 77 azit far walks has `safe_level` 67
+(68 to 72): for those the check would refuse the route but is never asked (a bot may have been 68
+at the claim and lost the level by dying), so part of the deaths is a coverage gap of the present
+check, not a missing risk reading. The neighbors' reading, which counts a Z gap, does not see the
+makers from the azit spots either, and the repeated-death breaker bars a spot that spawns the
+killer, which no azit spot does. Of the 570 deaths 39 follow a logged `spot: far walk` of the same
+account within 20 minutes (84 far walks in the run, 77 to the azit spots): a route check in
+`claimFar` alone covers a fraction, and how the others claimed the spots is not logged (the claims
+within `Wander` (40,000; `claimFar` takes only spots past `max(MaxTravel, Wander)`,
+`internal/brain/spots/far.go`) and the party and follow trips plan no route check). The readings
+are for the demand spots' choice (#1501), where one spot is judged on what the bot would keep
+there, not for every spot, and what that choice uses is its lane's.
