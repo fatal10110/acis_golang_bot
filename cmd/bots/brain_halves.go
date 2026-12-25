@@ -23,6 +23,11 @@ func (c brainChoice) halves() func(preset, account string) bool {
 	}
 }
 
+// onNew is the hook of botregistry.OrganizerConfig.OnNewBrain and botregistry.Config.OnNewBrain:
+// whether account's run of the named preset plays the new brain, in any run (nameOf), for the
+// recipe drive, which draws only those bots (#1552).
+func (c brainChoice) onNew(preset, account string) bool { return c.nameOf(preset, account) == brainNew }
+
 // nameOf is the hook of botregistry.Config.BrainName: the brain account's run of
 // the named preset plays, brainPresent or brainNew, read from the constructor
 // botConfig sets on its bot (preset.forBrain over forAccount's preset), the one

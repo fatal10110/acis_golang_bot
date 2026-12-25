@@ -339,7 +339,7 @@ func (pl *planner) demand(free []*Candidate) {
 	}
 	held := make(map[int32]bool)
 	for i := range pl.st.Parties {
-		if pt := &pl.st.Parties[i]; pt.State != Broken && pt.Hunt != nil {
+		if pt := &pl.st.Parties[i]; pt.State != Broken && pt.Hunt != nil && !pt.Drive {
 			held[pt.Hunt.NPC] = true
 		}
 	}

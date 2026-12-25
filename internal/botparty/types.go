@@ -217,6 +217,10 @@ type Candidate struct {
 	// split plans as it did before. Grouping takes no two bots of different halves into one
 	// party (joins).
 	NewBrain bool
+	// DriveBrain is set by the organizer for a bot that plays the new brain, the only one the recipe
+	// drive draws (Drive, #1552): the present brain neither reads the drive's board nor reports the
+	// kill times it plans by. False everywhere else, so a run with no drive plans as before.
+	DriveBrain bool
 }
 
 // PartyState is where a party stands.
@@ -279,7 +283,10 @@ type Party struct {
 	// Hunt is the hunt a demand party is formed for (DH5), nil for another party; Earn its members'
 	// EarnHour sum at forming, the earnings its worth must beat by Demand.Margin; Units and Worth
 	// the order's units outstanding and the party's worth an hour of it at the latest pass.
-	Hunt  *Hunt
+	Hunt *Hunt
+	// Drive marks a hunt formed by the recipe drive (drive.go): it is tended by tendDrive and holds
+	// no demand party's place.
+	Drive bool
 	Earn  float64
 	Units int64
 	Worth float64
@@ -363,6 +370,9 @@ type State struct {
 	// one ended on Demand.Hold, and the order's also one broken on no spot or on the margin (DH5).
 	DemandCool map[string]time.Time
 	OrderCool  map[int32]time.Time
+	// DriveCool is until when a recipe drive source (a scroll and a monster) is not hunted again:
+	// one a drive party ended on Demand.Hold or on no spot.
+	DriveCool map[DriveKey]time.Time
 }
 
 func (s State) clone() State {
@@ -374,6 +384,7 @@ func (s State) clone() State {
 		AutoOff:    s.AutoOff,
 		DemandCool: cloneMap(s.DemandCool),
 		OrderCool:  cloneMap(s.OrderCool),
+		DriveCool:  cloneMap(s.DriveCool),
 	}
 	for _, pt := range s.Parties {
 		out.Parties = append(out.Parties, pt.clone())
@@ -414,6 +425,8 @@ type Policy struct {
 	Weights Weights
 	// Demand is the demand parties' policy (DH5).
 	Demand Demand
+	// Drive is the recipe drive's policy (#1552): off (no bots) by default.
+	Drive Drive
 }
 
 // SpreadLimit is the most a Policy's MaxSpread, and so its Band, may be: 80 levels, past any

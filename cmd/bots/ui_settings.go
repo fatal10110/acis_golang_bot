@@ -39,6 +39,7 @@ func (o uiOptions) flagSettings() botregistry.Settings {
 		DemandKeep:        num(int64(o.party.demandKeep / time.Minute)),
 		DemandParties:     num(int64(o.party.demandParties)),
 		DemandMargin:      num(o.party.demandMargin),
+		RecipeDrive:       num(int64(o.party.recipeDrive)),
 	}
 }
 
@@ -59,6 +60,7 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.party.demandHold, o.party.demandCooldown = time.Duration(*s.DemandHold)*time.Minute, time.Duration(*s.DemandCooldown)*time.Minute
 	o.party.demandKeep = time.Duration(*s.DemandKeep) * time.Minute
 	o.party.demandParties, o.party.demandMargin = int(*s.DemandParties), *s.DemandMargin
+	o.party.recipeDrive = int(*s.RecipeDrive)
 }
 
 // checkStartParty refuses the band and spread the start runs with, after

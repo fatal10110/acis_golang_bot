@@ -1,0 +1,329 @@
+package botparty
+
+import (
+	"cmp"
+	"math"
+	"slices"
+	"time"
+)
+
+// The recipe drive (#1552, docs/recipe-drive.md): a chosen number of bots hunts, party by party, the
+// recipe scrolls fewer than DriveKnowers workshops know, at the source that gives the group the most
+// finds an hour. The planner is pure: the organizer hands it the recipes with their sources each pass
+// (botregistry), it forms and tends the parties, and its state is State's, kept by the organizer's
+// goroutine.
+
+// Why a drive party ended (Party.Why; the organizer logs "party demand: <why>").
+const (
+	WhyDriveDone    = "drive recipe known by two workshops"
+	WhyDriveCovered = "drive scrolls covered"
+	WhyDriveOff     = "recipe drive off"
+)
+
+// DriveKnowers is how many workshops must know a recipe for the drive to be done with it.
+const DriveKnowers = 2
+
+// DriveBotsLimit is the most bots -recipe-drive may name.
+const DriveBotsLimit = 1000
+
+// Drive is the organizer's recipe drive policy: at most Bots bots at once in drive parties, 0 forms
+// none and ends the live ones. A drive party is bounded as a demand party is (D59): Demand.Hold, then
+// Demand.Cooldown for its members and its source.
+type Drive struct {
+	Bots int
+}
+
+// DriveSource is a monster that drops, or whose spoil holds, a recipe's scroll.
+type DriveSource struct {
+	NPC   int32
+	Level int32
+	// Spoil is set for a SPOIL source: it counts only for a group with a spoiler.
+	Spoil bool
+	// Finds is the scrolls a kill gives at the server's rates before the level rule and the spot's
+	// share of the spawns (ScrollSource.Chance / 100 times the rolls of its kind): over 1 where the
+	// rate rolls a drop more than once.
+	Finds float64
+	// Spots are the spots holding the monster, as a HuntOrder's.
+	Spots []OrderSpot
+}
+
+// DriveRecipe is a recipe the drive may hunt: its scroll, the workshops that know the recipe, the
+// scrolls already covered (held or stored by a bot, or found and on their way to a workshop) and the
+// sources the scroll has. The caller hands only recipes some workshop may still ask for, the order
+// it wants them tried in.
+type DriveRecipe struct {
+	Scroll, Recipe int32
+	Knowers        int
+	Covered        int
+	Sources        []DriveSource
+}
+
+// need is the scrolls the drive still has to find: what DriveKnowers asks beyond the knowers and the
+// covered scrolls.
+func (r *DriveRecipe) need() int { return DriveKnowers - r.Knowers - r.Covered }
+
+// DriveKey is a source of a recipe, a scroll and a monster: the key of State.DriveCool.
+type DriveKey struct{ Scroll, NPC int32 }
+
+// DropShare is the share of its drops a monster of level mob gives an attacker of level top: the
+// server cuts them 18 % a level past 5 levels over the monster, to 10 % (item.LevelPenaltyMultiplier
+// with UseDeepBlueDropRules on, by the highest attacker's level, hostile.go HighestAttackerLevel).
+func DropShare(top, mob int32) float64 {
+	gap := top - mob - HitGap
+	if gap <= 0 {
+		return 1
+	}
+	return max(0.1, 1-0.18*float64(gap))
+}
+
+// spoilLands is the chance a Spoil cast by a bot of level killer lands on a monster of level mob when
+// the cast's own level is not known (botclient spoilLands, magic level 0: the bot's own): the resist is
+// 1 % up to the level and grows 16.6 % a level past it, to 99 %.
+func spoilLands(killer, mob int32) float64 {
+	resist := 100.0
+	if d := mob - killer; d > 0 {
+		resist = math.Pow(1.166, float64(d)) * 100
+	}
+	return 1 - min(resist, 9900)/10000
+}
+
+// driveRate is the scrolls an hour a group cs finds at src's spot s: its attackers' kills an hour
+// (3600 over each one's kill time against src) times the spot's share, the source's finds a kill and
+// the level rule at the group's top attacker; a SPOIL source only by the group's best spoiler's
+// chance. 0 for none.
+func driveRate(src *DriveSource, s OrderSpot, cs []*Candidate) float64 {
+	var kills float64
+	var top, spoiler int32
+	for _, c := range cs {
+		if !c.Attacks {
+			continue
+		}
+		top = max(top, c.Level)
+		if t := c.orderKill(src.NPC); t > 0 {
+			kills += 3600 / t
+		}
+		if c.Spoils {
+			spoiler = max(spoiler, c.Level)
+		}
+	}
+	rate := kills * s.Share * src.Finds * DropShare(top, src.Level)
+	if src.Spoil {
+		if spoiler == 0 {
+			return 0
+		}
+		rate *= spoilLands(spoiler, src.Level)
+	}
+	return rate
+}
+
+// driveOrder is the HuntOrder the shared hunt helpers (hitter, receives, huntSpot, receiver) read a
+// drive hunt of src for scroll through.
+func driveOrder(scroll int32, src *DriveSource, need int) HuntOrder {
+	return HuntOrder{NPC: src.NPC, Level: src.Level, Items: []int32{scroll}, Units: int64(need), Spots: src.Spots}
+}
+
+// driveCooling reports a source cooling after a party of the drive ended on it.
+func (pl *planner) driveCooling(k DriveKey) bool {
+	t, ok := pl.st.DriveCool[k]
+	return ok && pl.now.Before(t)
+}
+
+// driveRecipe is the recipe of scroll this pass, nil for none.
+func (pl *planner) driveRecipe(scroll int32) *DriveRecipe {
+	for i := range pl.recipes {
+		if pl.recipes[i].Scroll == scroll {
+			return &pl.recipes[i]
+		}
+	}
+	return nil
+}
+
+// driveBots is how many bots stand in live drive parties.
+func (pl *planner) driveBots() int {
+	var n int
+	for i := range pl.st.Parties {
+		if pt := &pl.st.Parties[i]; pt.State != Broken && pt.Drive {
+			n += 1 + len(pt.Members)
+		}
+	}
+	return n
+}
+
+// tendDrive ends a live drive party: the drive off, its recipe known by two workshops (WhyDriveDone)
+// or covered (WhyDriveCovered), or past Demand.Hold, the members and the source then cooling for
+// Demand.Cooldown (D59). A find ends it earlier (huntFound) and no spot too (tend).
+func (pl *planner) tendDrive(pt *Party) {
+	r := pl.driveRecipe(pt.Hunt.Items[0])
+	switch {
+	case pl.p.Drive.Bots <= 0:
+		pl.breakParty(pt, WhyDriveOff)
+	case r == nil || r.Knowers >= DriveKnowers:
+		pl.breakParty(pt, WhyDriveDone)
+	case r.need() <= 0:
+		pl.breakParty(pt, WhyDriveCovered)
+	case pl.since(pt.FormedAt, pl.p.Demand.Hold):
+		until := pl.now.Add(pl.p.Demand.Cooldown)
+		pl.st.DriveCool[DriveKey{r.Scroll, pt.Hunt.NPC}] = until
+		for _, a := range pt.accounts() {
+			pl.st.DemandCool[a] = until
+		}
+		pl.breakParty(pt, WhyDemandHold)
+	default:
+		pt.Units = int64(r.need())
+	}
+}
+
+// drive forms one drive party a pass, while the bots Drive.Bots allows are not all in drive parties:
+// for the first recipe, in the order handed, that no live drive party hunts, is not done or covered
+// and has a source a group of free bots finds scrolls at (formDrive).
+func (pl *planner) drive() {
+	d := pl.p.Drive
+	left := d.Bots - pl.driveBots()
+	if d.Bots <= 0 || len(pl.recipes) == 0 || pl.st.AutoOff || left < 2 {
+		return
+	}
+	held := make(map[int32]bool)
+	for i := range pl.st.Parties {
+		if pt := &pl.st.Parties[i]; pt.State != Broken && pt.Drive {
+			held[pt.Hunt.Items[0]] = true
+		}
+	}
+	free := slices.DeleteFunc(pl.free(), func(c *Candidate) bool { return !c.DriveBrain || c.Stranded || pl.demandCooling(c.Account) })
+	for i := range pl.recipes {
+		r := &pl.recipes[i]
+		if held[r.Scroll] || r.need() <= 0 {
+			continue
+		}
+		if pl.formDrive(r, free, min(left, pl.size())) {
+			return
+		}
+	}
+}
+
+// driveGroup is a group formed for a source: its members, the leader first, the spot and its rate.
+type driveGroup struct {
+	src  *DriveSource
+	cs   []*Candidate
+	spot OrderSpot
+	recv string
+	rate float64
+}
+
+// formDrive forms the best party of free for r, at most size bots: over r's sources not cooling and
+// the leaders tried, the group with the most scrolls an hour; false for none.
+func (pl *planner) formDrive(r *DriveRecipe, free []*Candidate, size int) bool {
+	var best *driveGroup
+	for i := range r.Sources {
+		src := &r.Sources[i]
+		if pl.driveCooling(DriveKey{r.Scroll, src.NPC}) {
+			continue
+		}
+		o := driveOrder(r.Scroll, src, r.need())
+		for _, d := range free {
+			if g := pl.driveGroup(d, &o, src, free, size); g != nil && (best == nil || g.rate > best.rate) {
+				best = g
+			}
+		}
+	}
+	if best == nil {
+		return false
+	}
+	var earn float64
+	for _, c := range best.cs {
+		earn += c.EarnHour
+	}
+	kills := make(map[string]float64)
+	for _, c := range best.cs {
+		if t := c.orderKill(best.src.NPC); t > 0 {
+			kills[c.Account] = t
+		}
+	}
+	pl.st.Parties = append(pl.st.Parties, Party{
+		ID:          pl.st.NextID,
+		Kills:       kills,
+		Leader:      Member{Account: best.cs[0].Account, Character: best.cs[0].Character},
+		Members:     members(best.cs[1:]),
+		Keepers:     true,
+		Drive:       true,
+		Hunt:        &Hunt{NPC: best.src.NPC, Level: best.src.Level, Spot: best.spot.Spot, Items: []int32{r.Scroll}, Receiver: best.recv},
+		Earn:        earn,
+		Units:       int64(r.need()),
+		Worth:       best.rate,
+		FormedAt:    pl.now,
+		Since:       pl.now,
+		GoneSince:   map[string]time.Time{},
+		BehindSince: map[string]time.Time{},
+		Ordered:     map[string]bool{},
+	})
+	pl.st.NextID++
+	return true
+}
+
+// driveGroup is the group led by d against src, nil for none: d a Damage leader that hits src, a
+// healer, a spoiler for a SPOIL source, then the hitters (those that report a kill time against src
+// and a spot they walk to) ranked by the cut they cost the drops (those within HitGap of src's level
+// first, then the lower levels), the cheaper to the adena they earn first, as many as the best prefix
+// finds scrolls with: a hitter higher up cuts the drops of the whole party (DropShare), so it is
+// taken only where its kills outweigh the cut.
+func (pl *planner) driveGroup(d *Candidate, o *HuntOrder, src *DriveSource, free []*Candidate, size int) *driveGroup {
+	if d.Role() != RoleDamage || !d.Attacks || d.orderKill(src.NPC) <= 0 || found(d, o.Items) {
+		return nil
+	}
+	g := solo(d)
+	used := map[string]bool{d.Account: true}
+	healer := pl.nearest(g, free, used, (*Candidate).healer)
+	if healer == nil {
+		return nil
+	}
+	used[healer.Account] = true
+	g.add(healer)
+	cs := []*Candidate{d, healer}
+	if src.Spoil && !d.Spoils {
+		sp := pl.nearest(g, free, used, func(c *Candidate) bool {
+			return c.Attacks && c.Spoils && c.orderKill(src.NPC) > 0 && !found(c, o.Items)
+		})
+		if sp == nil {
+			return nil
+		}
+		used[sp.Account] = true
+		g.add(sp)
+		cs = append(cs, sp)
+	}
+	hitters := slices.DeleteFunc(slices.Clone(free), func(c *Candidate) bool {
+		return used[c.Account] || !c.Attacks || c.orderKill(src.NPC) <= 0 || found(c, o.Items)
+	})
+	slices.SortStableFunc(hitters, func(a, b *Candidate) int {
+		return cmp.Or(
+			compareBool(a.Level > src.Level+HitGap, b.Level > src.Level+HitGap),
+			cmp.Compare(a.Level, b.Level), cmp.Compare(a.EarnHour, b.EarnHour), cmp.Compare(a.Account, b.Account))
+	})
+	bestCS, bestRate := slices.Clone(cs), 0.0
+	var spot OrderSpot
+	var spotOK bool
+	try := func(cs []*Candidate) {
+		s, ok := huntSpot(o, cs)
+		if !ok {
+			return
+		}
+		if r := driveRate(src, s, cs); r > bestRate {
+			bestCS, bestRate, spot, spotOK = slices.Clone(cs), r, s, true
+		}
+	}
+	try(cs)
+	for _, c := range hitters {
+		if len(cs) >= size {
+			break
+		}
+		if !pl.fits(g, c) {
+			continue
+		}
+		g.add(c)
+		cs = append(cs, c)
+		try(cs)
+	}
+	recv := receiver(o, bestCS)
+	if !spotOK || recv == "" || bestRate <= 0 {
+		return nil
+	}
+	return &driveGroup{src: src, cs: bestCS, spot: spot, recv: recv, rate: bestRate}
+}

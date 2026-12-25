@@ -99,6 +99,11 @@ type Settings struct {
 	// and demand_cooldown, from its next pass.
 	DemandParties *int64 `json:"demand_parties,omitempty"`
 	DemandMargin  *int64 `json:"demand_margin,omitempty"`
+	// RecipeDrive is the recipe drive's setting (-recipe-drive; botparty.Drive,
+	// #1552): how many new-brain bots at most hunt the recipes of Create Item
+	// 4 armor that fewer than two workshops know, 0 none. The organizer reads
+	// it from its next pass.
+	RecipeDrive *int64 `json:"recipe_drive,omitempty"`
 }
 
 // Setting describes one field of Settings: its name in the API and the
@@ -144,6 +149,7 @@ var settingList = []Setting{
 	{Name: "demand_keep", Flag: "demand-keep", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandKeep }},
 	{Name: "demand_parties", Flag: "demand-parties", Applies: AppliesNow, Min: 0, Max: botparty.DemandPartiesLimit, num: func(s *Settings) **int64 { return &s.DemandParties }},
 	{Name: "demand_margin", Flag: "demand-margin", Applies: AppliesNow, Min: 0, Max: botparty.DemandMarginLimit, num: func(s *Settings) **int64 { return &s.DemandMargin }},
+	{Name: "recipe_drive", Flag: "recipe-drive", Applies: AppliesNow, Min: 0, Max: botparty.DriveBotsLimit, num: func(s *Settings) **int64 { return &s.RecipeDrive }},
 }
 
 // maxDemandMinutes is the longest demand hold, cooldown or keep in minutes, the
@@ -272,6 +278,9 @@ func (s Settings) partyPolicy(p botparty.Policy) botparty.Policy {
 	}
 	if s.DemandMargin != nil {
 		p.Demand.Margin = *s.DemandMargin
+	}
+	if s.RecipeDrive != nil {
+		p.Drive.Bots = int(*s.RecipeDrive)
 	}
 	if s.DemandHold != nil {
 		p.Demand.Hold = time.Duration(*s.DemandHold) * time.Minute

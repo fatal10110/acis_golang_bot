@@ -476,10 +476,11 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
 		NewBrain:      o.brains().halves(),
+		OnNewBrain:    o.brains().onNew,
 		BrainName:     o.brains().nameOf,
 		Log:           log,
 		Party:         &party,
-		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots},
+		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots, Travel: runner.shared.travel},
 		Flags:         flags,
 		ApplySettings: live.apply,
 	})

@@ -35,6 +35,9 @@ type partyOptions struct {
 	// (DH5; botparty.Demand).
 	demandParties int
 	demandMargin  int64
+	// recipeDrive is how many new-brain bots at most hunt the recipes no two
+	// workshops know (#1552; botparty.Drive), 0 none.
+	recipeDrive int
 }
 
 // addPartyFlags adds -party-band, -party-max-spread, -party-xp-cutoff,
@@ -61,6 +64,7 @@ func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 	pd := botparty.DefaultDemand()
 	fs.IntVar(&p.demandParties, "demand-parties", pd.Parties, fmt.Sprintf("most demand parties at once, 0 to %d: a bot party the organizer forms for a hunt order of the demand ledger at the order's monsters, below its members' band if need be, ended after -demand-hold, its order and members then cooled down for -demand-cooldown; 0 forms none", botparty.DemandPartiesLimit))
 	fs.Int64Var(&p.demandMargin, "demand-margin", pd.Margin, fmt.Sprintf("the percent, 0 to %d, a hunt order's worth an hour at a demand party must beat its members' adena and hunt worth an hour by for the organizer to form it, and below which it ends it", botparty.DemandMarginLimit))
+	fs.IntVar(&p.recipeDrive, "recipe-drive", 0, fmt.Sprintf("most bots at once, 0 to %d, that hunt the Create Item 4 armor recipe scrolls fewer than two workshops know (#1548): the organizer forms bot parties of new-brain bots for the monster that drops a scroll most often an hour, below the members' band if need be, each ended when two workshops know the recipe, after -demand-hold, or when no spot passes the fight model; the workshops each ask for a different one. The present brain's bots are never drawn; 0, the default, hunts none", botparty.DriveBotsLimit))
 }
 
 // validate refuses a band and spread out of botparty.CheckSpread, a cutoff
@@ -95,6 +99,9 @@ func (p partyOptions) validate() error {
 	}
 	if p.demandMargin < 0 || p.demandMargin > botparty.DemandMarginLimit {
 		return fmt.Errorf("-demand-margin %d: want 0 to %d", p.demandMargin, botparty.DemandMarginLimit)
+	}
+	if p.recipeDrive < 0 || p.recipeDrive > botparty.DriveBotsLimit {
+		return fmt.Errorf("-recipe-drive %d: want 0 to %d", p.recipeDrive, botparty.DriveBotsLimit)
 	}
 	return nil
 }
@@ -135,6 +142,7 @@ func (p partyOptions) policy() botparty.Policy {
 		pol.Weights = w
 	}
 	pol.Demand = botparty.Demand{Parties: p.demandParties, Margin: p.demandMargin, Hold: p.demandHold, Cooldown: p.demandCooldown}
+	pol.Drive = botparty.Drive{Bots: p.recipeDrive}
 	return pol
 }
 
@@ -152,7 +160,7 @@ func swarmParties(off bool, policy botparty.Policy, bots []botregistry.Organized
 	}
 	return botregistry.NewOrganizer(botregistry.OrganizerConfig{
 		Bots: bots, Policy: policy, Clock: clock, Metrics: reg, Log: log, Demand: demand,
-		PresetTraits: traitsOf(presets), NewBrain: brains.halves(),
+		PresetTraits: traitsOf(presets), NewBrain: brains.halves(), OnNewBrain: brains.onNew,
 	})
 }
 

@@ -15,6 +15,9 @@ import (
 type DemandSource struct {
 	Stores *botclient.StoreRegistry
 	Spots  *botclient.SpotRegistry
+	// Travel is the travel map the recipe drive reads the recipes and their sources from (#1552);
+	// nil leaves the drive with nothing to hunt.
+	Travel *botclient.TravelMap
 }
 
 // demandOrders are the hunt orders of a DemandSource, read again only when

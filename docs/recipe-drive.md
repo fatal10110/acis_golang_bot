@@ -1,0 +1,50 @@
+# The recipe drive (#1552, part of #1548)
+
+The owner's decision of the epic #1548 (2026-12-25): the bots **earn** the C-grade recipes, there is no
+gift, and the whole fleet may look for them. The drive is that: a chosen number of bots hunts the
+Create Item 4 armor recipes that fewer than two workshops know, at the monster that drops the scroll
+most often an hour. It is the new brain's only (PQ11) and off by default: `-recipe-drive N` (a number
+of bots, 0 off), the panel setting `recipe_drive`. It sends no packet of its own: it hands party orders
+(`docs/parties/orders.md`) and reads and writes the market board.
+
+## Who decides what
+
+| Decision | Who | Where |
+| --- | --- | --- |
+| The recipes in play | the organizer, each pass | `botregistry/drive.go`: the recipes of the datapack at Create Item level 4 (`DriveLevel`), common (not Dwarven), whose product is armor |
+| A recipe is done | the organizer | two workshops hold it in the roster book of the board (`DriveKnowers`); a scroll held, stored or found counts toward the two, before any hunt |
+| The source | the planner (`botparty/drive.go`) | per recipe the source with the most expected finds an hour for the bots there are: kills an hour of the group (its members' `OrderKills`) times the scroll's rate (`Chance / 100` times the server's roll count), the share of the spot's spawns and the level rule (`LevelPenaltyMultiplier` at the group's top attacker, `UseDeepBlueDropRules` on); a spoil source counts only with a spoiler in the group, by the chance its spoil lands |
+| The group | the planner | a Damage leader and a healer, then hitters ranked by the loss they cost: those within `HitGap` (5) of the monster first (no cut), else the lowest levels (the least cut), then the lowest `EarnHour`; the best prefix by finds an hour; a spoiler for a spoil-only source; no earnings margin (the owner wants the recipes earned), the group at most the bots the setting leaves |
+| The spot's fit | the leader's brain | a source is a candidate only on a spot the bot reports in `OrderKill.Spots`, which `Market.orderKills` lists after `DemandReadFits` (the neighbors added, `charmodel.ReadAdded`, in the gear worn); the claim asks `PackFits` with the crew and the same reading again |
+| Who asks the workshops for it | each workshop | `Market.wantPieces` reads the board the organizer publishes (`StoreRegistry.Drive`): the workshops that miss a recipe, ordered by owner, take the recipes in order, one recipe each, two workshops a recipe; a workshop posts the scroll of a drive recipe only if it is its own |
+
+## Who owns the state
+
+- The organizer's goroutine (`Organizer.Run`; in `bots ui` the supervisor's `partyPass`) owns the
+  drive: its recipe list, its parties (`botparty.State`, plain values passed from pass to pass) and
+  the cooldowns. No goroutine is added.
+- The board between the organizer and the bots is `StoreRegistry`'s own: the drive board
+  (`SetDrive`, an immutable value behind an atomic pointer), the scrolls held (`NoteHeld`, per bot,
+  expiring) and the roster. The organizer writes the first and reads the others; a brain reads the
+  first and writes the second.
+
+## What stops it
+
+- The setting to 0: the board is withdrawn, the parties end (`recipe drive off`), the workshops post
+  their wants as before.
+- The recipe known by two workshops, or covered (scrolls held or found plus the knowers reach two):
+  the party ends and the drive moves on to the next recipe.
+- A find: a party ends on the find as a demand party does (the finder takes its sale trip).
+- No spot: the leader holds no claim on the source's spot (the fight model, the reach, the spot taken)
+  for `NoSpotFor`: the party breaks and that source cools for `demand_cooldown`, the next best source
+  or recipe is tried.
+- `demand_hold` over (D59: the exp a hunt costs is bounded): the party ends, its members and its
+  source cool for `demand_cooldown`.
+- A bot that plays the present brain is never drawn: only candidates the run says play the new brain
+  qualify.
+
+## What it does not do
+
+It forms no party for a recipe nobody can ask for (no workshop lacks it), does not change the
+present brain's wants, the demand parties' own rules (#1172, #1177) or the hunt orders' prices
+(#1556), and does not cover wanted sources other than recipes (#1555).
