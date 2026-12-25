@@ -38,6 +38,9 @@ type demandHunt struct {
 	// pubSent what it last sent.
 	next, pubNext time.Time
 	pubSent       []botclient.WantPiece
+	// heldSent are the recipe scrolls last reported held and heldAt when (NoteHeld, #1552).
+	heldSent []int32
+	heldAt   time.Time
 	// renewAt is when the claims are renewed next.
 	renewAt time.Time
 	// claims are the want claims the bot holds, by item.
@@ -131,10 +134,22 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 			price[id] = max(price[id], v)
 		}
 	}
+	// With the recipe drive on, the workshops ask for different recipes (docs/recipe-drive.md): a
+	// scroll the drive manages is posted only by the workshops it assigned it to.
+	board, mine := m.driveAsk(m.now())
 	if f := m.d.Hooks.HuntScrolls; f != nil {
 		for _, tg := range f() {
+			if board.Managed(tg.Scroll) && (mine == nil || mine.Scroll != tg.Scroll) {
+				continue
+			}
 			add(tg.Scroll, m.recipeWorth(tg))
+			if mine != nil && mine.Scroll == tg.Scroll {
+				mine = nil
+			}
 		}
+	}
+	if mine != nil && m.carried(mine.Scroll) == 0 {
+		add(mine.Scroll, min(mine.Worth, m.d.Persona.Spots.RecipeValueMax))
 	}
 	if f := m.d.Hooks.HuntShortfall; f != nil {
 		for id := range f() {
