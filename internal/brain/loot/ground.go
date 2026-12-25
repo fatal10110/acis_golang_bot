@@ -44,6 +44,7 @@ func (l *Loot) groundScan(now time.Time) {
 		delete(q.ground, id)
 		if !slices.Contains(q.items, id) && l.groundTakes(w.Ground[id]) {
 			q.items = append(q.items, id)
+			l.note(w.Ground[id], evQueued)
 		}
 	}
 }
@@ -199,6 +200,10 @@ func (l *Loot) nextLoot(now time.Time) int32 {
 	q, self := &l.q, l.w.Self.ObjectID
 	for {
 		id := q.next(l.w.Ground, l.p.Loot.Timeout, now)
+		for _, gone := range q.expired {
+			l.note(GroundItem{ObjectID: gone}, evTimedOut)
+		}
+		q.expired = q.expired[:0]
 		if id != 0 && l.hooks.KeptForKeeper != nil && l.hooks.KeptForKeeper(id, now) {
 			if l.hooks.KeepForKeeper != nil {
 				l.hooks.KeepForKeeper(id, q.own[id])

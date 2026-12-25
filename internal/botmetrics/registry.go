@@ -296,6 +296,12 @@ type Snapshot struct {
 	PvPDeaths     map[string]uint64 `json:"pvp_deaths_total"`
 	Duels         map[string]uint64 `json:"duels_total"`
 	PvPInterrupts map[string]uint64 `json:"pvp_interrupts_total"`
+	// The loot counters (#1550), every event label present (LootDropped to
+	// LootLeft): the items of every kind, the recipe scrolls and the wanted
+	// items (scrolls among them), each counted once per item and event.
+	LootEvents  map[string]uint64 `json:"loot_total"`
+	LootScrolls map[string]uint64 `json:"loot_scrolls_total"`
+	LootWanted  map[string]uint64 `json:"loot_wanted_total"`
 	// The crafter market counters (docs/crafter-market.md section 9): the
 	// private stores opened by kind (sell, buy, manufacture), the workshop
 	// orders the bots placed by outcome (made, failed, missing, no_adena,
@@ -417,6 +423,9 @@ func (r *Registry) collect(at time.Time) (*Snapshot, int64) {
 	var market marketSums
 	market.add(&sum.market)
 	market.fill(s)
+	var loot lootSums
+	loot.add(&sum.loot)
+	loot.fill(s)
 	r.collectNavCache(s)
 	s.ErrandGiveUps = r.giveUps.sums(sum.giveUps)
 	s.ExchangeBlocked = r.blockers.sums(sum.blocked)
@@ -460,6 +469,7 @@ func (r *Registry) Last() *Snapshot {
 	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}, SendLimitBreaches: zeroSendBreaches()}
 	(&pvpSums{}).fill(s)
 	(&marketSums{}).fill(s)
+	(&lootSums{}).fill(s)
 	return s
 }
 
@@ -510,6 +520,7 @@ type Bot struct {
 	valuablesHeld                           atomic.Int64
 	pvp                                     pvpCounters
 	market                                  marketCounters
+	loot                                    lootCounters
 	rules                                   []atomic.Uint64 // indexed by reg.rules (Rule)
 	giveUps                                 []atomic.Uint64 // indexed by reg.giveUps (GiveUp)
 	blocked                                 []atomic.Uint64 // indexed by reg.blockers (ExchangeBlocked)
@@ -559,6 +570,7 @@ func (b *Bot) fold(src *Bot) {
 	b.buffsLapsed.Add(src.buffsLapsed.Load())
 	b.pvp.fold(&src.pvp)
 	b.market.fold(&src.market)
+	b.loot.fold(&src.loot)
 	for i := range src.rules {
 		b.rules[i].Add(src.rules[i].Load())
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
@@ -159,6 +160,8 @@ type Deps struct {
 	Cfg *botclient.BrainConfig
 	// Log takes the diagnostics.
 	Log *slog.Logger
+	// Metrics takes the loot counters (count.go); nil counts nothing.
+	Metrics *botmetrics.Bot
 	// Walker walks to the stand point of an item and tells whether a click
 	// reaches it; Stand stands the bot up.
 	Walker *walk.Walker
@@ -198,6 +201,7 @@ type Loot struct {
 	p        *botclient.Persona
 	cfg      *botclient.BrainConfig
 	log      *slog.Logger
+	metrics  *botmetrics.Bot
 	walker   *walk.Walker
 	stand    *kit.SitStand
 	combat   *combat.Combat
@@ -212,6 +216,12 @@ type Loot struct {
 	hooks    Hooks
 
 	q queue
+	// counts are the items the loot counted, by object id, bounded by what lies
+	// in sight (count.go); sess is the session's tally of them; scrolls is the
+	// recipe scrolls' template ids, built on first use (isScroll).
+	counts  map[int32]counted
+	sess    tally
+	scrolls map[int32]bool
 	// shedding is set from the immobile weight band until the load is under
 	// the half-speed band again (shedStep).
 	shedding bool
@@ -223,7 +233,7 @@ type Loot struct {
 // New is the loot of the bot in d.World.
 func New(d Deps) *Loot {
 	l := &Loot{
-		w: d.World, p: d.Persona, cfg: d.Cfg, log: d.Log, walker: d.Walker, stand: d.Stand, combat: d.Combat,
+		w: d.World, p: d.Persona, cfg: d.Cfg, log: d.Log, metrics: d.Metrics, walker: d.Walker, stand: d.Stand, combat: d.Combat,
 		pvp: d.Pvp, meter: d.Meter, shots: d.Shots, buildFn: d.Build, servitor: d.Servitor, allow: d.Allow, stood: d.StoodAt, react: d.React, hooks: d.Hooks,
 	}
 	if lk := d.Cfg.Link(); lk != nil {
@@ -292,6 +302,9 @@ type queue struct {
 	// picked is when the bot last saw its own pickup (GetItem), which starts
 	// the server's pickup lock (Failed).
 	picked time.Time
+	// expired are the items next retired for running out of time since the
+	// loot last counted them (nextLoot).
+	expired []int32
 }
 
 // next drops the head items that left the ground or ran out of time and
@@ -306,6 +319,7 @@ func (q *queue) next(ground map[int32]GroundItem, timeout time.Duration, now tim
 		}
 		if ok {
 			q.missed(id, now)
+			q.expired = append(q.expired, id)
 		}
 		q.items = q.items[1:]
 		delete(q.own, id)
