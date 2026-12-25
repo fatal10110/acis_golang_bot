@@ -46,8 +46,8 @@ func indexDropValues(npcs map[int32]datapack.NPC, prices map[int32]int32, kinds 
 			if !slices.Contains(kinds, cat.Kind) {
 				continue
 			}
-			for _, d := range cat.Drops {
-				v += cat.Chance * d.Chance / 10000 * float64(d.Min+d.Max) / 2 * sellValue(d.ItemID, prices)
+			for d, chance := range dropChances(cat) {
+				v += cat.Chance * chance / 10000 * float64(d.Min+d.Max) / 2 * sellValue(d.ItemID, prices)
 			}
 		}
 		if v > 0 {

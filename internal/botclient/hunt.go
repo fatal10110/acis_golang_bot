@@ -38,8 +38,8 @@ func indexDrops(npcs map[int32]datapack.NPC) map[int32][]ItemDrop {
 			if cat.Kind != datapack.DropKindDrop && !spoil {
 				continue
 			}
-			for _, d := range cat.Drops {
-				each := cat.Chance * d.Chance / 10000 * float64(d.Min+d.Max) / 2
+			for d, chance := range dropChances(cat) {
+				each := cat.Chance * chance / 10000 * float64(d.Min+d.Max) / 2
 				if each <= 0 {
 					continue
 				}
@@ -86,8 +86,8 @@ func indexScrollSources(npcs map[int32]datapack.NPC, recipes map[int32]datapack.
 			if cat.Kind != datapack.DropKindDrop && !spoil {
 				continue
 			}
-			for _, d := range cat.Drops {
-				chance := cat.Chance * d.Chance / 100
+			for d, share := range dropChances(cat) {
+				chance := cat.Chance * share / 100
 				if !scrolls[d.ItemID] || chance <= 0 {
 					continue
 				}

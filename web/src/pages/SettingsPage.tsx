@@ -72,6 +72,18 @@ const about: Record<string, { label: string; help: string }> = {
     label: "Demand weight",
     help: "0 to 100: a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times this, from its next spot pick; 0 turns the demand hunt off",
   },
+  drop_rate_items: {
+    label: "Drop rate: items",
+    help: "the game server's item drop rate (server.properties RateDropItems), 0 to 1000000: the new brain counts a DROP item as many times a kill as the server rolls its category (the rate rounded up), so a recipe scroll, a spot's items, the kills a scroll takes and a valuable's rarity follow the server; 1 is the stock rate. A run's -drop-rate-* flags are the start values, and the present brain stays at rate 1",
+  },
+  drop_rate_spoil: {
+    label: "Drop rate: spoil",
+    help: "the game server's spoil drop rate (server.properties RateDropSpoil), 0 to 1000000: as the item rate for the items a spoiled kill gives",
+  },
+  drop_rate_currency: {
+    label: "Drop rate: adena",
+    help: "the game server's adena drop rate (server.properties RateDropCurrency), 0 to 1000000: as the item rate for the adena a kill gives, which the new brain ranks its spots by",
+  },
   demand_hold: {
     label: "Demand hold (minutes)",
     help: "how many minutes a want claim holds a solo bot at a spot under its level for a wanted item, 1 or more",
@@ -257,12 +269,21 @@ export function parseDemandWeight(text: string): number | null {
   return n <= 100 ? n : null;
 }
 
+/** parseRate is a drop rate's text as a number, or null when it is not a decimal number in [0, 1000000]. */
+export function parseRate(text: string): number | null {
+  const t = text.trim();
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(t)) return null;
+  const n = Number(t);
+  return n <= 1000000 ? n : null;
+}
+
 /** parseDraft is the value a field's text sets, or null when it is out of the setting's bounds. */
 function parseDraft(s: Setting, text: string): number | number[] | string | null {
   if (Array.isArray(s.value)) return parseIDs(text);
   if (s.name === "party_weights") return parseWeights(text);
   if (s.name === "kill_falloff_factor") return parseFactor(text);
   if (s.name === "demand_weight") return parseDemandWeight(text);
+  if (s.name.startsWith("drop_rate_")) return parseRate(text);
   if (typeof s.value === "string") return parseCutoff(text);
   if (!/^-?\d+$/.test(text.trim())) return null;
   const n = Number(text.trim());
@@ -323,7 +344,7 @@ function SettingRow({ s, changed }: { s: Setting; changed: (next: Settings) => v
             <Input
               aria-labelledby={`setting-${s.name}`}
               className="w-56"
-              inputMode={s.name === "kill_falloff_factor" || s.name === "demand_weight" ? "decimal" : typeof s.value === "number" ? "numeric" : "text"}
+              inputMode={s.name === "kill_falloff_factor" || s.name === "demand_weight" || s.name.startsWith("drop_rate_") ? "decimal" : typeof s.value === "number" ? "numeric" : "text"}
               value={draft}
               onChange={(e) => {
                 setDraft(e.target.value);

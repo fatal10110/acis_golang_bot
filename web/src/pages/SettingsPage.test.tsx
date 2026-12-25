@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "../components/Toaster";
 import type { Settings } from "../lib/types";
-import { addID, parseCutoff, parseDemandWeight, parseFactor, parseIDs, parseWeights, SettingsView } from "./SettingsPage";
+import { addID, parseCutoff, parseDemandWeight, parseFactor, parseIDs, parseRate, parseWeights, SettingsView } from "./SettingsPage";
 
 const data: Settings = {
   settings: [
@@ -17,6 +17,7 @@ const data: Settings = {
     { name: "party_weights", flag: "party-weights", value: "farmer=1 merchant=1 pvp=1 support=1 workshop=1", source: "flag", applies: "now" },
     { name: "kill_falloff_gap", flag: "kill-falloff-gap", value: 5, source: "flag", applies: "now", min: 0, max: 2 ** 63 },
     { name: "kill_falloff_factor", flag: "kill-falloff-factor", value: 0.8333333333333334, source: "flag", applies: "now" },
+    { name: "drop_rate_items", flag: "drop-rate-items", value: 100, source: "flag", applies: "now" },
   ],
 };
 
@@ -194,6 +195,36 @@ describe("SettingsView", () => {
     await user.click(screen.getByRole("button", { name: "Save Kill falloff factor" }));
     expect(await screen.findByText("done")).toBeInTheDocument();
     expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { kill_falloff_factor: 1 } }]);
+  });
+
+  it("saves a drop rate as a decimal number in [0, 1000000], refusing a negative or a huge one", async () => {
+    const user = userEvent.setup();
+    const next: Settings = { settings: data.settings.map((s) => (s.name === "drop_rate_items" ? { ...s, value: 2.5 } : s)) };
+    const calls = answers([200, next]);
+    show();
+    const rate = row("Drop rate: items");
+    const field = within(rate).getByRole("textbox");
+    expect(field).toHaveValue("100");
+    for (const bad of ["-1", "1000001", "1e3", "ten"]) {
+      await user.clear(field);
+      await user.type(field, bad);
+      expect(screen.getByRole("button", { name: "Save Drop rate: items" })).toBeDisabled();
+    }
+    await user.clear(field);
+    await user.type(field, "2.5");
+    await user.click(screen.getByRole("button", { name: "Save Drop rate: items" }));
+    expect(await screen.findByText("done")).toBeInTheDocument();
+    expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { drop_rate_items: 2.5 } }]);
+  });
+
+  it("parses a drop rate", () => {
+    expect(parseRate(" 1.5 ")).toBe(1.5);
+    expect(parseRate("0")).toBe(0);
+    expect(parseRate("1000000")).toBe(1000000);
+    expect(parseRate("1000000.5")).toBeNull();
+    expect(parseRate("-1")).toBeNull();
+    expect(parseRate("NaN")).toBeNull();
+    expect(parseRate("")).toBeNull();
   });
 
   it("parses a kill falloff factor", () => {

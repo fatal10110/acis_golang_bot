@@ -277,8 +277,22 @@ for 15 and none for 121, and one want is worth more than its monster's plain kil
 outbids plain farming: the adena a kill gives counts 1000 times and a scroll's chance 100 times, so the
 hunt breaks ties between spots of near plain worth until `RecipeValueMax` (a persona default) is raised.
 
-**Not rated yet (#1556):** the hunt orders (`Ledger.Orders`) the organizer weighs a demand party by, the
-restock plan's `addDrops` and `demandhunt.go`'s `wantSources`. A new-brain bot reports its `EarnHour` to the
+**Rated since #1556:** the supply ceiling `S` of a valuable's rarity (`addDrops`, `TravelMap.RatedSupply`,
+`RatedValueScore`: DROP times the item rolls, SPOIL times the spoil rolls), which the new brain's
+valuables read; and the three rates are panel settings (`drop_rate_items`, `drop_rate_spoil`,
+`drop_rate_currency`), the run's flags their start values.
+
+**Truncated categories (#1556).** A DROP or CURRENCY category makes one pick a roll over the running sum
+of its drops' chances in file order, so a category whose chances sum past 100 cuts the share of the drops
+after the sum reaches 100: the one that crosses it gets what is left, the rest drop never
+(`shared/model/item/drop.go` `rollOrdered`; a SPOIL category rolls each drop on its own and is never cut).
+`dropChances` applies it to every reader of a category's chances: `indexDrops`, `indexScrollSources`, the
+kill and spoil values and the supply ceiling, for both brains (the datapack has two such categories: Bearded
+Keltir 18003, whose adena at 100 leaves its four other drops none, and Gigantic Chaos Golem 25512, 85 and
+15 for its two items); `TestDropCutSharedRoll` holds it against `item.RollKillReward`.
+
+**Not rated yet (#1556):** the hunt orders (`Ledger.Orders`) the organizer weighs a demand party by
+and `demandhunt.go`'s `wantSources`. A new-brain bot reports its `EarnHour` to the
 organizer at rate 1 (`earnHour` takes `EarnRateStock` and `HuntValueStock`), the orders' unit, so the
 demand parties form as at rate 1; the rated `EarnRate` and `HuntValue` rank the bot's own spots.
 

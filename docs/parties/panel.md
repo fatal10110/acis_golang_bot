@@ -51,6 +51,14 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   (`ErrSetting`). They are not the organizer's: `ApplySettings` sets them on the spot registry,
   under its lock, and a wide band's leader prices its next spot pick by them
   ([spots](spots.md#fit-by-level)).
+- **Drop rates** (#1556): the Settings page's `drop_rate_items`, `drop_rate_spoil` and
+  `drop_rate_currency` (a number from 0 to 1,000,000; flags `-drop-rate-items`, `-drop-rate-spoil`,
+  `-drop-rate-currency`), the server's `RateDropItems`, `RateDropSpoil` and `RateDropCurrency`;
+  anything else, NaN included, is refused (`ErrSetting`), each field on its own. They are not the
+  organizer's: `ApplySettings` sets them on the spot registry (`SetDropRates`), which the new brain
+  reads from its next decision ([crafter-market](../crafter-market.md#drop-rates-1549)); the present brain
+  stays at rate 1. A rate never saved by the panel is unset, so the run's flag is in effect: a run
+  that passes `-drop-rate-items 100` keeps it however many other settings the panel saves.
 - **Demand hunt** (#1054): the Settings page's `demand_weight` (a number from 0 to 100),
   `demand_hold` (minutes, 1 or more) and `demand_cooldown` (minutes, 0 or more; flags
   `-demand-weight`, `-demand-hold`, `-demand-cooldown`); anything else is refused (`ErrSetting`).

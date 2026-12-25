@@ -91,14 +91,16 @@ func TestGradePiecesWornGrade(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dp := datapackOf()
-			var drops []datapack.Drop
+			// One category a drop: the server makes one pick a roll in a category, so drops of 100 in one
+			// category would leave all but the first none (#1556).
+			var cats []datapack.DropCategory
 			for grade := int32(0); grade <= 5; grade++ {
 				price := wornPrice(grade)
 				add := func(id int32, typ, part, kind string) {
 					dp.Items[id] = datapack.Item{ID: id, Type: typ, BodyPart: part, Kind: kind, Grade: int(grade), Price: price, Weight: 1}
 					dp.Prices[id] = price
 					if (tt.noSource == 0 || grade != tt.noSource) && (typ == "Weapon" || tt.noArmor == 0 || grade != tt.noArmor) {
-						drops = append(drops, datapack.Drop{ItemID: id, Min: 1, Max: 1, Chance: 100})
+						cats = append(cats, datapack.DropCategory{Kind: datapack.DropKindDrop, Chance: 100, Drops: []datapack.Drop{{ItemID: id, Min: 1, Max: 1, Chance: 100}}})
 					}
 				}
 				chestPart, set := "chest", datapack.ArmorSet{Name: "S", Chest: wornChest(grade), Legs: wornLegs(grade)}
@@ -114,7 +116,7 @@ func TestGradePiecesWornGrade(t *testing.T) {
 				dp.ArmorSets[wornChest(grade)] = set
 			}
 			dp.Items[wornFullA] = datapack.Item{ID: wornFullA, Type: "Armor", BodyPart: "fullarmor", Kind: "LIGHT", Grade: 4, Price: 9000, Weight: 1}
-			dp.NPCs[wornMob] = datapack.NPC{ID: wornMob, Type: "Monster", Drops: []datapack.DropCategory{{Kind: datapack.DropKindDrop, Chance: 100, Drops: drops}}}
+			dp.NPCs[wornMob] = datapack.NPC{ID: wornMob, Type: "Monster", Drops: cats}
 			r := newRigDP(t, dp, nil, append([]botclient.Item{adena(1_000_000)}, tt.wears...)...)
 			r.useGear()
 			r.p.Gear.MaxGrade = cmpOr(tt.max, 5)

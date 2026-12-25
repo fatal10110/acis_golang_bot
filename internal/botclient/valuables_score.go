@@ -108,15 +108,21 @@ type valueScore struct {
 // past safe; W is the reference price plus a normal scroll of the item's
 // grade and kind per level. An unpriced template scores nothing.
 func (m *TravelMap) ValueScore(p ValuablePolicy, id int32, enchant int) valueScore {
+	return m.valueScoreAt(p, id, enchant, m.supply[id].perHour)
+}
+
+// valueScoreAt is ValueScore with the supply ceiling S given: the unrated
+// ValueScore's, or the one RatedValueScore rates.
+func (m *TravelMap) valueScoreAt(p ValuablePolicy, id int32, enchant int, perHour float64) valueScore {
 	ref, ok := m.prices[id]
 	if !ok {
 		return valueScore{}
 	}
 	sup := m.supply[id]
-	sc := valueScore{ref: ref, s: sup.perHour, priced: true}
+	sc := valueScore{ref: ref, s: perHour, priced: true}
 	_, shopSells := m.cheapest[id]
-	if sup.perHour > 0 && !shopSells && !sup.multisell {
-		sc.r = min(max(math.Log10(p.CommonSupply/sup.perHour), 0), p.RMax)
+	if perHour > 0 && !shopSells && !sup.multisell {
+		sc.r = min(max(math.Log10(p.CommonSupply/perHour), 0), p.RMax)
 		if sup.craftable && p.CraftDivisor > 0 {
 			sc.r /= p.CraftDivisor
 		}

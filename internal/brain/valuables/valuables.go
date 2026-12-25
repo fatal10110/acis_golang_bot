@@ -9,6 +9,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 )
@@ -154,6 +155,11 @@ func (v *Valuables) policy() *botclient.ValuablePolicy { return &v.d.Persona.Val
 // travel is the travel map, nil for none.
 func (v *Valuables) travel() *botclient.TravelMap { return v.d.Cfg.Travel }
 
+// rates are the server's drop rates in effect (view.DropRates): the rarity of an item follows the
+// supply they make (TravelMap.RatedValueScore, #1556), so an item the item rate floods is less rare by
+// the factor.
+func (v *Valuables) rates() botclient.DropRates { return view.DropRates(v.d.Cfg) }
+
 // armed reports whether the policy is enabled and a travel map is known: what every decision of
 // the option needs.
 func (v *Valuables) armed() bool {
@@ -243,7 +249,7 @@ func (v *Valuables) template(id int32, enchant uint16) bool {
 	if _, shopSells := m.Cheapest()[id]; shopSells {
 		return false
 	}
-	return p.Valuable(m.ValueScore(*p, id, int(enchant)))
+	return p.Valuable(m.RatedValueScore(v.rates(), *p, id, int(enchant)))
 }
 
 // row reports whether private warehouse row r passes the warehouse row test (docs/valuables/
@@ -323,7 +329,7 @@ func (v *Valuables) Sync(now time.Time) {
 // their reference price, never below the floor.
 func (v *Valuables) firstAsk(k Key) int64 {
 	p := v.policy()
-	sc := v.travel().ValueScore(*p, k.Template(), int(k.Enchant()))
+	sc := v.travel().RatedValueScore(v.rates(), *p, k.Template(), int(k.Enchant()))
 	pct := min(p.MaxAsk, 100+p.AskPerRarity*sc.R())
 	ask := int64(math.Ceil(float64(sc.Ref())*pct/100)) + int64(sc.W()) - int64(sc.Ref())
 	return max(ask, v.floor(k))
@@ -333,7 +339,7 @@ func (v *Valuables) firstAsk(k Key) int64 {
 // store's price of the bare template, whichever is higher.
 func (v *Valuables) floor(k Key) int64 {
 	p := v.policy()
-	sc := v.travel().ValueScore(*p, k.Template(), int(k.Enchant()))
+	sc := v.travel().RatedValueScore(v.rates(), *p, k.Template(), int(k.Enchant()))
 	return max(int64(math.Ceil(sc.W()*float64(p.FloorPct)/100)), int64(v.storePrice(sc.Ref())))
 }
 
@@ -424,7 +430,7 @@ func (v *Valuables) byScore(keep func(*botclient.ValuableEntry) bool) []Key {
 	var es []scored
 	for k, e := range v.d.Book.Entries() {
 		if keep(e) {
-			es = append(es, scored{k, m.ValueScore(p, k.Template(), int(k.Enchant())).V()})
+			es = append(es, scored{k, m.RatedValueScore(v.rates(), p, k.Template(), int(k.Enchant())).V()})
 		}
 	}
 	slices.SortFunc(es, func(x, y scored) int {
