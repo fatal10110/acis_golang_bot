@@ -906,6 +906,14 @@ func (t *TravelMap) GatekeeperList() []Gatekeeper { return t.gatekeepers }
 // (gearCandidates ranks them by score).
 func (t *TravelMap) Gear() map[int32]GearItem { return t.gear }
 
+// Equipment returns the equipment of a TravelMap.
+//
+// equipment are the weapon and armor templates that sell for a price,
+// whatever their kind: Gear, and the magic books, fishing rods and the like
+// no class wields. The loot's last places of the bag admit them all (#1562);
+// Gear stays what a class wields.
+func (t *TravelMap) Equipment() map[int32]bool { return t.equipment }
+
 // Grades returns the grades of a TravelMap.
 //
 // grades are the crystal grades of every item template whose
