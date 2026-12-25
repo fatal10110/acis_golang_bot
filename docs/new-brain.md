@@ -1097,7 +1097,7 @@ them there:
   DeleteObject, GetItem and the warp: pvp's `Forget`, `ForgetPet` and `ForgetAll` are not used (and with
   pvp off they would never fire). Rule names, `GroundLoot`, `LootPolicy`, the claims (`GroundClaims`) and
   the grace times (`lootRetry` 3 s, `lootFoughtFor` 1 min, `dropRetry` 30 s, `lootGrace` 15 s,
-  `lootRaidGrace` 300 s, `lootMisses` 3, `lootPause` 2 min) are the present ones. Hooks of loot, each with
+  `lootRaidGrace` 300 s, `lootMisses` 3, `lootPause` 2 min) are the present ones. The wanted-first order, the loot counters (`Metrics`, `End`) and the walk check (`walkClear`) are the new brain's own: `docs/new-brain/loot.md` (#1550). Hooks of loot, each with
   its off answer on it: `Keeps` (shop's `keepsItem`, D71 row; off, the keep that needs no shop: adena, the
   Scroll of Escape, `Shop.Keep`, `Potions`, `Shots`, the Restock items, the use meter's supplies, shots'
   `Keeps`, shadow items, the PvP cures and Recovery scroll, `Persona.Holds`, and the consumables of the

@@ -84,7 +84,7 @@ func (l *Loot) note(it GroundItem, ev int) {
 			return
 		}
 		c.scroll = l.isScroll(it.TemplateID)
-		c.wanted = c.scroll || l.keeperTakes(it)
+		c.wanted = l.wanted(it)
 	}
 	if bit := uint8(1) << ev; c.seen&bit != 0 || bit&outcome != 0 && c.seen&outcome != 0 {
 		return

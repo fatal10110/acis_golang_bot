@@ -302,6 +302,9 @@ type queue struct {
 	// picked is when the bot last saw its own pickup (GetItem), which starts
 	// the server's pickup lock (Failed).
 	picked time.Time
+	// lastBlow is when the bot last exchanged a blow with a creature it may
+	// fight (fought): a wanted head's time runs from it (next).
+	lastBlow time.Time
 	// expired are the items next retired for running out of time since the
 	// loot last counted them (nextLoot).
 	expired []int32
@@ -310,11 +313,16 @@ type queue struct {
 // next drops the head items that left the ground or ran out of time and
 // returns the first one left, 0 for none. One that ran out of time was
 // clicked and never picked up (missed).
-func (q *queue) next(ground map[int32]GroundItem, timeout time.Duration, now time.Time) int32 {
+//
+// A head the loot wants more than the rest (wanted) is fought away from: its
+// time counts from the last blow of the fight it waited out when that came
+// after the first click (clockFrom), so a fight does not cost the bot the
+// scroll it was on its way to.
+func (q *queue) next(ground map[int32]GroundItem, timeout time.Duration, now time.Time, clockFrom func(id int32) time.Time) int32 {
 	for len(q.items) > 0 {
 		id := q.items[0]
 		_, ok := ground[id]
-		if ok && (q.started.IsZero() || now.Sub(q.started) < timeout) {
+		if ok && (q.started.IsZero() || now.Sub(clockFrom(id)) < timeout) {
 			return id
 		}
 		if ok {
@@ -407,6 +415,6 @@ func (l *Loot) Requeue(id int32, own bool) {
 		q.own[id] = true
 	}
 	if !slices.Contains(q.items, id) {
-		q.items = append(q.items, id)
+		l.enqueue(l.w.Ground[id], id)
 	}
 }

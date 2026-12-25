@@ -55,6 +55,10 @@ const (
 	summonSkill = int32(1276)
 	bossNPC     = int32(25001)
 	wolfNPC     = int32(20001)
+	// ogreNPC is a monster of level 40 with an aggro range of 300, brawlNPC one
+	// of level 18 with the same range.
+	ogreNPC  = int32(20002)
+	brawlNPC = int32(20003)
 )
 
 type fakeClock struct{ now time.Time }
@@ -86,7 +90,10 @@ func travelMap() *botclient.TravelMap {
 		},
 		Herbs:   map[int32]bool{herbTpl: true},
 		Recipes: map[int32]datapack.Recipe{1: {ID: 1, ScrollID: recipeTpl}},
-		NPCs:    map[int32]datapack.NPC{bossNPC: {Type: "RaidBoss"}, wolfNPC: {Type: "Monster"}},
+		NPCs: map[int32]datapack.NPC{
+			bossNPC: {Type: "RaidBoss"}, wolfNPC: {Type: "Monster"},
+			ogreNPC: {Type: "Monster", Level: 40, AggroRange: 300}, brawlNPC: {Type: "Monster", Level: 18, AggroRange: 300},
+		},
 	}, botclient.DefaultSupplyConfig())
 }
 

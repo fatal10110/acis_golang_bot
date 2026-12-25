@@ -97,7 +97,7 @@ func (l *Loot) dropped(e botclient.DropItem, now time.Time) {
 		})
 	}
 	if !slices.Contains(q.items, e.Item.ObjectID) {
-		q.items = append(q.items, e.Item.ObjectID)
+		l.enqueue(e.Item, e.Item.ObjectID)
 	}
 	l.note(e.Item, evQueued)
 	if q.own == nil {
@@ -130,6 +130,7 @@ func (l *Loot) fought(id int32, now time.Time) {
 	}
 	maps.DeleteFunc(q.fought, func(_ int32, t time.Time) bool { return now.Sub(t) > lootFoughtFor })
 	q.fought[id] = now
+	q.lastBlow = now
 }
 
 // mateFought records a hit or cast at now by party mate, or by a mate's

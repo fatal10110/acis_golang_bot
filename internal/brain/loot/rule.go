@@ -30,7 +30,8 @@ func dropAction(it Item, p botclient.Point) Action {
 }
 
 // Rule is rule "loot": with no attacker left, drop a stack of junk when
-// overweight, else pick up the oldest queued item that fits under
+// overweight, else pick up the first queued item (a wanted one before the rest,
+// oldest first among them: enqueue) that fits under
 // Loot.StopAbove, standing up first. A click waits lootRetry, and the walk to
 // the item the server starts, before the next; Timeout after the first, the
 // bot gives the item up, and at once when the server refuses a click it sent
@@ -63,8 +64,15 @@ func (l *Loot) Rule(now time.Time) (Action, bool) {
 	if l.walker.PickUpOpen(from, at) {
 		return pickupAction(id, from), true
 	}
-	// Closed from here: walk to a stand point the pick-up holds from first;
-	// an item with none the bot reaches is given up.
+	// Closed from here: an item the walk to which passes an aggressive monster
+	// the bot would not fight is left where it lies (walkClear).
+	if !l.walkClear(from, at, now) {
+		l.log.Debug("loot: an item left, an aggressive monster above the bot stands on the way", "item", l.w.Ground[id].TemplateID)
+		q.skip()
+		return Action{}, false
+	}
+	// Walk to a stand point the pick-up holds from first; an item with none
+	// the bot reaches is given up.
 	if q.standFor != id {
 		st, ok := l.walker.StandPoint(from, at, pickupStand, nav.StandPickUp, 0)
 		if !ok {
