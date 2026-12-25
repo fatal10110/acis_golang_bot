@@ -51,8 +51,10 @@ func (b *Brain) slotsNeeded(it GroundItem) int {
 // bot's inventory: it needs no slot, or the room is not checked
 // (roomChecked), or the bot holds fewer items than its inventory limit.
 // After a pickup refused for want of a slot (lootRefused), no item needing
-// one fits until the bot holds fewer items than it did then. With the limit
-// unknown only that refusal counts.
+// one fits until the bot holds fewer items than it did then. Within bagNear
+// of the limit only an item the bot has a use for takes a slot (wantsSlot),
+// so the last places stay for gear, materials and recipe scrolls (#1560).
+// With the limit unknown only that refusal counts.
 func (b *Brain) slotsFit(it GroundItem) bool {
 	if b.slotsNeeded(it) == 0 {
 		return true
@@ -65,7 +67,28 @@ func (b *Brain) slotsFit(it GroundItem) bool {
 		return false
 	}
 	lim := b.world.Self.InvLimit
-	return lim <= 0 || !b.roomChecked() || n < int(lim)
+	if lim <= 0 || !b.roomChecked() {
+		return true
+	}
+	return n < int(lim)-bagNear || n < int(lim) && b.wantsSlot(it)
+}
+
+// wantsSlot reports whether ground item it is worth one of the last places of
+// the bag (slotsFit): a recipe scroll of the travel map (a workshop wants it, a
+// merchant or a workshop buys it, #1551), a keeper's crafting item, what the
+// bot keeps, a piece that beats what it wears, or a valuable. Any other kind
+// is junk the town visit sells, so it is left once the bag is nearly full.
+func (b *Brain) wantsSlot(it GroundItem) bool {
+	t := b.cfg.Travel
+	if t != nil && t.recipes != nil && b.recipeScrolls()[it.TemplateID] != nil || b.keeperTakes(it) {
+		return true
+	}
+	held := Item{TemplateID: it.TemplateID, Count: it.Count}
+	if b.keepsItem(held) || b.valuable(held) {
+		return true
+	}
+	w := b.worn()
+	return b.beats(it.TemplateID, &w) && !b.bagFills(it.TemplateID, &w)
 }
 
 // bagNear is how many free slots under its inventory limit make a bag full

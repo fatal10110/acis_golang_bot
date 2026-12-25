@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
 // The inventory slot limit (#528). The server refuses a pickup needing a slot
@@ -41,7 +42,10 @@ func (l *Loot) slotsNeeded(it GroundItem) int {
 // inventory: it needs no slot, or the room is not checked (roomChecked), or the
 // bot holds fewer items than its inventory limit. After a pickup refused for
 // want of a slot (Refused), no item needing one fits until the bot holds fewer
-// items than it did then. With the limit unknown only that refusal counts.
+// items than it did then. Within view.BagFull of the limit only an item the bot has
+// a use for takes a slot (wantsSlot), so the last places stay for gear,
+// materials and recipe scrolls (#1560). With the limit unknown only that
+// refusal counts.
 func (l *Loot) slotsFit(it GroundItem) bool {
 	if l.slotsNeeded(it) == 0 {
 		return true
@@ -54,7 +58,24 @@ func (l *Loot) slotsFit(it GroundItem) bool {
 		return false
 	}
 	lim := l.w.Self.InvLimit
-	return lim <= 0 || !l.roomChecked() || n < int(lim)
+	if lim <= 0 || !l.roomChecked() {
+		return true
+	}
+	return !view.BagFull(l.w) || n < int(lim) && l.wantsSlot(it)
+}
+
+// wantsSlot reports whether ground item it is worth one of the last places of
+// the bag (slotsFit): a recipe scroll of the travel map (a workshop wants it, a
+// merchant or a workshop buys it, #1551), a keeper's crafting item, what the
+// bot keeps, a piece that beats what it wears, or a valuable. Any other kind is
+// junk the town visit sells, so it is left once the bag is nearly full.
+func (l *Loot) wantsSlot(it GroundItem) bool {
+	if l.isScroll(it.TemplateID) || l.keeperTakes(it) {
+		return true
+	}
+	held := Item{TemplateID: it.TemplateID, Count: it.Count}
+	h := &l.hooks
+	return l.keeps(held) || h.Valuable != nil && h.Valuable(held) || h.BeatsWorn != nil && h.BeatsWorn(it.TemplateID)
 }
 
 // Refused handles a SystemMessage id: a refused pickup for want of a slot
