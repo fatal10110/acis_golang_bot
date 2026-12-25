@@ -239,9 +239,6 @@ func (m *Market) refreshLootWants(now time.Time) {
 	d := &m.hunt
 	d.lootWants = nil
 	add := func(item int32) {
-		if item == 0 || item == adenaID {
-			return
-		}
 		if d.lootWants == nil {
 			d.lootWants = make(map[int32]bool)
 		}

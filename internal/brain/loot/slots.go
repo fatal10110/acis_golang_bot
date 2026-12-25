@@ -72,8 +72,7 @@ func (l *Loot) slotsFit(it GroundItem) bool {
 // crafting material (TravelMap.Gear, TravelMap.Equipment, TravelMap.CraftItems,
 // #1562). The cheap kinds are left: a recipe scroll nobody wants, a spellbook,
 // a key, a life stone, which the town visit sells once a merchant is within
-// Shop.Reach; until
-// then the rule decides what is lost.
+// Shop.Reach; until then the rule decides what is lost.
 func (l *Loot) wantsSlot(it GroundItem) bool {
 	held := Item{TemplateID: it.TemplateID, Count: it.Count}
 	if l.wantedMore(it) || l.keeps(held) || l.hooks.Valuable != nil && l.hooks.Valuable(held) {
