@@ -497,8 +497,9 @@ predicted deaths an hour (the run's measured deaths an hour by die/kill bucket) 
 
 The present half's recorded stays: die/kill 17.4, gap 27, deaths an hour 1.15 measured, 0.95 predicted. The
 chosen rule's predicted 1.17 is within 20 % of the measured 1.15 and 23 % over the predicted 0.95: "within 20 %"
-holds by the measured figure, not by the prediction. The item and currency rates change none of it (die/kill 3.1
-to 3.2 as was, for item 1 or 100, currency 1 or 1000): they are not the cause.
+holds by the measured figure, not by the prediction. The item and currency rates are not the cause: as was, the picks stay at die/kill 3.1
+to 3.2 for item 1 or 100, currency 1 or 1000; under the chosen rule the item rate moves nothing (17.0) and
+currency 1 moves the picks deeper (23.1, 0.96 deaths an hour).
 
 **What the replay cannot say.**
 
