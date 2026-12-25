@@ -1,6 +1,7 @@
 package botclient
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -43,5 +44,62 @@ func TestLootNearFullBag(t *testing.T) {
 				t.Fatalf("lootFits = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestLootNearFullBagWants holds the other kinds of item the last places of the
+// bag stay free for (wantsSlot): what the party's keeper takes, a piece that
+// beats what the bot wears, and a valuable; the same item with the bag a
+// place short of that is left.
+// rareStone is a priced template that is no gear.
+const rareStone int32 = 9500
+
+func TestLootNearFullBagWants(t *testing.T) {
+	fill := func(b *Brain, n int) {
+		items := []Item{{ObjectID: 0x50000000, TemplateID: adenaID, Count: 100}}
+		if worn, ok := b.world.Inventory.Items[201]; ok {
+			items = append(items, worn)
+		}
+		for i := range int32(n - len(items)) {
+			items = append(items, Item{ObjectID: 0x50000001 + i, TemplateID: fillerItem + i, Count: 1})
+		}
+		b.world.Apply(ItemList{Items: items}, t0)
+		b.world.Self.InvLimit = slotLimit
+	}
+	sword := Item{ObjectID: 201, TemplateID: shortSword, Equipped: true, BodySlot: partRHand}
+	for _, tt := range []struct {
+		name  string
+		build func(t *testing.T) (*Brain, GroundItem)
+	}{
+		{name: "a keeper's item", build: func(t *testing.T) (*Brain, GroundItem) {
+			b := newSlotLimitBrain(t, slotLimit, 1)
+			b.ploot.orders = []int32{2001}
+			return b, GroundItem{ObjectID: junkDrop, TemplateID: 2001, Stackable: true, Count: 1}
+		}},
+		{name: "a piece that beats the worn one", build: func(t *testing.T) (*Brain, GroundItem) {
+			b := newGearBrain(t, 0, sword)
+			return b, GroundItem{ObjectID: junkDrop, TemplateID: longSword, Count: 1}
+		}},
+		{name: "a valuable", build: func(t *testing.T) (*Brain, GroundItem) {
+			b := newMeterBrain(t, classHumanFight)
+			m := b.cfg.Travel
+			m.prices = map[int32]int32{rareStone: 250000}
+			m.supply = map[int32]itemSupply{rareStone: {perHour: 1}}
+			b.persona.Valuables = DefaultValuablePolicy()
+			return b, GroundItem{ObjectID: junkDrop, TemplateID: rareStone, Stackable: true, Count: 1}
+		}},
+	} {
+		for _, free := range []struct {
+			n    int
+			want bool
+		}{{n: 75, want: true}, {n: 79, want: true}, {n: 80}} {
+			t.Run(fmt.Sprintf("%s, %d items", tt.name, free.n), func(t *testing.T) {
+				b, item := tt.build(t)
+				fill(b, free.n)
+				if got := b.slotsFit(item); got != free.want {
+					t.Fatalf("with %d items of 80: slotsFit = %v, want %v", free.n, got, free.want)
+				}
+			})
+		}
 	}
 }
