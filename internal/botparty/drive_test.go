@@ -395,7 +395,9 @@ func TestSpecPlanDriveBesideDemand(t *testing.T) {
 	}
 	p := drivePolicy(3)
 	p.Demand.Parties = 1
-	st, _ := PlanDrive(State{}, cs, []HuntOrder{order1804(1, "")}, []DriveRecipe{shirt()}, p, t0)
+	// The drive forms first (no hunt order yet); the demand party follows beside it.
+	st, _ := PlanDrive(State{}, cs, nil, []DriveRecipe{shirt()}, p, t0)
+	st, _ = PlanDrive(st, cs, []HuntOrder{order1804(1, "")}, []DriveRecipe{shirt()}, p, t0.Add(time.Second))
 	var drive, demand int
 	for _, pt := range st.Parties {
 		switch {
@@ -407,6 +409,29 @@ func TestSpecPlanDriveBesideDemand(t *testing.T) {
 	}
 	if drive != 1 || demand != 1 {
 		t.Fatalf("drive parties %d, demand parties %d, want one each (%+v)", drive, demand, st.Parties)
+	}
+}
+
+// TestSpecPlanDriveCovered: a recipe two workshops know, or whose scrolls are held or found, forms no party.
+func TestSpecPlanDriveCovered(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		edit func(*DriveRecipe)
+		want int
+	}{
+		{"missing", func(*DriveRecipe) {}, 1},
+		{"two workshops know it", func(r *DriveRecipe) { r.Knowers = 2 }, 0},
+		{"two scrolls are held", func(r *DriveRecipe) { r.Covered = 2 }, 0},
+		{"one knows it and one is held", func(r *DriveRecipe) { r.Knowers, r.Covered = 1, 1 }, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := shirt()
+			tt.edit(&r)
+			st, _ := PlanDrive(State{}, driveCands(), nil, []DriveRecipe{r}, drivePolicy(3), t0)
+			if got := len(driven(st)); got != tt.want {
+				t.Fatalf("drive parties = %d, want %d (%v)", got, tt.want, driven(st))
+			}
+		})
 	}
 }
 

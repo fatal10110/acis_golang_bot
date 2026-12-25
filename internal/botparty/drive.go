@@ -270,8 +270,8 @@ func (pl *planner) formDrive(r *DriveRecipe, free []*Candidate, size int) bool {
 
 // driveGroup is the group led by d against src, nil for none: d a Damage leader that hits src, a
 // healer, a spoiler for a SPOIL source, then the hitters (those that report a kill time against src
-// and a spot they walk to) ranked by the cut they cost the drops (those within HitGap of src's level
-// first, then the lower levels), the cheaper to the adena they earn first, as many as the best prefix
+// and a spot they walk to) ranked by the cut they cost the drops (DropShare: those within HitGap of
+// src's level cost none, then the lower levels first), the cheaper to the adena they earn first, as many as the best prefix
 // finds scrolls with: a hitter higher up cuts the drops of the whole party (DropShare), so it is
 // taken only where its kills outweigh the cut.
 func (pl *planner) driveGroup(d *Candidate, o *HuntOrder, src *DriveSource, free []*Candidate, size int) *driveGroup {
@@ -303,7 +303,6 @@ func (pl *planner) driveGroup(d *Candidate, o *HuntOrder, src *DriveSource, free
 	})
 	slices.SortStableFunc(hitters, func(a, b *Candidate) int {
 		return cmp.Or(
-			compareBool(a.Level > src.Level+HitGap, b.Level > src.Level+HitGap),
 			cmp.Compare(DropShare(b.Level, src.Level), DropShare(a.Level, src.Level)),
 			cmp.Compare(a.EarnHour, b.EarnHour), cmp.Compare(a.Level, b.Level), cmp.Compare(a.Account, b.Account))
 	})

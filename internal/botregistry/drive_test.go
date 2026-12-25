@@ -26,8 +26,12 @@ func driveData() (*botclient.TravelMap, []datapack.Spot) {
 	armor := func(id int32, price int32) datapack.Item {
 		return datapack.Item{ID: id, Type: "Armor", BodyPart: "chest", Kind: "HEAVY", Grade: 3, Price: price, Weight: 1}
 	}
-	drop := func(kind datapack.DropKind, scroll int32) []datapack.DropCategory {
-		return []datapack.DropCategory{{Kind: kind, Chance: 100, Drops: []datapack.Drop{{ItemID: scroll, Min: 1, Max: 1, Chance: 1}}}}
+	drop := func(kind datapack.DropKind, scrolls ...int32) []datapack.DropCategory {
+		var ds []datapack.Drop
+		for _, s := range scrolls {
+			ds = append(ds, datapack.Drop{ItemID: s, Min: 1, Max: 1, Chance: 1})
+		}
+		return []datapack.DropCategory{{Kind: kind, Chance: 100, Drops: ds}}
 	}
 	dp := &datapack.Datapack{
 		Spawnlist: &datapack.Spawnlist{},
@@ -41,7 +45,7 @@ func driveData() (*botclient.TravelMap, []datapack.Spot) {
 			npcDropper: {ID: npcDropper, Name: "Dropper", Type: "Monster", Level: 40, Drops: drop(datapack.DropKindDrop, driveScroll)},
 			npcSpoiled: {ID: npcSpoiled, Name: "Spoiled", Type: "Monster", Level: 41, Drops: drop(datapack.DropKindSpoil, driveScroll)},
 			npcNoSpot:  {ID: npcNoSpot, Name: "Nowhere", Type: "Monster", Level: 42, Drops: drop(datapack.DropKindDrop, driveScroll)},
-			npcRing:    {ID: npcRing, Name: "Ringer", Type: "Monster", Level: 40, Drops: drop(datapack.DropKindDrop, 2209)},
+			npcRing:    {ID: npcRing, Name: "Ringer", Type: "Monster", Level: 40, Drops: drop(datapack.DropKindDrop, 2209, 2205, 2206, 2207)},
 		},
 		Recipes: map[int32]datapack.Recipe{
 			driveRecipe: {ID: driveRecipe, ScrollID: driveScroll, Level: 4, SuccessRate: 60, Dwarven: true, Product: datapack.Ingredient{ItemID: driveShirt, Count: 1}},
@@ -133,6 +137,14 @@ func TestDriveRead(t *testing.T) {
 		{name: "none knows it", setup: func(r *botclient.StoreRegistry) { driveRoster(r, 1); driveRoster(r, 2) }, want: &botparty.DriveRecipe{}, asks: 2},
 		{name: "one knows it", setup: func(r *botclient.StoreRegistry) { driveRoster(r, 1, driveRecipe); driveRoster(r, 2) }, want: &botparty.DriveRecipe{Knowers: 1}, asks: 1},
 		{name: "two know it", setup: func(r *botclient.StoreRegistry) { driveRoster(r, 1, driveRecipe); driveRoster(r, 2, driveRecipe) }},
+		{
+			name: "two of three know it",
+			setup: func(r *botclient.StoreRegistry) {
+				driveRoster(r, 1, driveRecipe)
+				driveRoster(r, 2, driveRecipe)
+				driveRoster(r, 3)
+			},
+		},
 		{name: "every workshop knows it", setup: func(r *botclient.StoreRegistry) { driveRoster(r, 1, driveRecipe) }},
 		{
 			name: "a stored scroll counts", want: &botparty.DriveRecipe{Covered: 1}, asks: 2,
@@ -140,6 +152,21 @@ func TestDriveRead(t *testing.T) {
 				driveRoster(r, 1)
 				driveRoster(r, 2)
 				r.NoteHeld(77, []int32{driveScroll}, t0)
+			},
+		},
+		{
+			name: "a found scroll counts", want: &botparty.DriveRecipe{Covered: 1}, asks: 2,
+			setup: func(r *botclient.StoreRegistry) {
+				driveRoster(r, 1)
+				driveRoster(r, 2)
+				var w botclient.WantPiece
+				w.SetItem(driveScroll)
+				w.SetUnits(2)
+				w.SetPrice(1000)
+				r.SetWants(1, []botclient.WantPiece{w})
+				if !r.ClaimWant(77, driveScroll, true, time.Hour, t0) {
+					t.Fatal("the claim of the found scroll was refused")
+				}
 			},
 		},
 		{
@@ -194,7 +221,9 @@ func TestDriveReadWithdraws(t *testing.T) {
 	if got := d.read(src, botparty.Drive{}, t0.Add(2*time.Second)); got != nil || stores.Drive() != nil {
 		t.Fatalf("recipes %v, board %v, want the drive off and the board withdrawn", got, stores.Drive())
 	}
-	d.read(src, botparty.Drive{Bots: 2}, t0.Add(3*time.Second))
+	if d.read(src, botparty.Drive{Bots: 2}, t0.Add(3*time.Second)); stores.Drive() == nil {
+		t.Fatal("the drive turned on again publishes no board")
+	}
 	src.Travel = nil
 	if got := d.read(src, botparty.Drive{Bots: 2}, t0.Add(4*time.Second)); got != nil || stores.Drive() != nil {
 		t.Fatalf("recipes %v, board %v, want none without a travel map", got, stores.Drive())

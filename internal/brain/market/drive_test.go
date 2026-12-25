@@ -106,10 +106,14 @@ func TestDriveWantsDiffer(t *testing.T) {
 		{Scroll: driveA, Recipe: 1, Level: 4, Workshops: 1}, {Scroll: driveB, Recipe: 2, Level: 4, Workshops: 2},
 	}}
 	var roster []botclient.RosterEntry
-	for _, o := range []int32{9, 3, 7, 5} {
+	for _, o := range []int32{9, 3, 7, 5, 1} {
 		var e botclient.RosterEntry
 		e.SetOwner(o)
+		// Owner 1 is first in line but its Create Item (3) crafts no level 4 recipe.
 		e.SetCreateItem(4)
+		if o == 1 {
+			e.SetCreateItem(3)
+		}
 		roster = append(roster, e)
 	}
 	got := b.Assign(roster)
