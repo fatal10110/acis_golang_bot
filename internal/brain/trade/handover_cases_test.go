@@ -43,6 +43,9 @@ func TestHandoverHoldsTraded(t *testing.T) {
 		hold       bool
 		forces     int
 		wantForced bool
+		// sale is a sale's claim (a price): once its registration is over the workshop forgets it
+		// (endSale), so Forced is no more.
+		sale bool
 	}{
 		{name: "waiting for its registration", carries: true, hold: true},
 		{name: "the book has the recipe", carries: true, edit: func(r *rig) { r.world.Recipes.Common = []int32{recipeID} }, forces: 1, wantForced: true},
@@ -54,12 +57,16 @@ func TestHandoverHoldsTraded(t *testing.T) {
 			r.tr.Hand().Pays = 1200
 			r.tr.Hooks().Learnable = func(int32) bool { return false }
 			r.tr.Hooks().RecipeScrolls = func() map[int32][]int32 { return map[int32][]int32{scrollID: {recipeID}} }
-		}, wantForced: true},
+		}, sale: true},
 		{name: "a bought scroll a recipe can register", carries: true, edit: func(r *rig) {
 			r.tr.Hand().Pays = 1200
 			r.tr.Hooks().RecipeScrolls = func() map[int32][]int32 { return map[int32][]int32{scrollID: {recipeID}} }
 		}, hold: true},
-		{name: "a bought scroll no recipe takes", carries: true, edit: func(r *rig) { r.tr.Hand().Pays = 1200 }, wantForced: true},
+		{name: "the book has the recipe, a sale", carries: true, edit: func(r *rig) {
+			r.tr.Hand().Pays = 1200
+			r.world.Recipes.Common = []int32{recipeID}
+		}, forces: 1, sale: true},
+		{name: "a bought scroll no recipe takes", carries: true, edit: func(r *rig) { r.tr.Hand().Pays = 1200 }, sale: true},
 		{name: "crafting rows", carries: true, edit: func(r *rig) { r.tr.Hand().Takes = []BuyRow{{Item: potionID, Count: 1}} }},
 		{name: "already forced", carries: true, edit: func(r *rig) { r.tr.Hand().Forced = true }, wantForced: true},
 	}
@@ -85,6 +92,9 @@ func TestHandoverHoldsTraded(t *testing.T) {
 			r.tr.HandoverHolds(t0)
 			if forced != tt.forces || r.tr.Hand().Forced != tt.wantForced {
 				t.Errorf("forced the workshop %d times, Forced %v; want %d, %v", forced, r.tr.Hand().Forced, tt.forces, tt.wantForced)
+			}
+			if forgot := r.tr.Hand().Claim == 0; forgot != tt.sale {
+				t.Errorf("claim forgotten %v, want %v", forgot, tt.sale)
 			}
 		})
 	}
@@ -554,5 +564,31 @@ func TestBoardTownZone(t *testing.T) {
 		if town, ok := r.tr.BoardTown(t0); ok != tt.want || town != 0 {
 			t.Errorf("at x %d: town %d %v, want in town %v", tt.x, town, ok, tt.want)
 		}
+	}
+}
+
+// TestHandoverSaleNextScroll is the visit's second scroll for the one workshop (#1551): once the first
+// sale's registration is over the workshop holds no claim, and it claims the customer's next post at
+// once; the board keeps the first entry, done, for its claim's end.
+func TestHandoverSaleNextScroll(t *testing.T) {
+	money := botclient.Item{ObjectID: adenaObj, TemplateID: adenaID, Count: 5000}
+	r, reg := workshop(t, money, scroll())
+	r.tr.Hooks().BuysScroll = func(int32) bool { return true }
+	first := reg.PostHandover(otherID, recipeID, 0, []int32{selfID}, 1200, t0)
+	if !r.tr.HandoverHolds(t0) || r.tr.Hand().Claim != first {
+		t.Fatalf("the sale is not claimed: %+v", r.tr.Hand())
+	}
+	r.tr.Hand().Traded = true
+	reg.DoneHandover(first, selfID, t0)                                           // the board's ready step is the claim's, here already past
+	r.world.Apply(botclient.ItemList{Items: []botclient.Item{money}}, t0)         // the scroll is learned
+	second := reg.PostHandover(otherID, recipeID+1, 0, []int32{selfID}, 1500, t0) // another scroll: the board keeps one entry a recipe
+	if r.tr.HandoverHolds(t0) {
+		t.Fatal("the workshop holds a claim past its registration")
+	}
+	if !r.tr.HandoverHolds(t0.Add(time.Second)) || r.tr.Hand().Claim != second || r.tr.Hand().Pays != 1500 {
+		t.Fatalf("the next scroll's post is not claimed: %+v", r.tr.Hand())
+	}
+	if e, ok := r.tr.boardHandover(first, t0); !ok || e.State() != botclient.HandoverDone {
+		t.Errorf("the first entry %v %v, want it done on the board", e.State(), ok)
 	}
 }

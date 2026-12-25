@@ -85,7 +85,8 @@ func TestProjectEntry(t *testing.T) {
 		{"status", func(b *Brain) []bool { return []bool{peek[*status.Status](b, "status").Hooks().Project != nil} }},
 		{"spots", func(b *Brain) []bool { return []bool{peek[*spots.Spots](b, "spots").Hooks().ProjectHunt != nil} }},
 		{"valuables", func(b *Brain) []bool {
-			return []bool{peek[*valuables.Valuables](b, "valuables").Hooks().ProjectKeeps != nil}
+			h := peek[*valuables.Valuables](b, "valuables").Hooks()
+			return []bool{h.ProjectKeeps != nil, h.SaleWanted != nil}
 		}},
 		{"inspect", func(b *Brain) []bool { return []bool{peek[*inspect.Inspect](b, "inspect").Hooks().Project != nil} }},
 	}

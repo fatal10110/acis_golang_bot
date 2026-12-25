@@ -48,9 +48,12 @@ func (p *Project) ClanRows() []Row {
 // a spot (arrived at it, not only claimed), with no project or no keeper, nothing runs. It is the
 // warehouse's Hooks.QueueProject.
 //
+// Before it a wanted scroll stored in the private warehouse is withdrawn for its sale (saleRows, #1551),
+// once a visit, in a request of its own.
+//
 // Pacing: the errand's own (rule "warehouse"): opens MinOpenGap apart, one request per open, links
-// through the bypass gate; a visit's requests are one, and one more per step a withdrawal by steps
-// left (more). Off: nothing.
+// through the bypass gate; a visit's requests are one, one more for the sale's withdrawal, and one more
+// per step a withdrawal by steps left (more). Off: nothing.
 func (p *Project) Queue(now time.Time) {
 	if !p.on() {
 		return
@@ -60,11 +63,23 @@ func (p *Project) Queue(now time.Time) {
 		!w.OpenDue(now) || now.Before(w.RetryAt()) {
 		return
 	}
-	p.due = false
+	req := warehouse.Request{Anchor: p.d.World.Self.Position(now), Reach: p.d.Persona.Warehouse.Reach}
+	if rows := p.saleRows(now); len(rows) > 0 && !p.atSpot() && len(p.travel().Keepers()) > 0 {
+		// A wanted scroll stored in the private warehouse comes out for its sale first, a request of
+		// its own (a request is a withdrawal or a deposit); the open project's request keeps the
+		// visit's due for the next open.
+		// Spent whether it starts or not: a start that fails (no keeper reachable) is the project's own
+		// request's too, which must not wait behind a sale's retry.
+		p.fetched, p.saleReq = true, true
+		req.Withdraw = rows
+		p.fetching = w.StartPrivate(warehouse.SourceProject, req, now)
+		p.due = p.Scroll() != 0
+		return
+	}
+	p.due, p.saleReq = false, false
 	if p.Scroll() == 0 || p.atSpot() || len(p.travel().Keepers()) == 0 {
 		return
 	}
-	req := warehouse.Request{Anchor: p.d.World.Self.Position(now), Reach: p.d.Persona.Warehouse.Reach}
 	switch {
 	case p.forClan():
 		req.Withdraw = p.withdraw()
@@ -84,10 +99,14 @@ func (p *Project) Queue(now time.Time) {
 
 // Unlinked is the way back after a keeper whose pages link no private warehouse (a freightman) ended
 // the project's request: the visit goes to the next unmarked keeper at once (the derived
-// ProjectUnlinked, the present warehouse step). Off: nothing.
+// ProjectUnlinked, the present warehouse step). When the request that ended was the sale's withdrawal
+// (saleReq) it is asked again there: the visit's ask for it is not spent. Off: nothing.
 func (p *Project) Unlinked(now time.Time) {
 	if p == nil {
 		return
+	}
+	if p.saleReq {
+		p.fetched, p.fetching = false, false
 	}
 	p.due = true
 	p.Queue(now)
