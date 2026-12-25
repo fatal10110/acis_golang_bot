@@ -52,6 +52,15 @@ func paidShare(kill, die float64) float64 {
 	return max(0, 1-deathsAtRatioOne*deathSeconds/3600*kill/die)
 }
 
+// PayShare is the share of its worth a spot pays after the bot's deaths there (payShare); 1 for a
+// feature that is off. The crew's hunt value (party's ClaimHunt) is the worth times it.
+func (s *Spots) PayShare(sp *datapack.Spot, now time.Time) float64 {
+	if !s.active() {
+		return 1
+	}
+	return s.payShare(sp, now)
+}
+
 // payShare is paidShare at sp by the bot's pack odds (packOdds, its row's margin), the odds the
 // claim fits sp by: 1 when the model is off or has nothing to judge by.
 func (s *Spots) payShare(sp *datapack.Spot, now time.Time) float64 {
