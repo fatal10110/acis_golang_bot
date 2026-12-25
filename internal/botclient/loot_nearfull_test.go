@@ -19,6 +19,8 @@ func TestLootNearFullBag(t *testing.T) {
 		potion     int32 = 1060
 		stem       int32 = 1864
 		coal       int32 = 1870
+		magicBook  int32 = 316
+		rod        int32 = 6534
 	)
 	stack := func(tpl int32) GroundItem {
 		return GroundItem{ObjectID: junkDrop, TemplateID: tpl, Stackable: true, Count: 1}
@@ -38,6 +40,10 @@ func TestLootNearFullBag(t *testing.T) {
 		{name: "one place free: a recipe scroll the bot keeps", n: 79, item: stack(keptScroll), want: true},
 		{name: "no place free: a recipe scroll the bot keeps", n: 80, item: stack(keptScroll)},
 		{name: "five places free: a piece of gear", n: 75, item: GroundItem{ObjectID: junkDrop, TemplateID: slotSword, Count: 1}, want: true},
+		{name: "five places free: a magic book, which no class wields", n: 75, item: GroundItem{ObjectID: junkDrop, TemplateID: magicBook, Count: 1}, want: true},
+		{name: "one place free: a magic book, which no class wields", n: 79, item: GroundItem{ObjectID: junkDrop, TemplateID: magicBook, Count: 1}, want: true},
+		{name: "one place free: a fishing rod", n: 79, item: GroundItem{ObjectID: junkDrop, TemplateID: rod, Count: 1}, want: true},
+		{name: "no place free: a magic book", n: 80, item: GroundItem{ObjectID: junkDrop, TemplateID: magicBook, Count: 1}},
 		{name: "one place free: a new material", n: 79, item: stack(coal), want: true},
 		{name: "five places free: what the bot keeps", n: 75, item: stack(potion), want: true},
 		{name: "no place free: a herb needs none", n: 80, item: GroundItem{ObjectID: junkDrop, TemplateID: herbOfLife, Count: 1}, want: true},
@@ -52,6 +58,7 @@ func TestLootNearFullBag(t *testing.T) {
 				2: {ID: 2, ScrollID: junkScroll},
 			}
 			b.cfg.Travel.craftItems = indexCraftItems(b.cfg.Travel.recipes)
+			b.cfg.Travel.equipment = map[int32]bool{magicBook: true, rod: true}
 			if got := b.lootFits(tt.item); got != tt.want {
 				t.Fatalf("lootFits = %v, want %v", got, tt.want)
 			}
