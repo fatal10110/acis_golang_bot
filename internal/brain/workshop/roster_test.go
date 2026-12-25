@@ -33,8 +33,8 @@ func rostered(t *testing.T) (*rig, *botclient.StoreRegistry) {
 func TestPublishRoster(t *testing.T) {
 	r, _ := rostered(t)
 	e := listed(r, t0)[0]
-	if e.Owner() != selfID || e.Town() != 0 || e.CreateItem() != 1 || !slices.Equal(e.Book(), []int32{wsSwordRcp, wsHelmRcp}) || len(e.Skip()) != 0 {
-		t.Fatalf("entry owner %d town %d createItem %d book %v skip %v, want the bot's, town 0, level 1, the sword and helm", e.Owner(), e.Town(), e.CreateItem(), e.Book(), e.Skip())
+	if e.Owner() != selfID || e.Town() != 0 || e.CreateItem() != 1 || !slices.Equal(e.Book(), []int32{wsSwordRcp, wsHelmRcp}) || len(e.Skip()) != 0 || !e.ReadsDrive() {
+		t.Fatalf("entry owner %d town %d createItem %d book %v skip %v readsDrive %v, want the bot's, town 0, level 1, the sword and helm, reading the drive", e.Owner(), e.Town(), e.CreateItem(), e.Book(), e.Skip(), e.ReadsDrive())
 	}
 	version := r.ws.d.Market.Board(t0).Version()
 	r.ws.publishRoster(t0.Add(time.Second))

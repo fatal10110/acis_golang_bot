@@ -48,6 +48,10 @@ type TravelMap struct {
 	// (gearCandidates ranks them by score).
 	gear     map[int32]GearItem
 	shopGear []int32
+	// equipment are the weapon and armor templates that sell for a price,
+	// whatever their kind (indexEquipment): gear and the rest, a magic book
+	// or a fishing rod.
+	equipment map[int32]bool
 	// sets are the armor sets of gear pieces, by chest (indexSets), and
 	// setPieces every template one of them names.
 	sets      map[int32]armorSet
@@ -267,6 +271,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.shops, m.cheapest = indexShops(lists)
 	m.noSell = noSell
 	m.gear, m.shopGear = indexGear(dp.Items, m.cheapest)
+	m.equipment = indexEquipment(dp.Items)
 	m.sets, m.setPieces = indexSets(dp.ArmorSets, m.gear)
 	m.arrows = indexArrows(dp.Items)
 	m.prices = dp.Prices

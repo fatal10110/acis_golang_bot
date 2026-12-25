@@ -113,13 +113,15 @@ type MarketListing struct {
 // in or returns to, its Create Item level, the recipes of its book and
 // the recipe scrolls, sorted, it buys on no sale (skip: one it carries or
 // had its registration refused, buysScroll). A scroll sale names it with
-// no store of it open.
+// no store of it open. readsDrive is set by a workshop that reads the
+// recipe drive's board (the new brain's), which the drive counts as an asker.
 type RosterEntry struct {
 	owner      int32
 	town       int
 	createItem int32
 	book       []int32
 	skip       []int32
+	readsDrive bool
 }
 
 // same reports whether e and o name the same entry.
@@ -129,7 +131,7 @@ func (e *RosterEntry) same(o *RosterEntry) bool {
 
 // SameHead reports whether e and o match but for their books.
 func (e *RosterEntry) SameHead(o *RosterEntry) bool {
-	return e.owner == o.owner && e.town == o.town && e.createItem == o.createItem && slices.Equal(e.skip, o.skip)
+	return e.owner == o.owner && e.town == o.town && e.createItem == o.createItem && e.readsDrive == o.readsDrive && slices.Equal(e.skip, o.skip)
 }
 
 // BookIs reports whether e's book is the pages dwarven then common, with

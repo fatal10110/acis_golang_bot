@@ -76,10 +76,11 @@ func (b *Brain) slotsFit(it GroundItem) bool {
 // wantsSlot reports whether ground item it is worth one of the last places of
 // the bag (slotsFit): what the bot keeps (a recipe scroll of a sale, a project
 // or a workshop, keepsItem), a valuable, what its party's keeper takes, a piece
-// of gear or a crafting material (TravelMap.Gear, TravelMap.CraftItems). The
-// cheap kinds are left: a recipe scroll nobody wants, a spellbook, a key, a life
-// stone, which the town visit sells (sellDue), once a merchant is within
-// Shop.Reach; until then the rule decides what is lost.
+// of gear, a weapon or armor of any kind (a magic book, a fishing rod) or a
+// crafting material (TravelMap.Gear, TravelMap.Equipment, TravelMap.CraftItems,
+// #1562). The cheap kinds are left: a recipe scroll nobody wants, a spellbook,
+// a key, a life stone, which the town visit sells (sellDue), once a merchant is
+// within Shop.Reach; until then the rule decides what is lost.
 func (b *Brain) wantsSlot(it GroundItem) bool {
 	held := Item{TemplateID: it.TemplateID, Count: it.Count}
 	if b.keeperTakes(it) || b.keepsItem(held) || b.valuable(held) {
@@ -90,7 +91,7 @@ func (b *Brain) wantsSlot(it GroundItem) bool {
 		return false
 	}
 	_, gear := t.gear[it.TemplateID]
-	return gear || t.craftItems[it.TemplateID]
+	return gear || t.equipment[it.TemplateID] || t.craftItems[it.TemplateID]
 }
 
 // bagNear is how many free slots under its inventory limit make a bag full

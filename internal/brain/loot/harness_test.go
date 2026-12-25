@@ -41,7 +41,11 @@ const (
 	heavyTpl = int32(1869)
 	lightTpl = int32(1870)
 	ringTpl  = int32(900)
-	herbTpl  = int32(8600)
+	// bookTpl is a magic book and rodTpl a fishing rod: weapons no class
+	// wields, which TravelMap.Gear leaves out and TravelMap.Equipment holds.
+	bookTpl = int32(316)
+	rodTpl  = int32(6534)
+	herbTpl = int32(8600)
 	// recipeTpl is the recipe scroll of the one recipe of the travel map.
 	recipeTpl = int32(1805)
 	// craftTpl is the material of that recipe.
@@ -77,6 +81,8 @@ func travelMap() *botclient.TravelMap {
 		Spawnlist: &datapack.Spawnlist{},
 		Items: map[int32]datapack.Item{
 			ringTpl:  {ID: ringTpl, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD", Price: 100, Weight: 10},
+			bookTpl:  {ID: bookTpl, Type: "Weapon", BodyPart: "rhand", Kind: "ETC", Magical: true, Price: 967000, Weight: 5},
+			rodTpl:   {ID: rodTpl, Type: "Weapon", BodyPart: "lrhand", Kind: "FISHINGROD", Price: 10000000, Weight: 5},
 			bowTpl:   {ID: bowTpl, Type: "Weapon", BodyPart: "lrhand", Kind: "BOW", Price: 100, Weight: 10},
 			arrowTpl: {ID: arrowTpl, Type: "EtcItem", Kind: "ARROW", Weight: 1},
 		},

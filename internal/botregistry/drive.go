@@ -72,9 +72,11 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 			}
 		}
 		asking := botparty.DriveKnowers - knowers
-		// Nobody asks for it: no workshop lacks it at a level that crafts it.
+		// Nobody asks for it: no workshop that reads the board lacks it at a level that crafts it. The
+		// knowers count both brains (a known recipe is crafted whichever brain plays the workshop, and
+		// a scroll sale sells to either); only a workshop of the new brain asks.
 		if asking <= 0 || !slices.ContainsFunc(roster, func(e botclient.RosterEntry) bool {
-			return e.CreateItem() >= c.level && !slices.Contains(e.Book(), c.recipe)
+			return e.ReadsDrive() && e.CreateItem() >= c.level && !slices.Contains(e.Book(), c.recipe)
 		}) {
 			continue
 		}
