@@ -9,6 +9,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -41,7 +42,16 @@ func payBot(t *testing.T, barren bool, spots ...datapack.Spot) *Spots {
 	if !barren {
 		dp.NPCs[payOreMob] = dropsOf(datapack.DropKindDrop, 100, valueOre, 100, 1, 1)
 	}
+	return payBotOn(t, dp, nil, spots...)
+}
+
+// payBotOn is payBot over datapack dp, with set called on the rig before its spots are built.
+func payBotOn(t *testing.T, dp *datapack.Datapack, set func(*rig), spots ...datapack.Spot) *Spots {
+	t.Helper()
 	r := newRig(t, squire14, 0, dp, spots...)
+	if set != nil {
+		set(r)
+	}
 	n := splitNav(t)
 	r.w.SetGround(n.Engine)
 	r.w.Self.RunSpeed = 120
@@ -160,16 +170,84 @@ func TestClaimLowerTakesTheWorthNotTheEdge(t *testing.T) {
 			t.Errorf("re-pick moved the bot from spot %d to %d, want it kept", first, s.Farm().Spot)
 		}
 	})
-	t.Run("a demand spot whose hold ended is left for higher monsters, not kept by its worth", func(t *testing.T) {
+	t.Run("a demand spot whose hold ended is kept by its own worth, the want claims given back", func(t *testing.T) {
 		s := payBot(t, false, spots...)
+		released := 0
+		s.hooks.ReleaseWants = func() { released++ }
 		s.claimLower(here(t, s), at(0))
 		if got := s.spotAt(s.Farm().Spot).Maker; got != "deep" {
 			t.Fatalf("claimed %s, want deep", got)
 		}
-		s.visit.demand = true
-		s.claimLower(here(t, s), at(0).Add(3600e9))
+		s.visit.demand, released = true, 0
+		for k := range 4 {
+			s.pickSpot(at(0).Add(time.Duration(k+1) * 2 * time.Minute))
+			if got := s.spotAt(s.Farm().Spot).Maker; got != "deep" {
+				t.Fatalf("pick %d holds %s, want deep: the edge spot is worth less, only its monsters are higher", k, got)
+			}
+		}
+		if released != 1 || s.visit.demand {
+			t.Errorf("want claims released %d times, demand hold %v: the spot kept as an ordinary lower spot gives them back once", released, s.visit.demand)
+		}
+	})
+	t.Run("a demand spot whose hold ended is left for one worth more", func(t *testing.T) {
+		s := payBot(t, false, spots...)
+		s.price = payPrice{}
+		s.claimLower(here(t, s), at(0))
 		if got := s.spotAt(s.Farm().Spot).Maker; got != "edge" {
-			t.Errorf("re-pick holds %s, want edge: the want gave the held spot its worth, not the bot's pick", got)
+			t.Fatalf("claimed %s, want edge", got)
+		}
+		s.price, s.visit.demand = defaultPrice, true
+		s.claimLower(here(t, s), at(0).Add(2*time.Minute))
+		if got := s.spotAt(s.Farm().Spot).Maker; got != "deep" {
+			t.Errorf("re-pick holds %s, want deep, worth more", got)
+		}
+	})
+	t.Run("the want that took it there is not the held demand spot's worth", func(t *testing.T) {
+		// The edge spot's toads drop the wanted gem (no shop buys it), the deep spot's do not: with the want counted the
+		// edge spot is worth the more and the bot stays on it; a demand spot whose hold ended is
+		// judged without it, a plain lower spot with it.
+		const edgeMob = payOreMob + 1
+		edge, deep := paySpot("edge", 2000, 10, 24), paySpot("deep", 3000, 6, 5)
+		edge.Mobs[0].NPCID = edgeMob
+		edge.Monsters = edge.Mobs
+		for _, tt := range []struct {
+			name   string
+			demand bool
+			want   string
+		}{{"a demand spot whose hold ended", true, "deep"}, {"a plain lower spot", false, "edge"}} {
+			t.Run(tt.name, func(t *testing.T) {
+				ore := dropsOf(datapack.DropKindDrop, 100, valueOre, 100, 1, 1)
+				gem := ore
+				gem.Drops = append(slices.Clone(ore.Drops), dropsOf(datapack.DropKindDrop, 100, valueGem, 100, 1, 1).Drops...)
+				dp := &datapack.Datapack{
+					NPCs:   map[int32]datapack.NPC{payOreMob: ore, edgeMob: gem},
+					Prices: map[int32]int32{valueOre: 150},
+				}
+				s := payBotOn(t, dp, func(r *rig) {
+					reg := botclient.NewStoreRegistry(nil, r.cfg.Travel, 1, 0)
+					var piece botclient.WantPiece
+					piece.SetItem(valueGem)
+					piece.SetUnits(1)
+					piece.SetPrice(40000)
+					reg.SetWants(70, []botclient.WantPiece{piece})
+					runLedgerOnce(t, reg)
+					r.cfg.Market = reg
+					r.hooks.DemandWants = func(time.Time) map[int32]int64 { return map[int32]int64{valueGem: 1} }
+					demand := view.DemandSettings(r.cfg)
+					demand.Weight = 2
+					r.cfg.Spots.SetDemand(demand)
+				}, edge, deep)
+				s.price = payPrice{}
+				s.claimLower(here(t, s), at(0))
+				if got := s.spotAt(s.Farm().Spot).Maker; got != "edge" {
+					t.Fatalf("claimed %s, want edge", got)
+				}
+				s.price, s.visit.demand = defaultPrice, tt.demand
+				s.claimLower(here(t, s), at(0).Add(2*time.Minute))
+				if got := s.spotAt(s.Farm().Spot).Maker; got != tt.want {
+					t.Errorf("re-pick holds %s, want %s", got, tt.want)
+				}
+			})
 		}
 	})
 }

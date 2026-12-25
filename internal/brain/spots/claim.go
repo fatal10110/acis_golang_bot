@@ -482,7 +482,7 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	if paying {
 		cands = slices.DeleteFunc(cands, func(c Cand) bool { return hunt[c.I] <= 0 })
 		if holds && hunt[v.idx] > 0 && len(cands) == 0 {
-			v.lower = true
+			s.heldLower()
 			return true
 		}
 		if len(cands) == 0 {
@@ -496,21 +496,15 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	// fallbacks, or climb back to the spots 4 to 10 levels under it from the tier a
 	// trip took it to.
 	keep := v.held && s.lowerFits(s.spotAt(v.idx), now)
-	// A demand spot whose hold ended was not taken by its worth: it is left for a spot of higher
-	// monsters as it was, not kept for the worth the want gives it.
-	heldHunt := hunt
-	if v.demand {
-		heldHunt = nil
-	}
 	order := make([]int, 0, len(cands))
 	for _, c := range cands {
-		if !keep || s.lowerBefore(c.I, v.idx, tier, heldHunt) {
+		if !keep || s.lowerBefore(c.I, v.idx, tier, hunt) {
 			order = append(order, c.I)
 		}
 	}
 	i, ok := r.ClaimTiers(order, 1)
 	if !ok && keep {
-		v.lower = true
+		s.heldLower()
 		return true
 	}
 	if !ok && p.Overflow {
@@ -535,13 +529,39 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 // which leaves the order the highest monsters'.
 func (s *Spots) lowerWorth(cands []Cand, now time.Time) map[int]float64 {
 	v := &s.visit
-	all := cands
-	if v.held && v.idx >= 0 && s.lowerFits(s.spotAt(v.idx), now) {
-		all = append(slices.Clip(cands), Cand{I: v.idx})
+	held := v.held && v.idx >= 0 && s.lowerFits(s.spotAt(v.idx), now)
+	hunt := s.huntValuesBy(cands, s.killTime, now)
+	wants := s.huntWants(now)
+	if held && s.travel() != nil && (len(wants) > 0 || s.p.Spots.HuntWeight > 0) {
+		// A demand spot the bot holds is judged by its worth without the want that took it there: the
+		// want's hold is over (or the bot would not be here), and a worth the want adds would keep it at
+		// a spot the next picks, which rank without it, walk it off.
+		want := wants
+		if v.demand {
+			want = nil
+		}
+		if w := s.huntValueBy(v.idx, want, s.killTime, s.shareLevel(), s.dropRates(), s.price.gap, now); w > 0 {
+			if hunt == nil {
+				hunt = make(map[int]float64)
+			}
+			hunt[v.idx] = w
+		}
 	}
-	hunt := s.huntValuesBy(all, s.killTime, now)
 	s.tableScale(hunt, now)
 	return hunt
+}
+
+// heldLower keeps the lower spot the bot holds as its fallback: a demand spot whose hold ended is
+// one now, so the want claims go back with it (Hooks.ReleaseWants) as they do with any spot it leaves.
+func (s *Spots) heldLower() {
+	v := &s.visit
+	if v.demand {
+		if s.hooks.ReleaseWants != nil {
+			s.hooks.ReleaseWants()
+		}
+		v.demand = false
+	}
+	v.lower = true
 }
 
 // lowerBefore reports whether lower spot i ranks before j in claimLower's order: of a lower tier, else
