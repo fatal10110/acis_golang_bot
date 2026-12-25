@@ -496,9 +496,15 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	// fallbacks, or climb back to the spots 4 to 10 levels under it from the tier a
 	// trip took it to.
 	keep := v.held && s.lowerFits(s.spotAt(v.idx), now)
+	// A demand spot whose hold ended was not taken by its worth: it is left for a spot of higher
+	// monsters as it was, not kept for the worth the want gives it.
+	heldHunt := hunt
+	if v.demand {
+		heldHunt = nil
+	}
 	order := make([]int, 0, len(cands))
 	for _, c := range cands {
-		if !keep || s.lowerBefore(c.I, v.idx, tier, hunt) {
+		if !keep || s.lowerBefore(c.I, v.idx, tier, heldHunt) {
 			order = append(order, c.I)
 		}
 	}

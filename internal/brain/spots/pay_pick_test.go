@@ -160,6 +160,18 @@ func TestClaimLowerTakesTheWorthNotTheEdge(t *testing.T) {
 			t.Errorf("re-pick moved the bot from spot %d to %d, want it kept", first, s.Farm().Spot)
 		}
 	})
+	t.Run("a demand spot whose hold ended is left for higher monsters, not kept by its worth", func(t *testing.T) {
+		s := payBot(t, false, spots...)
+		s.claimLower(here(t, s), at(0))
+		if got := s.spotAt(s.Farm().Spot).Maker; got != "deep" {
+			t.Fatalf("claimed %s, want deep", got)
+		}
+		s.visit.demand = true
+		s.claimLower(here(t, s), at(0).Add(3600e9))
+		if got := s.spotAt(s.Farm().Spot).Maker; got != "edge" {
+			t.Errorf("re-pick holds %s, want edge: the want gave the held spot its worth, not the bot's pick", got)
+		}
+	})
 }
 
 // TestThinSpotsOfItsLevelYieldToALowerThatPays holds claimSpot's bound (#1572): a bot whose every spot
