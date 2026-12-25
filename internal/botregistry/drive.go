@@ -19,9 +19,8 @@ const (
 	// DriveLevel is the Create Item level of the recipes of the drive: the level every workshop of the
 	// run reaches, whose armor recipes the epic #1548 asks the bots to earn.
 	DriveLevel = 4
-	// driveWatchRecipes is how many recipes the drive weighs at once, and driveWatchSources how many
-	// sources of each: the monsters the bots report their kill times against (Watch).
-	driveWatchRecipes = 8
+	// driveWatchSources is how many sources of each recipe still short the bots report their kill
+	// times against (Watch): the likeliest first.
 	driveWatchSources = 3
 )
 
@@ -109,12 +108,16 @@ func (d *driveState) withdraw(src DemandSource) {
 	}
 }
 
-// driveWatch are the monsters the bots report kill times against: the best sources of the first
-// recipes still short of scrolls.
+// driveWatch are the monsters the bots report kill times against: the best sources of every recipe
+// still short of scrolls (need above 0). A covered recipe holds no place, and a recipe no group can
+// hunt holds none from the others: each is weighed every pass.
 func driveWatch(rs []botparty.DriveRecipe) []int32 {
 	var out []int32
-	for _, r := range rs[:min(len(rs), driveWatchRecipes)] {
-		for _, s := range r.Sources[:min(len(r.Sources), driveWatchSources)] {
+	for i := range rs {
+		if rs[i].Need() <= 0 {
+			continue
+		}
+		for _, s := range rs[i].Sources[:min(len(rs[i].Sources), driveWatchSources)] {
 			out = append(out, s.NPC)
 		}
 	}

@@ -14,8 +14,10 @@ of bots, 0 off), the panel setting `recipe_drive`. It sends no packet of its own
 | The recipes in play | the organizer, each pass | `botregistry/drive.go`: the recipes of the datapack at craft level 4 (`DriveLevel`, Dwarven or common: the chain mail shirt's is Dwarven, and a workshop's roster level is its craft level) whose product is armor a bot wears |
 | A recipe is done | the organizer | two workshops hold it in the roster book of the board (`DriveKnowers`); a scroll held, stored or found counts toward the two, before any hunt |
 | The source | the planner (`botparty/drive.go`) | per recipe the source with the most expected finds an hour for the bots there are: kills an hour of the group (its members' `OrderKills`) times the scroll's rate (`Chance / 100` times the server's roll count), the share of the spot's spawns and the level rule (`LevelPenaltyMultiplier` at the group's top attacker, `UseDeepBlueDropRules` on); a spoil source counts only with a spoiler in the group, by the chance its spoil lands |
+| How many bots | the planner | one party a scroll still short: a recipe short of two has two parties, each at a source of its own, and the pass forms one party. The setting is a cap, the real ceiling the scrolls short times the party size (`-party-size`, 3 by default): 23 recipes short of two on the fleet of 54a3822 allow 138 bots, however many the flag names (to 1000) |
 | The group | the planner | a Damage leader and a healer, then hitters ranked by the loss they cost: those within `HitGap` (5) of the monster first (no cut), else the lowest levels (the least cut), then the lowest `EarnHour`; the best prefix by finds an hour; a spoiler for a spoil-only source; no earnings margin (the owner wants the recipes earned), the group at most the bots the setting leaves |
-| The spot's fit | the leader's brain | a source is a candidate only on a spot the bot reports in `OrderKill.Spots`, which `Market.orderKills` lists after `DemandReadFits` (the neighbors added, `charmodel.ReadAdded`, in the gear worn); the claim asks `PackFits` with the crew and the same reading again |
+| The monsters watched | the organizer | `driveWatch`: the best 3 sources of **every** recipe still short of scrolls (need above 0), published on the board (`DriveBoard.Watch`); a covered recipe, or one no group can hunt, holds no place from the others. The bots report their kill times against them, so the planner never waits for a recipe's turn |
+| The spot's fit | the leader's brain | a source is a candidate only on a spot the bot reports in `OrderKill.Spots`, which `Market.orderKills` lists after `DemandReadFits` (the neighbors added, `charmodel.ReadAdded`, in the gear worn), also for a monster that is a top hunt order of the ledger; every bot reports, whatever its level over the monster: the cut the level rule makes is the planner's to price (`DropShare`). The claim asks `PackFits` with the crew and the same reading again, for **any** hunt that carries a scroll of the board (not only a watched monster: the watch list moves on while a party hunts) |
 | Who asks the workshops for it | each workshop | `Market.wantPieces` reads the board the organizer publishes (`StoreRegistry.Drive`): the workshops that miss a recipe, ordered by owner, take the recipes in order, one recipe each, two workshops a recipe; a workshop posts the scroll of a drive recipe only if it is its own |
 
 ## Who owns the state
@@ -48,3 +50,13 @@ of bots, 0 off), the panel setting `recipe_drive`. It sends no packet of its own
 It forms no party for a recipe nobody can ask for (no workshop lacks it), does not change the
 present brain's wants, the demand parties' own rules (#1172, #1177) or the hunt orders' prices
 (#1556), and does not cover wanted sources other than recipes (#1555).
+
+## The dry run
+
+`TestDriveDryRun` (`internal/botregistry/drive_dryrun_test.go`, skipped without `BOT_DATAPACK_XML` and
+`BOT_DRIVE_RUN`) plans the recipes on the data of the run 54a3822 (1000 bots, 30 workshops) and logs
+aggregates only. The bots' kill times are derived by the rule the organizer publishes (`driveWatch`):
+each bot reports every watched monster, whatever its level. What it assumes: the kill time (146 s, the
+run's average, the same against every monster), every bot on the new brain; the fight model and the
+walk are not applied, so every spot holding the monster is listed as walkable and passed, and a spot
+the pack reading refuses is a spot the real fleet would lose.

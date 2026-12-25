@@ -161,9 +161,9 @@ func TestDriveNoteHeld(t *testing.T) {
 	}
 }
 
-// TestDriveHuntPredicate: a hunt is the drive's when its monster is on the board's watch list and an
-// item of it a recipe of the board: the claim of its spot is then judged by the reading of the
-// neighbors too; with no board, or a demand party's other hunt, it is not.
+// TestDriveHuntPredicate: a hunt is the drive's when an item of it is a recipe of the board, whatever
+// the watch list holds (it moves on while a party hunts): the claim of its spot is then judged by the
+// reading of the neighbors too; with no board, or a demand party's other hunt, it is not.
 func TestDriveHuntPredicate(t *testing.T) {
 	board := &botclient.DriveBoard{Asks: []botclient.DriveAsk{{Scroll: driveA, Workshops: 1}}, Watch: []int32{partyNPC}}
 	tests := []struct {
@@ -174,7 +174,7 @@ func TestDriveHuntPredicate(t *testing.T) {
 	}{
 		{name: "the drive's", board: board, hunt: botclient.PartyHunt{NPC: partyNPC, Items: []int32{driveA}}, want: true},
 		{name: "no board", hunt: botclient.PartyHunt{NPC: partyNPC, Items: []int32{driveA}}},
-		{name: "another monster", board: board, hunt: botclient.PartyHunt{NPC: partyNPC + 1, Items: []int32{driveA}}},
+		{name: "a monster the watch list lacks", board: board, hunt: botclient.PartyHunt{NPC: partyNPC + 1, Items: []int32{driveA}}, want: true},
 		{name: "another item", board: board, hunt: botclient.PartyHunt{NPC: partyNPC, Items: []int32{driveC}}},
 	}
 	for _, tt := range tests {

@@ -16,10 +16,6 @@ import (
 // every one of them does what it did.
 
 const (
-	// driveAbove is how many levels past the monster the bot may stand for it to report a kill time
-	// against it: past HitGap the drops are cut by 18 % a level to 10 % (the level rule), and 5 levels
-	// more reach the floor: a bot higher up gives a drive group nothing.
-	driveAbove = 15
 	// heldGap is how often a bot reports the scrolls it holds when they did not change: a third of
 	// the time the registry counts a report for (botclient.HeldTTL).
 	heldGap = botclient.HeldTTL / 3
@@ -48,65 +44,56 @@ func (m *Market) driveAsk(now time.Time) (*botclient.DriveBoard, *botclient.Driv
 	return b, &b.Asks[i]
 }
 
-// driveHunt reports whether h is a hunt of the drive: its monster one the board watches and an item
-// of it a recipe of the board.
+// driveHunt reports whether h is a hunt of the drive: an item of it a recipe of the board. It does
+// not ask the watch list: the list moves on while a party hunts, and the pack reading of the claim
+// is a gate that must not depend on it.
 func (m *Market) driveHunt(h *botclient.PartyHunt) bool {
 	b := m.drive()
-	return b != nil && b.Watches(h.NPC) && slices.ContainsFunc(h.Items, b.Managed)
+	return b != nil && slices.ContainsFunc(h.Items, b.Managed)
 }
 
-// driveKills appends to out the bot's solo kill times against the monsters the drive watches that out
-// has none of: on the first spot that holds one it may farm (open), with the spots it can walk to
-// and whose pack it passes in the gear it wears with the neighbors added as attackers
+// driveKills sets in out the bot's solo kill times against the monsters the drive watches, on the
+// first spot that holds one it may farm (open), whatever its level over the monster: the planner
+// weighs the cut the level rule makes (botparty.DropShare). Its Spots are those it can walk to
+// (walkSpots) and whose pack it passes in the gear it wears with the neighbors added as attackers
 // (DemandReadFits, charmodel.ReadAdded): a spot it fails is none of its Spots, so the organizer
-// forms no drive party for it. A monster the bot is far over (driveAbove) or has no such spot for
-// is left out.
+// forms no drive party for it. A monster out already has (a top hunt order) keeps its kill time and
+// loses the Spots that fail the reading. A monster the bot has no open spot for is left out.
 func (m *Market) driveKills(out []botclient.OrderKill, all []datapack.Spot, open []bool, now time.Time) []botclient.OrderKill {
 	b := m.drive()
 	if b == nil || len(b.Watch) == 0 {
 		return out
 	}
-	level := int(m.d.World.Self.Level)
 	here, onNav := m.locate(now)
 	for _, npc := range b.Watch {
-		if slices.ContainsFunc(out, func(k botclient.OrderKill) bool { return k.NPC == npc }) {
-			continue
-		}
-		var spots []botclient.OrderSpot
-		first := -1
+		var holds []botclient.OrderSpot
 		for i := range all {
-			if !open[i] {
-				continue
-			}
-			for _, mob := range all[i].Monsters {
-				if mob.NPCID != npc {
-					continue
-				}
-				if level-mob.Level > driveAbove {
-					break
-				}
-				if first < 0 {
-					first = i
-				}
-				if m.d.Spots.DemandReadFits(&all[i], now) {
-					spots = append(spots, botclient.OrderSpot{Spot: i})
-				}
-				break
+			if open[i] && slices.ContainsFunc(all[i].Monsters, func(mob datapack.Mob) bool { return mob.NPCID == npc }) {
+				holds = append(holds, botclient.OrderSpot{Spot: i})
 			}
 		}
-		if first < 0 {
+		if len(holds) == 0 {
 			continue
 		}
-		one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(all[first].Monsters), func(mob datapack.Mob) bool { return mob.NPCID != npc })}
+		// The reach is judged before the reading: the reading is the costly part.
+		var makers []string
+		if onNav {
+			for _, o := range holds {
+				if w := m.walkSpots(here, []botclient.OrderSpot{o}); len(w) == 1 && m.d.Spots.DemandReadFits(&all[o.Spot], now) {
+					makers = append(makers, w[0])
+				}
+			}
+		}
+		if j := slices.IndexFunc(out, func(k botclient.OrderKill) bool { return k.NPC == npc }); j >= 0 {
+			out[j].Spots = slices.DeleteFunc(out[j].Spots, func(maker string) bool { return !slices.Contains(makers, maker) })
+			continue
+		}
+		one := datapack.Spot{Monsters: slices.DeleteFunc(slices.Clone(all[holds[0].Spot].Monsters), func(mob datapack.Mob) bool { return mob.NPCID != npc })}
 		t, ok := m.d.Spots.KillTime(&one)
 		if !ok {
 			continue
 		}
-		k := botclient.OrderKill{NPC: npc, Seconds: t}
-		if onNav {
-			k.Spots = m.walkSpots(here, spots)
-		}
-		out = append(out, k)
+		out = append(out, botclient.OrderKill{NPC: npc, Seconds: t, Spots: makers})
 	}
 	return out
 }

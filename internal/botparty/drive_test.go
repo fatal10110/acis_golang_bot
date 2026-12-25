@@ -464,3 +464,43 @@ func TestDropShareMirrorsServer(t *testing.T) {
 		}
 	}
 }
+
+// TestSpecPlanDriveSecondParty: a recipe short of two scrolls has two parties, each at a source of
+// its own, while the setting leaves the bots; a recipe short of one has one, and a recipe with a
+// single source has one however many scrolls it lacks. That is how the setting reaches past one
+// party a recipe.
+func TestSpecPlanDriveSecondParty(t *testing.T) {
+	others := func() []Candidate {
+		return []Candidate{driver(farmer("Other40", 40, 50)), driver(farmer("Other41", 41, 60)), supporter(healer("Aid", 40, 70))}
+	}
+	tests := []struct {
+		name string
+		edit func(*DriveRecipe)
+		bots int
+		want int
+	}{
+		{"short of two", func(*DriveRecipe) {}, 6, 2},
+		{"short of one", func(r *DriveRecipe) { r.Covered = 1 }, 6, 1},
+		{"one source", func(r *DriveRecipe) { r.Sources = r.Sources[:1] }, 6, 1},
+		{"the setting leaves bots for one party", func(*DriveRecipe) {}, 3, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := shirt()
+			tt.edit(&r)
+			cs := append(driveCands(), others()...)
+			st, os := PlanDrive(State{}, cs, nil, []DriveRecipe{r}, drivePolicy(tt.bots), t0)
+			answer(cs, os, AnswerOK)
+			st, _ = PlanDrive(st, cs, nil, []DriveRecipe{r}, drivePolicy(tt.bots), t0.Add(time.Second))
+			var npcs []int32
+			for _, pt := range st.Parties {
+				if pt.State != Broken && pt.Drive {
+					npcs = append(npcs, pt.Hunt.NPC)
+				}
+			}
+			if len(npcs) != tt.want || (len(npcs) == 2 && npcs[0] == npcs[1]) {
+				t.Fatalf("drive parties at %v, want %d, each at a source of its own", npcs, tt.want)
+			}
+		})
+	}
+}

@@ -197,8 +197,8 @@ func TestDriveRead(t *testing.T) {
 				t.Fatalf("recipes = %+v, want the shirt's with %+v", got, tt.want)
 			}
 			b := stores.Drive()
-			if b == nil || len(b.Asks) != 1 || b.Asks[0].Workshops != tt.asks || b.Asks[0].Scroll != driveScroll || !b.Watches(npcDropper) {
-				t.Fatalf("board = %+v, want an ask of %d workshops and the dropper watched", b, tt.asks)
+			if b == nil || len(b.Asks) != 1 || b.Asks[0].Workshops != tt.asks || b.Asks[0].Scroll != driveScroll || b.Watches(npcDropper) != (got[0].Need() > 0) {
+				t.Fatalf("board = %+v, want an ask of %d workshops and the dropper watched only while the recipe is short", b, tt.asks)
 			}
 		})
 	}
@@ -230,19 +230,33 @@ func TestDriveReadWithdraws(t *testing.T) {
 	}
 }
 
-// TestDriveWatch: the bots report kill times against the best sources of the first recipes only.
+// TestDriveWatch: the bots report kill times against the best sources of every recipe still short of
+// scrolls: a recipe covered by knowers or scrolls holds no place, and the recipes after eight covered
+// or unhuntable ones are watched too.
 func TestDriveWatch(t *testing.T) {
 	var rs []botparty.DriveRecipe
-	for i := range 10 {
+	for i := range 12 {
 		r := botparty.DriveRecipe{Scroll: int32(100 + i)}
 		for j := range 5 {
 			r.Sources = append(r.Sources, botparty.DriveSource{NPC: int32(1000*(i+1) + j)})
 		}
+		switch {
+		case i < 4:
+			r.Covered = botparty.DriveKnowers
+		case i < 8:
+			r.Knowers, r.Covered = 1, 1
+		}
 		rs = append(rs, r)
 	}
 	got := driveWatch(rs)
-	if len(got) != driveWatchRecipes*driveWatchSources || !slices.IsSorted(got) || got[0] != 1000 || slices.Contains(got, 1003) || slices.Contains(got, 9000) {
-		t.Fatalf("watch = %v, want %d sources of the first %d recipes", got, driveWatchSources, driveWatchRecipes)
+	var want []int32
+	for i := 8; i < 12; i++ {
+		for j := range driveWatchSources {
+			want = append(want, int32(1000*(i+1)+j))
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("watch = %v, want the best %d sources of the four recipes still short %v", got, driveWatchSources, want)
 	}
 }
 

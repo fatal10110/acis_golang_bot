@@ -69,8 +69,7 @@ func TestDriveDryRun(t *testing.T) {
 	}
 	readJSON(t, filepath.Join(run, "bots-final-live.json"), &bots)
 
-	// The fleet as the planner reads it: every bot of the run on the new brain, each killing every
-	// source in driveKillSeconds on the spots that hold it.
+	// The fleet as the planner reads it: every bot of the run on the new brain.
 	workshops := 0
 	var cands []botparty.Candidate
 	for i, b := range bots {
@@ -100,16 +99,22 @@ func TestDriveDryRun(t *testing.T) {
 		}
 		recipes = append(recipes, botparty.DriveRecipe{Scroll: c.scroll, Recipe: c.recipe, Knowers: knowers, Sources: c.sources})
 	}
-	for i := range cands {
-		for _, r := range recipes {
-			for _, s := range r.Sources {
-				var makers []string
-				for _, sp := range s.Spots {
-					makers = append(makers, sp.Spot)
-				}
-				cands[i].OrderKills = append(cands[i].OrderKills, botparty.OrderKill{NPC: s.NPC, Seconds: driveKillSeconds, Spots: makers})
-			}
+	// Each bot reports its kill time against the monsters of the board's watch (driveWatch, the rule
+	// the organizer publishes by), on the spots that hold them, whatever its level over them (the
+	// bot's rule in internal/brain/market/drive.go). What the dry run assumes: the kill time (the same
+	// against every monster); the fight model and the walk are not applied, every spot holding the
+	// monster is listed as walkable and passed.
+	watch := driveWatch(recipes)
+	var kills []botparty.OrderKill
+	for _, npc := range watch {
+		var makers []string
+		for _, sp := range driveSpots(spots, npc) {
+			makers = append(makers, sp.Spot)
 		}
+		kills = append(kills, botparty.OrderKill{NPC: npc, Seconds: driveKillSeconds, Spots: makers})
+	}
+	for i := range cands {
+		cands[i].OrderKills = slices.Clone(kills)
 		if cands[i].Preset != botparty.PresetWorkshop {
 			for _, r := range recipes {
 				cands[i].Sells = append(cands[i].Sells, r.Scroll)
@@ -155,6 +160,7 @@ func TestDriveDryRun(t *testing.T) {
 			r.Scroll, name, r.Knowers, workshops, pt.Hunt.NPC, pt.Hunt.Level, pt.Hunt.Spot, levels, pt.Worth, h, botparty.DriveKnowers-r.Knowers))
 	}
 	slices.Sort(lines)
+	t.Logf("watch: %d monsters of the %d missing recipes' best %d sources each", len(watch), open, driveWatchSources)
 	t.Logf("fleet: %d bots online, %d workshops; kill %d s; rates 100/1/1000; drive recipes %d: %d done (two workshops know them), %d missing, %d with a group",
 		len(cands), workshops, driveKillSeconds, len(recipes), done, open, planned)
 	t.Logf("recipes:\n%s", strings.Join(lines, "\n"))
