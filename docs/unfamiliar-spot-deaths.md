@@ -371,7 +371,7 @@ near the Schuttgart route only). The Rune legs pass the territories of 16 aggres
 `_32m1` to `_36m1`, `_40m1` to `_42m1`; `AggroLevel` 63 to 68, range 1,000); the Schuttgart route
 passes `_18m1`, `_19m1`, `_20m1` and `_22m1` too. `routeSafe` refuses a route past a spot whose
 `AggroLevel` is above level + `AggroAboveOf` (`AggroAbove` is 0, `internal/botclient/spots.go`):
-eight of the makers have `AggroLevel` 68, so it refuses these routes at level 67 and passes them
+nine of the makers have `AggroLevel` 68, so it refuses these routes at level 67 and passes them
 from level 68 up (checked with `routeSafe` over the logged routes and the owner's datapack). A bot
 of level 68 to 76 is not outleveled by them, so the same-level packs (`outnumbered` 153 of the
 deaths, `critical` 194, `attacked` 170) are no risk to it. 199 of the 570 deaths are logged at
@@ -384,5 +384,6 @@ killer, which no azit spot does. Of the 570 deaths 39 follow a logged `spot: far
 account within 20 minutes (84 far walks in the run, 77 to the azit spots): a route check in
 `claimFar` alone covers a fraction, and how the others claimed the spots is not logged (the claims
 within `Wander` (40,000; `claimFar` takes only spots past `max(MaxTravel, Wander)`,
-`internal/brain/spots/far.go`) and the party and follow trips plan no route check). The readings are for the demand spots' choice (#1501), where one spot is judged on what the
-bot would keep there, not for every spot, and what that choice uses is its lane's.
+`internal/brain/spots/far.go`) and the party and follow trips plan no route check). The readings
+are for the demand spots' choice (#1501), where one spot is judged on what the bot would keep
+there, not for every spot, and what that choice uses is its lane's.
