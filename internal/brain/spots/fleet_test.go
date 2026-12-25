@@ -131,6 +131,46 @@ func TestFleetBarTrip(t *testing.T) {
 	}
 }
 
+// TestFleetBarDemandYields holds that a refusal that comes through DeathBars, the
+// market's check of a demand hunt's spot, lets the bar yield like any other: the only
+// spot the bot can hunt at is barred, nothing else is to be had, and the second run,
+// with the bar off, claims the hunt's spot as it does today. The spot is above the
+// bot's level, so no fit of the pick asks the bar about it: only the hook does.
+func TestFleetBarDemandYields(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		record bool
+		bars   int
+	}{{"no record", false, 0}, {"a deadly hunt spot", true, 1}} {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := botclient.NewSpotRegistry([]datapack.Spot{farmSpot("hunt", 2500, 40, 45)}, 1)
+			if tt.record {
+				deadly(reg, 0)
+			}
+			var buf bytes.Buffer
+			s := claimer(t, splitNav(t), reg, 20)
+			s.log = slog.New(slog.NewTextHandler(&buf, nil))
+			asked := 0
+			s.Hooks().DemandCands = func(_ walk.NavPoint, now time.Time) []Cand {
+				asked++
+				if s.DeathBars(s.Spot(0), now) {
+					return nil
+				}
+				return []Cand{{I: 0, D: 1500, Line: 1500, At: Point{X: 2500, Y: 2000}}}
+			}
+			s.Hooks().ClaimWantsAt = func(int, bool, time.Time) bool { return true }
+			s.pickSpot(at(0))
+			if f := s.Farm(); !f.Held || f.Spot != 0 {
+				t.Fatalf("farms %+v after %d asks, want the hunt's spot", f, asked)
+			}
+			out := buf.String()
+			if got := strings.Count(out, "via=demand"); got != tt.bars || strings.Count(out, "fleet bar yields") != tt.bars {
+				t.Errorf("%d demand lines and %d yields, want %d of each:\n%s", got, strings.Count(out, "fleet bar yields"), tt.bars, out)
+			}
+		})
+	}
+}
+
 func spotAt(name string, x int32, min, max int) *datapack.Spot {
 	sp := farmSpot(name, x, min, max)
 	return &sp

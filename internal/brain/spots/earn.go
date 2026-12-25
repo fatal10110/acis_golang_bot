@@ -128,8 +128,8 @@ func (s *Spots) earnFits(sp *datapack.Spot, now time.Time) bool {
 // rich are those EarnFits passes that earn anything (EarnRate), the best paid
 // first; low are all of cands, the lowest monsters first (MaxLevel), within
 // MaxTravel before beyond it, then the nearest. Neither holds a spot the
-// repeated-death breaker bars (Hooks.DeathBars, #773) or the fleet's record bars (fleetBars): the looser bound of step
-// 1 and step 2's "whatever its pack" are what walk a weak bot back to the packs
+// repeated-death breaker bars (Hooks.DeathBars, #773) or the fleet's record bars
+// (fleetBars): the looser bound of step 1 and step 2's "whatever its pack" are what walk a weak bot back to the packs
 // that kill it.
 func (s *Spots) EarnOrder(cands []Cand, now time.Time) (rich, low []int) {
 	if !s.active() || s.registry() == nil {

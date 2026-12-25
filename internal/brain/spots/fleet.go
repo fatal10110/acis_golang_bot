@@ -29,6 +29,7 @@ const (
 // fleetRefusal is a spot the bar refused to a pick, with the evidence it did on.
 type fleetRefusal struct {
 	maker string
+	via   string
 	v     botclient.FleetVerdict
 }
 
@@ -46,9 +47,9 @@ type fleetPass struct {
 }
 
 // fleetBars reports whether the fleet bar bars sp to the bot at now. A demand
-// hunt or a drive (via fleetDemand) to a barred spot says so once a spot. A fit
-// of a pick is remembered (fleetPass) and written by pickSpot when the pick is
-// done. It never bars the spot the bot holds or farms beside: a claim held is the
+// hunt or a drive (via fleetDemand) to a barred spot says so once a spot. Every
+// refusal during a pick is remembered (fleetPass): a fit's line is written by
+// pickSpot when the pick is done, and any of them lets the pick yield. It never bars the spot the bot holds or farms beside: a claim held is the
 // breaker's to give up.
 func (s *Spots) fleetBars(sp *datapack.Spot, now time.Time, via string) bool {
 	if !s.active() || s.registry() == nil || sp == nil || s.visit.fleet.off {
@@ -61,13 +62,14 @@ func (s *Spots) fleetBars(sp *datapack.Spot, now time.Time, via string) bool {
 		return false
 	}
 	f := &v.fleet
-	if via == fleetPick && f.picking {
-		if len(f.refused) < fleetRefusedMax && !slices.ContainsFunc(f.refused, func(x fleetRefusal) bool { return x.maker == sp.Maker }) {
-			f.refused = append(f.refused, fleetRefusal{sp.Maker, fv})
-		}
-		return true
+	if f.picking && len(f.refused) < fleetRefusedMax && !slices.ContainsFunc(f.refused, func(x fleetRefusal) bool { return x.maker == sp.Maker && x.via == via }) {
+		f.refused = append(f.refused, fleetRefusal{sp.Maker, via, fv})
 	}
-	s.logFleet(sp.Maker, via, fv)
+	// A demand hunt or a drive says so at once: the market's own check is not the
+	// pick's to word; the yield (pickSpot) covers it all the same.
+	if via != fleetPick || !f.picking {
+		s.logFleet(sp.Maker, via, fv)
+	}
 	return true
 }
 
@@ -101,6 +103,9 @@ func (s *Spots) pickSpot(now time.Time) {
 	f := &s.visit.fleet
 	f.picking, f.off, f.refused = true, false, f.refused[:0]
 	defer func() { f.picking, f.off = false, false }()
+	// One fight memo around both runs: the second does not work out the pack
+	// fights again.
+	defer s.closeFights(s.openFights(now))
 	s.pickOnce(now)
 	if len(f.refused) == 0 {
 		return
@@ -111,13 +116,12 @@ func (s *Spots) pickSpot(now time.Time) {
 		s.pickOnce(now)
 		yielded = s.visit.farming()
 	}
-	kind := fleetPick
-	if yielded {
-		kind = fleetYield
-	} else if f.off {
-		return
-	}
 	for _, x := range refused {
-		s.logFleet(x.maker, kind, x.v)
+		switch {
+		case yielded:
+			s.logFleet(x.maker, fleetYield, x.v)
+		case x.via == fleetPick:
+			s.logFleet(x.maker, fleetPick, x.v)
+		}
 	}
 }
