@@ -38,6 +38,10 @@ type demandHunt struct {
 	// pubSent what it last sent.
 	next, pubNext time.Time
 	pubSent       []botclient.WantPiece
+	// lootWants are the items the loot takes before the rest of a corpse (LootWants):
+	// the board's wants the bot hunts (DemandWants) and a workshop's own published wants,
+	// refreshed by the demand tick, so a read per queued item is a map lookup.
+	lootWants map[int32]bool
 	// heldSent are the recipe scrolls last reported held and heldAt when (NoteHeld, #1552).
 	heldSent []int32
 	heldAt   time.Time
@@ -99,6 +103,7 @@ func (m *Market) DemandTick(now time.Time) {
 	}
 	m.partyClaims(now)
 	m.demandKeepTick(now)
+	m.refreshLootWants(now)
 }
 
 // publishWants publishes a workshop's wants to the board at now (wantPieces), computed once

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -229,4 +230,38 @@ func storeUnits(item, id int32) int32 {
 		return pvp.CPUnits(id)
 	}
 	return 0
+}
+
+// refreshLootWants rebuilds the set the loot reads (LootWants) at now: the board's wants the
+// bot hunts (DemandWants) and, for a workshop, the wants it last published (wantPieces), which
+// the demand tick calls once per demandCheck. Nothing wanted leaves no set.
+func (m *Market) refreshLootWants(now time.Time) {
+	d := &m.hunt
+	d.lootWants = nil
+	add := func(item int32) {
+		if item == 0 || item == adenaID {
+			return
+		}
+		if d.lootWants == nil {
+			d.lootWants = make(map[int32]bool)
+		}
+		d.lootWants[item] = true
+	}
+	for item := range m.DemandWants(now) {
+		add(item)
+	}
+	if m.workshops() {
+		for _, w := range d.pubSent {
+			add(w.Item())
+		}
+	}
+}
+
+// LootWants reports whether the loot takes template id before the rest of a corpse: an item
+// the board asks for that the bot hunts, or one a workshop asks for (the loot's
+// Hooks.DemandWants, #1555). It reads the set the demand tick refreshed, at most demandCheck
+// old: one map lookup, as the loot asks it for every queued item. Off, or with no market board:
+// false.
+func (m *Market) LootWants(id int32) bool {
+	return m.on() && m.registry() != nil && m.hunt.lootWants[id]
 }

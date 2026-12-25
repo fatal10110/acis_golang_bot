@@ -30,8 +30,13 @@ wanted and all counts when the session met a scroll or a wanted item.
 
 ## The order
 
-`wanted` (`wanted.go`): a recipe scroll of the travel map, or an item `Hooks.KeeperTakes` names (a party workshop's
-crafting items, an order a receiver takes). `enqueue` ranks a recipe scroll first, then the other wanted items, then the rest, oldest first among equals, and behind
+`wanted` (`wanted.go`): a recipe scroll of the travel map, or what `wantedMore` names: an item `Hooks.KeeperTakes` names (a party workshop's
+crafting items, an order a receiver takes), a drop-only ingredient of the bot's own recipe project (`Hooks.ProjectWants`, the
+project's `Hunt`) or an item the market asks for and the bot hunts (`Hooks.DemandWants`, the market's `LootWants`: the
+board's wants for a bot with a sale route and a workshop's own published wants, #1555). Rank reads the hooks for every queued
+item, so each answers from a set its owner keeps: the project's plan (replanned every 30 s) and the set the market's demand tick
+rebuilds every 5 s; the item a bot carries already is no demand (`DemandWants`), so a second stack of it takes the drop order.
+Two fields, one per feature: a second assignment of one field would overwrite the first. `enqueue` ranks a recipe scroll first, then the other wanted items, then the rest, oldest first among equals, and behind
 a head already clicked (a workshop's keeper takes every ingredient, so a scroll that fell last still stands first of ten) (`Failed` pairs the server's answers with the head). Every entry into the
 queue goes through it: a kill's drop, a ground item due, an item passed over for a claim, an item the party gives back.
 It queues no item the policy did not take: a scroll on the ground under `GroundFit` is still left (#1391 stays open).
@@ -81,7 +86,7 @@ unknown.
 **The last places.** With 100 rolls a kill the bag fills with kinds. `slotsFit` (both brains) leaves an item that needs
 a new place once the bag is within `bagNear` (5, `view.BagFull`) of the inventory limit, unless the bot wants a place for
 it (`wantsSlot`): what it keeps (the shop's `Keeps`: its supplies, a project's or a workshop's materials, the recipe
-scrolls kept for a sale), a valuable, what the party's keeper takes, a piece of gear (`TravelMap.Gear`), a weapon or armor
+scrolls kept for a sale), a valuable, what the party's keeper takes, an ingredient of its project or an item the market asks for (`wantedMore`, #1555), a piece of gear (`TravelMap.Gear`), a weapon or armor
 template of any kind that sells for a price (`TravelMap.Equipment`: a magic book, a fishing rod, whatever no class wields;
 #1562) or a crafting material (`TravelMap.CraftItems`). A recipe scroll is decided first, since `CraftItems` holds the scrolls too: it takes a
 last place only when kept or valuable, so a bag filling with cheap recipes, spellbooks, keys and life stones never blocks

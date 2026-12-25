@@ -133,6 +133,15 @@ type Hooks struct {
 	// which the bot did not fight for: every crafting item of a workshop's
 	// keeper, every item of an order a receiver takes (party): false.
 	KeeperTakes func(it GroundItem) bool
+	// ProjectWants reports whether template id is a drop-only ingredient of the
+	// bot's open recipe project (project's Hunt): it takes such an item before
+	// the rest of a corpse and keeps a place for it in a nearly full bag. nil:
+	// no project wants one.
+	ProjectWants func(id int32) bool
+	// DemandWants reports whether template id is an item the market asks for
+	// and the bot hunts (market's LootWants, refreshed by the demand tick): same
+	// as ProjectWants. nil: the market asks for none.
+	DemandWants func(id int32) bool
 	// KeptForKeeper reports whether the bot leaves ground item id for its
 	// keeper at now (party): false, nothing is left.
 	KeptForKeeper func(id int32, now time.Time) bool
