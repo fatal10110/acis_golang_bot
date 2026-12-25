@@ -355,6 +355,20 @@ targets, `ReadAdded` and `ReadSum` refuse the spot of 275 of them in reference g
 (77.5 %), 145 with potions, and of all 355 in D gear with no potion, 319 with potions (a model that
 ignores this fight cannot see a death that is the bot's own fight). 570 have `npc_of_spot` false, a
 median z of -2,456 (the Raiders of Pastureland of the makers around `rune06_2115_18m1`, a floor
-below): only these can be another floor's deaths, and no reading of the neighbors reaches them
-(#1539). The readings are for the demand spots' choice (#1501), where one spot is judged on what the
+below). They are neither a layer mix-up at the spot nor a wrong Z range (#1539): none lies within
+1,500 of its spot's territory, and the spots' own floor (z -1,411 to -1,161) is reached by the
+planned route itself. The walker's route from Rune town (`Hierarchy.Route` on the owner's nav
+cache, from both gatekeeper points, to each of the five spots) goes down the dungeon to z -3,488,
+climbs the Raiders' floor (z -2,904 at (50.7k, -81.4k), -2,728 at (51.4k, -86.0k), -2,408 at
+(53.3k, -88.3k)) and takes the ramp up to z -1,360 at (54.5k, -92.4k). 341 of the 570 deaths lie
+within 1,000 of that route in 3D (403 within 1,500, 495 within 2,500; median 780), and the legs
+pass the territories of 15 aggressive `rune06_2115_*` makers (`AggroLevel` 63 to 68, range 1,000).
+`routeSafe` skips every one of them: it refuses only a spot whose `AggroLevel` is above the fit's
+bound, and a bot of level 67 to 76 is not outleveled by them, so the same-level packs
+(`outnumbered` 153 of the deaths, `critical` 194, `attacked` 170) are no risk to it. The
+neighbors' reading, which counts a Z gap, does not see them from the azit spots either, and the repeated-death breaker bars a spot that spawns the killer, which no azit spot does. Of the 570
+deaths 39 follow a logged `spot: far walk` of the same account within 20 minutes (84 far walks
+in the run, 77 to the azit spots): a route check in `claimFar` alone covers a fraction, and how the
+others claimed the spots is not logged (the claims within MaxTravel and the party and follow
+trips plan no route check). The readings are for the demand spots' choice (#1501), where one spot is judged on what the
 bot would keep there, not for every spot, and what that choice uses is its lane's.
