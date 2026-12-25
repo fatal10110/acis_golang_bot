@@ -197,6 +197,7 @@ func (l *Loot) nextLoot(now time.Time) int32 {
 		l.hooks.RequeueKept(now)
 	}
 	l.requeuePassed(now)
+	l.requeueAside(now)
 	q, self := &l.q, l.w.Self.ObjectID
 	for {
 		id := q.next(l.w.Ground, l.p.Loot.Timeout, now, l.clockFrom)

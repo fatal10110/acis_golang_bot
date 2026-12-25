@@ -22,6 +22,7 @@ func TestRegistryLoot(t *testing.T) {
 	a.Loot(LootPicked, true, true)
 	b.Loot(LootTimedOut, false, false)
 	b.Loot(LootLeft, true, true)
+	a.Loot(LootMate, true, true)
 	b.Loot("lost", true, true)
 	r.Remove(b)
 	s := r.Collect(time.Unix(0, 0))
@@ -30,9 +31,9 @@ func TestRegistryLoot(t *testing.T) {
 		name      string
 		got, want map[string]uint64
 	}{
-		{"all", s.LootEvents, map[string]uint64{"dropped": 2, "queued": 2, "picked": 1, "timed_out": 1, "left": 1}},
-		{"scrolls", s.LootScrolls, map[string]uint64{"dropped": 1, "queued": 1, "picked": 1, "timed_out": 0, "left": 1}},
-		{"wanted", s.LootWanted, map[string]uint64{"dropped": 1, "queued": 2, "picked": 1, "timed_out": 0, "left": 1}},
+		{"all", s.LootEvents, map[string]uint64{"dropped": 2, "queued": 2, "picked": 1, "timed_out": 1, "left": 1, "mate": 1}},
+		{"scrolls", s.LootScrolls, map[string]uint64{"dropped": 1, "queued": 1, "picked": 1, "timed_out": 0, "left": 1, "mate": 1}},
+		{"wanted", s.LootWanted, map[string]uint64{"dropped": 1, "queued": 2, "picked": 1, "timed_out": 0, "left": 1, "mate": 1}},
 	} {
 		if !maps.Equal(tc.got, tc.want) {
 			t.Errorf("%s %v, want %v", tc.name, tc.got, tc.want)

@@ -42,9 +42,13 @@ func (l *Loot) Event(ev botclient.Event, now time.Time) {
 	case botclient.SpawnItem:
 		l.groundSeen(e.Item.ObjectID, now, lootGrace)
 	case botclient.GetItem:
-		if e.PickerID == self {
+		switch {
+		case e.PickerID == self:
 			l.settle(e.ObjectID, evPicked)
-		} else {
+		case view.PartyMate(l.w, e.PickerID):
+			// The party has it: not a loss of the queue or the loot rule.
+			l.settle(e.ObjectID, evMate)
+		default:
 			l.settle(e.ObjectID, evLeft)
 		}
 		q.forget(e.ObjectID)
@@ -67,6 +71,7 @@ func (l *Loot) Event(ev botclient.Event, now time.Time) {
 			clear(q.mates)
 			clear(q.told)
 			clear(q.passed)
+			clear(q.aside)
 		}
 	case botclient.DropItem:
 		l.dropped(e, now)

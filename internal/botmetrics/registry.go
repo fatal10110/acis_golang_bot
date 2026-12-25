@@ -297,7 +297,7 @@ type Snapshot struct {
 	Duels         map[string]uint64 `json:"duels_total"`
 	PvPInterrupts map[string]uint64 `json:"pvp_interrupts_total"`
 	// The loot counters (#1550), every event label present (LootDropped to
-	// LootLeft): the items of every kind, the recipe scrolls and the wanted
+	// LootMate): the items of every kind, the recipe scrolls and the wanted
 	// items (scrolls among them), each counted once per item and event.
 	LootEvents  map[string]uint64 `json:"loot_total"`
 	LootScrolls map[string]uint64 `json:"loot_scrolls_total"`

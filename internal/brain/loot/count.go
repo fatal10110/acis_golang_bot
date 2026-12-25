@@ -12,7 +12,10 @@ import (
 // stacks, and no drop-only recipe scroll ever reached a bag: the counters tell
 // whether the queue loses them or the party's loot rule leaves them to
 // another. Each item is counted once per event, in the metrics
-// (Deps.Metrics) and in the tally the session's line reads (End).
+// (Deps.Metrics) and in the tally the session's line reads (End). The counts
+// are per bot: in a party every member that fought the monster counts its drop
+// and queues it, so one scroll the party picks up reads dropped and queued once
+// a member, picked once and mate for the others, never left.
 
 // The events of an item, indexed into lootEventNames.
 const (
@@ -21,6 +24,7 @@ const (
 	evPicked
 	evTimedOut
 	evLeft
+	evMate
 	evCount
 )
 
@@ -31,6 +35,7 @@ var lootEventNames = [evCount]string{
 	evPicked:   botmetrics.LootPicked,
 	evTimedOut: botmetrics.LootTimedOut,
 	evLeft:     botmetrics.LootLeft,
+	evMate:     botmetrics.LootMate,
 }
 
 // counted is what the loot counted of one item in sight: its kind, fixed when
@@ -72,7 +77,7 @@ func tallyString(n [evCount]int) string {
 // note counts event ev of ground item it, once per item and event. A drop or a
 // queueing starts the item's record, fixing its kind; a pickup or a leaving is
 // counted only for an item the loot counted before (settle, which forgets the
-// item: it is picked up or left once).
+// item: it is picked up, taken by a mate or left once).
 func (l *Loot) note(it GroundItem, ev int) {
 	id := it.ObjectID
 	c, ok := l.counts[id]
@@ -95,7 +100,7 @@ func (l *Loot) note(it GroundItem, ev int) {
 	l.metrics.Loot(lootEventNames[ev], c.scroll, c.wanted)
 }
 
-// settle counts the outcome ev (picked or left) of item id and forgets it: the
+// settle counts the outcome ev (picked, mate or left) of item id and forgets it: the
 // item left the ground, so nothing more happens to it.
 func (l *Loot) settle(id int32, ev int) {
 	if _, ok := l.counts[id]; ok {

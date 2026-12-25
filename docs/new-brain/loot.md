@@ -18,9 +18,12 @@ party's loot rule the other, and nothing counted either.
 Each item is counted once per event (`count.go`): **dropped** (a drop of a creature the bot fought, or a mate hit, counted
 when it falls, queued or not), **queued** (the bot put it in its queue: an own drop, or a ground item the policy takes),
 **picked** (its own `GetItem`), **timed_out** (a clicked head `next` gave up after `Loot.Timeout`) and **left** (it
-left the ground without the bot's pickup: another's `GetItem`, a `DeleteObject`, the warp, or still lying at the session's
-end). An item is picked or left once: its record goes with it. In the metrics: `loot_total`, `loot_scrolls_total` (the recipe scrolls of
-`TravelMap.Recipes`) and `loot_wanted_total` (the wanted items, scrolls among them), each keyed by the five events
+left the ground without the bot's pickup: a stranger's `GetItem`, a `DeleteObject`, the warp, or still lying at the session's
+end) or **mate** (a party member's `GetItem`: the party has it, nobody lost it). An item is picked, taken by a mate or left once:
+its record goes with it. The counts are per bot: in a party every member that fought the monster, or whose mate did, counts
+the drop (dropped, queued), so one scroll a party of five picks up reads dropped=5 queued=5 in the fleet, picked=1 and mate=4;
+left is what nobody of the party took. In the metrics: `loot_total`, `loot_scrolls_total` (the recipe scrolls of
+`TravelMap.Recipes`) and `loot_wanted_total` (the wanted items, scrolls among them), each keyed by the six events
 (`bot_` prefix on the panel). A drop that is dropped and not queued is left to the party's loot rule or the radius, which
 is what tells the two causes apart. Once a session, `End` (the kernel's end call) writes one line with the scrolls', the
 wanted and all counts when the session met a scroll or a wanted item.
@@ -28,8 +31,8 @@ wanted and all counts when the session met a scroll or a wanted item.
 ## The order
 
 `wanted` (`wanted.go`): a recipe scroll of the travel map, or an item `Hooks.KeeperTakes` names (a party workshop's
-crafting items, an order a receiver takes). `enqueue` puts a wanted item behind the wanted ones already queued and ahead of
-the rest, and behind a head already clicked (`Failed` pairs the server's answers with the head). Every entry into the
+crafting items, an order a receiver takes). `enqueue` ranks a recipe scroll first, then the other wanted items, then the rest, oldest first among equals, and behind
+a head already clicked (a workshop's keeper takes every ingredient, so a scroll that fell last still stands first of ten) (`Failed` pairs the server's answers with the head). Every entry into the
 queue goes through it: a kill's drop, a ground item due, an item passed over for a claim, an item the party gives back.
 It queues no item the policy did not take: a scroll on the ground under `GroundFit` is still left (#1391 stays open).
 
@@ -39,9 +42,10 @@ time the bot had for the click, and the item is fetched after it. Another head's
 
 ## The walk
 
-`walkClear`: where an item needs a walk (the pickup is closed from where the bot stands), the straight line to it must
+`walkClear`: where an item needs a walk, whether the bot's own (the pickup is closed from where it stands) or the server's
+(a click on an item out of `pickupStand`, which starts a walk even on open ground), the straight line to it must
 pass no live attackable monster with an aggro range and a level over the bot's plus `SpotPolicy.AggroAboveOf`, within that
-range (the bound the far walk to a spot keeps, `spots/far.go` `routeSafe`). Else the item is left where it lies. The
+range (the bound the far walk to a spot keeps, `spots/far.go` `routeSafe`). Else the item is left where it lies, a wanted one set aside (`holdBack`) and queued again (`requeueAside`) once the way is clear, within `Loot.Radius`, without holding the queue meanwhile. The
 walker's route bends round the geodata; the line is a check of what the walk comes near. A template without a level or a
 travel map blocks nothing.
 

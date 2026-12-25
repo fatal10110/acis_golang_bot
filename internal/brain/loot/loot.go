@@ -288,6 +288,10 @@ type queue struct {
 	// passed are the items given up for another bot's claim (passOver), by
 	// object id, each true for a drop of a creature the bot fought (own).
 	passed map[int32]bool
+	// aside are the wanted items given up while an aggressive monster stood on
+	// the way (setAside), by object id, each true for a drop of a creature the
+	// bot fought (own): requeueAside queues them again once the way is clear.
+	aside map[int32]bool
 	// own are the queued drops of creatures the bot fought (Event), as
 	// against the ground items groundScan queues.
 	own map[int32]bool
@@ -350,6 +354,7 @@ func (q *queue) forget(id int32) {
 	delete(q.ground, id)
 	delete(q.mates, id)
 	delete(q.told, id)
+	delete(q.aside, id)
 }
 
 // groundPaused reports whether the bot leaves queued item id alone at now: a

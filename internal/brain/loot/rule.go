@@ -30,8 +30,8 @@ func dropAction(it Item, p botclient.Point) Action {
 }
 
 // Rule is rule "loot": with no attacker left, drop a stack of junk when
-// overweight, else pick up the first queued item (a wanted one before the rest,
-// oldest first among them: enqueue) that fits under
+// overweight, else pick up the first queued item (a recipe scroll first, then
+// the other wanted items, oldest first among equals: enqueue) that fits under
 // Loot.StopAbove, standing up first. A click waits lootRetry, and the walk to
 // the item the server starts, before the next; Timeout after the first, the
 // bot gives the item up, and at once when the server refuses a click it sent
@@ -61,15 +61,18 @@ func (l *Loot) Rule(now time.Time) (Action, bool) {
 		return Action{}, true
 	}
 	from, at := s.Position(now), l.w.Ground[id].Pos
-	if l.walker.PickUpOpen(from, at) {
-		return pickupAction(id, from), true
-	}
-	// Closed from here: an item the walk to which passes an aggressive monster
-	// the bot would not fight is left where it lies (walkClear).
-	if !l.walkClear(from, at, now) {
+	open := l.walker.PickUpOpen(from, at)
+	// A walk, the bot's own or the server's to an item out of reach of a click
+	// (it starts the walk, whatever the geodata says), that passes an aggressive
+	// monster the bot would not fight is not made: the item is left where it
+	// lies, a wanted one set aside until the way is clear (walkClear, holdBack).
+	if (!open || !within3(from, at, pickupStand)) && !l.walkClear(from, at, now) {
 		l.log.Debug("loot: an item left, an aggressive monster above the bot stands on the way", "item", l.w.Ground[id].TemplateID)
-		q.skip()
+		l.holdBack(id)
 		return Action{}, false
+	}
+	if open {
+		return pickupAction(id, from), true
 	}
 	// Walk to a stand point the pick-up holds from first; an item with none
 	// the bot reaches is given up.

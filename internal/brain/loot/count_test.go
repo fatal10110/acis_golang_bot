@@ -17,7 +17,13 @@ func (r *rig) counts() (all, scrolls, wanted map[string]uint64) {
 }
 
 func story(dropped, queued, picked, timedOut, left uint64) map[string]uint64 {
-	return map[string]uint64{"dropped": dropped, "queued": queued, "picked": picked, "timed_out": timedOut, "left": left}
+	return map[string]uint64{"dropped": dropped, "queued": queued, "picked": picked, "timed_out": timedOut, "left": left, "mate": 0}
+}
+
+// withMate is story s with n items a party mate picked up.
+func withMate(s map[string]uint64, n uint64) map[string]uint64 {
+	s["mate"] = n
+	return s
 }
 
 func (r *rig) wantCounts(all, scrolls, wanted map[string]uint64) {
@@ -85,7 +91,8 @@ func TestCountsDropsNotQueued(t *testing.T) {
 }
 
 // TestCountsTimedOut holds that a clicked item the bot gives up after
-// Loot.Timeout is timed out, once, and left when it later decays.
+// Loot.Timeout is timed out, once, and left when it later decays: the record
+// stays until the item leaves the ground.
 func TestCountsTimedOut(t *testing.T) {
 	r := newRig(t, nil)
 	r.fight(mobID, at(0))
@@ -96,6 +103,24 @@ func TestCountsTimedOut(t *testing.T) {
 	r.loot().Rule(at(time.Second + r.p.Loot.Timeout))
 	r.loot().Rule(at(time.Second + r.p.Loot.Timeout + time.Second))
 	r.wantCounts(story(1, 1, 0, 1, 0), story(0, 0, 0, 0, 0), story(0, 0, 0, 0, 0))
+	r.feed(botclient.DeleteObject{ObjectID: itemA}, at(time.Minute))
+	r.wantCounts(story(1, 1, 0, 1, 1), story(0, 0, 0, 0, 0), story(0, 0, 0, 0, 0))
+}
+
+// TestCountsMatePicksUp holds that an item a party mate picks up is counted as
+// the mate's, not as left: a scroll the party takes is no loss of the queue or
+// of the party's loot rule, however many members counted its drop. A stranger's
+// pickup stays left.
+func TestCountsMatePicksUp(t *testing.T) {
+	r := newRig(t, nil)
+	r.w.Party = botclient.Party{LeaderID: mateID, Members: map[int32]*botclient.PartyMate{mateID: {}}}
+	r.fight(mobID, at(0))
+	r.kill(mobID, lies(itemA, recipeTpl, 20), at(0))
+	r.kill(mobID, lies(itemB, recipeTpl, 20), at(0))
+	r.feed(botclient.GetItem{ObjectID: itemA, PickerID: mateID}, at(time.Second))
+	r.feed(botclient.DeleteObject{ObjectID: itemA}, at(time.Second))
+	r.feed(botclient.GetItem{ObjectID: itemB, PickerID: otherID}, at(2*time.Second))
+	r.wantCounts(withMate(story(2, 2, 0, 0, 1), 1), withMate(story(2, 2, 0, 0, 1), 1), withMate(story(2, 2, 0, 0, 1), 1))
 }
 
 // TestCountsGroundItems holds that a ground item the policy takes is queued,
@@ -129,7 +154,7 @@ func TestCountsMetricsOffAndEnd(t *testing.T) {
 	r.kill(mobID, lies(itemB, adena, 20), at(0))
 	r.loot().End(at(time.Second))
 	got := r.log.String()
-	for _, want := range []string{"scrolls=\"dropped=1 queued=1 picked=0 timed_out=0 left=1\"", "all=\"dropped=2 queued=2 picked=0 timed_out=0 left=2\""} {
+	for _, want := range []string{"scrolls=\"dropped=1 queued=1 picked=0 timed_out=0 left=1 mate=0\"", "all=\"dropped=2 queued=2 picked=0 timed_out=0 left=2 mate=0\""} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the session line is %q, want it to hold %s", got, want)
 		}
