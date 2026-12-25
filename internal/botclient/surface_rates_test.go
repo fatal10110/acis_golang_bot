@@ -146,7 +146,7 @@ func TestRatedEachSharedRoll(t *testing.T) {
 	for _, kind := range []datapack.DropKind{datapack.DropKindDrop, datapack.DropKindSpoil} {
 		for _, rate := range []float64{0.5, 1, 1.5, 2, 10, 100} {
 			cats := []datapack.DropCategory{{Kind: kind, Chance: 100, Drops: []datapack.Drop{{ItemID: rateOre, Min: 3, Max: 3, Chance: 100}}}}
-			rates := item.Rates{Item: rate, Spoil: rate, Currency: rate}
+			rates := item.Rates{Item: rate, Spoil: rate + 1, Currency: 1}
 			var pool item.SpoilPool
 			pool.Mark(7)
 			var units int32
@@ -160,7 +160,7 @@ func TestRatedEachSharedRoll(t *testing.T) {
 			if len(ds) != 1 {
 				t.Fatalf("%v: drops %v", kind, ds)
 			}
-			r := DropRates{Item: rate, Spoil: rate, Currency: rate}
+			r := DropRates{Item: rate, Spoil: rate + 1, Currency: 1}
 			if got := ds[0].RatedEach(r); got != float64(units) {
 				t.Errorf("%v at rate %v: RatedEach %v, the server's roll %d units", kind, rate, got, units)
 			}

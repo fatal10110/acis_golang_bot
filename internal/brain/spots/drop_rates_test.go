@@ -154,7 +154,8 @@ func TestDropRatesHighestAttacker(t *testing.T) {
 	r.cfg.Spots.SetDropRates(botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000})
 	s := r.spots()
 	kill := s.killTime
-	low, top := s.huntValueBy(0, nil, kill, 6), s.huntValueBy(0, nil, kill, 40)
+	want := map[int32]float64{valueOre: 5000}
+	low, top := s.huntValueBy(0, want, kill, 6), s.huntValueBy(0, want, kill, 40)
 	if low <= 0 || math.Abs(top/low-dropShare(40, 5)) > 1e-9 || dropShare(40, 5) != 0.1 {
 		t.Errorf("hunt value %v at the bot's level, %v at its party's top level 40: want a tenth", low, top)
 	}
