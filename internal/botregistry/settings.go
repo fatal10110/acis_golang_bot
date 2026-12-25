@@ -7,6 +7,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -92,6 +93,16 @@ type Settings struct {
 	DemandHold     *int64   `json:"demand_hold,omitempty"`
 	DemandCooldown *int64   `json:"demand_cooldown,omitempty"`
 	DemandKeep     *int64   `json:"demand_keep,omitempty"`
+	// DropRateItems, DropRateSpoil and DropRateCurrency are the game
+	// server's drop rates (-drop-rate-items, -drop-rate-spoil,
+	// -drop-rate-currency; botclient.DropRates, server.properties
+	// RateDropItems, RateDropSpoil, RateDropCurrency): each 0 to
+	// botclient.DropRateMax. The new brain prices its drops, spots and
+	// valuables by them from its next decision; the present brain stays at
+	// rate 1. A field never saved is nil, so the run's flag stays in effect.
+	DropRateItems    *float64 `json:"drop_rate_items,omitempty"`
+	DropRateSpoil    *float64 `json:"drop_rate_spoil,omitempty"`
+	DropRateCurrency *float64 `json:"drop_rate_currency,omitempty"`
 	// DemandParties and DemandMargin are the demand parties' settings
 	// (-demand-parties, -demand-margin; botparty.Demand, DH5): at most so
 	// many at once, 0 none, and the percent an order's worth an hour beats
@@ -144,6 +155,9 @@ var settingList = []Setting{
 	{Name: "kill_falloff_gap", Flag: "kill-falloff-gap", Applies: AppliesNow, Min: 0, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.KillFalloffGap }},
 	{Name: "kill_falloff_factor", Flag: "kill-falloff-factor", Applies: AppliesNow},
 	{Name: "demand_weight", Flag: "demand-weight", Applies: AppliesNow},
+	{Name: "drop_rate_items", Flag: "drop-rate-items", Applies: AppliesNow},
+	{Name: "drop_rate_spoil", Flag: "drop-rate-spoil", Applies: AppliesNow},
+	{Name: "drop_rate_currency", Flag: "drop-rate-currency", Applies: AppliesNow},
 	{Name: "demand_hold", Flag: "demand-hold", Applies: AppliesNow, Min: 1, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandHold }},
 	{Name: "demand_cooldown", Flag: "demand-cooldown", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandCooldown }},
 	{Name: "demand_keep", Flag: "demand-keep", Applies: AppliesNow, Min: 0, Max: maxDemandMinutes, num: func(s *Settings) **int64 { return &s.DemandKeep }},
@@ -186,6 +200,18 @@ func (st Setting) Value(s Settings) any {
 	case st.Name == "kill_falloff_factor":
 		if s.KillFalloffFactor != nil {
 			return *s.KillFalloffFactor
+		}
+	case st.Name == "drop_rate_items":
+		if s.DropRateItems != nil {
+			return *s.DropRateItems
+		}
+	case st.Name == "drop_rate_spoil":
+		if s.DropRateSpoil != nil {
+			return *s.DropRateSpoil
+		}
+	case st.Name == "drop_rate_currency":
+		if s.DropRateCurrency != nil {
+			return *s.DropRateCurrency
 		}
 	case st.Name == "demand_weight":
 		if s.DemandWeight != nil {
@@ -235,6 +261,15 @@ func (s Settings) Validate() error {
 	if s.DemandWeight != nil {
 		if err := botclient.CheckDemandWeight(*s.DemandWeight); err != nil {
 			return fmt.Errorf("%w: %w", ErrSetting, err)
+		}
+	}
+	for _, r := range []struct {
+		name string
+		v    *float64
+	}{{"drop_rate_items", s.DropRateItems}, {"drop_rate_spoil", s.DropRateSpoil}, {"drop_rate_currency", s.DropRateCurrency}} {
+		// Each set field on its own: an unset one is no rate of 1.
+		if r.v != nil && !(*r.v >= 0 && *r.v <= botclient.DropRateMax) {
+			return fmt.Errorf("%w: %s %s: want 0 to %g", ErrSetting, r.name, strconv.FormatFloat(*r.v, 'g', -1, 64), botclient.DropRateMax)
 		}
 	}
 	return s.checkParty()
@@ -336,6 +371,18 @@ func (s Settings) Merge(over Settings) Settings {
 	if f := pick(s.DemandWeight, over.DemandWeight); f != nil {
 		v := *f
 		out.DemandWeight = &v
+	}
+	if f := pick(s.DropRateItems, over.DropRateItems); f != nil {
+		v := *f
+		out.DropRateItems = &v
+	}
+	if f := pick(s.DropRateSpoil, over.DropRateSpoil); f != nil {
+		v := *f
+		out.DropRateSpoil = &v
+	}
+	if f := pick(s.DropRateCurrency, over.DropRateCurrency); f != nil {
+		v := *f
+		out.DropRateCurrency = &v
 	}
 	return out
 }

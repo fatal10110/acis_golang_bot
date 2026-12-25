@@ -22,6 +22,7 @@ func rigFlags() botregistry.Settings {
 		PartyWeights:   to("farmer=1 merchant=1 pvp=1 support=1 workshop=1"),
 		KillFalloffGap: to[int64](5), KillFalloffFactor: to(5.0 / 6.0),
 		DemandWeight: to(1.0), DemandHold: to[int64](60), DemandCooldown: to[int64](60), DemandKeep: to[int64](120),
+		DropRateItems: to(1.0), DropRateSpoil: to(1.0), DropRateCurrency: to(1.0),
 	}
 }
 
@@ -98,6 +99,9 @@ func TestPanelSettings(t *testing.T) {
 		{"demand cooldown -1", map[string]any{"demand_cooldown": -1}},
 		{"demand parties over 100", map[string]any{"demand_parties": 101}},
 		{"demand margin -1", map[string]any{"demand_margin": -1}},
+		{"drop rate items -1", map[string]any{"drop_rate_items": -1}},
+		{"drop rate spoil over the top", map[string]any{"drop_rate_spoil": 1e6 + 1}},
+		{"drop rate currency not a number", map[string]any{"drop_rate_currency": "1000"}},
 		{"recipe drive -1", map[string]any{"recipe_drive": -1}},
 		{"recipe drive over 1000", map[string]any{"recipe_drive": 1001}},
 	}
@@ -118,6 +122,7 @@ func TestPanelSettings(t *testing.T) {
 		"party_xp_cutoff": "None", "party_weights": "Workshop=2, farmer=1",
 		"kill_falloff_gap": 0, "kill_falloff_factor": 1,
 		"demand_weight": 0.5, "demand_hold": 30, "demand_cooldown": 0, "demand_keep": 30, "demand_parties": 1, "demand_margin": 50, "recipe_drive": 6,
+		"drop_rate_items": 100, "drop_rate_spoil": 0, "drop_rate_currency": 2.5,
 	}
 	got = settingsOf(t, g.want(http.StatusOK, "POST", "/api/settings", body))
 	for name, s := range got {
@@ -139,6 +144,9 @@ func TestPanelSettings(t *testing.T) {
 	}
 	if got["demand_weight"].Value != 0.5 || got["demand_hold"].Value != float64(30) || got["demand_cooldown"].Value != float64(0) {
 		t.Fatalf("saved demand_weight %v demand_hold %v demand_cooldown %v, want 0.5, 30 and 0", got["demand_weight"].Value, got["demand_hold"].Value, got["demand_cooldown"].Value)
+	}
+	if got["drop_rate_items"].Value != float64(100) || got["drop_rate_spoil"].Value != float64(0) || got["drop_rate_currency"].Value != 2.5 {
+		t.Fatalf("saved drop rates %v %v %v, want 100, 0 and 2.5", got["drop_rate_items"].Value, got["drop_rate_spoil"].Value, got["drop_rate_currency"].Value)
 	}
 	if got["store_spacing"].Value != float64(0) || got["servitor_lines"].Value != true {
 		t.Fatalf("saved store_spacing %v servitor_lines %v", got["store_spacing"].Value, got["servitor_lines"].Value)
