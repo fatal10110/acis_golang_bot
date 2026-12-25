@@ -158,6 +158,20 @@ func TestDriveDryRun(t *testing.T) {
 	t.Logf("fleet: %d bots online, %d workshops; kill %d s; rates 100/1/1000; drive recipes %d: %d done (two workshops know them), %d missing, %d with a group",
 		len(cands), workshops, driveKillSeconds, len(recipes), done, open, planned)
 	t.Logf("recipes:\n%s", strings.Join(lines, "\n"))
+	// The armor recipes of the drive's level with no spawned source (no spot holds a monster that
+	// drops or spoils the scroll) are left out of the catalog: say which.
+	inCatalog := make(map[int32]bool, len(catalog))
+	for _, c := range catalog {
+		inCatalog[c.scroll] = true
+	}
+	var unsourced []string
+	for _, r := range tm.Recipes() {
+		if gear, ok := tm.Gear()[r.Product.ItemID]; ok && r.Level == DriveLevel && r.ScrollID != 0 && armorPiece(gear.Tmpl()) && !inCatalog[r.ScrollID] {
+			unsourced = append(unsourced, fmt.Sprintf("%d %q", r.ScrollID, tm.ItemNames()[r.ScrollID]))
+		}
+	}
+	slices.Sort(unsourced)
+	t.Logf("armor recipes of craft level %d with no spawned source, skipped: %d\n%s", DriveLevel, len(unsourced), strings.Join(unsourced, "\n"))
 	if len(hours) > 0 {
 		slices.Sort(hours)
 		t.Logf("hours to the scrolls: min %.1f median %.1f max %.1f", hours[0], hours[len(hours)/2], hours[len(hours)-1])
