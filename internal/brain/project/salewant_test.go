@@ -205,7 +205,7 @@ func TestWanted(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			r := newRig(t, nil, tt.mod, adena(5000))
+			r := newRig(t, nil, tt.mod, adena(5000), scrollOf(10, scMid))
 			r.workshop(shopA, 100, 5)
 			tt.setup(r)
 			if r.pj.Wanted(scMid) {
@@ -218,7 +218,7 @@ func TestWanted(t *testing.T) {
 		})
 	}
 	t.Run("the want's end", func(t *testing.T) {
-		r := newRig(t, nil, nil, adena(5000))
+		r := newRig(t, nil, nil, adena(5000), scrollOf(10, scMid))
 		r.workshop(shopA, 100, 5)
 		r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 55000)})
 		r.pj.Tick(now)
@@ -232,6 +232,38 @@ func TestWanted(t *testing.T) {
 			t.Error("a scroll no one wants any more is wanted")
 		}
 	})
+}
+
+// TestWantedHeldOnly is what the bot reads off the board: the scrolls it holds, carried or stored (once
+// the warehouse's contents are known), and nothing for a scroll it does not hold, a want or not, so a
+// bot with no recipe scroll never walks the board's wants.
+func TestWantedHeldOnly(t *testing.T) {
+	now := at(time.Minute)
+	tests := []struct {
+		name   string
+		items  []botclient.Item
+		stored []botclient.WarehouseItem
+		want   map[int32]bool
+	}{
+		{name: "carried", items: []botclient.Item{scrollOf(10, scMid)}, want: map[int32]bool{scMid: true, scProd: false}},
+		{name: "stored", stored: []botclient.WarehouseItem{stored(50, scProd, 1)}, want: map[int32]bool{scMid: false, scProd: true}},
+		{name: "neither", want: map[int32]bool{scMid: false, scProd: false}},
+		{name: "a stack stored empty", stored: []botclient.WarehouseItem{stored(50, scProd, 0)}, want: map[int32]bool{scProd: false}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, nil, nil, append([]botclient.Item{adena(5000)}, tt.items...)...)
+			r.workshop(shopA, 100, 5)
+			r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 55000), want(scProd, 65000)})
+			r.know(tt.stored...)
+			r.pj.Tick(now)
+			for id, w := range tt.want {
+				if got := r.pj.Wanted(id); got != w {
+					t.Errorf("Wanted(%d) = %v, want %v", id, got, w)
+				}
+			}
+		})
+	}
 }
 
 // TestQueueWithdrawsWanted is T4: a wanted scroll stored in the private warehouse comes out in the
@@ -269,6 +301,15 @@ func TestQueueWithdrawsWanted(t *testing.T) {
 		}},
 		{name: "a want of another town", stored: []botclient.WarehouseItem{stored(50, scMid, 1)}, setup: func(r *rig) {
 			r.workshop(0x7010, 20100, 5)
+			r.board().SetWants(0x7010, []botclient.WantPiece{want(scMid, 55000)})
+		}, want: withdraw(row(50, scMid, 1))},
+		{name: "the own town's want before another town's dearer", stored: []botclient.WarehouseItem{stored(50, scMid, 1), stored(51, scProd, 1), stored(52, scShirt, 1)}, setup: func(r *rig) {
+			r.workshop(0x7010, 20100, 5)
+			r.board().SetWants(shopA, []botclient.WantPiece{want(scShirt, 45000)})
+			r.board().SetWants(0x7010, []botclient.WantPiece{want(scMid, 55000), want(scProd, 65000)})
+		}, want: withdraw(row(52, scShirt, 1), row(51, scProd, 1), row(50, scMid, 1))},
+		{name: "a want of another town the workshop's recipe book covers", stored: []botclient.WarehouseItem{stored(50, scMid, 1)}, setup: func(r *rig) {
+			r.workshop(0x7010, 20100, 5, rMid)
 			r.board().SetWants(0x7010, []botclient.WantPiece{want(scMid, 55000)})
 		}},
 		{name: "a scroll carried too", items: []botclient.Item{scrollOf(20, scMid)}, stored: []botclient.WarehouseItem{stored(50, scMid, 1)}, setup: func(r *rig) {
@@ -350,6 +391,210 @@ func TestQueueWithdrawsWanted(t *testing.T) {
 		}
 		if !r.pj.PostScrollSale(at(time.Minute)) || r.tr.Hand().Sale != scMid {
 			t.Fatal("the withdrawn scroll is not posted with the visit's post spent")
+		}
+	})
+}
+
+// TestRemoteWantReachesItsTown is the stored scroll wanted in another town only: it comes out of the
+// warehouse at the visit, and once carried the next supply trip's sale town is the wanting one (SaleTown),
+// where the post names that town's workshop.
+func TestRemoteWantReachesItsTown(t *testing.T) {
+	r := tripRig(t, 1000, nil, adena(50000))
+	r.workshop(shopA, farX+100, 5)
+	r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 55000)})
+	r.know(stored(50, scMid, 1))
+	now := at(time.Minute)
+	r.pj.Arrived()
+	if got := r.pj.SaleTown(now); got != (Point{}) {
+		t.Fatalf("SaleTown = %v with the scroll still stored, want the zero point", got)
+	}
+	if rows := r.pj.saleRows(now); len(rows) != 1 || rows[0].TemplateID != scMid {
+		t.Fatalf("rows %v, want the stored scroll taken out for the far town's want", rows)
+	}
+	r.carry(adena(50000), scrollOf(10, scMid))
+	if got := r.pj.SaleTown(now); got != (Point{X: farX}) {
+		t.Fatalf("SaleTown = %v with the scroll carried, want the far town", got)
+	}
+}
+
+// TestUnlinkedAsksTheSaleAgain is the freightman: the keeper whose pages link no private warehouse ends
+// the sale's withdrawal, and the visit asks the next keeper for it again; one that ended the project's
+// own request, or a sale already over, does not.
+func TestUnlinkedAsksTheSaleAgain(t *testing.T) {
+	setup := func(t *testing.T) *rig {
+		r := newRig(t, nil, nil, adena(5000))
+		r.workshop(shopA, 100, 5)
+		r.know(stored(50, scMid, 1))
+		r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 55000)})
+		r.pj.Arrived()
+		return r
+	}
+	t.Run("the sale's request ended", func(t *testing.T) {
+		r := setup(t)
+		r.pj.Queue(at(time.Hour))
+		if !r.pj.fetching || !r.pj.fetched {
+			t.Fatalf("fetching %v fetched %v, want the withdrawal started", r.pj.fetching, r.pj.fetched)
+		}
+		a, ok := r.drive(at(time.Hour), stored(50, scMid, 1))
+		if !ok {
+			t.Fatal("no withdrawal")
+		}
+		// The request ends (here as a withdrawal settled; a freightman's ends it with no rows).
+		now := at(time.Hour + time.Minute)
+		r.wh.Sent(a, now)
+		ev := botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemAdded, Item: scrollOf(60, scMid)}}}
+		r.w.Apply(ev, now)
+		r.wh.Event(ev, now)
+		for range 5 {
+			if !r.wh.Running() {
+				break
+			}
+			r.wh.Step(now)
+		}
+		if r.wh.Running() {
+			t.Fatal("the request does not end")
+		}
+		// A freightman moved nothing: the scroll is still stored, and not carried.
+		r.carry(adena(5000))
+		if !r.wh.StartPrivate(warehouse.SourceLook, warehouse.Request{Look: true, Reach: 5000}, at(2*time.Hour)) {
+			t.Fatal("the look did not start")
+		}
+		r.drive(at(2*time.Hour), stored(50, scMid, 1))
+		r.pj.Unlinked(at(3 * time.Hour))
+		if !r.wh.Running() || r.wh.From() != warehouse.SourceProject || !r.pj.fetching {
+			t.Fatalf("running %v from %v fetching %v, want the withdrawal asked of the next keeper", r.wh.Running(), r.wh.From(), r.pj.fetching)
+		}
+	})
+	t.Run("the project's own request after the sale's", func(t *testing.T) {
+		r := open(t, rProd, prod, nil, adena(5000), scrollOf(15, scProd))
+		r.workshop(shopA, 100, 5)
+		r.know(stored(50, scMid, 1))
+		r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 55000)})
+		r.pj.Arrived()
+		r.pj.Queue(at(time.Hour))
+		if !r.pj.fetching {
+			t.Fatal("the sale's withdrawal did not start")
+		}
+		a, ok := r.drive(at(time.Hour), stored(50, scMid, 1))
+		if !ok {
+			t.Fatal("no withdrawal")
+		}
+		now := at(time.Hour + time.Minute)
+		r.wh.Sent(a, now)
+		ev := botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemAdded, Item: scrollOf(60, scMid)}}}
+		r.w.Apply(ev, now)
+		r.wh.Event(ev, now)
+		for range 5 {
+			r.wh.Step(now)
+		}
+		r.carry(adena(5000), scrollOf(15, scProd))
+		r.pj.Queue(at(2 * time.Hour)) // the project's own request goes now
+		if !r.wh.Running() {
+			t.Fatal("the project's own request did not start")
+		}
+		r.pj.Unlinked(at(3 * time.Hour))
+		if !r.pj.fetched {
+			t.Fatal("the sale is asked again after the project's own request ended")
+		}
+	})
+	t.Run("the project's own request ended", func(t *testing.T) {
+		r := setup(t)
+		r.pj.fetched = true
+		r.pj.Unlinked(at(2 * time.Hour))
+		if r.wh.Running() || r.pj.fetching {
+			t.Fatalf("running %v fetching %v, want no second withdrawal", r.wh.Running(), r.pj.fetching)
+		}
+	})
+}
+
+// TestPostScrollSaleBusyOwners is the claim a workshop holds: after the visit's first post a workshop
+// that holds a claimed or ready hand-over is named by no post (one that is done is free, it forgets its
+// claim), and a scroll no free workshop takes is not spent as offered, so a next visit offers it; the
+// first post names every workshop as before.
+func TestPostScrollSaleBusyOwners(t *testing.T) {
+	now := at(time.Minute)
+	const stranger = int32(0x9001)
+	type step int
+	const (
+		claimed step = iota
+		ready
+		done
+	)
+	// advance moves the entry id of crafter owner to st on the board.
+	advance := func(r *rig, id int, owner int32, st step) {
+		t.Helper()
+		town, _ := r.tr.BoardTown(now)
+		b := r.board()
+		ok := b.ClaimHandover(id, owner, town, now)
+		if st >= ready {
+			ok = ok && b.ReadyHandover(id, owner, Point{X: 100}, now)
+		}
+		if st >= done {
+			ok = ok && b.DoneHandover(id, owner, now)
+		}
+		if !ok {
+			t.Fatalf("the board refused %d's step %d", owner, st)
+		}
+	}
+	tests := []struct {
+		name string
+		// first is the step the first post's workshop (shopA) reaches before the next post, none for -1;
+		// strangers' claims are on the board before the first post.
+		first    step
+		stranger bool
+		want     [][]int32 // the owners each post names; a missing one is no post
+	}{
+		{name: "a claimed entry", first: claimed, want: [][]int32{{shopA, shopB}, {shopB}}},
+		{name: "a ready entry", first: ready, want: [][]int32{{shopA, shopB}, {shopB}}},
+		{name: "a done entry is free", first: done, want: [][]int32{{shopA, shopB}, {shopA, shopB}}},
+		{name: "the first post ignores another customer's claim", first: done, stranger: true, want: [][]int32{{shopA, shopB}, {shopA}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := wantRig(t, scrollOf(10, scShirt), scrollOf(11, scMid), scrollOf(12, scProd))
+			if tt.stranger {
+				id := r.board().PostHandover(stranger, rMid, 0, []int32{shopB}, 0, t0)
+				advance(r, id, shopB, claimed)
+			}
+			var got [][]int32
+			for i := range tt.want {
+				if !r.pj.PostScrollSale(now) {
+					break
+				}
+				v, _ := r.board().Snapshot(0, now)
+				var mine []int32
+				for _, h := range v.Handovers() {
+					if h.Customer() == selfID && h.ID() == r.tr.Hand().ID {
+						mine = h.Crafters()
+					}
+				}
+				got = append(got, mine)
+				if i == 0 {
+					advance(r, r.tr.Hand().ID, shopA, tt.first)
+				}
+				r.tr.Hand().Failed = true // the slot frees, the claim stays
+				r.pj.Tick(now)
+			}
+			if !slices.EqualFunc(got, tt.want, slices.Equal) {
+				t.Fatalf("the posts name %v, want %v", got, tt.want)
+			}
+		})
+	}
+	t.Run("a scroll no free workshop takes is not spent", func(t *testing.T) {
+		r := wantRig(t, scrollOf(10, scShirt), scrollOf(11, scMid))
+		if !r.pj.PostScrollSale(now) {
+			t.Fatal("no first post")
+		}
+		advance(r, r.tr.Hand().ID, shopA, claimed)
+		id := r.board().PostHandover(0x9002, rProd, 0, []int32{shopB}, 0, t0)
+		advance(r, id, shopB, ready)
+		r.tr.Hand().Failed = true
+		r.pj.Tick(now)
+		if r.pj.PostScrollSale(now) {
+			t.Fatal("a scroll is posted to workshops that hold their claims")
+		}
+		if len(r.pj.offered) != 1 || r.pj.again {
+			t.Fatalf("offered %v again %v, want the second scroll unspent and the visit's posts over", r.pj.offered, r.pj.again)
 		}
 	})
 }

@@ -153,6 +153,8 @@ type Project struct {
 	again    bool
 	fetching bool
 	fetched  bool
+	// saleReq is set while the request the visit last started is the sale's withdrawal (Unlinked).
+	saleReq  bool
 	wanted   map[int32]bool
 	wantedAt time.Time
 }
@@ -339,7 +341,7 @@ func (p *Project) Abandon() {
 func (p *Project) Arrived() {
 	if p != nil {
 		p.due = true
-		p.offered, p.again, p.fetched = nil, false, false
+		p.offered, p.again, p.fetched, p.saleReq = nil, false, false, false
 	}
 }
 

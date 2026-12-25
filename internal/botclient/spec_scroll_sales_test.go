@@ -119,35 +119,57 @@ func TestSpecScrollSalesNext(t *testing.T) {
 // Features: trade, market, supplytrip, project.
 //
 // A workshop that claimed the post and refused the bot's trade request does not keep the next scroll from
-// its sale: the bot posts it at once, not when the first post's window ends. The present brain keeps the
-// first post's slot until it expires and posts no other.
+// its sale, but it holds its claim: the bot posts the next scroll at once, not when the first post's
+// window ends, naming the workshops that hold none, and none when no other workshop is free (the scroll
+// is not spent, a next visit offers it). The present brain keeps the first post's slot until it expires
+// and posts no other.
 func TestSpecScrollSalesRefused(t *testing.T) {
-	l, board := scrollSalesBot(t, nil, botclient.ProjectBoardWorkshop(scrollSaleWorkshop, botclient.SaleRecipeLvl))
-	if !board.StandReady(selfID, scrollSaleWorkshop, saleAt, l.now) {
-		t.Fatal("the workshop could not claim the sale")
-	}
-	l.feed(botclient.CharInfo{ObjectID: scrollSaleWorkshop, Name: "workshop", Pos: saleAt, RunSpeed: 100, Running: true})
-	l.want(time.Minute, handRule, botwire.ClientTradeRequest{ObjectID: scrollSaleWorkshop})
-	l.feed(botclient.SystemMessage{ID: botclient.MsgTradeDeclined})
-	l.framesFor(30 * time.Second)
-	got := posted(l)
-	if !onNewBrain(t) {
-		if !slices.Equal(got, []int32{botclient.SaleScrollLow}) {
-			t.Fatalf("posts %v, want the present brain's one", got)
-		}
-		return
-	}
-	if want := []int32{botclient.SaleScrollLow, botclient.SaleScroll}; !slices.Equal(got, want) {
-		t.Fatalf("posts %v, want %v: the refused scroll's slot is free", got, want)
+	free := botclient.ProjectBoardWorkshop(scrollSaleOther, botclient.SaleRecipeLvl)
+	workshop := botclient.ProjectBoardWorkshop(scrollSaleWorkshop, botclient.SaleRecipeLvl)
+	for _, tt := range []struct {
+		name     string
+		listings []botclient.MarketListing
+		want     []int32
+		owners   []int32 // the last post's
+	}{
+		{name: "another workshop is free", listings: []botclient.MarketListing{workshop, free}, want: []int32{botclient.SaleScrollLow, botclient.SaleScroll}, owners: []int32{scrollSaleOther}},
+		{name: "the only workshop holds its claim", listings: []botclient.MarketListing{workshop}, want: []int32{botclient.SaleScrollLow}, owners: []int32{scrollSaleWorkshop}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l, board := scrollSalesBot(t, nil, tt.listings...)
+			if !board.StandReady(selfID, scrollSaleWorkshop, saleAt, l.now) {
+				t.Fatal("the workshop could not claim the sale")
+			}
+			l.feed(botclient.CharInfo{ObjectID: scrollSaleWorkshop, Name: "workshop", Pos: saleAt, RunSpeed: 100, Running: true})
+			l.want(time.Minute, handRule, botwire.ClientTradeRequest{ObjectID: scrollSaleWorkshop})
+			l.feed(botclient.SystemMessage{ID: botclient.MsgTradeDeclined})
+			l.framesFor(30 * time.Second)
+			got := posted(l)
+			if !onNewBrain(t) {
+				if !slices.Equal(got, []int32{botclient.SaleScrollLow}) {
+					t.Fatalf("posts %v, want the present brain's one", got)
+				}
+				return
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Fatalf("posts %v, want %v", got, tt.want)
+			}
+			v, _ := board.Snapshot(0, l.now)
+			hs := v.Handovers()
+			if last := hs[len(hs)-1]; len(tt.want) == 2 && !slices.Equal(last.Crafters(), tt.owners) {
+				t.Fatalf("the next post names %v, want %v: the workshop that holds a claim is passed over", last.Crafters(), tt.owners)
+			}
+		})
 	}
 }
 
 // Features: project, warehouse, market.
 //
 // A recipe scroll a workshop of the town wants, stored in the private warehouse, is withdrawn at the
-// visit by the warehouse rule, one unit; the present brain withdraws nothing. A scroll no workshop wants
-// stays stored.
+// visit by the warehouse rule, one unit, and once it is carried the visit posts it at the want's price;
+// the present brain withdraws nothing. A scroll no workshop wants stays stored.
 func TestSpecScrollSalesStoredWanted(t *testing.T) {
+	const price int64 = 60000
 	stored := botclient.WarehouseItem{ObjectID: 930, TemplateID: botclient.SaleScroll, Count: 2}
 	workshop := projectWorkshop(botclient.SaleRecipeLvl)
 	for _, wanted := range []bool{true, false} {
@@ -156,14 +178,22 @@ func TestSpecScrollSalesStoredWanted(t *testing.T) {
 			name = "no want"
 		}
 		t.Run(name, func(t *testing.T) {
+			var board *botclient.StoreRegistry
 			s := projectTrip(t, withdrawSetup{stored: []botclient.WarehouseItem{stored}, edit: func(cfg *botclient.BrainConfig) {
 				botclient.SetSaleRecipes(cfg.Travel)
+				board = cfg.Market
 				if wanted {
-					botclient.BoardWant(cfg.Market, chainCrafter, botclient.SaleScroll, 1, 60000, specStart)
+					botclient.BoardWant(cfg.Market, chainCrafter, botclient.SaleScroll, 1, price, specStart)
 				}
 			}}, workshop)
 			if wanted && onNewBrain(t) {
 				withdrawWant(t, s.withdrawsFrom(stored), botwire.WarehouseRow{Object: 930, Count: 1})
+				s.feed(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemAdded, Item: botclient.Item{ObjectID: 931, TemplateID: botclient.SaleScroll, Count: 1}}}})
+				s.played(30 * time.Second)
+				v, _ := board.Snapshot(0, s.now)
+				if posts := v.Handovers(); len(posts) != 1 || int64(posts[0].Price()) != price || posts[0].Recipe() != botclient.ProjectArtisanRcp {
+					t.Fatalf("board %v, want the withdrawn scroll's post at the want's price %d", posts, price)
+				}
 				return
 			}
 			for _, f := range s.played(5 * time.Minute) {

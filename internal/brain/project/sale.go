@@ -95,14 +95,21 @@ type saleOffer struct {
 
 // offers are the sales of the carried sale scrolls some workshop of town may buy that this visit has not
 // offered, in the order they are posted: the wanted first, the highest want's price first, then the
-// others in saleScrolls' order (a shot recipe's, then the lowest template).
+// others in saleScrolls' order (a shot recipe's, then the lowest template). After the visit's first post
+// a workshop that holds a claimed or ready hand-over (busyOwners) is named by none: it cannot claim
+// another, and a post it cannot claim would wait its window out and hold the bot in town, its scroll
+// spent as offered.
 func (p *Project) offers(town int, now time.Time) []saleOffer {
+	var skip []int32
+	if len(p.offered) > 0 {
+		skip = p.busyOwners(now)
+	}
 	var out []saleOffer
 	for _, scroll := range p.saleScrolls() {
 		if slices.Contains(p.offered, scroll) {
 			continue
 		}
-		if o := p.offer(scroll, town, now); len(o.owners) > 0 {
+		if o := p.offer(scroll, town, now, skip...); len(o.owners) > 0 {
 			out = append(out, o)
 		}
 	}
@@ -112,6 +119,19 @@ func (p *Project) offers(town int, now time.Time) []saleOffer {
 		}
 		return boolCmp(b.wanted, a.wanted)
 	})
+	return out
+}
+
+// busyOwners are the workshops that crafted for a claimed or a ready hand-over on the board, whoever's:
+// a workshop holds one claim, until its registration is over (the trade's endSale) or the board's claim
+// ends. One whose scroll was refused or whose customer left holds it until the board drops the entry.
+func (p *Project) busyOwners(now time.Time) []int32 {
+	var out []int32
+	for _, h := range p.d.Market.Board(now).Handovers() {
+		if st := h.State(); st == botclient.HandoverClaimed || st == botclient.HandoverReady {
+			out = append(out, h.Crafter())
+		}
+	}
 	return out
 }
 
@@ -202,9 +222,9 @@ func (p *Project) scrollSale(scroll int32, town int, now time.Time) (owners []in
 	return o.owners, o.away, o.price
 }
 
-// offer is scrollSale with whether a workshop wants the scroll.
-func (p *Project) offer(scroll int32, town int, now time.Time) saleOffer {
-	owners, away := p.saleOwners(scroll, town, now)
+// offer is scrollSale with whether a workshop wants the scroll, the owners of skip not named.
+func (p *Project) offer(scroll int32, town int, now time.Time, skip ...int32) saleOffer {
+	owners, away := p.saleOwners(scroll, town, now, skip...)
 	price := int32(p.travel().Prices()[scroll])
 	wants := p.wants(scroll, owners, now)
 	if len(wants) == 0 {
@@ -238,8 +258,9 @@ func (p *Project) wants(scroll int32, owners []int32, now time.Time) map[int32]i
 // no store open, out hunting among them, is named too. A roster entry that skips the scroll keeps its
 // owner off the post. away is set when one named has no listing in town. The post names them; each
 // claims only a scroll it buys (the workshop's BuysScroll), so a post no one can take never holds the
-// customer in town past its window (the handover rule holds while it waits).
-func (p *Project) saleOwners(scroll int32, town int, now time.Time) (owners []int32, away bool) {
+// customer in town past its window (the handover rule holds while it waits). The owners of skip are
+// named by none.
+func (p *Project) saleOwners(scroll int32, town int, now time.Time, skip ...int32) (owners []int32, away bool) {
 	m, self := p.travel(), p.d.World.Self.ObjectID
 	recipes := p.recipeScrolls()[scroll]
 	level := m.Recipes()[recipes[0]].Level
@@ -265,7 +286,7 @@ func (p *Project) saleOwners(scroll int32, town int, now time.Time) (owners []in
 		}
 	}
 	buys := func(o, createItem int32) bool {
-		return createItem > 0 && createItem+1 >= level && !slices.Contains(holds, o) && !slices.Contains(owners, o)
+		return createItem > 0 && createItem+1 >= level && !slices.Contains(holds, o) && !slices.Contains(owners, o) && !slices.Contains(skip, o)
 	}
 	for _, l := range board.Listings() {
 		if l.Town() == town && l.Owner() != self && buys(l.Owner(), l.CreateItem()) {

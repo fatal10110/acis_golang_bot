@@ -115,9 +115,16 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       `again` until the visit's posts end: each scroll is offered once a visit, and the next goes once the post before is
       gone (sold, expired, or refused). At most `saleVisitPosts` (3) a visit, since a post waits its window
       (`HandoverPostTTL`, `SaleRosterTTL`) with the customer in town; the cap is the project's own and no limit of the
-      server's. `Arrived` starts a visit over; a bot out of a board town loses `again`. The trade's own `Run.Post` is not
-      re-armed, so the craft, project and item-sale posts are as before. Pacing is the hand-over's: one trade request a
-      claim.
+      server's, and up to three unclaimed posts hold a hunter in town 15 min (60 min when each names a roster workshop),
+      where one held it 5 or 20. `Arrived` starts a visit over; a bot out of a board town loses `again`. The trade's own
+      `Run.Post` is not re-armed, so the craft, project and item-sale posts are as before. Pacing is the hand-over's: one
+      trade request a claim.
+    - *The workshop's one claim (`busyOwners`, the trade's `endSale`).* A workshop holds one claim, and the board keeps the
+      entry (`Done`) until its claim's end (10 min), longer than a post waits (5 min). So a workshop forgets a sale claim once
+      its registration is over (`Forced`), and the customer's next scroll of the visit, posted at once, is claimed. After the
+      visit's first post a workshop that holds a claimed or ready entry (a refused request, or the customer left, leaves it so)
+      is named by no post, and a scroll no free workshop takes is not spent as offered: the visit's posts end and a next
+      visit offers it. The first post names every workshop as before.
     - *The slot (`saleTick`).* A scroll sale whose trade request was refused or unanswered keeps `Run.ID` until the board's
       entry expires (the trade's `Failed`); `Tick` drops it (`Trade.DropHandover`, which ends the found want claim as an
       expiry does) so the next scroll posts. Only a scroll sale of the customer's (`Sale != 0`, not `Sells`, no `Rows`) is
@@ -127,14 +134,19 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       bot sells (`Market.SaleScroll`), is no valuable, carried or stored (`row`). Carried, the market's `Keeps` held it
       already (a sale scroll is kept for its sale); the stored row had no such test, so a wanted scroll in the private
       warehouse no longer counts as a stored valuable (the round's ledger and ads). The set is read off the board at most
-      each `wantedEvery` (1 s) in `Tick`, ahead of the valuables' decision, and held for the hook, which has no clock.
+      each `wantedEvery` (1 s) in `Tick`, ahead of the valuables' decision, and held for the hook, which has no clock; it
+      is worked out for the recipe scrolls the bot holds, carried or stored (`heldScrolls`), only, so a bot holding none
+      reads nothing off the board.
     - *Out of the warehouse (`saleRows`, `Queue`).* At a town visit the project's own request (`SourceProject`, no second
-      errand) withdraws one unit of each stored scroll that a workshop of the town wants (at most the visit's remaining
-      posts), once a visit (`fetched`), as a request of its own before the project's (a request is a withdrawal or a
-      deposit): the project's `due` stays set for the next open. When the request ends (`fetching`), `again` lets the carried
-      scroll post although `Run.Post` was spent. A scroll no workshop wants stays stored; so does one every workshop knows
-      or whose wanter is in another town. The home run part of #1548's acceptance (the 12 stored Chain Mail Shirt recipes
-      reach workshops) is not decided here.
+      errand) withdraws one unit of each stored scroll that a workshop of any board town wants, the bot's own town's first,
+      then the highest want's price (at most the visit's remaining posts), once a visit (`fetched`), as a request of its
+      own before the project's (a request is a withdrawal or a deposit): the project's `due` stays set for the next open.
+      Carried, a scroll wanted in another town only is taken there by the next supply trip's sale town (`SaleTown`) as a
+      looted one is. When the request ends (`fetching`), `again` lets the carried scroll post although `Run.Post` was
+      spent. A keeper that links no private warehouse (a freightman) ends the request: `Unlinked` asks it again of the next
+      keeper (`saleReq`). A withdrawal counts as a hunt find in the market's `wantChecks` (the carried count rises), which
+      the home run's find counts include. A scroll no workshop wants stays stored; so does one every workshop knows. The
+      home run part of #1548's acceptance (the 12 stored Chain Mail Shirt recipes reach workshops) is not decided here.
 
 ## Pacing and ownership
 

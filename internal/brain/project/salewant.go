@@ -39,9 +39,11 @@ func (p *Project) saleTick(now time.Time) {
 	p.refreshWanted(now)
 }
 
-// refreshWanted reads, at most each wantedEvery, the scrolls a workshop that does not know them wants
-// on the board and the bot may sell: a sale scroll (the market's SaleScroll) some workshop of some town
-// of the board may buy (saleOwners) wants. None with the sale off.
+// refreshWanted reads, at most each wantedEvery, which of the recipe scrolls the bot holds, carried or
+// stored in its private warehouse, a workshop that does not know them wants on the board and the bot may
+// sell: a sale scroll (the market's SaleScroll) some workshop of some town of the board may buy
+// (saleOwners) wants. It looks at the scrolls held only, so a bot holding none reads nothing off the
+// board; the valuables ask about no other. None with the sale off.
 func (p *Project) refreshWanted(now time.Time) {
 	if !p.scrollSaleOn() {
 		p.wanted = nil
@@ -50,13 +52,18 @@ func (p *Project) refreshWanted(now time.Time) {
 	if p.wanted != nil && now.Sub(p.wantedAt) < wantedEvery {
 		return
 	}
+	held := p.heldScrolls()
+	if len(held) == 0 {
+		p.wanted = nil
+		return
+	}
 	p.wantedAt = now
 	out := make(map[int32]bool)
 	board := p.d.Market.Board(now)
 	var towns []int
 	for _, w := range board.Wants() {
 		s := w.Item()
-		if out[s] || p.recipeScrolls()[s] == nil || !p.d.Market.SaleScroll(s) || p.d.Party.CraftAside(s) {
+		if !held[s] || out[s] || !p.d.Market.SaleScroll(s) || p.d.Party.CraftAside(s) {
 			continue
 		}
 		if towns == nil {
@@ -71,6 +78,30 @@ func (p *Project) refreshWanted(now time.Time) {
 		}
 	}
 	p.wanted = out
+}
+
+// heldScrolls are the templates of the recipe scrolls the bot carries or stores in its private warehouse
+// (once its contents are known).
+func (p *Project) heldScrolls() map[int32]bool {
+	var out map[int32]bool
+	add := func(t int32, n int64) {
+		if n <= 0 || p.recipeScrolls()[t] == nil {
+			return
+		}
+		if out == nil {
+			out = make(map[int32]bool)
+		}
+		out[t] = true
+	}
+	for _, it := range p.d.World.Inventory.Items {
+		add(it.TemplateID, int64(it.Count))
+	}
+	if st := p.d.Warehouse.Private(); st.Known {
+		for _, it := range st.Contents {
+			add(it.TemplateID, int64(it.Count))
+		}
+	}
+	return out
 }
 
 // towns are the towns of the board's listings and roster, sorted.
@@ -92,10 +123,11 @@ func (p *Project) towns(board *botclient.MarketView) []int {
 func (p *Project) Wanted(id int32) bool { return p != nil && p.wanted[id] }
 
 // saleRows are the rows the visit withdraws from the private warehouse for a sale: one unit of each
-// stored scroll that a workshop of the bot's town wants (offer), not carried and not offered this visit,
-// the highest want's price first, at most as many as the visit may still post (saleVisitPosts). None
-// once the visit asked (fetched), with the sale off, the warehouse's contents unknown or the bot out of
-// a board town.
+// stored scroll that a workshop of some town of the board wants (offer), not carried and not offered
+// this visit; the bot's own town's wants first, then the highest want's price, at most as many as the
+// visit may still post (saleVisitPosts). A scroll wanted in another town only comes out to be carried
+// there on a supply trip (SaleTown), as one looted is. None once the visit asked (fetched), with the
+// sale off, the warehouse's contents unknown or the bot out of a board town.
 func (p *Project) saleRows(now time.Time) []Row {
 	if p.fetched || !p.scrollSaleOn() {
 		return nil
@@ -106,10 +138,12 @@ func (p *Project) saleRows(now time.Time) []Row {
 		return nil
 	}
 	type pick struct {
-		row   Row
-		price int32
+		row    Row
+		price  int32
+		remote bool
 	}
 	var picks []pick
+	var towns []int
 	for _, it := range st.Contents {
 		t := it.TemplateID
 		if it.Count <= 0 || p.recipeScrolls()[t] == nil || p.carried(t) > 0 || slices.Contains(p.offered, t) ||
@@ -117,12 +151,28 @@ func (p *Project) saleRows(now time.Time) []Row {
 			!p.d.Market.SaleScroll(t) || p.d.Party.CraftAside(t) {
 			continue
 		}
+		c := pick{row: Row{TemplateID: t, Count: 1, Object: it.ObjectID}}
 		if o := p.offer(t, town, now); o.wanted && len(o.owners) > 0 {
-			picks = append(picks, pick{Row{TemplateID: t, Count: 1, Object: it.ObjectID}, o.price})
+			c.price = o.price
+		} else {
+			if towns == nil {
+				towns = p.towns(p.d.Market.Board(now))
+			}
+			c.remote = true
+			for _, other := range towns {
+				if o := p.offer(t, other, now); other != town && o.wanted && len(o.owners) > 0 {
+					c.price = o.price
+					break
+				}
+			}
+			if c.price == 0 {
+				continue
+			}
 		}
+		picks = append(picks, c)
 	}
 	slices.SortFunc(picks, func(a, b pick) int {
-		return cmp.Or(cmp.Compare(b.price, a.price), cmp.Compare(a.row.TemplateID, b.row.TemplateID))
+		return cmp.Or(boolCmp(a.remote, b.remote), cmp.Compare(b.price, a.price), cmp.Compare(a.row.TemplateID, b.row.TemplateID))
 	})
 	var rows []Row
 	for _, c := range picks[:min(len(picks), max(saleVisitPosts-len(p.offered), 0))] {
