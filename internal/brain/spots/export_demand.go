@@ -39,10 +39,11 @@ func (s *Spots) CandsWhere(here walk.NavPoint, now time.Time, fit func(*datapack
 	return s.candsWhere(here, now, fit)
 }
 
-// DeathBars reports whether the repeated-death breaker bars sp at now (deathBars). Off:
-// false.
+// DeathBars reports whether the repeated-death breaker bars sp at now (deathBars), or the
+// fleet's record does (fleetBars): a demand hunt or a drive to a barred spot says so once a
+// spot. Off: false.
 func (s *Spots) DeathBars(sp *datapack.Spot, now time.Time) bool {
-	return s.active() && s.deathBars(sp, now)
+	return s.active() && s.barsVia(sp, now, fleetDemand)
 }
 
 // TakeHunt makes spot i, which the caller claimed in the registry for weight places, the

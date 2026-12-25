@@ -255,6 +255,10 @@ func (b *Brain) stayEnd(now time.Time) {
 	if solo := r.Kills - r.Shared; solo > 0 {
 		r.SoloKillSeconds = st.soloSum / float64(solo)
 	}
+	if b.cfg.Spots != nil {
+		// The fleet's record: the kills of the stay weigh the deaths at the spot.
+		b.cfg.Spots.NoteStay(st.idx, r.Level, b.world.Self.ObjectID, r.Kills, now)
+	}
 	if b.cfg.Outcomes != nil {
 		b.cfg.Outcomes.Put(*r)
 	}

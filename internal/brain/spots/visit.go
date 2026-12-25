@@ -46,6 +46,8 @@ type visit struct {
 	// fights is the running pick's memo of the spots' pack fights, nil between
 	// picks (fightMemo).
 	fights *fightMemo
+	// fleet is the answer of fleetOthers.
+	fleet fleetMemo
 	// pack is the pack its deaths taught it to pass over.
 	pack packBound
 

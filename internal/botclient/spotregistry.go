@@ -38,6 +38,10 @@ type SpotRegistry struct {
 
 	// points keeps spotPoint's answers; it has its own lock.
 	points SpotPoints
+	// fleet is what the stays and deaths of the process's bots at each spot
+	// gave (NoteDeath, NoteStay) and the bar it earns a spot (FleetBar); it has
+	// its own lock, and the new brain alone reads it.
+	fleet spotDeaths
 }
 
 // NewSpotRegistry returns a registry over spots (datapack.Datapack.Spots).
