@@ -189,10 +189,13 @@ Used by `swarm` and `ui`; they tune the bot party organizer
 | `-demand-cooldown D` | `1h` | How long a want is worth nothing to a bot after `-demand-hold` ran out on it, whole minutes, 0 to a week. The `demand_cooldown` panel setting, in whole minutes. |
 | `-demand-keep D` | `2h` | How long a bot keeps a looted item a buyer posts more for than a merchant pays from the junk sale ([demand hunts](demand-hunts.md#dh6-routing-and-fulfillment), #1059), while its load stays under the half-speed band, whole minutes, 0 to a week; 0 keeps none. Then it sells as before. The `demand_keep` panel setting, in whole minutes. |
 | `-kill-falloff-factor F` | `0.8333333333333334` (5/6) | The game server's kill exp falloff factor (`server.properties` `KillLevelPenaltyFactor`), more than 0 and at most 1: each level past the gap keeps F of a kill's exp; 1 is no falloff and the rank is plain exp an hour. Set both to the server's: the defaults are the server's stock. The `kill_falloff_factor` panel setting. |
+| `-drop-rate-items R` | `1` | The game server's item drop rate (`server.properties` `RateDropItems`), 0 to 1,000,000 ([the hunt](crafter-market.md#3-the-hunt), #1549). The server rolls a DROP category once per unit of the rate, a fraction counting one more roll, so the **new brain** counts a DROP item `ceil(R)` times as many a kill: a spot's items, a wanted scroll's worth and the kills a scroll takes (the inspect's sources). The present brain prices at rate 1 whatever R is. Set it to the server's (the live server runs 100); the default 1 is today's numbers. A run's setting, not a panel one: the server's rate is fixed until it restarts. |
+| `-drop-rate-spoil R` | `1` | The game server's spoil rate (`RateDropSpoil`), 0 to 1,000,000: as `-drop-rate-items` for the items a spoiled kill gives. |
+| `-drop-rate-currency R` | `1` | The game server's adena rate (`RateDropCurrency`), 0 to 1,000,000: as `-drop-rate-items` for the adena a kill gives, the largest part of a spot's worth an hour to the new brain at the live server's 1000. |
 
 A band over the spread, a negative band, a spread over 80, a cutoff the server does not name, a
 negative falloff gap, a falloff factor outside (0, 1], a demand weight outside [0, 100], a demand hold
-under a minute or a negative demand cooldown or keep is refused at start, the flag named. Under `bots ui`
+under a minute or a negative demand cooldown or keep, or a drop rate below 0 or over 1,000,000, is refused at start, the flag named. Under `bots ui`
 the Settings page can change both while the bots run (see [`bots ui`](#bots-ui), Settings).
 
 ### Diagnostics

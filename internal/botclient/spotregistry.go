@@ -32,6 +32,9 @@ type SpotRegistry struct {
 	// demand is the demand hunt's settings (SetDemand), DefaultDemand
 	// until set.
 	demand DemandSettings
+	// rates are the server's drop rates (SetDropRates), the stock 1s until
+	// set: read by the new brain only.
+	rates DropRates
 
 	// points keeps spotPoint's answers; it has its own lock.
 	points SpotPoints
@@ -46,7 +49,7 @@ func NewSpotRegistry(spots []datapack.Spot, multiplier float64) *SpotRegistry {
 	r := &SpotRegistry{
 		spots: spots, caps: make([]int, len(spots)), limits: make([]int, len(spots)),
 		held: make([]int, len(spots)), beside: make([]int, len(spots)), falloff: DefaultKillFalloff(),
-		demand: DefaultDemand(),
+		demand: DefaultDemand(), rates: DefaultDropRates(),
 	}
 	for i, s := range spots {
 		r.caps[i] = spotCap(s.MaximumNPCs, multiplier)
@@ -92,6 +95,22 @@ func (r *SpotRegistry) Demand() DemandSettings {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.demand
+}
+
+// SetDropRates sets the server's drop rates (-drop-rate-items,
+// -drop-rate-spoil, -drop-rate-currency) the new brain's bots read at their next
+// spot pick; r passed DropRates.Check.
+func (r *SpotRegistry) SetDropRates(rates DropRates) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rates = rates
+}
+
+// DropRates is the server's drop rates in effect.
+func (r *SpotRegistry) DropRates() DropRates {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.rates
 }
 
 // Len is the number of spots.

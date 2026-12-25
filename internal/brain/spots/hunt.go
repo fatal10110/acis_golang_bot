@@ -353,7 +353,7 @@ func (s *Spots) HuntValue(i int, want map[int32]float64) float64 {
 // share's level (shareLevel), judged once a pick (huntValuesBy).
 func (s *Spots) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool), share int) float64 {
 	sp, m := s.spotAt(i), s.travel()
-	level, hw := int(s.w.Self.Level), max(s.p.Spots.HuntWeight, 0)
+	level, hw, rates := int(s.w.Self.Level), max(s.p.Spots.HuntWeight, 0), s.dropRates()
 	cast, spoils := s.spoilsKills()
 	w := s.spotWorthAt(i, share)
 	if w.n == 0 {
@@ -374,9 +374,9 @@ func (s *Spots) huntValueBy(i int, want map[int32]float64, kill func(*datapack.S
 				switch {
 				case x <= 0:
 				case !d.Spoil():
-					v += c * d.Each() * x
+					v += c * d.RatedEach(rates) * x
 				case spoils:
-					sw = append(sw, mobWorth{level: mob.Level, v: c * d.Each() * x})
+					sw = append(sw, mobWorth{level: mob.Level, v: c * d.RatedEach(rates) * x})
 				}
 			}
 		}

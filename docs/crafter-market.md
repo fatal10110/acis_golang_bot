@@ -231,7 +231,8 @@ a held spot (the spot registry is unchanged), and still earns XP: the crafter ha
 level 6 recipe. Raid and grand bosses are never in the spot registry
 (`internal/datapack/spots.go:87`), so the Temper's raid drop is not hunted.
 
-Rates and the spoil (#901): both kinds count at `RateDropItems` 1, the server's level penalty
+Rates and the spoil (#901): both kinds count at rate 1 (the present brain, always; the new brain at the stock
+`-drop-rate-*` flags, [rates](#drop-rates-1549)), the server's level penalty
 (`dropShare`) cuts both (`S/model/item/reward.go` `RollKillReward` rolls every category with it),
 and a SPOIL category counts by the chance the kill ends spoiled (`spoilKill`). One cast lands at
 `spoilLands`, the server's `MagicSuccessRate` in `S/skill/formulas/rate.go`: a 1 % resist up to
@@ -245,8 +246,28 @@ The C-grade scrolls drop from monsters of level 40-45 and the Silver Axe's is sp
 moves the choice whenever no spot in reach is worth more an hour. No level gate is added: below 40
 a D target's scroll that drops in the band keeps its weight (#788).
 
+<a id="drop-rates-1549"></a>**Drop rates (#1549).** The live server runs `RateDropItems` 100, `RateDropSpoil` 1 and
+`RateDropCurrency` 1000, and rolls a category once per unit of its kind's rate (`ceil(rate)`: 1.5
+rolls twice, 0 none), each roll a pass of the category's chance times the level penalty, then one
+pick by weight among a DROP or CURRENCY category's items and each item of a SPOIL one on its own
+(`shared/model/item/drop.go`). So a unit of an item is `ceil(rate)` times as likely a kill as at rate 1,
+the level penalty (`dropShare`, by the highest attacker's level: a bot party's top member) staying
+outside. The **new brain** counts it so, from the `-drop-rate-items`, `-drop-rate-spoil` and
+`-drop-rate-currency` flags of `bots swarm` and `bots ui` (default 1, today's numbers; the
+registry's `DropRates`): the spot worth, the earn rate and the hunt value
+(`TravelMap.RatedKillValues`, `RatedSpoilValues`, `ItemDrop.RatedEach`) and the sources of the
+inspect (`RatedScrollSources`, a chance past 100 being scrolls a kill in percent). The present brain,
+`indexDrops` and `indexScrollSources` keep rate 1. At the live rates a Crokian Lad (level 41) is
+worth 743,137 adena a kill at the level penalty's 1 (895 at rate 1: the adena counts 1000 times, its
+drop items 100), a Karmian Tunic recipe 0.278 of a scroll a kill (3.6 kills a find, 359 at rate 1; 36 at
+the penalty's 0.1) and a spoiled kill's 538 stays 538. A hunt for a scroll worth 200,000 is then
+`0.278 x 200,000` = 55,700 a kill against the spot's 743,137 of adena: it ties spots near each other in
+adena, no longer outbids a richer one (at rate 1 it was 557 against 895), and a spoil hunt of the same
+chance is worth a hundredth of a drop hunt. Hunt orders (`Ledger.Orders`) and the organizer's demand
+parties stay at rate 1 (#1172, #1177), as does the restock plan's `addDrops`.
+
 <a id="c-grade-scrolls-901"></a>**Kills a C scroll takes (#901).** One over the chance a kill drops it
-(`TravelMap.scrollSources`, `RateDropItems` 1), before the level penalty (`dropShare`) and the
+(`TravelMap.scrollSources`, rate 1, [rated](#drop-rates-1549) for the new brain), before the level penalty (`dropShare`) and the
 source's share of its spot's spawns; a spoil source counts only for a bot that spoils, by the chance
 `spoilKill` says its Spoil lands. Sources with no spot in the registry are left out.
 

@@ -258,6 +258,15 @@ func DemandSettings(cfg *botclient.BrainConfig) botclient.DemandSettings {
 	return botclient.DefaultDemand()
 }
 
+// DropRates are the server's drop rates in effect: the spot registry's, the
+// stock 1s without one (#1549).
+func DropRates(cfg *botclient.BrainConfig) botclient.DropRates {
+	if r := cfg.Spots; r != nil {
+		return r.DropRates()
+	}
+	return botclient.DefaultDropRates()
+}
+
 // Leaders are the leaders a join of this run named (botLink.Leaders): nil for
 // a brain with no link. It is SlotAnswer's second input.
 func Leaders(cfg *botclient.BrainConfig) map[string]bool {

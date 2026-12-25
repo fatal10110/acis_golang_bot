@@ -39,10 +39,10 @@ func dropShare(killer, mob int) float64 {
 }
 
 // EarnRate is the adena an hour the bot earns farming sp by its earning mode's
-// survival bound (earnMargin): the worth of a kill (KillValues, cut by
-// dropShare at the share level) averaged over sp's monsters by their spawn
-// totals, over its mean kill time (packFight over every monster, aggressive or
-// not). Not ok when the bot cannot last a kill there, packFight cannot judge it
+// survival bound (earnMargin): the worth of a kill (RatedKillValues at the
+// server's drop rates, #1549, cut by dropShare at the share level) averaged over
+// sp's monsters by their spawn totals, over its mean kill time (packFight over
+// every monster, aggressive or not). Not ok when the bot cannot last a kill there, packFight cannot judge it
 // (stats not in, an unpriced caster) or no travel map prices its drops. The
 // spawn rate is left out: a bot under a death penalty kills slower than a spot
 // respawns.
@@ -62,12 +62,12 @@ func (s *Spots) earnRate(sp *datapack.Spot) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	level := s.shareLevel()
+	level, kills := s.shareLevel(), m.RatedKillValues(s.dropRates())
 	var n, v float64
 	for _, mob := range sp.Monsters {
 		c := float64(mob.Count)
 		n += c
-		v += c * m.KillValues()[mob.NPCID] * dropShare(level, mob.Level)
+		v += c * kills[mob.NPCID] * dropShare(level, mob.Level)
 	}
 	if n == 0 {
 		return 0, false
