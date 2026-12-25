@@ -45,9 +45,16 @@ func (b *DriveBoard) Managed(scroll int32) bool {
 // Watches reports whether npc is a monster of the drive's sources.
 func (b *DriveBoard) Watches(npc int32) bool { return b != nil && slices.Contains(b.Watch, npc) }
 
+// ReadsDrive reports whether the workshop of a RosterEntry reads the drive's board: only such a
+// workshop asks for a recipe (Assign), the others, which never read the board, are not askers.
+func (r *RosterEntry) ReadsDrive() bool { return r.readsDrive }
+
+// SetReadsDrive sets the readsDrive of a RosterEntry.
+func (r *RosterEntry) SetReadsDrive(val bool) { r.readsDrive = val }
+
 // Assign gives each workshop of roster the recipe it asks for: in the order of Asks, each takes the
-// first Workshops of the workshops, by owner, that lack the recipe, have the Create Item level for it
-// and have none yet; a workshop is assigned one recipe, so the workshops ask for different ones. The
+// first Workshops of the workshops, by owner, that read the board (ReadsDrive), lack the recipe, have
+// the Create Item level for it and have none yet; a workshop is assigned one recipe, so the workshops ask for different ones. The
 // answer is the scroll by owner. Every workshop that reads the same board and roster computes the
 // same, so no one coordinates them.
 func (b *DriveBoard) Assign(roster []RosterEntry) map[int32]int32 {
@@ -63,7 +70,7 @@ func (b *DriveBoard) Assign(roster []RosterEntry) map[int32]int32 {
 				break
 			}
 			e := &rs[i]
-			if _, taken := out[e.owner]; taken || slices.Contains(e.book, a.Recipe) || e.createItem < a.Level {
+			if _, taken := out[e.owner]; taken || !e.readsDrive || slices.Contains(e.book, a.Recipe) || e.createItem < a.Level {
 				continue
 			}
 			out[e.owner] = a.Scroll

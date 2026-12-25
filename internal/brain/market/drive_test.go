@@ -30,6 +30,7 @@ func driveRig(t *testing.T, books map[int32][]int32, board *botclient.DriveBoard
 		e.SetOwner(owner)
 		e.SetTown(0)
 		e.SetCreateItem(4)
+		e.SetReadsDrive(true)
 		e.SetBook(book)
 		reg.SetRoster(owner, &e)
 	}
@@ -109,6 +110,7 @@ func TestDriveWantsDiffer(t *testing.T) {
 	for _, o := range []int32{9, 3, 7, 5, 1} {
 		var e botclient.RosterEntry
 		e.SetOwner(o)
+		e.SetReadsDrive(true)
 		// Owner 1 is first in line but its Create Item (3) crafts no level 4 recipe.
 		e.SetCreateItem(4)
 		if o == 1 {
