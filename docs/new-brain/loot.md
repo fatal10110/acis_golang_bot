@@ -19,7 +19,7 @@ Each item is counted once per event (`count.go`): **dropped** (a drop of a creat
 when it falls, queued or not), **queued** (the bot put it in its queue: an own drop, or a ground item the policy takes),
 **picked** (its own `GetItem`), **timed_out** (a clicked head `next` gave up after `Loot.Timeout`) and **left** (it
 left the ground without the bot's pickup: another's `GetItem`, a `DeleteObject`, the warp, or still lying at the session's
-end). `picked` and `left` exclude each other. In the metrics: `loot_total`, `loot_scrolls_total` (the recipe scrolls of
+end). An item is picked or left once: its record goes with it. In the metrics: `loot_total`, `loot_scrolls_total` (the recipe scrolls of
 `TravelMap.Recipes`) and `loot_wanted_total` (the wanted items, scrolls among them), each keyed by the five events
 (`bot_` prefix on the panel). A drop that is dropped and not queued is left to the party's loot rule or the radius, which
 is what tells the two causes apart. Once a session, `End` (the kernel's end call) writes one line with the scrolls', the

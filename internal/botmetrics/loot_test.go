@@ -55,7 +55,13 @@ func TestRegistryLoot(t *testing.T) {
 
 // TestLootEmptySnapshot checks every label is present before any bot counts.
 func TestLootEmptySnapshot(t *testing.T) {
-	s := NewRegistry().Collect(time.Unix(0, 0))
+	for _, s := range []*Snapshot{NewRegistry().Collect(time.Unix(0, 0)), NewRegistry().Last()} {
+		checkLootLabels(t, s)
+	}
+}
+
+func checkLootLabels(t *testing.T, s *Snapshot) {
+	t.Helper()
 	for name, m := range map[string]map[string]uint64{"loot": s.LootEvents, "scrolls": s.LootScrolls, "wanted": s.LootWanted} {
 		if len(m) != len(lootEvents) {
 			t.Errorf("%s labels %v, want the %d events", name, m, len(lootEvents))

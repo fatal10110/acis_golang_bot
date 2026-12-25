@@ -33,10 +33,6 @@ var lootEventNames = [evCount]string{
 	evLeft:     botmetrics.LootLeft,
 }
 
-// outcome is the events that end an item's story: it is picked up or it is
-// left, once.
-const outcome = 1<<evPicked | 1<<evLeft
-
 // counted is what the loot counted of one item in sight: its kind, fixed when
 // it was first counted, and the events counted, by bit.
 type counted struct {
@@ -75,7 +71,8 @@ func tallyString(n [evCount]int) string {
 
 // note counts event ev of ground item it, once per item and event. A drop or a
 // queueing starts the item's record, fixing its kind; a pickup or a leaving is
-// counted only for an item the loot counted before, and only one of the two.
+// counted only for an item the loot counted before (settle, which forgets the
+// item: it is picked up or left once).
 func (l *Loot) note(it GroundItem, ev int) {
 	id := it.ObjectID
 	c, ok := l.counts[id]
@@ -86,7 +83,7 @@ func (l *Loot) note(it GroundItem, ev int) {
 		c.scroll = l.isScroll(it.TemplateID)
 		c.wanted = l.wanted(it)
 	}
-	if bit := uint8(1) << ev; c.seen&bit != 0 || bit&outcome != 0 && c.seen&outcome != 0 {
+	if bit := uint8(1) << ev; c.seen&bit != 0 {
 		return
 	}
 	c.seen |= 1 << ev

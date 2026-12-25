@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
@@ -52,7 +53,10 @@ func lootClicks(t *testing.T, sent []botclient.Sent) (ids []int32, at []time.Tim
 // Whatever the order, no frame breaks a send limit (the suite checks every one).
 func TestSpecLootTakesScrollFirst(t *testing.T) {
 	const scroll = lootA + 100
-	s := newSpec(t, wantedConfig())
+	cfg := wantedConfig()
+	reg := botmetrics.NewRegistry(botclient.RuleNames()...)
+	cfg.Metrics = reg.NewBot()
+	s := newSpec(t, cfg)
 	s.enter(me(0, 20, 0), monster(wolfID, 20001, botclient.Point{X: 40}))
 	s.feed(hitBy(wolfID)...)
 	evs := []botclient.Event{botclient.Die{ObjectID: wolfID}}
@@ -79,6 +83,18 @@ func TestSpecLootTakesScrollFirst(t *testing.T) {
 		if d := at[i].Sub(at[i-1]); d < 3*time.Second {
 			t.Errorf("click %d came %v after the one before, want 3 s", i, d)
 		}
+	}
+	// The new brain counts the drops: ten of the kill, a scroll among them.
+	snap := reg.Collect(s.now)
+	want := uint64(0)
+	if onNewBrain(t) {
+		want = 10
+	}
+	if got := snap.LootEvents["dropped"]; got != want {
+		t.Errorf("loot_total dropped = %d, want %d", got, want)
+	}
+	if got := snap.LootScrolls["dropped"]; got != want/10 {
+		t.Errorf("loot_scrolls_total dropped = %d, want %d", got, want/10)
 	}
 }
 

@@ -79,6 +79,19 @@ func TestWantedQueueOrder(t *testing.T) {
 		t.Fatalf("queue %x after a click, want %x", r.loot().q.items, want)
 	}
 
+	// A head of adena clicked: a scroll that falls behind it queues second.
+	r = newRig(t, nil)
+	r.fight(mobID, at(0))
+	r.kill(mobID, lies(itemA, adena, 20), at(0))
+	r.kill(mobID, lies(itemB, adena, 20), at(0))
+	if got := r.pick(at(time.Second)); got != itemA {
+		t.Fatalf("clicked %x, want %x", got, itemA)
+	}
+	r.kill(mobID, lies(s1, recipeTpl, 20), at(2*time.Second))
+	if want := []int32{itemA, s1, itemB}; !slices.Equal(r.loot().q.items, want) {
+		t.Fatalf("queue %x with an adena head clicked, want %x", r.loot().q.items, want)
+	}
+
 	// A ground item of the keeper's takes the same place; the bot did not fight for it.
 	r = newRig(t, func(p *botclient.Persona) { p.Loot.Ground = botclient.GroundAny })
 	r.hooks.KeeperTakes = func(it GroundItem) bool { return it.TemplateID == stem }

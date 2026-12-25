@@ -136,3 +136,16 @@ func TestCountsMetricsOffAndEnd(t *testing.T) {
 	}
 	r.wantCounts(story(2, 2, 0, 0, 2), story(1, 1, 0, 0, 1), story(1, 1, 0, 0, 1))
 }
+
+// TestCountsTeleportLeaves holds that the bot's own warp leaves every item in
+// sight behind, counted once, and forgets them.
+func TestCountsTeleportLeaves(t *testing.T) {
+	r := newRig(t, nil)
+	r.fight(mobID, at(0))
+	r.kill(mobID, lies(itemA, recipeTpl, 20), at(0))
+	r.feed(botclient.TeleportToLocation{ObjectID: selfID, Pos: botclient.Point{X: 9000}}, at(time.Second))
+	r.wantCounts(story(1, 1, 0, 0, 1), story(1, 1, 0, 0, 1), story(1, 1, 0, 0, 1))
+	if len(r.loot().counts) != 0 {
+		t.Errorf("%d records after the warp", len(r.loot().counts))
+	}
+}
