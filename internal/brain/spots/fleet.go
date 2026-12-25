@@ -1,6 +1,7 @@
 package spots
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -16,34 +17,41 @@ import (
 // demand hunt. The present brain never reads it (PQ11).
 
 const (
-	// fleetMemoFor is how long the answer to "does any other spot fit" holds: the
-	// answer scans the map through the model, and a bot with nothing else asks
-	// at every tick of its rule.
-	fleetMemoFor = 10 * time.Second
 	// Names of the lines logged once a spot (SpotRegistry.FleetNoted).
 	fleetPick   = "pick"
 	fleetDemand = "demand"
 	fleetYield  = "yield"
+	// fleetRefusedMax bounds the spots one pick remembers it refused: the log
+	// lines name a few, a pick is not a census.
+	fleetRefusedMax = 16
 )
 
-// fleetMemo is the answer of fleetOthers: whether a spot fits the bot with the
-// fleet bar on, at at. busy is set while the answer is being found: the fits it
-// asks meet the bar again, and take it as on.
-type fleetMemo struct {
-	at    time.Time
-	other bool
-	set   bool
-	busy  bool
+// fleetRefusal is a spot the bar refused to a pick, with the evidence it did on.
+type fleetRefusal struct {
+	maker string
+	v     botclient.FleetVerdict
 }
 
-// fleetBars reports whether the fleet bar bars sp to the bot at now, and says so
-// once a spot, as via (fleetPick for a claim, fleetDemand for a demand hunt or
-// a drive). It never bars the spot the bot holds or farms beside: a claim held
-// is the breaker's to give up, and never one that would leave the bot with no
-// spot at all: the bar yields while no other spot fits the bot (fleetOthers), as
-// it has one today.
+// fleetPass is the fleet bar's state across one pick (pickSpot). The bar never
+// leaves a bot with no spot where it has one today: a pick that the bar refused a
+// spot in and that ended with the bot farming nothing, on no trip, runs again
+// with the bar off (off), and the bar's lines are written once the pick is done,
+// by what it came to. Owned by the bot's tick, like the rest of visit.
+type fleetPass struct {
+	// picking is set while pickSpot runs; a fit asked of outside it logs at once.
+	picking bool
+	// off is set on the second run: the bar refuses nothing.
+	off     bool
+	refused []fleetRefusal
+}
+
+// fleetBars reports whether the fleet bar bars sp to the bot at now. A demand
+// hunt or a drive (via fleetDemand) to a barred spot says so once a spot. A fit
+// of a pick is remembered (fleetPass) and written by pickSpot when the pick is
+// done. It never bars the spot the bot holds or farms beside: a claim held is the
+// breaker's to give up.
 func (s *Spots) fleetBars(sp *datapack.Spot, now time.Time, via string) bool {
-	if !s.active() || s.registry() == nil || sp == nil {
+	if !s.active() || s.registry() == nil || sp == nil || s.visit.fleet.off {
 		return false
 	}
 	r, v := s.registry(), &s.visit
@@ -52,47 +60,64 @@ func (s *Spots) fleetBars(sp *datapack.Spot, now time.Time, via string) bool {
 	if !fv.Barred {
 		return false
 	}
-	if !s.fleetOthers(now) {
-		if r.FleetNoted(sp.Maker, fleetYield) {
-			s.logger().Info("spots: fleet bar yields, no other spot fits the bot", "spot", sp.Maker, "char_level", s.w.Self.Level,
-				"deaths", fv.Deaths, "bots", fv.Bots, "stays", fv.Stays, "kills", fv.Kills)
+	f := &v.fleet
+	if via == fleetPick && f.picking {
+		if len(f.refused) < fleetRefusedMax && !slices.ContainsFunc(f.refused, func(x fleetRefusal) bool { return x.maker == sp.Maker }) {
+			f.refused = append(f.refused, fleetRefusal{sp.Maker, fv})
 		}
-		return false
+		return true
 	}
-	if r.FleetNoted(sp.Maker, via) {
-		s.logger().Info("spots: fleet bar", "spot", sp.Maker, "via", via, "char_level", s.w.Self.Level,
-			"deaths", fv.Deaths, "bots", fv.Bots, "stays", fv.Stays, "kills", fv.Kills, "killer", fv.Killer, "probe", fv.Probe,
-			"window", botclient.FleetWindow)
-	}
+	s.logFleet(sp.Maker, via, fv)
 	return true
 }
 
-// fleetOthers reports whether any spot fits the bot at now with the fleet bar
-// on, as fitsNone asks of the whole map (a spot of its band, one under its level
-// window, a starter spot of a pre-nuke mystic): the answer holds for
-// fleetMemoFor. While it is being found, a barred spot asked of is barred.
-func (s *Spots) fleetOthers(now time.Time) bool {
-	m := &s.visit.fleet
-	if m.busy {
-		return true
+// logFleet writes the line of kind about spot maker once a spot.
+func (s *Spots) logFleet(maker, kind string, fv botclient.FleetVerdict) {
+	if !s.registry().FleetNoted(maker, kind) {
+		return
 	}
-	if d := now.Sub(m.at); m.set && d >= 0 && d < fleetMemoFor {
-		return m.other
+	msg := "spots: fleet bar"
+	if kind == fleetYield {
+		msg = "spots: fleet bar yields, the bot would have no spot"
 	}
-	m.busy = true
-	defer func() { m.busy = false }()
-	defer s.closeFights(s.openFights(now))
-	lo, hi, _ := s.fitBand()
-	starter := s.StarterMode()
-	other := false
-	spots := s.registry().Spots()
-	for i := range spots {
-		sp := &spots[i]
-		if s.spotFitsBand(sp, lo, hi, now) || s.lowerFits(sp, now) || starter && s.StarterFits(sp, now) {
-			other = true
-			break
-		}
+	s.logger().Info(msg, "spot", maker, "via", kind, "char_level", s.w.Self.Level,
+		"deaths", fv.Deaths, "bots", fv.Bots, "stays", fv.Stays, "kills", fv.Kills, "killer", fv.Killer, "probe", fv.Probe,
+		"window", botclient.FleetWindow)
+}
+
+// fleetRunsAgain reports whether the pick that just ended leaves the bar to
+// yield: it refused a spot, and the bot farms nothing and is on no trip.
+func (s *Spots) fleetRunsAgain() bool {
+	f := &s.visit.fleet
+	return f.picking && !f.off && len(f.refused) > 0 && !s.visit.farming() && !(s.hooks.TripActive != nil && s.hooks.TripActive())
+}
+
+// pickSpot claims a spot as pick does. The fleet bar is on for the first run; when
+// it refused a spot and the bot is left with none (fleetRunsAgain) it yields: the
+// pick runs again with the bar off, as it has a spot today, and the line says so
+// once a spot. Otherwise the spots it refused are named once a spot. Never a
+// trip's bot nor a farming one: the bar costs those nothing.
+func (s *Spots) pickSpot(now time.Time) {
+	f := &s.visit.fleet
+	f.picking, f.off, f.refused = true, false, f.refused[:0]
+	defer func() { f.picking, f.off = false, false }()
+	s.pickOnce(now)
+	if len(f.refused) == 0 {
+		return
 	}
-	m.at, m.other, m.set = now, other, true
-	return other
+	refused, yielded := slices.Clone(f.refused), false
+	if s.fleetRunsAgain() {
+		f.off = true
+		s.pickOnce(now)
+		yielded = s.visit.farming()
+	}
+	kind := fleetPick
+	if yielded {
+		kind = fleetYield
+	} else if f.off {
+		return
+	}
+	for _, x := range refused {
+		s.logFleet(x.maker, kind, x.v)
+	}
 }

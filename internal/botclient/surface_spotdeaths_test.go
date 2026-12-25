@@ -47,7 +47,8 @@ func TestFleetBar(t *testing.T) {
 		barred                     bool
 	}{
 		{"the azit spots", 20, 10, 20, 1, true},
-		{"just enough", FleetMinDeaths, FleetMinBots, FleetMinStays, 2, true},
+		{"just enough", FleetMinDeaths, FleetMinBots, FleetMinStays, 1, true},
+		{"a kill over the ratio", FleetMinDeaths, FleetMinBots, FleetMinStays, 2, false},
 		{"one death short", FleetMinDeaths - 1, FleetMinBots, FleetMinStays, 0, false},
 		{"one bot short", FleetMinDeaths, FleetMinBots - 1, FleetMinStays, 0, false},
 		{"no stay reported, so no kills known", FleetMinDeaths, FleetMinBots, 0, 0, false},
@@ -78,7 +79,7 @@ func TestFleetBarLevels(t *testing.T) {
 		barred bool
 	}{{67, true}, {70, true}, {72, true}, {73, false}, {76, false}, {40, false}, {62, true}, {61, false}} {
 		r := fleetRegistry("azit")
-		now := feedFleet(r, 0, 67, 12, 6, 6, 0)
+		now := feedFleet(r, 0, 67, 12, 6, FleetMinStays, 0)
 		if got := r.FleetBar(&r.spots[0], tt.asker, false, now).Barred; got != tt.barred {
 			t.Errorf("a level %d bot is barred = %v, want %v after the deaths of level 67s", tt.asker, got, tt.barred)
 		}
@@ -89,8 +90,8 @@ func TestFleetBarLevels(t *testing.T) {
 // lapses into the probe (one claim at a time) and then opens.
 func TestFleetBarExpires(t *testing.T) {
 	r := fleetRegistry("azit")
-	// 12 deaths over 11 minutes, 4 stays after.
-	end := feedFleet(r, 0, 70, 12, 6, 4, 0)
+	// 12 deaths over 11 minutes, the stays after.
+	end := feedFleet(r, 0, 70, 12, 6, FleetMinStays, 0)
 	sp := &r.spots[0]
 	if !r.FleetBar(sp, 70, false, end).Barred {
 		t.Fatal("not barred with the evidence in")
@@ -107,7 +108,7 @@ func TestFleetBarExpires(t *testing.T) {
 	}
 	// The record holds only what is in the window, whatever the ring holds.
 	r2 := fleetRegistry("azit")
-	feedFleet(r2, 0, 70, 12, 6, 4, 0)
+	feedFleet(r2, 0, 70, 12, 6, FleetMinStays, 0)
 	if v := r2.FleetBar(&r2.spots[0], 70, false, fleetT0.Add(-time.Hour)); v.Deaths != 0 {
 		t.Errorf("events of the future counted: %+v", v)
 	}
@@ -118,7 +119,7 @@ func TestFleetBarExpires(t *testing.T) {
 // from it.
 func TestFleetProbe(t *testing.T) {
 	r := fleetRegistry("azit")
-	now := feedFleet(r, 0, 70, fleetProbeDeaths, 3, 3, 0)
+	now := feedFleet(r, 0, 70, fleetProbeDeaths, 3, FleetMinStays, 0)
 	sp := &r.spots[0]
 	if v := r.FleetBar(sp, 70, false, now); v.Barred || v.Deaths != fleetProbeDeaths {
 		t.Fatalf("with nobody holding it the probe is let in: %+v", v)
@@ -135,7 +136,7 @@ func TestFleetProbe(t *testing.T) {
 	if v := r.FleetBar(sp, 70, false, now); v.Barred {
 		t.Errorf("after the probe left: %+v, want open again", v)
 	}
-	// One death more of the probe, and it is a bar again.
+	// The probe's own deaths bring the tally to a bar's again: five more here (a probe at five deaths needs them; one at nine, one).
 	r.NoteDeath(0, 70, 99, 16019, false, now)
 	for i := range FleetMinDeaths - fleetProbeDeaths - 1 {
 		r.NoteDeath(0, 70, int32(100+i), 16019, false, now.Add(time.Second))

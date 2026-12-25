@@ -58,6 +58,11 @@ func (s *Spots) logNoSpot(now time.Time, n int, here *walk.NavPoint) {
 	default:
 		v.why = noSpotNone
 	}
+	// The fleet bar is about to yield and run the pick again (pickSpot): the bot
+	// has a spot after all, and this line would be false.
+	if s.fleetRunsAgain() {
+		return
+	}
 	level := slog.LevelDebug
 	if v.why != v.logged || now.Sub(v.loggedAt) >= noSpotLogEvery {
 		level, v.logged, v.loggedAt = slog.LevelInfo, v.why, now

@@ -1,6 +1,7 @@
 package botclient
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -14,11 +15,15 @@ import (
 // (#773) bars a spot that spawns the monster that killed the bot, so each of
 // 297 bots learned the five azit spots alone; this is the memory it lacks.
 //
-// The thresholds were chosen by replaying the outcome log of run 54a3822
-// (2026-12-23 17:10Z to 2026-12-24 17:14Z, 27,953 stays, 1,154 spots): the rule
-// below bars exactly the five azit spots, whose 311 stays after the bar gave 2.4 M
-// exp, no adena, 21 kills and 221 deaths, and no spot that earns; over the run
-// a0f1252 it bars three of them and nothing else.
+// The thresholds were chosen by replaying the outcome log and the "bot: died"
+// lines (every monster death with a spot held, the way there included, which is
+// what NoteDeath records) of runs 54a3822 (2026-12-23T17:10Z to 2026-12-24T17:14Z,
+// 27,953 stays, 10,636 deaths) and a0f1252 (2026-12-21T21:19Z to 12-22T21:15Z, 15,309
+// stays, 5,401 deaths): the rule below bars the five azit spots and no other spot
+// in either run. In 54a3822 the 427 stays it forgoes gave 2.6 M exp, no adena, 23
+// kills and 300 deaths; in a0f1252 the 65 stays gave 1.4 M exp, no adena, 8 kills
+// and 59 deaths. With three stays (the first guess) nine more spots were barred in
+// 54a3822, among them schuttgart14_2214_03m1: three stays worth 24 M exp and 94 kills.
 const (
 	// FleetWindow is how long an event counts: a spot's evidence ages out after
 	// it, so a bar lasts at most this long past the last death. Six hours is
@@ -36,12 +41,15 @@ const (
 	// FleetMinStays are the stays of the window the spot's record holds: the
 	// kills are counted at a stay's end, so a record with no stays has no
 	// kills to weigh the deaths by (a process with no outcome log or spot
-	// table reports none) and bars nothing.
-	FleetMinStays = 3
+	// table reports none) and bars nothing. Deaths on the way there reach the
+	// record before the stays that would show the kills, so with fewer stays a
+	// good spot is barred on the first deaths of the fleet's visit: ten.
+	FleetMinStays = 10
 	// FleetKillsPerDeath is the most kills per death a barred spot shows: the
 	// azit spots 0.00 to 0.14, the spots that earn 4 and more. A kill count
-	// is what separates them, not the number of deaths.
-	FleetKillsPerDeath = 0.2
+	// is what separates them, not the number of deaths. At 0.2 two more spots
+	// were barred in 54a3822 (3 stays, 3 kills), at 0.15 none.
+	FleetKillsPerDeath = 0.15
 	// FleetBand is how many levels apart an event and the bot asking may be to
 	// count for it: a spot good for level 76 may be deadly at 67 (and the
 	// deaths of the 67s say nothing of the 76s), so a bot reads the events of
@@ -54,8 +62,10 @@ const (
 
 	// fleetProbeDeaths and fleetProbeBots are the evidence that lets a spot in
 	// at one claim at a time: as the deaths of a barred spot age out of the
-	// window it is tried again by few, and a death of the probe brings the bar
-	// back.
+	// window and its tally falls under a bar's, it is tried again by few while
+	// at least these remain. Deaths that came close together age out
+	// together, so the phase can be short; the bar is back when the deaths of
+	// the probe bring the tally to a bar's again.
 	fleetProbeDeaths = FleetMinDeaths / 2
 	fleetProbeBots   = 2
 	// fleetRing is how many events a spot keeps: the latest ones, which bounds
@@ -117,7 +127,7 @@ func (l *spotLedger) tally(level int32, now time.Time) fleetTally {
 			continue
 		}
 		t.Deaths++
-		if !slicesContains(bots[:nb], e.bot) {
+		if !slices.Contains(bots[:nb], e.bot) {
 			bots[nb] = e.bot
 			nb++
 		}
@@ -136,15 +146,6 @@ func (l *spotLedger) tally(level int32, now time.Time) fleetTally {
 	}
 	t.Bots = nb
 	return t
-}
-
-func slicesContains(s []int32, v int32) bool {
-	for _, x := range s {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 // fewKills is whether the tally shows next to no kills for its deaths.
@@ -256,7 +257,8 @@ func (r *SpotRegistry) FleetBar(sp *datapack.Spot, level int32, holds bool, now 
 		v.Barred = true
 	case t.probe():
 		// Tried again by few: one bot at a time. The registry's counts are read
-		// apart from the record's lock.
+		// apart from the record's lock, so two bots picking at once can both pass
+		// this check: the probe is few, not one.
 		if i, ok := r.Index(sp.Maker); ok && r.Held(i)+r.Beside(i) > 0 {
 			v.Barred, v.Probe = true, true
 		}

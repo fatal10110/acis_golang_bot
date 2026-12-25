@@ -3,11 +3,13 @@ package spots
 import (
 	"bytes"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -58,27 +60,99 @@ func TestFleetBarPick(t *testing.T) {
 }
 
 // TestFleetBarYields holds that the bar never leaves a bot with no spot where it has
-// one: the only spot that fits is barred and the bot claims it anyway, and says so
-// once a spot.
+// one today: the deadly spot is the only one the bot can have, whatever the map
+// holds elsewhere (a spot that fits it but lies across a wall, 900,000 units away or
+// is avoided), so it claims the barred spot anyway and says so once a spot; with a
+// spot it can have besides, it claims that one and the bar is the line it is.
 func TestFleetBarYields(t *testing.T) {
-	reg := botclient.NewSpotRegistry([]datapack.Spot{farmSpot("only", 2500, 18, 22)}, 1)
+	for _, tt := range []struct {
+		name  string
+		other *datapack.Spot
+		avoid bool
+		want  int
+		line  string
+	}{
+		{"no other spot", nil, false, 1, "fleet bar yields"},
+		{"another SCC", spotAt("beyond", 10500, 18, 22), false, 1, "fleet bar yields"},
+		{"900,000 away", spotAt("distant", 900000, 18, 22), false, 1, "fleet bar yields"},
+		{"avoided", spotAt("avoided", 5000, 18, 22), true, 1, "fleet bar yields"},
+		{"a free spot in reach", spotAt("free", 5000, 18, 22), false, 0, `via=pick`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			spots := []datapack.Spot{farmSpot("near", 2500, 18, 22)}
+			if tt.other != nil {
+				spots = append(spots, *tt.other)
+			}
+			reg := botclient.NewSpotRegistry(spots, 1)
+			deadly(reg, 0)
+			var buf bytes.Buffer
+			s := claimer(t, splitNav(t), reg, 20)
+			s.log = slog.New(slog.NewTextHandler(&buf, nil))
+			if tt.avoid {
+				s.visit.avoid.Set(1, at(time.Hour))
+			}
+			s.pickSpot(at(0))
+			if f := s.Farm(); !f.Held || f.Spot != 0 && tt.want == 1 || f.Spot != 1 && tt.want == 0 {
+				t.Fatalf("farms %+v, want the %s spot", f, map[int]string{1: "barred", 0: "free"}[tt.want])
+			}
+			out := buf.String()
+			if !strings.Contains(out, tt.line) || strings.Contains(out, "no spot:") || strings.Count(out, "spot=near") != 1 {
+				t.Errorf("log lacks %q once for the barred spot, or says no spot:\n%s", tt.line, out)
+			}
+			// A second bot, a second pick: the line is not written again.
+			other := claimer(t, splitNav(t), reg, 20)
+			other.log = s.log
+			other.pickSpot(at(time.Second))
+			if n := strings.Count(buf.String(), tt.line); n != 1 {
+				t.Errorf("%d lines with %q, want 1:\n%s", n, tt.line, buf.String())
+			}
+		})
+	}
+}
+
+// TestFleetBarTrip holds that a bot the pick sends on a trip is not given the barred
+// spot back by the yield: it has somewhere to go, and the record keeps the spot from
+// it.
+func TestFleetBarTrip(t *testing.T) {
+	reg := botclient.NewSpotRegistry([]datapack.Spot{farmSpot("near", 2500, 18, 22)}, 1)
 	deadly(reg, 0)
 	var buf bytes.Buffer
 	s := claimer(t, splitNav(t), reg, 20)
 	s.log = slog.New(slog.NewTextHandler(&buf, nil))
+	var planned int
+	s.Hooks().PlanTrip = func(walk.NavPoint, time.Time, bool) { planned++ }
+	s.Hooks().TripActive = func() bool { return planned > 0 }
 	s.pickSpot(at(0))
-	if f := s.Farm(); !f.Held || f.Spot != 0 {
-		t.Fatalf("farms %+v, want the barred spot: no other fits", f)
+	if s.Farm().Held || planned != 1 {
+		t.Errorf("farms %+v, trips planned %d: want the trip and no spot", s.Farm(), planned)
 	}
-	if s.fitsNone(at(0)) {
-		t.Error("fitsNone: the bar left the bot no spot")
+	if out := buf.String(); strings.Contains(out, "yields") || strings.Count(out, "via=pick") != 1 {
+		t.Errorf("want the bar named once and no yield:\n%s", out)
 	}
-	// A second bot, a second pick: the line is not written again.
-	other := claimer(t, splitNav(t), reg, 20)
-	other.log = s.log
-	other.pickSpot(at(time.Second))
-	if n := strings.Count(buf.String(), "fleet bar yields"); n != 1 {
-		t.Errorf("%d yield lines, want 1:\n%s", n, buf.String())
+}
+
+func spotAt(name string, x int32, min, max int) *datapack.Spot {
+	sp := farmSpot(name, x, min, max)
+	return &sp
+}
+
+// TestFleetBarEarn holds that a bot with a death penalty whose breaker is not
+// broken (the one that has just died) is not sent back to a spot the fleet died at:
+// the earning mode's orders drop it, and keep it for a bot the record does not bar.
+func TestFleetBarEarn(t *testing.T) {
+	reg := botclient.NewSpotRegistry(fleetSpots(), 1)
+	deadly(reg, 1)
+	s := claimer(t, splitNav(t), reg, 20)
+	cands := []Cand{{I: 0, D: 5000}, {I: 1, D: 2500}}
+	_, low := s.EarnOrder(cands, at(0))
+	if slices.Contains(low, 1) || !slices.Contains(low, 0) {
+		t.Errorf("EarnOrder low = %v, want the far spot only", low)
+	}
+	// Outside the band of the dead the record bars nothing.
+	free := claimer(t, splitNav(t), reg, 30)
+	free.w.Self.Level = 30
+	if _, low := free.EarnOrder(cands, at(0)); !slices.Contains(low, 1) {
+		t.Errorf("EarnOrder low = %v for a level 30 bot, want both", low)
 	}
 }
 

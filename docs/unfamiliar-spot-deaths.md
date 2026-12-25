@@ -409,15 +409,28 @@ far walk, a starter spot, the demand hunt and the drive, which say so once a spo
 
 A spot is barred to a bot when, among the events of bots within five levels of it (a spot good for
 level 76 may be deadly at 67, and the deaths of 67s say nothing of the 76s), there are at least 10
-deaths of at least 3 bots, at least 3 stays, and at most 0.2 kills a death. The thresholds are the
-replay of the outcome log of run 54a3822 (2026-12-23 17:10Z to 2026-12-24 17:14Z, 27,953 stays): the
-rule bars exactly the five azit spots (the stays that started after the bar: 311, 2.4 M exp, no adena,
-21 kills, 221 deaths); a death count alone bars good spots (152 deaths at `oren22_2219_p15m1` over 1161
-kills), a kill ratio separates them (azit at most 0.14 a death, the spots that earn 4 and more). Over
-run a0f1252 it bars three of the five and nothing else. As the deaths age out of the window a barred
-spot is tried again by few, one claim at a time (half a bar's deaths, 2 bots), and a death of the
-probe brings the bar back. The bar never takes a claim from the bot that holds it, and yields where
-it would leave a bot with no spot at all (no other spot fits it: `fleetOthers`), as the per-bot
-breaker, which does not, never did. A process with no outcome log and no spot table reports no stay,
+deaths of at least 3 bots, at least 10 stays, and at most 0.15 kills a death. The thresholds are the
+replay of the outcome log and of the `bot: died` lines (every monster death with a spot held, the way
+there included, which is what the record takes) of run 54a3822 (2026-12-23T17:10Z to 12-24T17:14Z,
+27,953 stays, 10,636 deaths) and run a0f1252 (2026-12-21T21:19Z to 12-22T21:15Z, 15,309 stays, 5,401
+deaths): the rule bars the five azit spots and no other spot in either run (the stays it forgoes:
+427, 2.6 M exp, no adena, 23 kills, 300 deaths in 54a3822; 65, 1.4 M exp, no adena, 8 kills, 59 deaths
+in a0f1252). The deaths on the way reach the record before the stays that show the kills: with 3 stays
+in place of 10, nine more spots are barred in 54a3822 (56 stays, 26 M exp, 3.3 M adena, 146 kills), one
+of them, `schuttgart14_2214_03m1`, 3 stays worth 24 M exp and 94 kills; with kills up to 0.2 a death
+two more (3 stays, 3 kills). A death count alone bars good spots (152 deaths at `oren22_2219_p15m1` over
+1161 kills); a kill ratio separates them (azit at most 0.14 a death, the spots that earn 4 and more).
+
+What the bar does over time: it holds while the evidence is in the window, and lapses when the deaths
+age out of it: deaths that came close together age out together, so a bar built in an hour is gone six
+hours after it. In between, with half a bar's deaths left (5, by 2 bots, and the stays), the spot is
+tried again by few, one claim at a time (two bots picking at once can both pass the check); the bar is
+back when the deaths of the probe bring the tally to a bar's again (five more deaths from five, one
+from nine). Nothing else remembers that the spot was barred. The bar never takes a claim from the bot
+that holds it. It never leaves a bot with no spot where it has one today: a pick that the bar refused
+a spot in and that ended with the bot farming nothing and on no trip runs again with the bar off, and
+says so once a spot (`spots: fleet bar yields`); with a spot to have besides, the bar is the line it is
+(`spots: fleet bar`, once a spot). The earning mode's orders drop the fleet's spots whether or not the
+bot's own breaker is broken. A process with no outcome log and no spot table reports no stay,
 so the record has no kills to weigh the deaths by and bars nothing. The route risk (points 1, 2 and
 4 of #1564) is not part of it.
