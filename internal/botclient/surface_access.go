@@ -1079,9 +1079,11 @@ func (t *TravelMap) Weapons() map[int32]weapon { return t.weapons }
 
 // Weights returns the weights of a TravelMap.
 //
-// weights are the weights of the item templates that weigh anything:
-// the supplies' (SupplyPolicy.BuyLoad) and the junk's a town visit
-// sheds (SupplyPolicy.ShedMin).
+// weights are the weights of every item template the datapack read, 0 for
+// one that weighs nothing (a recipe scroll, a herb and a key among them,
+// #1560); one it lacks weighs an unknown amount: the supplies'
+// (SupplyPolicy.BuyLoad) and the junk's a town visit sheds
+// (SupplyPolicy.ShedMin).
 func (t *TravelMap) Weights() map[int32]int32 { return t.weights }
 
 // Zones returns the zones of a TravelMap.

@@ -55,11 +55,18 @@ func indexShots(etc map[int32]datapack.EtcItem) map[int32]ShotItem {
 	return out
 }
 
-// indexWeights indexes the weight of every item and etc item template, 0
-// for one that weighs nothing: a template it lacks weighs an unknown
-// amount (lootFits, tradeReceivable).
-func indexWeights(items map[int32]datapack.Item, etc map[int32]datapack.EtcItem) map[int32]int32 {
-	out := make(map[int32]int32, len(items)+len(etc))
+// indexWeights indexes the weight of every item template there is, 0 for one
+// that weighs nothing: a template it lacks weighs an unknown amount (lootFits,
+// tradeReceivable). infos are the weights of every template the datapack read,
+// whatever its type (datapack.Datapack.Infos): a recipe scroll, a herb, a life
+// stone, a key, which neither items nor etc hold (#1560). items and etc agree
+// with infos by construction (the loader copies the one weight); a datapack
+// built by hand with only them still gets its table.
+func indexWeights(infos map[int32]datapack.ItemInfo, items map[int32]datapack.Item, etc map[int32]datapack.EtcItem) map[int32]int32 {
+	out := make(map[int32]int32, len(infos)+len(items)+len(etc))
+	for id, it := range infos {
+		out[id] = it.Weight
+	}
 	for id, it := range items {
 		out[id] = it.Weight
 	}

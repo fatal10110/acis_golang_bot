@@ -280,7 +280,7 @@ func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
 	m.trainers = indexTrainers(dp.NPCs)
 	m.shots = indexShots(dp.EtcItems)
 	m.weapons = indexWeapons(dp.Items)
-	m.weights = indexWeights(dp.Items, dp.EtcItems)
+	m.weights = indexWeights(dp.Infos, dp.Items, dp.EtcItems)
 	m.herbs = dp.Herbs
 	m.recipes, m.craftItems = dp.Recipes, indexCraftItems(dp.Recipes)
 	m.crystals = indexCrystals(dp.Items)
