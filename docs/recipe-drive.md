@@ -11,7 +11,7 @@ of bots, 0 off), the panel setting `recipe_drive`. It sends no packet of its own
 
 | Decision | Who | Where |
 | --- | --- | --- |
-| The recipes in play | the organizer, each pass | `botregistry/drive.go`: the recipes of the datapack at Create Item level 4 (`DriveLevel`), common (not Dwarven), whose product is armor |
+| The recipes in play | the organizer, each pass | `botregistry/drive.go`: the recipes of the datapack at craft level 4 (`DriveLevel`, Dwarven or common: the chain mail shirt's is Dwarven, and a workshop's roster level is its craft level) whose product is armor a bot wears |
 | A recipe is done | the organizer | two workshops hold it in the roster book of the board (`DriveKnowers`); a scroll held, stored or found counts toward the two, before any hunt |
 | The source | the planner (`botparty/drive.go`) | per recipe the source with the most expected finds an hour for the bots there are: kills an hour of the group (its members' `OrderKills`) times the scroll's rate (`Chance / 100` times the server's roll count), the share of the spot's spawns and the level rule (`LevelPenaltyMultiplier` at the group's top attacker, `UseDeepBlueDropRules` on); a spoil source counts only with a spoiler in the group, by the chance its spoil lands |
 | The group | the planner | a Damage leader and a healer, then hitters ranked by the loss they cost: those within `HitGap` (5) of the monster first (no cut), else the lowest levels (the least cut), then the lowest `EarnHour`; the best prefix by finds an hour; a spoiler for a spoil-only source; no earnings margin (the owner wants the recipes earned), the group at most the bots the setting leaves |

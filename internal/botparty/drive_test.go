@@ -17,8 +17,10 @@ const (
 )
 
 func driveSource(npc, level int32, finds float64, spoil bool) DriveSource {
-	return DriveSource{NPC: npc, Level: level, Spoil: spoil, Finds: finds,
-		Spots: []OrderSpot{{Spot: spotOf(npc), Share: 1}}}
+	return DriveSource{
+		NPC: npc, Level: level, Spoil: spoil, Finds: finds,
+		Spots: []OrderSpot{{Spot: spotOf(npc), Share: 1}},
+	}
 }
 
 func spotOf(npc int32) string {
@@ -50,6 +52,8 @@ func driver(c Candidate) Candidate {
 	}
 	return c
 }
+
+func earning(c Candidate, hour float64) Candidate { c.EarnHour = hour; return c }
 
 func supporter(c Candidate) Candidate {
 	c.DriveBrain = true
@@ -186,7 +190,7 @@ func TestSpecPlanDriveGroup(t *testing.T) {
 				at(driver(farmer("Fighter50", 50, 30)), 50), supporter(healer("Healer", 34, 40)),
 			},
 			policy: wide, bots: 6,
-			want: map[string][]string{"Fighter35": {"Healer", "Fighter34"}},
+			want: map[string][]string{"Fighter34": {"Healer", "Fighter35"}},
 		},
 		{
 			name: "a hitter 6 levels over cuts 18 %: its kills (3 against 2) outweigh the cut",
@@ -195,7 +199,7 @@ func TestSpecPlanDriveGroup(t *testing.T) {
 				supporter(healer("Healer", 34, 40)), driver(farmer("Fighter36", 36, 30)),
 			},
 			policy: wide, bots: 6,
-			want: map[string][]string{"Fighter36": {"Healer", "Fighter35", "Fighter34"}},
+			want: map[string][]string{"Fighter34": {"Healer", "Fighter35", "Fighter36"}},
 		},
 		{
 			name: "none within five levels: the lowest cut leads, the hitter that cuts the drops to 10 % stays out",
@@ -206,12 +210,21 @@ func TestSpecPlanDriveGroup(t *testing.T) {
 			want: map[string][]string{"Fighter38": {"Healer"}},
 		},
 		{
+			name: "every hitter 15 levels over finds alike: the ones that earn the least go",
+			cands: []Candidate{
+				earning(driver(farmer("Fighter60a", 60, 10)), 500), earning(driver(farmer("Fighter60b", 60, 20)), 100),
+				earning(driver(farmer("Fighter61", 61, 30)), 300), supporter(healer("Healer", 60, 40)),
+			},
+			policy: wide, bots: 3,
+			want: map[string][]string{"Fighter60b": {"Healer", "Fighter61"}},
+		},
+		{
 			name: "the bots the setting leaves: one pair",
 			cands: []Candidate{
 				driver(farmer("Fighter34", 34, 10)), driver(farmer("Fighter35", 35, 20)), supporter(healer("Healer", 34, 40)),
 			},
 			bots: 2,
-			want: map[string][]string{"Fighter35": {"Healer"}},
+			want: map[string][]string{"Fighter34": {"Healer"}},
 		},
 		{
 			name: "a pair is the least",

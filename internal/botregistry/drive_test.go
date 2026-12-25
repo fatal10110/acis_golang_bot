@@ -19,6 +19,7 @@ const (
 	npcDropper  int32 = 20100
 	npcSpoiled  int32 = 20101
 	npcNoSpot   int32 = 20102
+	npcRing     int32 = 20103
 )
 
 func driveData() (*botclient.TravelMap, []datapack.Spot) {
@@ -32,31 +33,35 @@ func driveData() (*botclient.TravelMap, []datapack.Spot) {
 		Spawnlist: &datapack.Spawnlist{},
 		Items: map[int32]datapack.Item{
 			driveShirt: armor(driveShirt, 9000), 2401: armor(2401, 7000), 2402: armor(2402, 6000),
+			2403: {ID: 2403, Type: "Armor", BodyPart: "neck", Kind: "MAGIC", Grade: 3, Price: 8000, Weight: 1},
 			2500: {ID: 2500, Type: "Weapon", BodyPart: "rhand", Kind: "SWORD", Grade: 3, Price: 99999, Weight: 1},
 		},
-		Prices: map[int32]int32{driveShirt: 9000, 2401: 7000, 2402: 6000, 2500: 99999},
+		Prices: map[int32]int32{driveShirt: 9000, 2401: 7000, 2402: 6000, 2403: 8000, 2500: 99999},
 		NPCs: map[int32]datapack.NPC{
 			npcDropper: {ID: npcDropper, Name: "Dropper", Type: "Monster", Level: 40, Drops: drop(datapack.DropKindDrop, driveScroll)},
 			npcSpoiled: {ID: npcSpoiled, Name: "Spoiled", Type: "Monster", Level: 41, Drops: drop(datapack.DropKindSpoil, driveScroll)},
 			npcNoSpot:  {ID: npcNoSpot, Name: "Nowhere", Type: "Monster", Level: 42, Drops: drop(datapack.DropKindDrop, driveScroll)},
+			npcRing:    {ID: npcRing, Name: "Ringer", Type: "Monster", Level: 40, Drops: drop(datapack.DropKindDrop, 2209)},
 		},
 		Recipes: map[int32]datapack.Recipe{
-			driveRecipe: {ID: driveRecipe, ScrollID: driveScroll, Level: 4, SuccessRate: 60, Product: datapack.Ingredient{ItemID: driveShirt, Count: 1}},
-			// Dwarven, a lower level, a weapon and a scroll no monster drops: not the drive's.
-			101: {ID: 101, ScrollID: 2205, Level: 4, SuccessRate: 60, Dwarven: true, Product: datapack.Ingredient{ItemID: 2401, Count: 1}},
+			driveRecipe: {ID: driveRecipe, ScrollID: driveScroll, Level: 4, SuccessRate: 60, Dwarven: true, Product: datapack.Ingredient{ItemID: driveShirt, Count: 1}},
+			// A lower level, a weapon and a scroll no monster drops: not the drive's.
+			101: {ID: 101, ScrollID: 2205, Level: 5, SuccessRate: 60, Product: datapack.Ingredient{ItemID: 2401, Count: 1}},
 			102: {ID: 102, ScrollID: 2206, Level: 3, SuccessRate: 60, Product: datapack.Ingredient{ItemID: 2402, Count: 1}},
 			103: {ID: 103, ScrollID: 2207, Level: 4, SuccessRate: 60, Product: datapack.Ingredient{ItemID: 2500, Count: 1}},
+			// Jewelry is no armor of the drive.
+			105: {ID: 105, ScrollID: 2209, Level: 4, SuccessRate: 60, Product: datapack.Ingredient{ItemID: 2403, Count: 1}},
 			104: {ID: 104, ScrollID: 2208, Level: 4, SuccessRate: 60, Product: datapack.Ingredient{ItemID: 2402, Count: 1}},
 		},
 	}
 	spots := []datapack.Spot{
-		{Maker: "a", Center: datapack.Point{X: 100, Y: 200}, Z: 7, Monsters: []datapack.Mob{{NPCID: npcDropper, Level: 40, Count: 3}, {NPCID: npcSpoiled, Level: 41, Count: 1}}},
+		{Maker: "a", Center: datapack.Point{X: 100, Y: 200}, Z: 7, Monsters: []datapack.Mob{{NPCID: npcDropper, Level: 40, Count: 3}, {NPCID: npcSpoiled, Level: 41, Count: 1}, {NPCID: npcRing, Level: 40, Count: 1}}},
 		{Maker: "b", Event: "ssq", Monsters: []datapack.Mob{{NPCID: npcSpoiled, Level: 41, Count: 2}}},
 	}
 	return botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig()), spots
 }
 
-// TestDriveCatalog: the drive's recipes are the common ones at Create Item 4 whose product is armor and
+// TestDriveCatalog: the drive's recipes are those at craft level 4 whose product is armor and
 // whose scroll a monster of a spot drops or spoils; each source is at the server's rates, the likeliest
 // first, with the spots that hold it and its share of their spawns.
 func TestDriveCatalog(t *testing.T) {
@@ -83,12 +88,12 @@ func TestDriveCatalog(t *testing.T) {
 				}
 				switch s.NPC {
 				case npcDropper:
-					want := []botparty.OrderSpot{{Spot: "a", Share: 0.75, Center: botparty.Point{X: 100, Y: 200, Z: 7}}}
+					want := []botparty.OrderSpot{{Spot: "a", Share: 0.6, Center: botparty.Point{X: 100, Y: 200, Z: 7}}}
 					if s.Spoil || s.Level != 40 || len(s.Spots) != 1 || s.Spots[0] != want[0] {
 						t.Errorf("dropper = %+v, want a drop source at %+v", s, want)
 					}
 				case npcSpoiled:
-					if !s.Spoil || len(s.Spots) != 2 || s.Spots[0].Share != 0.25 || s.Spots[1].Event != "ssq" || s.Spots[1].Share != 1 {
+					if !s.Spoil || len(s.Spots) != 2 || s.Spots[0].Share != 0.2 || s.Spots[1].Event != "ssq" || s.Spots[1].Share != 1 {
 						t.Errorf("spoiled = %+v, want a spoil source on two spots", s)
 					}
 				}
@@ -131,7 +136,11 @@ func TestDriveRead(t *testing.T) {
 		{name: "every workshop knows it", setup: func(r *botclient.StoreRegistry) { driveRoster(r, 1, driveRecipe) }},
 		{
 			name: "a stored scroll counts", want: &botparty.DriveRecipe{Covered: 1}, asks: 2,
-			setup: func(r *botclient.StoreRegistry) { driveRoster(r, 1); driveRoster(r, 2); r.NoteHeld(77, []int32{driveScroll}, t0) },
+			setup: func(r *botclient.StoreRegistry) {
+				driveRoster(r, 1)
+				driveRoster(r, 2)
+				r.NoteHeld(77, []int32{driveScroll}, t0)
+			},
 		},
 		{
 			name: "two bots hold it", want: &botparty.DriveRecipe{Covered: 2}, asks: 2,

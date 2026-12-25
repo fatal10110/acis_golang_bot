@@ -207,6 +207,18 @@ type driveGroup struct {
 	spot OrderSpot
 	recv string
 	rate float64
+	// earn is the members' EarnHour sum: what the drive costs them an hour.
+	earn float64
+}
+
+// beats reports g a better group than o: more scrolls an hour, and where the rates are alike (the
+// level rule floors at 10 %, so every hitter 15 levels over the monster finds the same) the one that
+// loses the least, the cheaper to the adena its members earn an hour, then the leader by account.
+func (g *driveGroup) beats(o *driveGroup) bool {
+	if d := g.rate - o.rate; math.Abs(d) > 1e-9*max(g.rate, o.rate) {
+		return d > 0
+	}
+	return cmp.Or(cmp.Compare(g.earn, o.earn), cmp.Compare(g.cs[0].Account, o.cs[0].Account)) < 0
 }
 
 // formDrive forms the best party of free for r, at most size bots: over r's sources not cooling and
@@ -220,7 +232,7 @@ func (pl *planner) formDrive(r *DriveRecipe, free []*Candidate, size int) bool {
 		}
 		o := driveOrder(r.Scroll, src, r.need())
 		for _, d := range free {
-			if g := pl.driveGroup(d, &o, src, free, size); g != nil && (best == nil || g.rate > best.rate) {
+			if g := pl.driveGroup(d, &o, src, free, size); g != nil && (best == nil || g.beats(best)) {
 				best = g
 			}
 		}
@@ -228,10 +240,7 @@ func (pl *planner) formDrive(r *DriveRecipe, free []*Candidate, size int) bool {
 	if best == nil {
 		return false
 	}
-	var earn float64
-	for _, c := range best.cs {
-		earn += c.EarnHour
-	}
+	earn := best.earn
 	kills := make(map[string]float64)
 	for _, c := range best.cs {
 		if t := c.orderKill(best.src.NPC); t > 0 {
@@ -295,7 +304,8 @@ func (pl *planner) driveGroup(d *Candidate, o *HuntOrder, src *DriveSource, free
 	slices.SortStableFunc(hitters, func(a, b *Candidate) int {
 		return cmp.Or(
 			compareBool(a.Level > src.Level+HitGap, b.Level > src.Level+HitGap),
-			cmp.Compare(a.Level, b.Level), cmp.Compare(a.EarnHour, b.EarnHour), cmp.Compare(a.Account, b.Account))
+			cmp.Compare(DropShare(b.Level, src.Level), DropShare(a.Level, src.Level)),
+			cmp.Compare(a.EarnHour, b.EarnHour), cmp.Compare(a.Level, b.Level), cmp.Compare(a.Account, b.Account))
 	})
 	bestCS, bestRate := slices.Clone(cs), 0.0
 	var spot OrderSpot
@@ -325,5 +335,9 @@ func (pl *planner) driveGroup(d *Candidate, o *HuntOrder, src *DriveSource, free
 	if !spotOK || recv == "" || bestRate <= 0 {
 		return nil
 	}
-	return &driveGroup{src: src, cs: bestCS, spot: spot, recv: recv, rate: bestRate}
+	var earn float64
+	for _, c := range bestCS {
+		earn += c.EarnHour
+	}
+	return &driveGroup{src: src, cs: bestCS, spot: spot, recv: recv, rate: bestRate, earn: earn}
 }

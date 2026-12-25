@@ -122,15 +122,15 @@ func driveWatch(rs []botparty.DriveRecipe) []int32 {
 	return slices.Compact(out)
 }
 
-// buildDriveCatalog lists the recipes of the drive: the common (not Dwarven) recipes of Create Item
-// level DriveLevel whose product is armor a bot may wear, with a scroll some monster of a spot drops
+// buildDriveCatalog lists the recipes of the drive: the recipes of craft level DriveLevel (Dwarven or
+// common: the chain mail shirt's is Dwarven, and a workshop's roster level is its craft level) whose product is armor a bot may wear, with a scroll some monster of a spot drops
 // or spoils, highest product price first. Each source is at the server's rates, and its spots are
 // those holding the monster.
 func buildDriveCatalog(t *botclient.TravelMap, spots []datapack.Spot, rates botclient.DropRates) []driveCatalog {
 	var out []driveCatalog
 	for _, r := range t.Recipes() {
 		gear, ok := t.Gear()[r.Product.ItemID]
-		if r.Dwarven || r.Level != DriveLevel || r.ScrollID == 0 || !ok || gear.Tmpl().Type != "Armor" {
+		if r.Level != DriveLevel || r.ScrollID == 0 || !ok || !armorPiece(gear.Tmpl()) {
 			continue
 		}
 		c := driveCatalog{scroll: r.ScrollID, recipe: r.ID, level: r.Level, worth: int64(t.Prices()[r.Product.ItemID]) * int64(r.Product.Count)}
@@ -151,6 +151,15 @@ func buildDriveCatalog(t *botclient.TravelMap, spots []datapack.Spot, rates botc
 		return cmp.Or(cmp.Compare(b.worth, a.worth), cmp.Compare(a.scroll, b.scroll))
 	})
 	return out
+}
+
+// armorParts are the body parts of the armor the drive hunts for: the body, the legs, the head, the
+// hands, the feet and the shield, not the jewelry (the epic #1548's list).
+var armorParts = []string{"chest", "fullarmor", "legs", "head", "gloves", "feet", "lhand"}
+
+// armorPiece reports whether it is a piece of armor in the sense of armorParts.
+func armorPiece(it datapack.Item) bool {
+	return it.Type == "Armor" && slices.Contains(armorParts, it.BodyPart)
 }
 
 // driveSpots are the spots holding npc as a demand order has them (botclient orderSpots): its share
