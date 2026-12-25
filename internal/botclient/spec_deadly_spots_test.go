@@ -76,11 +76,11 @@ func TestSpecFleetRecordsDeathsAndStays(t *testing.T) {
 	}
 }
 
-// Features: spots.
-//
 // The present brain never reads the fleet's bar: a bot picks the spot a record
-// bars as it did before the record (PQ11).
-func TestSpecFleetBarIsNotReadByThePresentBrain(t *testing.T) {
+// bars as it did before the record (PQ11). Not a TestSpec: the new brain reads
+// the bar by design (its tests are internal/brain/spots/fleet_test.go), so the
+// suite cannot register this one for it (TestBrainRegistration).
+func TestPresentBrainIgnoresTheFleetBar(t *testing.T) {
 	reg := botclient.NewSpotRegistry([]datapack.Spot{spotAt("far", 1500, 18, 22), spotAt("near", 700, 18, 22)}, 1)
 	for i := range 12 {
 		reg.NoteDeath(1, 20, int32(100+i), 16019, false, specStart)
