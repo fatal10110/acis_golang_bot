@@ -62,6 +62,7 @@ place and keeps the marks already made.
 | Hook | Set by | Off |
 | --- | --- | --- |
 | `ProjectKeeps` | project (`projectKeeps`) | false |
+| `SaleWanted` | project (`Wanted`, #1551) | false: a recipe scroll a workshop wants on the board is no valuable, carried or stored |
 | `StoreActive` | store (`store.active`) | false |
 | `StorePrice` | store (`storePrice`) | the session's markup, drawn once from `Persona.Store` (as `trade` does) |
 | `StoreListed` | store (`storeListed`) | none |

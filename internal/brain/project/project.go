@@ -146,6 +146,17 @@ type Project struct {
 	// so far: the M9 order goes once it covers the chain (ClanTo).
 	clanStep  bool
 	clanMoved map[int32]int64
+	// The scroll sale's visit (#1551, salewant.go): offered are the scrolls this visit posted, again
+	// is set while the visit may post another, fetching while a withdrawal of a wanted stored scroll
+	// runs, fetched once the visit asked for it, wanted the scrolls a workshop wants as of wantedAt.
+	offered  []int32
+	again    bool
+	fetching bool
+	fetched  bool
+	// saleReq is set while the request the visit last started is the sale's withdrawal (Unlinked).
+	saleReq  bool
+	wanted   map[int32]bool
+	wantedAt time.Time
 }
 
 // New is the project of the bot d describes.
@@ -212,6 +223,7 @@ func (p *Project) Status() *botclient.Project {
 // scrolls: the best of them that interests the bot, when it ranks above the open one (score.over).
 // Off: nothing.
 func (p *Project) Tick(now time.Time) {
+	p.saleTick(now)
 	if !p.On() {
 		return
 	}
@@ -329,6 +341,7 @@ func (p *Project) Abandon() {
 func (p *Project) Arrived() {
 	if p != nil {
 		p.due = true
+		p.offered, p.again, p.fetched, p.saleReq = nil, false, false, false
 	}
 }
 

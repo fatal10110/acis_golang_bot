@@ -104,6 +104,50 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
 8. **`PostScrollSale` checks the option before it reads the trade.** The present code reads `h.Post` first; a nil project
    must answer false (found by the nil test), so the order is the other way. The answer is the same.
 
+10. **The scroll sale of the wanted (#1551, part of #1548; new brain only).** What a workshop wants and does not know goes
+    first, wherever the scroll lies:
+    - *Order (`offers`).* The carried sale scrolls some workshop of the town may buy (`saleOwners`: it holds no recipe of
+      the scroll) go wanted first (`saleOffer.wanted`: a want of a named owner is on the board), the highest want's price
+      first, then the order of today (a shot recipe's, then the lowest template). The price is the want's, as before. A
+      scroll no workshop wants, or one every workshop knows (its want has no owner left), goes as it did: the order is
+      `saleScrolls`' alone (`TestSaleScrolls` is unchanged) and the scroll the merchant's or the player's way.
+    - *Several a visit (`again`, `offered`).* The trade's `Run.Post` arms the visit's first post; the project then keeps
+      `again` until the visit's posts end: each scroll is offered once a visit, and the next goes once the post before is
+      gone (sold, expired, or refused). At most `saleVisitPosts` (3) a visit, since a post waits its window
+      (`HandoverPostTTL`, `SaleRosterTTL`) with the customer in town; the cap is the project's own and no limit of the
+      server's, and up to three unclaimed posts hold a hunter in town 15 min (60 min when each names a roster workshop),
+      where one held it 5 or 20. `Arrived` starts a visit over; a bot out of a board town loses `again`. The trade's own
+      `Run.Post` is not re-armed, so the craft, project and item-sale posts are as before. Pacing is the hand-over's: one
+      trade request a claim.
+    - *The workshop's one claim (`busyOwners`, the trade's `endSale`).* A workshop holds one claim, and the board keeps the
+      entry (`Done`) until its claim's end (10 min), longer than a post waits (5 min). So a workshop forgets a sale claim once
+      its registration is over (`Forced`), and the customer's next scroll of the visit, posted at once, is claimed. After the
+      visit's first post a workshop that holds a claimed or ready entry (a refused request, or the customer left, leaves it so)
+      is named by no post, and a scroll no free workshop takes is not spent as offered: the visit's posts end and a next
+      visit offers it. The first post names every workshop as before.
+    - *The slot (`saleTick`).* A scroll sale whose trade request was refused or unanswered keeps `Run.ID` until the board's
+      entry expires (the trade's `Failed`); `Tick` drops it (`Trade.DropHandover`, which ends the found want claim as an
+      expiry does) so the next scroll posts. Only a scroll sale of the customer's (`Sale != 0`, not `Sells`, no `Rows`) is
+      dropped; the entry is left to expire, and a failed one is claimed already, so no other workshop takes it. The
+      registry has no cancel and gets none (the pause).
+    - *No valuable (`Wanted`, valuables' `Hooks.SaleWanted`).* A scroll a workshop of any town of the board wants, that the
+      bot sells (`Market.SaleScroll`), is no valuable, carried or stored (`row`). Carried, the market's `Keeps` held it
+      already (a sale scroll is kept for its sale); the stored row had no such test, so a wanted scroll in the private
+      warehouse no longer counts as a stored valuable (the round's ledger and ads). The set is read off the board at most
+      each `wantedEvery` (1 s) in `Tick`, ahead of the valuables' decision, and held for the hook, which has no clock; it
+      is worked out for the recipe scrolls the bot holds, carried or stored (`heldScrolls`), only, so a bot holding none
+      reads nothing off the board.
+    - *Out of the warehouse (`saleRows`, `Queue`).* At a town visit the project's own request (`SourceProject`, no second
+      errand) withdraws one unit of each stored scroll that a workshop of any board town wants, the bot's own town's first,
+      then the highest want's price (at most the visit's remaining posts), once a visit (`fetched`), as a request of its
+      own before the project's (a request is a withdrawal or a deposit): the project's `due` stays set for the next open.
+      Carried, a scroll wanted in another town only is taken there by the next supply trip's sale town (`SaleTown`) as a
+      looted one is. When the request ends (`fetching`), `again` lets the carried scroll post although `Run.Post` was
+      spent. A keeper that links no private warehouse (a freightman) ends the request: `Unlinked` asks it again of the next
+      keeper (`saleReq`). A withdrawal counts as a hunt find in the market's `wantChecks` (the carried count rises), which
+      the home run's find counts include. A scroll no workshop wants stays stored; so does one every workshop knows. The
+      home run part of #1548's acceptance (the 12 stored Chain Mail Shirt recipes reach workshops) is not decided here.
+
 ## Pacing and ownership
 
 The project sends nothing itself and starts no goroutine. Every frame it causes is another errand's, under that errand's
@@ -114,7 +158,9 @@ trade request per claim, one add and one confirm per side), the supply trip's an
 ## Specs registered
 
 `TestSpecProjectAbandoned`, `Deposits`, `MaxAge`, `Outgrown`, `Played`, `Replace`, `Restored`, `ScrollLost`, `Start`,
-`Withdraws`; `TestSpecScrollSalePostWaits`, `Posts`, `Trade`, `TradeCancels`, `Want`; `TestSpecShopKeepsForRecipes`. They
+`Withdraws`; `TestSpecScrollSalePostWaits`, `Posts`, `Trade`, `TradeCancels`, `Want`; `TestSpecShopKeepsForRecipes`; and the
+scroll sale of the wanted's (decision 10; each branches on `onNewBrain` where the present brain differs):
+`TestSpecScrollSalesWantedFirst`, `Next`, `Refused`, `StoredWanted`, `StoredNoValuable`. They
 pass unchanged. `projectLogged` (a builder of `spec_project_test.go`) takes the new brain's `newLogged` shape under
 `onNewBrain`, as the other spec builders do; the assertions are untouched. `TestSpecInspection` (tags inspect, kernel,
 valuables, workshop, project) and `TestSpecSwitchFeatureOff` carry the `workshop` tag; the workshop landed (#1524), so this PR

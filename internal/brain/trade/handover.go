@@ -410,6 +410,18 @@ func (t *Trade) forgetClaim() {
 	c.Claim, c.Customer, c.Recipe, c.Scroll, c.ReadyAt, c.Traded, c.Forced, c.Pays, c.Takes, c.Buys = 0, 0, 0, 0, time.Time{}, false, false, 0, nil, false
 }
 
+// endSale forgets the claim of a sale (a price, a scroll) whose registration is over: the board keeps
+// the entry, done, until its claim's end (handoverClaimTTL), and a claim held that long would keep the
+// workshop from the customer's next scroll of the same visit (#1551), which the customer posts at once
+// and which waits a shorter time (HandoverPostTTL). A project's hand-over, a crafting one and a
+// customer sale's item keep theirs.
+func (t *Trade) endSale() {
+	if c := &t.hand; c.Pays > 0 && !c.Buys && c.Takes == nil {
+		t.log().Info("recipe hand-over sale settled", "id", c.Claim, "recipe", c.Recipe)
+		t.forgetClaim()
+	}
+}
+
 // claimed records the bot's claim of posted hand-over e: a customer sale's item is the
 // template it takes, a recipe's its scroll.
 func (t *Trade) claimed(e Handover) {
@@ -529,6 +541,7 @@ func (t *Trade) HandoverHolds(now time.Time) bool {
 			if hk.ForceWorkshop != nil {
 				hk.ForceWorkshop()
 			}
+			t.endSale()
 			return false
 		}
 		var scrolls map[int32][]int32
@@ -540,6 +553,7 @@ func (t *Trade) HandoverHolds(now time.Time) bool {
 			// A bought scroll one craft level up: kept until the craft reaches it, no
 			// registration to wait for.
 			c.Forced = true
+			t.endSale()
 			return false
 		}
 		return true
