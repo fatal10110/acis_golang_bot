@@ -64,3 +64,34 @@ Nothing here asks for more clicks: the frame bucket and the `frames` send limit 
 A ground item lies `AutoDestroyItemTime` 600 s on the live server (`server.properties`, the server's default; the lane
 note said 1000 s), equipable items and 57, 5575, 6673 never (`AutoDestroyEquipableItemTime` 0,
 `AutoDestroySpecialItemTime`). No constant here depends on it.
+
+## The weight table and the last places of the bag (#1560)
+
+**The table.** `Fits` refuses an item whose template the weight table lacks (the weight of an unknown template could
+overload the bot: `s.MaxLoad > 0 && len(weights) > 0`). The table was built from `Items` and `EtcItems`, which hold gear
+and the etc kinds of `etcView` (shots, potions, scrolls, materials, dyes); a recipe scroll, herb, spellbook, life stone,
+seal stone, lure or key was in neither, so 865 of the 1982 drop and spoil templates (516 recipe scrolls) were never
+picked up, whatever the order of the queue. The table now starts from `Datapack.Infos`, which holds the name and weight
+of every template (`ItemTables.add`), and both brains read it: `TravelMap.Weights()`. `Items`, `EtcItems` and `Infos`
+copy the one `weight` of a template, so they agree (held on the shipped datapack by `TestShippedItemInfosCoverTheTables`),
+and a datapack built by hand with only `Items` and `EtcItems` keeps its table. Every drop template has a weight
+(`TestShippedDropListsHaveWeights`); a template of no weight in the XML reads 0, a template the datapack does not know stays
+unknown.
+
+**The last places.** With 100 rolls a kill the bag fills with kinds. `slotsFit` (both brains) leaves an item that needs
+a new place once the bag is within `bagNear` (5, `view.BagFull`) of the inventory limit, unless the bot wants a place for
+it (`wantsSlot`): a recipe scroll of the travel map, a keeper's crafting item, what the bot keeps (the shop's `Keeps`: its
+supplies, a project's or a workshop's materials, the scrolls kept for a sale), a piece that beats what it wears, or a
+valuable. What it leaves lies on the ground and is counted left. A town visit still starts at that point when there is
+junk the merchant buys (`sellDue`: `BagFull` and junk), and sells it; a herb or a held stackable needs no place and is
+taken as before.
+
+**What each item becomes once it is in the bag.** The weight now counts, in the stash (`weightstash`), the overweight
+shedding (`shedItem`), the load a trade accepts (`tradeReceivable`) and the load caps; where it was an unknown amount
+before. A recipe scroll kept for a sale to a workshop (`saleScroll`, the new brain's market `SaleScroll`, D56, D57) or a
+project's scroll is kept: never junk, never shed, never stashed for its weight (held by `TestScrollWeightShed` and
+`TestScrollKeptByTheShopAndTheLoot`). A scroll under `SellGrade`, a known one, and a spellbook nobody wants are junk: sold
+to the merchant at half the reference price, and the heaviest unkept stack when the bot sheds. A life stone (weight 2,
+sellable) and a seal stone (weight 0, price 3 to 10, sellable; kept only in Seven Signs member mode, `KeepsPvPItem`) are
+junk unless the valuables keep them; a seal stone weighs nothing so the shed and the stash never pick it, and only a sale or
+the last places rule moves it. A herb (weight 0, not sellable) is used by the server at the pickup and never reaches the bag.
