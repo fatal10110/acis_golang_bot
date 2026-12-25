@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
 // The inventory slot limit (#528). The server refuses a pickup needing a slot
@@ -41,7 +42,10 @@ func (l *Loot) slotsNeeded(it GroundItem) int {
 // inventory: it needs no slot, or the room is not checked (roomChecked), or the
 // bot holds fewer items than its inventory limit. After a pickup refused for
 // want of a slot (Refused), no item needing one fits until the bot holds fewer
-// items than it did then. With the limit unknown only that refusal counts.
+// items than it did then. Within view.BagFull of the limit only an item the bot has
+// a use for takes a slot (wantsSlot), so the last places stay for gear,
+// materials and the scrolls it keeps (#1560). With the limit unknown only that
+// refusal counts.
 func (l *Loot) slotsFit(it GroundItem) bool {
 	if l.slotsNeeded(it) == 0 {
 		return true
@@ -54,7 +58,30 @@ func (l *Loot) slotsFit(it GroundItem) bool {
 		return false
 	}
 	lim := l.w.Self.InvLimit
-	return lim <= 0 || !l.roomChecked() || n < int(lim)
+	if lim <= 0 || !l.roomChecked() {
+		return true
+	}
+	return !view.BagFull(l.w) || n < int(lim) && l.wantsSlot(it)
+}
+
+// wantsSlot reports whether ground item it is worth one of the last places of
+// the bag (slotsFit): what the bot keeps (a recipe scroll of a sale, a project
+// or a workshop), a valuable, what its party's keeper takes, a piece of gear or
+// a crafting material (TravelMap.Gear, TravelMap.CraftItems). The cheap kinds
+// are left: a recipe scroll nobody wants, a spellbook, a key, a life stone,
+// which the town visit sells once a merchant is within Shop.Reach; until then
+// the rule decides what is lost.
+func (l *Loot) wantsSlot(it GroundItem) bool {
+	held := Item{TemplateID: it.TemplateID, Count: it.Count}
+	if l.keeperTakes(it) || l.keeps(held) || l.hooks.Valuable != nil && l.hooks.Valuable(held) {
+		return true
+	}
+	t := l.cfg.Travel
+	if t == nil || l.isScroll(it.TemplateID) {
+		return false
+	}
+	_, gear := t.Gear()[it.TemplateID]
+	return gear || t.CraftItems()[it.TemplateID]
 }
 
 // Refused handles a SystemMessage id: a refused pickup for want of a slot

@@ -51,8 +51,10 @@ func (b *Brain) slotsNeeded(it GroundItem) int {
 // bot's inventory: it needs no slot, or the room is not checked
 // (roomChecked), or the bot holds fewer items than its inventory limit.
 // After a pickup refused for want of a slot (lootRefused), no item needing
-// one fits until the bot holds fewer items than it did then. With the limit
-// unknown only that refusal counts.
+// one fits until the bot holds fewer items than it did then. Within bagNear
+// of the limit only an item the bot has a use for takes a slot (wantsSlot),
+// so the last places stay for gear, materials and the scrolls it keeps (#1560).
+// With the limit unknown only that refusal counts.
 func (b *Brain) slotsFit(it GroundItem) bool {
 	if b.slotsNeeded(it) == 0 {
 		return true
@@ -65,7 +67,30 @@ func (b *Brain) slotsFit(it GroundItem) bool {
 		return false
 	}
 	lim := b.world.Self.InvLimit
-	return lim <= 0 || !b.roomChecked() || n < int(lim)
+	if lim <= 0 || !b.roomChecked() {
+		return true
+	}
+	return n < int(lim)-bagNear || n < int(lim) && b.wantsSlot(it)
+}
+
+// wantsSlot reports whether ground item it is worth one of the last places of
+// the bag (slotsFit): what the bot keeps (a recipe scroll of a sale, a project
+// or a workshop, keepsItem), a valuable, what its party's keeper takes, a piece
+// of gear or a crafting material (TravelMap.Gear, TravelMap.CraftItems). The
+// cheap kinds are left: a recipe scroll nobody wants, a spellbook, a key, a life
+// stone, which the town visit sells (sellDue), once a merchant is within
+// Shop.Reach; until then the rule decides what is lost.
+func (b *Brain) wantsSlot(it GroundItem) bool {
+	held := Item{TemplateID: it.TemplateID, Count: it.Count}
+	if b.keeperTakes(it) || b.keepsItem(held) || b.valuable(held) {
+		return true
+	}
+	t := b.cfg.Travel
+	if t == nil || t.recipes != nil && b.recipeScrolls()[it.TemplateID] != nil {
+		return false
+	}
+	_, gear := t.gear[it.TemplateID]
+	return gear || t.craftItems[it.TemplateID]
 }
 
 // bagNear is how many free slots under its inventory limit make a bag full

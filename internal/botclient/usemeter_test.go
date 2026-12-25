@@ -263,7 +263,13 @@ func TestKeepsEscapes(t *testing.T) {
 // and etc item's, 0 for one that weighs nothing, and the weapons' attack
 // speed.
 func TestIndexWeights(t *testing.T) {
-	got := indexWeights(map[int32]datapack.Item{
+	got := indexWeights(map[int32]datapack.ItemInfo{
+		// A recipe scroll and a herb: neither is in items or etc (#1560).
+		1786: {Name: "Recipe: Broad Sword", Weight: 30},
+		8600: {Name: "Herb of Life"},
+		// One in both: the same weight.
+		ngSword: {Weight: 1600},
+	}, map[int32]datapack.Item{
 		ngSword: {ID: ngSword, Weight: 1600},
 		dSword:  {ID: dSword},
 	}, map[int32]datapack.EtcItem{
@@ -271,7 +277,7 @@ func TestIndexWeights(t *testing.T) {
 		scrollOfEscape:  {ID: scrollOfEscape, Weight: 120},
 		dSoulshot:       {ID: dSoulshot},
 	})
-	if want := map[int32]int32{ngSword: 1600, dSword: 0, soulshotNoGrade: 4, scrollOfEscape: 120, dSoulshot: 0}; !maps.Equal(got, want) {
+	if want := map[int32]int32{1786: 30, 8600: 0, ngSword: 1600, dSword: 0, soulshotNoGrade: 4, scrollOfEscape: 120, dSoulshot: 0}; !maps.Equal(got, want) {
 		t.Fatalf("indexWeights = %v, want %v", got, want)
 	}
 	w := indexWeapons(map[int32]datapack.Item{ngSword: {ID: ngSword, Type: "Weapon", Soulshots: 1, Stats: datapack.Stats{PAtkSpd: 379}}})

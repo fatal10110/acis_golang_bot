@@ -44,6 +44,8 @@ const (
 	herbTpl  = int32(8600)
 	// recipeTpl is the recipe scroll of the one recipe of the travel map.
 	recipeTpl = int32(1805)
+	// craftTpl is the material of that recipe.
+	craftTpl = int32(1865)
 	// The kit's: a bow and its arrows, a skill that burns an ore, a summon that
 	// burns a crystal, and a potion of the build.
 	bowTpl      = int32(280)
@@ -79,7 +81,7 @@ func travelMap() *botclient.TravelMap {
 			arrowTpl: {ID: arrowTpl, Type: "EtcItem", Kind: "ARROW", Weight: 1},
 		},
 		EtcItems: map[int32]datapack.EtcItem{
-			potion: {Weight: 5}, scrollOfEscape: {Weight: 120}, keptTpl: {Weight: 20}, stem: {Weight: 20}, oreTpl: {Weight: 2}, crystalTpl: {Weight: 1}, buffPotion: {Weight: 1}, heavyTpl: {Weight: 100}, lightTpl: {Weight: 1}, herbTpl: {Weight: 1}, recipeTpl: {Weight: 1},
+			potion: {Weight: 5}, scrollOfEscape: {Weight: 120}, keptTpl: {Weight: 20}, stem: {Weight: 20}, oreTpl: {Weight: 2}, crystalTpl: {Weight: 1}, buffPotion: {Weight: 1}, heavyTpl: {Weight: 100}, lightTpl: {Weight: 1}, herbTpl: {Weight: 1}, recipeTpl: {Weight: 1}, craftTpl: {Weight: 1},
 		},
 		Skills: map[datapack.SkillRef]datapack.Skill{
 			{ID: castSkill, Level: 1}: {Type: "BUFF", Target: "SELF", ItemConsumeID: oreTpl, ItemConsumeCount: 3},
@@ -89,7 +91,7 @@ func travelMap() *botclient.TravelMap {
 			},
 		},
 		Herbs:   map[int32]bool{herbTpl: true},
-		Recipes: map[int32]datapack.Recipe{1: {ID: 1, ScrollID: recipeTpl}},
+		Recipes: map[int32]datapack.Recipe{1: {ID: 1, ScrollID: recipeTpl, Materials: []datapack.Ingredient{{ItemID: craftTpl, Count: 1}}}},
 		NPCs: map[int32]datapack.NPC{
 			bossNPC: {Type: "RaidBoss"}, wolfNPC: {Type: "Monster"},
 			ogreNPC: {Type: "Monster", Level: 40, AggroRange: 300}, brawlNPC: {Type: "Monster", Level: 18, AggroRange: 300},
