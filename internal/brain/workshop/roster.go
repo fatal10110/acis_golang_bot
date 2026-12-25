@@ -22,6 +22,8 @@ func (w *Workshop) publishRoster(now time.Time) {
 	}
 	var e botclient.RosterEntry
 	e.SetOwner(self)
+	// The new brain's workshop reads the drive's board (Market.driveAsk); the present brain's does not.
+	e.SetReadsDrive(true)
 	e.SetCreateItem(view.CraftLevel(w.d.World, true))
 	town, ok := w.d.Trade.BoardTown(now)
 	if !ok {

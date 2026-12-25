@@ -106,8 +106,19 @@ func TestDriveCatalog(t *testing.T) {
 	}
 }
 
-// driveRoster puts a workshop of Create Item 4 with book on the registry's board.
+// driveRoster puts a workshop of the new brain, of Create Item 4, with book on the registry's board.
 func driveRoster(r *botclient.StoreRegistry, owner int32, book ...int32) {
+	var e botclient.RosterEntry
+	e.SetOwner(owner)
+	e.SetCreateItem(4)
+	e.SetReadsDrive(true)
+	e.SetBook(book)
+	r.SetRoster(owner, &e)
+}
+
+// driveRosterOld puts a workshop of the present brain (it does not read the drive's board) of Create
+// Item 4 with book on the registry's board.
+func driveRosterOld(r *botclient.StoreRegistry, owner int32, book ...int32) {
 	var e botclient.RosterEntry
 	e.SetOwner(owner)
 	e.SetCreateItem(4)
