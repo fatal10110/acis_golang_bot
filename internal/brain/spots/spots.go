@@ -263,8 +263,27 @@ func (s *Spots) deathsBroke(now time.Time) bool {
 	return s.hooks.DeathsBroke != nil && s.hooks.DeathsBroke(now)
 }
 
+// deathBars reports whether a claim of sp is barred at now: by the breaker (the
+// bot's own deaths, Hooks.DeathBars) or by the fleet's record (fleetBars).
 func (s *Spots) deathBars(sp *datapack.Spot, now time.Time) bool {
-	return s.hooks.DeathBars != nil && s.hooks.DeathBars(sp, now)
+	return s.barsVia(sp, now, fleetPick)
+}
+
+func (s *Spots) barsVia(sp *datapack.Spot, now time.Time, via string) bool {
+	return s.hooks.DeathBars != nil && s.hooks.DeathBars(sp, now) || s.fleetBars(sp, now, via)
+}
+
+// NoteDeath records the bot's own death to the monster of template npc at now in
+// the fleet's record (SpotRegistry.NoteDeath), before the world applies it, when
+// it came while the bot held a spot's claim or farmed beside it, the way there
+// included. The caller counts only a monster's death. Nothing for a feature that
+// is off.
+func (s *Spots) NoteDeath(npc int32, now time.Time) {
+	if !s.active() || s.registry() == nil || !s.visit.farming() {
+		return
+	}
+	self := &s.w.Self
+	s.registry().NoteDeath(s.visit.idx, self.Level, self.ObjectID, npc, s.w.Party.In(), now)
 }
 
 // Spot is registered spot i, nil for an index out of the registry or no

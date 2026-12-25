@@ -63,6 +63,7 @@ func (b *Brain) deathLog(ev Event, now time.Time) penaltyMark {
 	if b.spot.farming() {
 		spot, earning = b.cfg.Spots.spots[b.spot.idx].Maker, b.spot.earning
 	}
+	b.fleetDeath(now)
 	npc := b.deathNPC(now)
 	level, ofSpot := b.spotMobLevel(npc)
 	if !ofSpot {
@@ -99,6 +100,23 @@ func (b *Brain) penaltyLog(before penaltyMark) {
 	}
 	b.log.Info("bot: death penalty raised",
 		"character", s.Name, "char_level", s.Level, "from", before.level, "death_penalty", s.DeathPenalty)
+}
+
+// fleetDeath records the bot's own death at now in the registry's fleet
+// record (SpotRegistry.NoteDeath), before the World applies it: one that came
+// while the bot held a spot's claim or farmed beside it, the way there
+// included, to a monster. A death to a player (killer: the GM's included), to
+// nothing that attacked it (a fall, the water) and one the bot entered the
+// world with are no evidence against a spot. The present brain only writes the
+// record; it never reads the bar (PQ11).
+func (b *Brain) fleetDeath(now time.Time) {
+	s := &b.world.Self
+	if b.cfg.Spots == nil || !b.spot.farming() || b.enteredDie || b.killer(now) != "" {
+		return
+	}
+	if npc := b.attackerNPC(now); npc != 0 {
+		b.cfg.Spots.NoteDeath(b.spot.idx, s.Level, s.ObjectID, npc, b.world.Party.In(), now)
+	}
 }
 
 // deathNPC is the template id of the NPC the bot died to at now: its

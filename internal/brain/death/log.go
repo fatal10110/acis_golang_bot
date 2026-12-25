@@ -52,6 +52,7 @@ func (d *Death) Died(e botclient.Die, now time.Time) {
 		}
 		earning = f.Earning
 	}
+	d.fleetDied(now)
 	npc := d.deathNPC(now)
 	level, ofSpot := d.spotMobLevel(npc)
 	if !ofSpot {
@@ -94,6 +95,19 @@ func (d *Death) PenaltyLog(before facts.PenaltyMark) {
 	}
 	d.info("bot: death penalty raised",
 		"character", s.Name, "char_level", s.Level, "from", before.Level, "death_penalty", s.DeathPenalty)
+}
+
+// fleetDied hands the death at now to the spots' fleet record (Spots.NoteDeath),
+// before the world applies it: one to a monster, which no player (killer: the
+// GM's included) hit the bot with, while it held a spot's claim or farmed beside
+// it. A death the bot entered the world with is none.
+func (d *Death) fleetDied(now time.Time) {
+	if d.enteredDie || d.killer(now) != "" {
+		return
+	}
+	if npc := d.attackerNPC(now); npc != 0 {
+		d.spots.NoteDeath(npc, now)
+	}
 }
 
 // deathNPC is the template id of the NPC the bot died to at now: its hardest

@@ -387,3 +387,50 @@ within `Wander` (40,000; `claimFar` takes only spots past `max(MaxTravel, Wander
 `internal/brain/spots/far.go`) and the party and follow trips plan no route check). The readings
 are for the demand spots' choice (#1501), where one spot is judged on what the bot would keep
 there, not for every spot, and what that choice uses is its lane's.
+
+## The fleet's memory of deadly spots (#1564, part 1)
+
+Why the repeated-death breaker (#773) did not bar the five azit spots: it is per bot. It bars a spot
+that spawns the monster that killed the bot, after `DeathRun` deaths in `DeathWindow`, and only for
+that bot, so each of 297 bots had to die at the spots (or on the way, where the killers are another
+maker's) before it learned what the first ones had. Why the model passes them is the paragraph above
+(no aggressive monster of their own, no neighbor: the mean says not ok, and a fit reads that as
+fitting); none of the 492 azit stays of run 54a3822 carries a model estimate, the 188 stays at
+`oren22_2219_p15m1` all do.
+
+`SpotRegistry` (the process's one, `internal/botclient/surface_spotdeaths.go`) now keeps, per spot,
+the latest 64 events of the bots of the process within a six-hour window: a monster's death of a bot
+that held the spot's claim or farmed beside it (the way there included; a player's kill, a GM's and
+a fall are no evidence; a party's deaths within 30 s are one event), and the end of a stay with its
+kills. Both brains write it, where they already report a death (`deathLog`, `Death.Died`) and a stay
+(`stayEnd`, `Outcome.End`); only the new brain reads it (PQ11): `Spots.deathBars` is the breaker's bar
+or the fleet's, so every claim the breaker bars honours it (a spot of the bot's level, a fallback, the
+far walk, a starter spot, the demand hunt and the drive, which say so once a spot in the log).
+
+A spot is barred to a bot when, among the events of bots within five levels of it (a spot good for
+level 76 may be deadly at 67, and the deaths of 67s say nothing of the 76s), there are at least 10
+deaths of at least 3 bots, at least 10 stays, and at most 0.15 kills a death. The thresholds are the
+replay of the outcome log and of the `bot: died` lines (every monster death with a spot held, the way
+there included, which is what the record takes) of run 54a3822 (2026-12-23T17:10Z to 12-24T17:14Z,
+27,953 stays, 10,636 deaths) and run a0f1252 (2026-12-21T21:19Z to 12-22T21:15Z, 15,309 stays, 5,401
+deaths): the rule bars the five azit spots and no other spot in either run (the stays it forgoes:
+427, 2.6 M exp, no adena, 23 kills, 300 deaths in 54a3822; 65, 1.4 M exp, no adena, 8 kills, 59 deaths
+in a0f1252). The deaths on the way reach the record before the stays that show the kills: with 3 stays
+in place of 10, nine more spots are barred in 54a3822 (56 stays, 26 M exp, 3.3 M adena, 146 kills), one
+of them, `schuttgart14_2214_03m1`, 3 stays worth 24 M exp and 94 kills; with kills up to 0.2 a death
+two more (3 stays, 3 kills). A death count alone bars good spots (152 deaths at `oren22_2219_p15m1` over
+1161 kills); a kill ratio separates them (azit at most 0.14 a death, the spots that earn 4 and more).
+
+What the bar does over time: it holds while the evidence is in the window, and lapses when the deaths
+age out of it: deaths that came close together age out together, so a bar built in an hour is gone six
+hours after it. In between, with half a bar's deaths left (5, by 2 bots, and the stays), the spot is
+tried again by few, one claim at a time (two bots picking at once can both pass the check); the bar is
+back when the deaths of the probe bring the tally to a bar's again (five more deaths from five, one
+from nine). Nothing else remembers that the spot was barred. The bar never takes a claim from the bot
+that holds it. It never leaves a bot with no spot where it has one today: a pick that the bar refused
+a spot in and that ended with the bot farming nothing and on no trip runs again with the bar off, and
+says so once a spot (`spots: fleet bar yields`); with a spot to have besides, the bar is the line it is
+(`spots: fleet bar`, once a spot). The earning mode's orders drop the fleet's spots whether or not the
+bot's own breaker is broken. A process with no outcome log and no spot table reports no stay,
+so the record has no kills to weigh the deaths by and bars nothing. The route risk (points 1, 2 and
+4 of #1564) is not part of it.

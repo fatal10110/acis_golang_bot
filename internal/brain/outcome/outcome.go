@@ -234,6 +234,10 @@ func (o *Outcome) End(now time.Time) {
 	if solo := r.Kills - r.Shared; solo > 0 {
 		r.SoloKillSeconds = st.soloSum / float64(solo)
 	}
+	if o.cfg.Spots != nil {
+		// The fleet's record: the kills of the stay weigh the deaths at the spot.
+		o.cfg.Spots.NoteStay(st.idx, r.Level, o.w.Self.ObjectID, r.Kills, now)
+	}
 	if o.cfg.Outcomes != nil {
 		o.cfg.Outcomes.Put(*r)
 	}

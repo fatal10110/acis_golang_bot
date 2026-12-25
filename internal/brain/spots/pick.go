@@ -30,7 +30,7 @@ const (
 	spotFailMax = 3
 )
 
-// pickSpot claims a spot that fits the bot's level, is not avoided and that the
+// pickOnce claims a spot that fits the bot's level, is not avoided and that the
 // bot can walk to, in place of the one it holds (#137): within MaxTravel in
 // straight line, then within Wander, the nearest by the abstract graph
 // (navDistance) that no bot holds, else the nearest with room. With none, it
@@ -50,8 +50,9 @@ const (
 // members' band (fitBand, misfit), takes its trip with its party, with nothing
 // of the band in reach and no trip falls back to its own level (claimOwn, #849)
 // and to no other fallback, and gives back a spot that fits neither
-// (docs/parties/spots.md).
-func (s *Spots) pickSpot(now time.Time) {
+// (docs/parties/spots.md). pickSpot (fleet.go) runs it once, or twice when the
+// fleet bar yields.
+func (s *Spots) pickOnce(now time.Time) {
 	defer s.closeFights(s.openFights(now))
 	w := s.walker
 	here, ok := w.Locate(w.Standing(now))
