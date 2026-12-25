@@ -98,6 +98,8 @@ func TestPanelSettings(t *testing.T) {
 		{"demand cooldown -1", map[string]any{"demand_cooldown": -1}},
 		{"demand parties over 100", map[string]any{"demand_parties": 101}},
 		{"demand margin -1", map[string]any{"demand_margin": -1}},
+		{"recipe drive -1", map[string]any{"recipe_drive": -1}},
+		{"recipe drive over 1000", map[string]any{"recipe_drive": 1001}},
 	}
 	for _, tt := range refused {
 		g.want(http.StatusBadRequest, "POST", "/api/settings", tt.body)
@@ -115,7 +117,7 @@ func TestPanelSettings(t *testing.T) {
 		"ads_per_hour": 4, "ad_region_gap_ms": 1000, "party_band": 4, "party_max_spread": 25,
 		"party_xp_cutoff": "None", "party_weights": "Workshop=2, farmer=1",
 		"kill_falloff_gap": 0, "kill_falloff_factor": 1,
-		"demand_weight": 0.5, "demand_hold": 30, "demand_cooldown": 0, "demand_keep": 30, "demand_parties": 1, "demand_margin": 50,
+		"demand_weight": 0.5, "demand_hold": 30, "demand_cooldown": 0, "demand_keep": 30, "demand_parties": 1, "demand_margin": 50, "recipe_drive": 6,
 	}
 	got = settingsOf(t, g.want(http.StatusOK, "POST", "/api/settings", body))
 	for name, s := range got {
