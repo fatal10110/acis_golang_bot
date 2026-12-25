@@ -189,6 +189,25 @@ func TestClaimLowerTakesTheWorthNotTheEdge(t *testing.T) {
 			t.Errorf("want claims released %d times, demand hold %v: the spot kept as an ordinary lower spot gives them back once", released, s.visit.demand)
 		}
 	})
+	t.Run("a live demand hold past the spot's cap keeps its claims", func(t *testing.T) {
+		s := payBot(t, false, spots...)
+		released := 0
+		s.hooks.ReleaseWants = func() { released++ }
+		s.hooks.DemandHolds = func() bool { return true }
+		s.claimLower(here(t, s), at(0))
+		first := s.Farm().Spot
+		s.visit.demand, released = true, 0
+		for k := 0; !s.registry().OverCap(first) && k < 100; k++ {
+			s.registry().ClaimOverN([]int{first}, 1)
+		}
+		if !s.registry().OverCap(first) {
+			t.Fatal("the held spot is not past its cap")
+		}
+		s.pickSpot(at(0).Add(3 * time.Minute))
+		if got := s.spotAt(s.Farm().Spot).Maker; got != "deep" || !s.visit.demand || released != 0 {
+			t.Errorf("holds %s, demand %v, released %d: a live hold keeps the spot, its claim and its want", got, s.visit.demand, released)
+		}
+	})
 	t.Run("a demand spot whose hold ended is left for one worth more", func(t *testing.T) {
 		s := payBot(t, false, spots...)
 		s.price = payPrice{}

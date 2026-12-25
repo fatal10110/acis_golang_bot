@@ -533,11 +533,12 @@ func (s *Spots) lowerWorth(cands []Cand, now time.Time) map[int]float64 {
 	hunt := s.huntValuesBy(cands, s.killTime, now)
 	wants := s.huntWants(now)
 	if held && s.travel() != nil && (len(wants) > 0 || s.p.Spots.HuntWeight > 0) {
-		// A demand spot the bot holds is judged by its worth without the want that took it there: the
-		// want's hold is over (or the bot would not be here), and a worth the want adds would keep it at
-		// a spot the next picks, which rank without it, walk it off.
+		// A demand spot the bot holds whose want's hold is over is judged by its worth without the want
+		// that took it there: a worth the want adds would keep it at a spot the next picks, which
+		// rank without it, walk it off. With the hold live (the pick is called for another cause, a
+		// spot over its cap) the want still counts.
 		want := wants
-		if v.demand {
+		if s.holdEnded() {
 			want = nil
 		}
 		if w := s.huntValueBy(v.idx, want, s.killTime, s.shareLevel(), s.dropRates(), s.price.gap, now); w > 0 {
@@ -551,11 +552,15 @@ func (s *Spots) lowerWorth(cands []Cand, now time.Time) map[int]float64 {
 	return hunt
 }
 
+// holdEnded reports whether the spot the bot holds was taken for a want whose hold is over
+// (demandHolds): a live hold is not, whatever called the pick.
+func (s *Spots) holdEnded() bool { return s.visit.demand && !s.demandHolds() }
+
 // heldLower keeps the lower spot the bot holds as its fallback: a demand spot whose hold ended is
 // one now, so the want claims go back with it (Hooks.ReleaseWants) as they do with any spot it leaves.
 func (s *Spots) heldLower() {
 	v := &s.visit
-	if v.demand {
+	if s.holdEnded() {
 		if s.hooks.ReleaseWants != nil {
 			s.hooks.ReleaseWants()
 		}
