@@ -463,7 +463,10 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 		return false
 	}
 	cands := s.lowerCands(here, now)
-	if len(cands) == 0 {
+	// The lower spot the bot holds is not among the candidates: with none left that pays, a bot that
+	// took one keeps it rather than go back to a thin spot of its level at the next pick.
+	holds := paying && v.held && s.lowerFits(s.spotAt(v.idx), now)
+	if len(cands) == 0 && !holds {
 		return false
 	}
 	// A bot that took a lower trip ranks by its tiers (LowerTier) first; another
@@ -477,7 +480,12 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	}
 	hunt := s.lowerWorth(cands, now)
 	if paying {
-		if cands = slices.DeleteFunc(cands, func(c Cand) bool { return hunt[c.I] <= 0 }); len(cands) == 0 {
+		cands = slices.DeleteFunc(cands, func(c Cand) bool { return hunt[c.I] <= 0 })
+		if holds && hunt[v.idx] > 0 && len(cands) == 0 {
+			v.lower = true
+			return true
+		}
+		if len(cands) == 0 {
 			return false
 		}
 	}
@@ -525,7 +533,9 @@ func (s *Spots) lowerWorth(cands []Cand, now time.Time) map[int]float64 {
 	if v.held && v.idx >= 0 && s.lowerFits(s.spotAt(v.idx), now) {
 		all = append(slices.Clip(cands), Cand{I: v.idx})
 	}
-	return s.huntValuesBy(all, s.killTime, now)
+	hunt := s.huntValuesBy(all, s.killTime, now)
+	s.tableScale(hunt, now)
+	return hunt
 }
 
 // lowerBefore reports whether lower spot i ranks before j in claimLower's order: of a lower tier, else

@@ -58,7 +58,7 @@ func TestDropRatesSpotValue(t *testing.T) {
 				spoilerRig(r)
 			}
 			r.cfg.Spots.SetDropRates(tt.rates)
-			s := r.spots()
+			s := unpriced(r.spots())
 			cast, _ := s.spoilsKills()
 			cands := toadCands()
 			value := s.HuntValues(cands, at(0))
@@ -105,7 +105,7 @@ func TestDropRatesWanted(t *testing.T) {
 				r.p.Spots.ProjectHuntWeight = 2
 				r.hooks.ProjectHunt = func() map[int32]bool { return map[int32]bool{valueGem: true, valueOre: true} }
 				r.cfg.Spots.SetDropRates(rates)
-				s := r.spots()
+				s := unpriced(r.spots())
 				return s.HuntValues(toadCands(), at(0))
 			}
 			stock, got := value(botclient.DefaultDropRates()), value(tt.rates)
@@ -201,7 +201,7 @@ func TestDropRatesStockUnit(t *testing.T) {
 		r := currencyRig(t)
 		r.hooks.ProjectHunt = func() map[int32]bool { return map[int32]bool{valueOre: true} }
 		r.p.Spots.ProjectHuntWeight = 2
-		s := r.spots()
+		s := unpriced(r.spots())
 		earn, _ := s.EarnRate(s.spotAt(0))
 		return earn, s.HuntValue(0, s.HuntWants(at(0)))
 	}
@@ -211,7 +211,7 @@ func TestDropRatesStockUnit(t *testing.T) {
 	r.p.Spots.ProjectHuntWeight = 2
 	live := botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000}
 	r.cfg.Spots.SetDropRates(live)
-	s := r.spots()
+	s := unpriced(r.spots())
 	rated, _ := s.EarnRate(s.spotAt(0))
 	s.SpotWorth(0)
 	earn, _ := s.EarnRateStock(s.spotAt(0))
@@ -254,7 +254,7 @@ func TestDropRatesDemand(t *testing.T) {
 		demand.Weight = 2
 		r.cfg.Spots.SetDemand(demand)
 		r.cfg.Spots.SetDropRates(rates)
-		s := r.spots()
+		s := unpriced(r.spots())
 		return s.HuntValue(0, s.HuntWants(at(0)))
 	}
 	stock, live := value(botclient.DefaultDropRates()), value(botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000})

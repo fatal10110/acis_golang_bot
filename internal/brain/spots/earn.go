@@ -40,11 +40,12 @@ func dropShare(killer, mob int) float64 {
 }
 
 // EarnRate is the adena an hour the bot earns farming sp by its earning mode's
-// survival bound (earnMargin), less what its deaths there cost (paidShare, #1572,
-// at that bound's odds, where the pick's value takes the row's): the worth of a kill (RatedKillValues at the
+// survival bound (earnMargin): the worth of a kill (RatedKillValues at the
 // server's drop rates, #1549, cut by dropShare at the share level) averaged over
 // sp's monsters by their spawn totals, over its mean kill time (packFight over
-// every monster, aggressive or not). Not ok when the bot cannot last a kill there, packFight cannot judge it
+// every monster, aggressive or not) and the time between kills, less what its
+// deaths there cost (payPrice, #1572, at that bound's odds, where the pick's value
+// takes the row's). Not ok when the bot cannot last a kill there, packFight cannot judge it
 // (stats not in, an unpriced caster) or no travel map prices its drops. The
 // spawn rate is left out: a bot under a death penalty kills slower than a spot
 // respawns.
@@ -52,27 +53,31 @@ func (s *Spots) EarnRate(sp *datapack.Spot) (float64, bool) {
 	if !s.active() {
 		return 0, false
 	}
-	return s.earnRate(sp, s.dropRates())
+	rate, _, ok := s.earnRate(sp, s.dropRates(), s.price.gap)
+	return rate, ok
 }
 
 // EarnRateStock is EarnRate at the stock drop rates (botclient.DefaultDropRates),
 // the unit of the hunt orders (Ledger.Orders, #1549), which the organizer weighs
-// a demand party's earnings against.
+// a demand party's earnings against: with no time between kills, as HuntValueStock.
 func (s *Spots) EarnRateStock(sp *datapack.Spot) (float64, bool) {
 	if !s.active() {
 		return 0, false
 	}
-	return s.earnRate(sp, botclient.DefaultDropRates())
+	rate, _, ok := s.earnRate(sp, botclient.DefaultDropRates(), 0)
+	return rate, ok
 }
 
-func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates) (float64, bool) {
+// earnRate is EarnRate with the drop rates and the seconds between kills it counts; worth is the rate
+// before the deaths, which the earning mode ranks the spots that pay nothing by.
+func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates, gap float64) (rate, worth float64, ok bool) {
 	m := s.travel()
 	if m == nil || len(sp.Monsters) == 0 {
-		return 0, false
+		return 0, 0, false
 	}
 	kill, die, ok := s.killOdds(sp)
 	if !ok {
-		return 0, false
+		return 0, 0, false
 	}
 	level, kills := s.shareLevel(), m.RatedKillValues(rates)
 	var n, v float64
@@ -82,9 +87,10 @@ func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates) (float64,
 		v += c * kills[mob.NPCID] * dropShare(level, mob.Level)
 	}
 	if n == 0 {
-		return 0, false
+		return 0, 0, false
 	}
-	return v / n * 3600 / kill * paidShare(kill, die), true
+	worth = v / n * killsAnHour(kill, gap)
+	return worth * s.price.share(kill, die), worth, true
 }
 
 // KillTime is the bot's mean time in seconds to kill a monster of sp by the
@@ -132,8 +138,9 @@ func (s *Spots) earnFits(sp *datapack.Spot, now time.Time) bool {
 }
 
 // EarnOrder sorts cands (spots in reach, none avoided) for the earning mode:
-// rich are those EarnFits passes that earn anything (EarnRate), the best paid
-// first; low are all of cands, the lowest monsters first (MaxLevel), within
+// rich are those EarnFits passes that are worth anything, the best paid first
+// (EarnRate), then those whose deaths take all of it, by the worth before them
+// (#1572); low are all of cands, the lowest monsters first (MaxLevel), within
 // MaxTravel before beyond it, then the nearest. Neither holds a spot the
 // repeated-death breaker bars (Hooks.DeathBars, #773) or the fleet's record bars
 // (fleetBars): the looser bound of step 1 and step 2's "whatever its pack" are what walk a weak bot back to the packs
@@ -153,9 +160,12 @@ func (s *Spots) EarnOrder(cands []Cand, now time.Time) (rich, low []int) {
 		}
 		return s.fleetBars(sp, now, fleetPick)
 	})
+	// A spot whose deaths take all it earns (rate 0) stays in rich, after those that pay, by its worth
+	// before them: the mode is for a bot that lasts little, and step 2 is the lowest monsters whatever
+	// the pack.
 	type paid struct {
-		c    Cand
-		rate float64
+		c           Cand
+		rate, worth float64
 	}
 	var ranked []paid
 	for _, c := range cands {
@@ -163,8 +173,8 @@ func (s *Spots) EarnOrder(cands []Cand, now time.Time) (rich, low []int) {
 		if !s.earnFits(sp, now) {
 			continue
 		}
-		if rate, ok := s.earnRate(sp, s.dropRates()); ok && rate > 0 {
-			ranked = append(ranked, paid{c, rate})
+		if rate, worth, ok := s.earnRate(sp, s.dropRates(), s.price.gap); ok && worth > 0 {
+			ranked = append(ranked, paid{c, rate, worth})
 		}
 	}
 	if t := s.cfg.SpotTable; t != nil && len(ranked) > 0 {
@@ -174,9 +184,12 @@ func (s *Spots) EarnOrder(cands []Cand, now time.Time) (rich, low []int) {
 		}
 		for k, f := range t.Factors(spots, s.w.Self.Level, s.p.Role, now) {
 			ranked[k].rate *= f
+			ranked[k].worth *= f
 		}
 	}
-	slices.SortStableFunc(ranked, func(x, y paid) int { return cmp.Or(cmp.Compare(y.rate, x.rate), cmp.Compare(x.c.D, y.c.D)) })
+	slices.SortStableFunc(ranked, func(x, y paid) int {
+		return cmp.Or(cmp.Compare(y.rate, x.rate), cmp.Compare(y.worth, x.worth), cmp.Compare(x.c.D, y.c.D))
+	})
 	for _, e := range ranked {
 		rich = append(rich, e.c.I)
 	}

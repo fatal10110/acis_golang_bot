@@ -268,8 +268,9 @@ func TestWorkshopPartyHuntValue(t *testing.T) {
 	}
 	want := r.sp.HuntWants(now)
 	each := 0.70 * 0.02 * 2.0
-	// The worth less what the leader's deaths there cost it (spots' PayShare, #1572).
-	if got, exp := r.p.ClaimHunt(cands, now)[1], each*want[huntPlateScroll]*3600/party*r.sp.PayShare(s, now); got <= 0 || math.Abs(got-exp) > 1e-6*exp {
+	// The worth over the kills an hour with the time between kills, less what the leader's deaths there
+	// cost it (spots' KillsAnHour and PayShare, #1572).
+	if got, exp := r.p.ClaimHunt(cands, now)[1], each*want[huntPlateScroll]*r.sp.KillsAnHour(party)*r.sp.PayShare(s, now); got <= 0 || math.Abs(got-exp) > 1e-6*exp {
 		t.Fatalf("party hunt value %v, want %v", got, exp)
 	}
 	// A bot of another preset leading a bot party values by its own kill time.

@@ -294,8 +294,8 @@ func (s *Spots) huntShortfall() map[int32]bool {
 // that spoils, spoilsKills, its SPOIL ones, SpoilValues, by the chance the
 // fight's Spoil casts land, spoilKill), cut by dropShare (the server's level
 // penalty cuts both), averaged over the spot's monsters by their spawn totals,
-// times the bot's kills an hour there (KillTime, as EarnRate), less what its deaths there cost it
-// (payShare, #1572). A wanted item
+// times the bot's kills an hour there (KillTime, as EarnRate, and the time between kills, killGap),
+// less what its deaths there cost it (payShare, #1572). A wanted item
 // (HuntWants) of the DROP categories, and of the SPOIL ones for a bot that
 // spoils (TravelMap.Drops), adds its expected count a kill times what its worth
 // is above its sell price by HuntWeight, so it counts at the higher of the two,
@@ -330,7 +330,7 @@ func (s *Spots) huntValuesBy(cands []Cand, kill func(*datapack.Spot) (float64, b
 	var out map[int]float64
 	share, rates := s.shareLevel(), s.dropRates()
 	for _, c := range cands {
-		if v := s.huntValueBy(c.I, want, kill, share, rates, now); v > 0 {
+		if v := s.huntValueBy(c.I, want, kill, share, rates, s.price.gap, now); v > 0 {
 			if out == nil {
 				out = make(map[int]float64)
 			}
@@ -347,24 +347,27 @@ func (s *Spots) HuntValue(i int, want map[int32]float64) float64 {
 	if !s.active() || s.travel() == nil || s.Spot(i) == nil {
 		return 0
 	}
-	return s.huntValueBy(i, want, s.killTime, s.shareLevel(), s.dropRates(), s.now())
+	return s.huntValueBy(i, want, s.killTime, s.shareLevel(), s.dropRates(), s.price.gap, s.now())
 }
 
 // HuntValueStock is HuntValue at the stock drop rates (botclient.DefaultDropRates),
 // the unit of the hunt orders (Ledger.Orders, #1549), which the organizer
-// weighs a demand party's earnings against.
+// weighs a demand party's earnings against: an hour of kills with no time
+// between them (the orders' kills an hour are the fight model's, OrderKill),
+// so the unit stays the orders' and the demand party's decision is not moved
+// (#1172, #1177); the share of the deaths is the pick's.
 func (s *Spots) HuntValueStock(i int, want map[int32]float64) float64 {
 	if !s.active() || s.travel() == nil || s.Spot(i) == nil {
 		return 0
 	}
-	return s.huntValueBy(i, want, s.killTime, s.shareLevel(), botclient.DefaultDropRates(), s.now())
+	return s.huntValueBy(i, want, s.killTime, s.shareLevel(), botclient.DefaultDropRates(), 0, s.now())
 }
 
 // huntValueBy is HuntValue with kill the kill time of a spot and share the drop
 // share's level (shareLevel) and rates the drop rates (dropRates), both judged
-// once a pick (huntValuesBy). The value is cut by what the bot's deaths there cost it (payShare,
-// #1572), at its pack odds at now.
-func (s *Spots) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool), share int, rates botclient.DropRates, now time.Time) float64 {
+// once a pick (huntValuesBy). The kills an hour take gap seconds more between two kills, and the value
+// is cut by what the bot's deaths there cost it (payShare, #1572, pay.go), at its pack odds at now.
+func (s *Spots) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool), share int, rates botclient.DropRates, gap float64, now time.Time) float64 {
 	sp, m := s.spotAt(i), s.travel()
 	level, hw := int(s.w.Self.Level), max(s.p.Spots.HuntWeight, 0)
 	cast, spoils := s.spoilsKills()
@@ -407,5 +410,5 @@ func (s *Spots) huntValueBy(i int, want map[int32]float64, kill func(*datapack.S
 	if v <= 0 {
 		return 0
 	}
-	return v * 3600 / t * s.payShare(sp, now)
+	return v * killsAnHour(t, gap) * s.payShare(sp, now)
 }

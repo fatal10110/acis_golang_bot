@@ -21,7 +21,8 @@ import (
 
 // TestReplayThinSpots is the replay of #1572: the new brain's spot pick over bots of a run, one
 // setting changed at a time (item rate 1 or 100, currency rate 1 or 1000, near-level on or off) and
-// the price of a death (deathSeconds) 0 (the picks as they were), 5, 10 and 15 minutes. For each
+// the rules of the pick (payPrice: the price of a death, 0, 5, 10 and 15 minutes, and of the time
+// between kills, 0 and 40 s). For each
 // it logs the shares of the paths of the pick (own level, demand lower, claimLower), the model's
 // die/kill of the chosen spot (median and quartiles), the level gap to its highest monster, the
 // deaths an hour the recipe night's stays put at that ratio (predicted) and the adena an hour its
@@ -92,11 +93,29 @@ func TestReplayThinSpots(t *testing.T) {
 		{"demand: item 1, near-level on", botclient.DropRates{Item: 1, Spoil: 1, Currency: 1000}, true, true},
 		{"demand: currency 1, near-level on", botclient.DropRates{Item: 100, Spoil: 1, Currency: 1}, true, true},
 	}
-	prices := []float64{0, 300, 600, 900}
+	// The rule the pick runs by: the price of a death and of the time between kills (payPrice) and
+	// whether claimLower ranks by worth. "as was" is the pick before #1572; "by worth, no price" is the
+	// order of the worth alone, apart from the two prices.
+	type rule struct {
+		name      string
+		price     payPrice
+		byWorth   bool
+		everySett bool
+	}
+	rules := []rule{
+		{"as was", payPrice{}, false, true},
+		{"by worth, no price", payPrice{}, true, false},
+		{"by worth, 40 s between kills", payPrice{gap: 40}, true, false},
+		{"death 300 s, no gap", payPrice{death: 300}, true, false},
+		{"death 600 s, no gap", payPrice{death: 600}, true, false},
+		{"death 300 s, 40 s between kills", payPrice{death: 300, gap: 40}, true, false},
+		{"death 600 s, 40 s between kills", payPrice{death: 600, gap: 40}, true, false},
+		{"death 900 s, 40 s between kills (chosen)", payPrice{death: 900, gap: 40}, true, true},
+	}
 	type key struct {
-		set   int
-		price float64
-		half  string
+		set  int
+		rule int
+		half string
 	}
 	res := make(map[key]*tally)
 	var calib []calibration
@@ -114,30 +133,33 @@ func TestReplayThinSpots(t *testing.T) {
 			if st.demand {
 				held.wants = wants
 			}
-			for _, price := range prices {
-				deathSeconds = price
-				pickAt, path := replayPick(s, spots, b, now, price == 0)
-				k := key{si, price, b.Brain}
+			for ri, rl := range rules {
+				if si > 0 && !rl.everySett {
+					continue
+				}
+				s.price = rl.price
+				pickAt, path := replayPick(s, spots, b, now, !rl.byWorth)
+				k := key{si, ri, b.Brain}
 				if res[k] == nil {
 					res[k] = &tally{}
 				}
 				res[k].add(s, spots, pickAt, path, b, st.rate, buckets, real, now)
 			}
 		}
-		deathSeconds = 0
+		s.price = defaultPrice
 		s.closeFights(opened)
 		_ = w
 	}
 	reg.SetDropRates(botclient.DefaultDropRates())
 	logCalibration(t, calib)
 	for si, st := range settings {
-		for _, price := range prices {
-			if si > 0 && (price == 300 || price == 900) {
+		for ri, rl := range rules {
+			if si > 0 && !rl.everySett {
 				continue
 			}
 			for _, half := range []string{"present", "new"} {
-				if r := res[key{si, price, half}]; r != nil {
-					t.Logf("%-44s death %3.0f s, %-7s: %s", st.name, price, half, r.String())
+				if r := res[key{si, ri, half}]; r != nil {
+					t.Logf("%-44s %-42s %-7s: %s", st.name, rl.name, half, r.String())
 				}
 			}
 		}
@@ -467,9 +489,9 @@ func (s *Spots) demandSource(sp *datapack.Spot) bool {
 	return false
 }
 
-// tally is the aggregate of the picks of one setting.
-// tally is the aggregate of the picks of one setting; net is the adena an hour less the deaths at the
-// default price whatever the price the pick ran at, the one yardstick.
+// tally is the aggregate of the picks of one setting and rule; before is the adena an hour at the default
+// time between kills and net that less the deaths at the default price, whatever the rule the pick ran
+// by: the one yardstick.
 type tally struct {
 	n                                  int
 	paths                              map[string]int
@@ -503,13 +525,11 @@ func (r *tally) add(s *Spots, spots []datapack.Spot, i int, path string, b stay,
 	r.ratio = append(r.ratio, die/kill)
 	r.gap = append(r.gap, float64(b.Level)-float64(sp.MaxLevel))
 	r.predicted = append(r.predicted, buckets.perHour(die/kill))
-	price := deathSeconds
-	deathSeconds = 0
-	rate, ok := s.earnRate(sp, rates)
-	deathSeconds = price
-	if ok {
-		r.before = append(r.before, rate)
-		r.net = append(r.net, rate*max(0, 1-deathsAtRatioOne*defaultDeathSeconds/3600*kill/die))
+	// The yardstick is the one rule whatever the pick ran by: the worth at the default time between
+	// kills, and net of the deaths at the default price.
+	if _, worth, ok := s.earnRate(sp, rates, defaultKillGap); ok {
+		r.before = append(r.before, worth)
+		r.net = append(r.net, worth*defaultPrice.share(kill, die))
 	}
 }
 
@@ -525,7 +545,7 @@ func mean(x []float64) float64 {
 }
 
 func (r *tally) String() string {
-	return fmt.Sprintf("%d picks (own/demand/lower/none %d/%d/%d/%d); die/kill %.1f/%.1f/%.1f, gap %.0f, deaths an hour %.2f, adena an hour %.1fM, net of deaths at 600 s %.1fM; the run's stays at the picks' spots (%d of them) earned %.2fM adena, %.2fM exp an hour, %.2f deaths an hour",
+	return fmt.Sprintf("%d picks (own/demand/lower/none %d/%d/%d/%d); die/kill %.1f/%.1f/%.1f, gap %.0f, deaths an hour %.2f, adena an hour %.1fM, net of deaths %.1fM; the run's stays at the picks' spots (%d of them) earned %.2fM adena, %.2fM exp an hour, %.2f deaths an hour",
 		r.n, r.paths["own"], r.paths["demand"], r.paths["lower"], r.paths["none"],
 		quantile(r.ratio, .25), quantile(r.ratio, .5), quantile(r.ratio, .75), quantile(r.gap, .5), mean(r.predicted), mean(r.before)/1e6, mean(r.net)/1e6, r.seen, r.adena/max(r.hours, 1e-9)/1e6, r.exp/max(r.hours, 1e-9)/1e6, r.deaths/max(r.hours, 1e-9))
 }

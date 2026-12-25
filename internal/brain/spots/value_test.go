@@ -141,7 +141,7 @@ func TestHuntWantsProject(t *testing.T) {
 	if len(got) != 1 || got[valueOre] != 300 {
 		t.Fatalf("wants %v, want the ore at 150 by 2", got)
 	}
-	base := r.spots().HuntValue(0, nil)
+	base := unpriced(r.spots()).HuntValue(0, nil)
 	if v := r.spots().HuntValue(0, got); v <= base {
 		t.Errorf("ore spot worth %v wanting the ore, want over %v", v, base)
 	}
