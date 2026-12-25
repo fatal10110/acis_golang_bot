@@ -107,7 +107,7 @@ func TestEarnOrderLowestFirst(t *testing.T) {
 // spot with no monsters or when the bot cannot last a kill there.
 func TestEarnRate(t *testing.T) {
 	r := valueRig(t)
-	s := r.spots()
+	s := unpriced(r.spots())
 	if rate, ok := s.EarnRate(s.spotAt(2)); !ok || rate <= 0 {
 		t.Fatalf("gem spot rate %v %v, want some", rate, ok)
 	}

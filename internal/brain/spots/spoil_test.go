@@ -49,7 +49,7 @@ func TestHuntValueSpoiler(t *testing.T) {
 			if tt.edit != nil {
 				tt.edit(r)
 			}
-			s := r.spots()
+			s := unpriced(r.spots())
 			cast, spoils := s.spoilsKills()
 			if spoils != tt.spoiler {
 				t.Fatalf("spoilsKills = %v, want %v", spoils, tt.spoiler)
@@ -137,7 +137,7 @@ func TestHuntScrollEV(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := huntCRig(t, tt.spoiler)
-			s := r.spots()
+			s := unpriced(r.spots())
 			cast, got := s.spoilsKills()
 			if got != tt.spoiler {
 				t.Fatalf("spoilsKills = %v, want %v", got, tt.spoiler)

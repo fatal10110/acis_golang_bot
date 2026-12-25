@@ -187,6 +187,9 @@ type Spots struct {
 	slotOf func() botclient.Command
 
 	visit visit
+	// price is what a spot's worth is paid for (payPrice): the defaults, but for the specs and the
+	// replay of the rule.
+	price payPrice
 	// worth are the spots' worth a kill at the bot's level (spotWorth).
 	worth spotWorths
 	// targets and lacks are the hunt's caches (HuntTargets, huntShortfall).
@@ -198,7 +201,7 @@ type Spots struct {
 func New(d Deps) *Spots {
 	return &Spots{
 		w: d.World, p: d.Persona, cfg: d.Cfg, build: d.Build, walker: d.Walker, combat: d.Combat, log: d.Log, clock: d.Clock, hooks: d.Hooks,
-		visit: visit{avoid: make(kit.Holds[int])},
+		visit: visit{avoid: make(kit.Holds[int])}, price: defaultPrice,
 	}
 }
 

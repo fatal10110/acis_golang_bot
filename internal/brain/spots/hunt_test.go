@@ -83,7 +83,7 @@ func TestHuntShortfall(t *testing.T) {
 			for _, e := range tt.edits {
 				e(r)
 			}
-			s := r.spots()
+			s := unpriced(r.spots())
 			got, ok := s.HuntWants(at(0))[huntOre]
 			if ok != tt.wanted {
 				t.Fatalf("ore wanted %v (worth %v), want %v", ok, got, tt.wanted)

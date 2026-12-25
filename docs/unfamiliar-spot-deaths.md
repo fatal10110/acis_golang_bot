@@ -434,3 +434,85 @@ says so once a spot (`spots: fleet bar yields`); with a spot to have besides, th
 bot's own breaker is broken. A process with no outcome log and no spot table reports no stay,
 so the record has no kills to weigh the deaths by and bars nothing. The route risk (points 1, 2 and
 4 of #1564) is not part of it.
+
+## Thin spots: the worth pays for its deaths (#1572)
+
+The recipe night (run 59b103b, 1000 bots, half on each brain, 2227 solo stays with the model's terms) put
+the new half's solo stays at die/kill 3.1 at the median and 4.4 deaths an hour, the present half's at 17.4
+and 1.15. Both halves fit spots by the same gate (die >= margin * kill), so the difference is which spot
+passing it is taken.
+
+**Cause.** The present half's lower stays were demand hunts (95 % of them follow a `hunt: demand spot ...
+lower=true` line of their brain at their spot, at a level gap of 27 and die/kill 18); with near-level on (#1501, and the 50 % drop share of #1365)
+the new half's demand pool is a twentieth of that (86 against 1938 account-spot claims), so its bots fall to
+claimLower, which takes the highest monsters the model passes: the spot at the fit's edge (level gap 13,
+die/kill 3.1). Its spots of its own level at the edge (185 stays, die/kill 2.1, 11.5 deaths an hour) were
+the other 29 % of its deaths. The drop rates are not the cause: the replay below (`TestReplayThinSpots`)
+changes the item rate (100 to 1), the currency rate (1000 to 1) and both, and the median die/kill of the
+picks stays 3.1 to 3.2; near-level changes it only when there is demand to take (14.5 against 3.1 with the
+run's demand as wants).
+
+**The model is too kind near its edge.** Deaths an hour by die/kill, both halves, every margin row alike:
+8.4 at 1.75, 6.6 at 2.25, 4.3 at 4.5, 2.1 at 7, 1.2 at 10, 0.5 at 16, 0.08 at 30, none past 50: a death
+every 9 to 12 minutes where the model says the bot lasts 2 to 3 kills. Deaths an hour fit
+`14 / (die/kill)`. The fit gate is left as it is (it is what every bot has a spot by today); what a death
+costs is taken from the worth.
+
+**The rule** (`spots/pay.go`): one worth, which the pick (`HuntValues`, `claimOrderWants`), the demand hunt's
+value for a crew (`HuntValuesBy`) and the earning mode (`EarnRate`, `EarnOrder`) all take, with two terms the
+fight model leaves out.
+
+- *The time between kills.* The worth is over `kill + 40 s` seconds a kill, not `kill`. The run's stays killed 36
+  an hour at die/kill under 2.5 (the model: 118), 67 at 12 to 20 (256) and 82 at over 200 (1355): the model's kill
+  time is 3 times too short at the edge and 16 times at the bottom, so by the model the deepest spot, whose monsters
+  die in a hit, always won once the edge was cut (the first replay of this change went to die/kill 336 at a level gap
+  of 38). The walk to the next monster, the loot, the rest and the respawn take about 40 s a kill at the deep end
+  and 70 s at the edge; the lower one is taken.
+- *The deaths.* The worth is cut to `1 - 14 * deathSeconds / 3600 / (die/kill)` of itself, `deathSeconds` being 900:
+  a spot where the bot lasts under 3.5 kills pays nothing, one where it lasts 5 pays 30 %, 14 pays 75 %.
+
+claimLower ranks the lower spots by that worth (the highest monsters among the equal, and when nothing is worth
+anything, as it was), and a bot whose every spot of its level pays nothing takes a lower spot that pays before one
+of them, and keeps it at the picks after (a held lower spot that still pays is kept when no better is left); with
+none that pays it keeps the thin one it has today. The earning mode's step 1 keeps the spots that pay nothing after
+those that pay, by their worth before the deaths: nothing is refused. `KillTime`, `DemandReadFits` and the drive's
+`driveKills` have no price: a recipe hunt is refused by the fight model only. The stock variants
+(`HuntValueStock`, `EarnRateStock`, the demand party's unit, #1172, #1177) take the share of the deaths but not
+the time between kills, as the hunt orders they are weighed against are made of kill times alone. 900 seconds
+is the walk back, the rest, the rebuffs and the exp the penalty takes, an estimate (the outcomes carry no time a
+death takes): the smallest of 5, 10 and 15 minutes that leaves the new half's picks at the present half's measured
+deaths an hour, within 20 %.
+
+**The replay** (`TestReplayThinSpots`, aggregates only), 150 stays of each half, plain pick, model die/kill and
+predicted deaths an hour (the run's measured deaths an hour by die/kill bucket) of the chosen spots, new-half bots:
+
+| rule | die/kill p50 | level gap | predicted deaths an hour |
+|---|---|---|---|
+| as was (the pick before this change) | 3.1 | 13 | 4.75 |
+| by worth alone, no price | 85 | 33 | 2.35 |
+| by worth, 40 s between kills | 3.3 | 16 | 4.45 |
+| death 600 s, no time between kills | 336 | 38 | 1.05 |
+| death 600 s, 40 s between kills | 12.1 | 23 | 1.74 |
+| death 900 s, 40 s between kills (chosen) | 17.0 | 24 | 1.17 |
+
+The present half's recorded stays: die/kill 17.4, gap 27, deaths an hour 1.15 measured, 0.95 predicted. The
+chosen rule's predicted 1.17 is within 20 % of the measured 1.15 and 23 % over the predicted 0.95: "within 20 %"
+holds by the measured figure, not by the prediction. The item and currency rates are not the cause: as was, the picks stay at die/kill 3.1
+to 3.2 for item 1 or 100, currency 1 or 1000; under the chosen rule the item rate moves nothing (17.0) and
+currency 1 moves the picks deeper (23.1, 0.96 deaths an hour).
+
+**What the replay cannot say.**
+
+- The deaths are predicted from die/kill buckets; the stays at the chosen spots (66 of the 150 picks have any) were
+  other bots at other odds and died **2.6** times an hour at the new half's chosen rule (as was: 5.8, 600 s: 4.2).
+  They do not refute the prediction, but nothing measures it either: the next split run does (#1548).
+- The stand-in stats (the class template's at the level in grade-typical gear; bots-final.json has no gear, potions,
+  P. Atk, P. Def, accuracy or attack speed) are only partly calibrated: of 300 bots, 30 have both the kill and the
+  die seconds within 20 % of the recorded ones, and the stand-in's die/kill is 1.24 times too kind at the median,
+  which lowers the predicted deaths.
+- The walk is the straight line, the caps and the fleet bar are not replayed, the demand is the run's items at
+  their reference price, not the ledger's.
+- The adena half of the acceptance is not shown: the model's net adena an hour (at 40 s between kills and 900 s a
+  death) of the chosen picks is 2.6 M for the new half against 0.2 M as was, but the model has no respawn to wait
+  for and the realized yields disagree (stays at a gap of 25 and more earned 1.3 to 1.7 M adena an hour against
+  10 M at the edge). Whether the adena gain is kept is for the next split run (#1548).

@@ -223,7 +223,10 @@ func workshopRig(t *testing.T, leads bool) *srig {
 	}, strandGates(strandFare)...)
 	hooks := spots.Hooks{
 		Profile: func() charmodel.Profile {
-			return charmodel.Profile{MaxHP: 221, PAtk: 6, PDef: 79, Evasion: 38, Accuracy: 38, PAtkSpd: 416}
+			// The squire's stats with HP for a toad pack to leave it lasting 8 kills and more: a spot
+			// where it lasts 2 pays nothing for its deaths (spots' payShare, #1572), and these specs
+			// are of the hunt's worth.
+			return charmodel.Profile{MaxHP: 1000, PAtk: 6, PDef: 79, Evasion: 38, Accuracy: 38, PAtkSpd: 416}
 		},
 		WorkshopGear: func() map[int32]int64 { return map[int32]int64{huntPlate: 1} },
 	}
@@ -265,7 +268,9 @@ func TestWorkshopPartyHuntValue(t *testing.T) {
 	}
 	want := r.sp.HuntWants(now)
 	each := 0.70 * 0.02 * 2.0
-	if got, exp := r.p.ClaimHunt(cands, now)[1], each*want[huntPlateScroll]*3600/party; got <= 0 || math.Abs(got-exp) > 1e-6*exp {
+	// The worth over the kills an hour with the time between kills, less what the leader's deaths there
+	// cost it (spots' KillsAnHour and PayShare, #1572).
+	if got, exp := r.p.ClaimHunt(cands, now)[1], each*want[huntPlateScroll]*r.sp.KillsAnHour(party)*r.sp.PayShare(s, now); got <= 0 || math.Abs(got-exp) > 1e-6*exp {
 		t.Fatalf("party hunt value %v, want %v", got, exp)
 	}
 	// A bot of another preset leading a bot party values by its own kill time.
