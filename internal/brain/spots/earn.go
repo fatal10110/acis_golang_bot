@@ -40,7 +40,8 @@ func dropShare(killer, mob int) float64 {
 }
 
 // EarnRate is the adena an hour the bot earns farming sp by its earning mode's
-// survival bound (earnMargin): the worth of a kill (RatedKillValues at the
+// survival bound (earnMargin), less what its deaths there cost (paidShare, #1572,
+// at that bound's odds, where the pick's value takes the row's): the worth of a kill (RatedKillValues at the
 // server's drop rates, #1549, cut by dropShare at the share level) averaged over
 // sp's monsters by their spawn totals, over its mean kill time (packFight over
 // every monster, aggressive or not). Not ok when the bot cannot last a kill there, packFight cannot judge it
@@ -69,7 +70,7 @@ func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates) (float64,
 	if m == nil || len(sp.Monsters) == 0 {
 		return 0, false
 	}
-	kill, ok := s.killTime(sp)
+	kill, die, ok := s.killOdds(sp)
 	if !ok {
 		return 0, false
 	}
@@ -83,7 +84,7 @@ func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates) (float64,
 	if n == 0 {
 		return 0, false
 	}
-	return v / n * 3600 / kill, true
+	return v / n * 3600 / kill * paidShare(kill, die), true
 }
 
 // KillTime is the bot's mean time in seconds to kill a monster of sp by the
@@ -98,14 +99,20 @@ func (s *Spots) KillTime(sp *datapack.Spot) (float64, bool) {
 }
 
 func (s *Spots) killTime(sp *datapack.Spot) (float64, bool) {
+	kill, _, ok := s.killOdds(sp)
+	return kill, ok
+}
+
+// killOdds is killTime with the time the bot lasts against the same fight (die).
+func (s *Spots) killOdds(sp *datapack.Spot) (kill, die float64, ok bool) {
 	bd := s.built()
 	all := *sp
 	all.Mobs = sp.Monsters
-	kill, die, ok := s.packFight(&all, &bd, earnMargin, Crew{})
+	kill, die, ok = s.packFight(&all, &bd, earnMargin, Crew{})
 	if !ok || kill <= 0 || die < earnMargin*kill {
-		return 0, false
+		return 0, 0, false
 	}
-	return kill, true
+	return kill, die, true
 }
 
 // EarnFits reports whether sp may be an earning spot by its rate (claimEarn

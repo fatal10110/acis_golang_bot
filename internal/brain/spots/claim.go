@@ -41,6 +41,11 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	if len(low) > 0 {
 		all = slices.Concat(cands, low)
 	}
+	// Every spot of its level and every demand spot is one it would die at for what it pays: a lower
+	// spot that pays is taken first (#1572); with none, the thin spot is its spot, as it was.
+	if here != nil && !party && s.allThin(all, now) && s.claimLowerBy(*here, now, true) {
+		return
+	}
 	isLow := func(i int) bool { return slices.ContainsFunc(low, func(c Cand) bool { return c.I == i }) }
 	order, n := s.claimOrderWants(all, s.wantSpots(low), now)
 	i, ok := r.ClaimN(order[:n], w)
@@ -425,11 +430,15 @@ func (s *Spots) logNoBandSpot(now time.Time) {
 // claimLower is pickSpot's fallback for a bot with no spot of its level to
 // claim and no trip (#446): every spot of its level fails the model
 // (packFits) or the bot outlevelled them. It claims the spot under its level
-// window that passes the model (lowerCands) with the highest monsters, the
-// nearest among those: a monster more than 5 levels under its killer cuts
-// its drop and spoil chances by 18 % a level (server item/drop.go
-// LevelPenaltyMultiplier), so the highest that fits gives up least: it
-// claims level by level (SpotRegistry.ClaimTiers), so an empty spot is
+// window that passes the model (lowerCands) that is worth most, the one with
+// the highest monsters, the nearest among the equal (lowerWorth: the pick's
+// value, which takes the drop share and what the bot's deaths there cost it,
+// #1572; none of them worth anything, the highest monsters first): a monster
+// more than 5 levels under its killer cuts its drop and spoil chances by 18 % a
+// level (server item/drop.go LevelPenaltyMultiplier), and the highest that fits
+// is the one the model passes at its edge, where the recipe night's bots died
+// 3.8 times an hour. It claims run by run of the order (a run is the spots of
+// one MaxLevel next to each other) (SpotRegistry.ClaimTiers), so an empty spot is
 // taken before a shared one only among spots of one level. With every such
 // spot full it shares, past its cap, the one its bots fill least
 // (SpotPolicy.Overflow). A bot holding a spot of its level that fits keeps
@@ -443,6 +452,12 @@ func (s *Spots) logNoBandSpot(now time.Time) {
 // 4 to 10 levels under it from one further under. That order lasts until it
 // claims a spot of its level. It reports whether the bot holds a fallback.
 func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
+	return s.claimLowerBy(here, now, false)
+}
+
+// claimLowerBy is claimLower; paying leaves out the spots that pay nothing (lowerWorth 0): the claim
+// of a bot whose spots of its level are all thin (allThin, #1572) takes a lower spot only if one pays.
+func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) bool {
 	r, v, p := s.registry(), &s.visit, &s.p.Spots
 	if v.held && s.spotFits(s.spotAt(v.idx), now) {
 		return false
@@ -460,30 +475,22 @@ func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 		}
 		return botclient.LowerTier(level, s.spotAt(i).MaxLevel)
 	}
-	beyond := func(c Cand) bool { return c.Line > float64(p.MaxTravel) }
-	slices.SortStableFunc(cands, func(x, y Cand) int {
-		if c := cmp.Compare(tier(x.I), tier(y.I)); c != 0 {
-			return c
+	hunt := s.lowerWorth(cands, now)
+	if paying {
+		if cands = slices.DeleteFunc(cands, func(c Cand) bool { return hunt[c.I] <= 0 }); len(cands) == 0 {
+			return false
 		}
-		if c := cmp.Compare(s.spotAt(y.I).MaxLevel, s.spotAt(x.I).MaxLevel); c != 0 {
-			return c
-		}
-		if bx, by := beyond(x), beyond(y); bx != by {
-			if bx {
-				return 1
-			}
-			return -1
-		}
-		return cmp.Compare(x.D, y.D)
-	})
+	}
+	s.sortLower(cands, tier, hunt)
 	// A held fallback that fits is left only for a better one with room: one of a
-	// better tier, or of its tier with higher monsters, never for one as good or
-	// worse, nor past a cap, so the bot does not hop between fallbacks, or climb
-	// back to the spots 4 to 10 levels under it from the tier a trip took it to.
+	// better tier, or of its tier worth more, or as much with higher monsters, never
+	// for one as good or worse, nor past a cap, so the bot does not hop between
+	// fallbacks, or climb back to the spots 4 to 10 levels under it from the tier a
+	// trip took it to.
 	keep := v.held && s.lowerFits(s.spotAt(v.idx), now)
 	order := make([]int, 0, len(cands))
 	for _, c := range cands {
-		if !keep || tier(c.I) < tier(v.idx) || tier(c.I) == tier(v.idx) && s.spotAt(c.I).MaxLevel > s.spotAt(v.idx).MaxLevel {
+		if !keep || s.lowerBefore(c.I, v.idx, tier, hunt) {
 			order = append(order, c.I)
 		}
 	}
@@ -506,6 +513,51 @@ func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 	s.leaveSpot()
 	v.idx, v.held, v.lower, v.at = i, true, true, candAt(cands, i)
 	return true
+}
+
+// lowerWorth is the value of each of cands for claimLower's order (the pick's value, huntValuesBy:
+// the adena an hour and the hunt, less what the bot's deaths there cost it, payShare, #1572) and of the
+// spot the bot holds, which a fallback it keeps is judged against: none when nothing is worth anything,
+// which leaves the order the highest monsters'.
+func (s *Spots) lowerWorth(cands []Cand, now time.Time) map[int]float64 {
+	v := &s.visit
+	all := cands
+	if v.held && v.idx >= 0 && s.lowerFits(s.spotAt(v.idx), now) {
+		all = append(slices.Clip(cands), Cand{I: v.idx})
+	}
+	return s.huntValuesBy(all, s.killTime, now)
+}
+
+// lowerBefore reports whether lower spot i ranks before j in claimLower's order: of a lower tier, else
+// worth more (hunt), else higher monsters. A spot is no better than itself.
+func (s *Spots) lowerBefore(i, j int, tier func(int) int, hunt map[int]float64) bool {
+	if ti, tj := tier(i), tier(j); ti != tj {
+		return ti < tj
+	}
+	if hi, hj := hunt[i], hunt[j]; hi != hj {
+		return hi > hj
+	}
+	return s.spotAt(i).MaxLevel > s.spotAt(j).MaxLevel
+}
+
+// sortLower puts cands in claimLower's order (lowerBefore), the claim part within MaxTravel before
+// the one beyond it, then the nearest, among the equal.
+func (s *Spots) sortLower(cands []Cand, tier func(int) int, hunt map[int]float64) {
+	beyond := func(c Cand) int {
+		if c.Line > float64(s.p.Spots.MaxTravel) {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(cands, func(x, y Cand) int {
+		switch {
+		case s.lowerBefore(x.I, y.I, tier, hunt):
+			return -1
+		case s.lowerBefore(y.I, x.I, tier, hunt):
+			return 1
+		}
+		return cmp.Or(cmp.Compare(beyond(x), beyond(y)), cmp.Compare(x.D, y.D))
+	})
 }
 
 // claimStarter is pickSpot's fallback for a mystic its row gives no nuke at its
