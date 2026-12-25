@@ -195,6 +195,9 @@ type TravelMap struct {
 	// scrollSources are the monsters each recipe scroll drops or is spoiled
 	// from (indexScrollSources): the workshop inspect's (#901).
 	scrollSources map[int32][]ScrollSource
+	// ratedVals are killValues and spoilValues at the server's drop rates, made
+	// when the new brain asks (RatedKillValues, #1549).
+	ratedVals *ratedValues
 	// products maps the lower-case name of each recipe product to its
 	// template (indexProductNames): what a craft order names. itemNames
 	// maps each such product and every priced template to its name: the
@@ -259,7 +262,7 @@ type Destination struct {
 // multisell rows a spawned NPC's dialog opens, read from the html pages
 // of dp.HTML.
 func NewTravelMap(dp *datapack.Datapack, supply SupplyConfig) *TravelMap {
-	m := &TravelMap{spawns: make(map[int32][]Point)}
+	m := &TravelMap{spawns: make(map[int32][]Point), ratedVals: new(ratedValues)}
 	lists, noSell := servedShops(dp)
 	m.shops, m.cheapest = indexShops(lists)
 	m.noSell = noSell

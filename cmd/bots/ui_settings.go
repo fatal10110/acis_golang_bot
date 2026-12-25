@@ -84,9 +84,19 @@ type liveSettings struct {
 	stores *botclient.StoreRegistry
 	spots  *botclient.SpotRegistry
 	ads    *botclient.AdBoard
+	// rates are the run's drop rates (-drop-rate-*, #1549): not a panel
+	// setting, the server's are fixed for a run, but set on the spot registry
+	// beside the settings that are. The zero value is no drops.
+	rates botclient.DropRates
 
 	mu      sync.Mutex
 	session sessionSettings
+}
+
+// newLiveSettings is the run's liveSettings: the shared pieces its settings
+// reach, and the party options' run-wide drop rates.
+func newLiveSettings(auth *botclient.Authority, sh shared, p partyOptions) *liveSettings {
+	return &liveSettings{auth: auth, stores: sh.stores, spots: sh.spots, ads: sh.ads, rates: p.dropRates()}
 }
 
 // sessionSettings are the settings a bot reads when its session starts.
@@ -109,6 +119,7 @@ func (l *liveSettings) apply(s botregistry.Settings) error {
 	}
 	if l.spots != nil {
 		l.spots.SetKillFalloff(botclient.KillFalloff{Gap: *s.KillFalloffGap, Factor: *s.KillFalloffFactor})
+		l.spots.SetDropRates(l.rates)
 		l.spots.SetDemand(botclient.DemandSettings{
 			Weight: *s.DemandWeight, Hold: time.Duration(*s.DemandHold) * time.Minute, Cooldown: time.Duration(*s.DemandCooldown) * time.Minute,
 			Keep: time.Duration(*s.DemandKeep) * time.Minute,

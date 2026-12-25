@@ -38,8 +38,9 @@ func (w *Workshop) Inspect(now time.Time) (botclient.WorkshopInspection, bool) {
 		}
 		wt := botclient.WorkshopTarget{Product: t.Product, Recipe: t.Recipe, Scroll: t.Scroll, Learned: t.Learned, Value: t.Value, RecipeWorth: view.RecipeWorth(w.d.Persona, t)}
 		if !t.Learned {
-			src := m.ScrollSources()[t.Scroll]
-			wt.Sources = slices.Clone(src[:min(len(src), inspectSources)])
+			// The sources at the server's drop rates (#1549), the likeliest first.
+			src := botclient.RatedScrollSources(m.ScrollSources()[t.Scroll], view.DropRates(w.d.Cfg))
+			wt.Sources = src[:min(len(src), inspectSources)]
 		}
 		out.Targets = append(out.Targets, wt)
 	}

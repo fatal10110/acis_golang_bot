@@ -24,6 +24,9 @@ type partyOptions struct {
 	xpCutoff, weights string
 	falloffGap        int64
 	falloffFactor     float64
+	// dropItems, dropSpoil and dropCurrency are the server's drop rates the
+	// new brain prices its spots and hunts by (#1549; botclient.DropRates).
+	dropItems, dropSpoil, dropCurrency float64
 	// demandWeight, demandHold, demandCooldown and demandKeep are the
 	// demand hunt's settings (DH1, DH6; botclient.DemandSettings).
 	demandWeight                           float64
@@ -35,8 +38,9 @@ type partyOptions struct {
 }
 
 // addPartyFlags adds -party-band, -party-max-spread, -party-xp-cutoff,
-// -party-weights, -kill-falloff-gap and -kill-falloff-factor, the default
-// policy's and the server's stock falloff's values by default.
+// -party-weights, -kill-falloff-gap, -kill-falloff-factor and the
+// -drop-rate-* flags, the default policy's, the server's stock falloff's and
+// drop rates' values by default.
 func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 	d, f := botparty.DefaultPolicy(), botclient.DefaultKillFalloff()
 	fs.IntVar(&p.band, "party-band", int(d.Band), "most levels apart the bot members of a forming bot party may be, 0 to -party-max-spread")
@@ -45,6 +49,10 @@ func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 	fs.StringVar(&p.weights, "party-weights", d.Weights.String(), fmt.Sprintf("the bot party weights: preset=weight entries (crafter, farmer, hunter, hunter-market, hunter-party, hunter-supplies, hunter-town, merchant, pvp, support, town, workshop; 0 to %d, a preset left out weighs 0) and optional role:damage, role:healer or role:support factors (0 to %d, 1 when left out); a bot weighs its preset's weight times its role's factor, 0 is never in a bot party (a stranded bot is carried whatever it weighs), and the heavier leads and is taken first", botparty.WeightLimit, botparty.WeightLimit))
 	fs.Int64Var(&p.falloffGap, "kill-falloff-gap", f.Gap, "the game server's kill exp falloff gap (server.properties KillLevelPenaltyLevelGap), 0 or more: a kill's exp falls once its killer, for a party its top member, is more than this many levels above the monster; a wide bot party's leader ranks its spots by the exp the server pays")
 	fs.Float64Var(&p.falloffFactor, "kill-falloff-factor", f.Factor, "the game server's kill exp falloff factor (server.properties KillLevelPenaltyFactor), more than 0 and at most 1: each level past -kill-falloff-gap keeps this share of a kill's exp; 1 is no falloff")
+	dr := botclient.DefaultDropRates()
+	fs.Float64Var(&p.dropItems, "drop-rate-items", dr.Item, fmt.Sprintf("the game server's item drop rate (server.properties RateDropItems), 0 to %g: the new brain counts a DROP item as many times a kill as the server rolls its category (the rate rounded up), so a recipe scroll, a spot's items and the kills a scroll takes follow the server; 1 is the stock rate", botclient.DropRateMax))
+	fs.Float64Var(&p.dropSpoil, "drop-rate-spoil", dr.Spoil, fmt.Sprintf("the game server's spoil drop rate (server.properties RateDropSpoil), 0 to %g: as -drop-rate-items for the items a spoiled kill gives", botclient.DropRateMax))
+	fs.Float64Var(&p.dropCurrency, "drop-rate-currency", dr.Currency, fmt.Sprintf("the game server's adena drop rate (server.properties RateDropCurrency), 0 to %g: as -drop-rate-items for the adena a kill gives, which the new brain ranks its spots by", botclient.DropRateMax))
 	dd := botclient.DefaultDemand()
 	fs.Float64Var(&p.demandWeight, "demand-weight", dd.Weight, fmt.Sprintf("the demand hunt's weight, 0 to %d: a bot with a scroll sale route values a recipe scroll a workshop wants on the market board at the workshop's price times this; 0 turns the demand hunt off", botclient.DemandWeightMax))
 	fs.DurationVar(&p.demandHold, "demand-hold", dd.Hold, "how long a want claim holds a solo bot at a spot under its level for a wanted item, whole minutes, a minute to a week")
@@ -57,8 +65,9 @@ func addPartyFlags(fs *flag.FlagSet, p *partyOptions) {
 
 // validate refuses a band and spread out of botparty.CheckSpread, a cutoff
 // botparty.ParseXPCutoff refuses, weights botparty.ParseWeights refuses and
-// a kill falloff the server refuses (botclient.KillFalloff.Check) and
-// demand settings botclient.DemandSettings.Check refuses.
+// a kill falloff the server refuses (botclient.KillFalloff.Check), drop rates
+// botclient.DropRates.Check refuses and demand settings
+// botclient.DemandSettings.Check refuses.
 func (p partyOptions) validate() error {
 	if err := botparty.CheckSpread(int64(p.band), int64(p.maxSpread)); err != nil {
 		return fmt.Errorf("-party-band %d, -party-max-spread %d: %w", p.band, p.maxSpread, err)
@@ -74,6 +83,9 @@ func (p partyOptions) validate() error {
 	}
 	if err := botclient.CheckKillFalloffFactor(p.falloffFactor); err != nil {
 		return fmt.Errorf("-kill-falloff-factor: %w", err)
+	}
+	if err := p.dropRates().Check(); err != nil {
+		return fmt.Errorf("-drop-rate-items, -drop-rate-spoil, -drop-rate-currency: %w", err)
 	}
 	if err := p.demand().Check(); err != nil {
 		return fmt.Errorf("-demand-weight, -demand-hold, -demand-cooldown, -demand-keep: %w", err)
@@ -95,6 +107,20 @@ func (p partyOptions) demand() botclient.DemandSettings {
 // killFalloff is the server's kill falloff p names, which validate passed.
 func (p partyOptions) killFalloff() botclient.KillFalloff {
 	return botclient.KillFalloff{Gap: p.falloffGap, Factor: p.falloffFactor}
+}
+
+// dropRates are the server's drop rates p names.
+func (p partyOptions) dropRates() botclient.DropRates {
+	return botclient.DropRates{Item: p.dropItems, Spoil: p.dropSpoil, Currency: p.dropCurrency}
+}
+
+// applyToSpots sets p's kill falloff, demand settings and drop rates on the
+// spot registry the swarm's bots share, which validate passed (the ui sets the
+// same through liveSettings).
+func (p partyOptions) applyToSpots(r *botclient.SpotRegistry) {
+	r.SetKillFalloff(p.killFalloff())
+	r.SetDemand(p.demand())
+	r.SetDropRates(p.dropRates())
 }
 
 // policy is the default policy with p's band, spread, cutoff and weights,

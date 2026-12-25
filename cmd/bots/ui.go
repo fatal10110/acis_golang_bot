@@ -448,7 +448,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	// every bot returned.
 	defer stopAuth()
 	runner.shared.auth = auth
-	live := &liveSettings{auth: auth, stores: runner.shared.stores, spots: runner.shared.spots, ads: runner.shared.ads}
+	live := newLiveSettings(auth, runner.shared, o.party)
 	if err := live.apply(effective); err != nil {
 		return err
 	}

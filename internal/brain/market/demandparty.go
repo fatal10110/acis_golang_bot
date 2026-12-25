@@ -107,14 +107,16 @@ func (m *Market) DemandStatus(st *botclient.Status, now time.Time) {
 
 // earnHour is the adena an hour the bot earns farming the spot it holds (the spots' earn rate)
 // plus its hunt items' worth an hour there (HuntValue); exp is not converted. 0 holding none.
+// Both are taken at the stock drop rates (EarnRateStock, HuntValueStock), the unit of the hunt
+// orders the organizer weighs it against, until #1556 rates them together (#1549).
 func (m *Market) earnHour(now time.Time) float64 {
 	f, sp := m.d.Spots.Farm(), m.d.Spots
 	if m.d.Cfg == nil || m.d.Cfg.Spots == nil || !(f.Held || f.Beside) || sp.Spot(f.Spot) == nil {
 		return 0
 	}
-	earn, _ := sp.EarnRate(sp.Spot(f.Spot))
+	earn, _ := sp.EarnRateStock(sp.Spot(f.Spot))
 	if m.travel() != nil {
-		earn += sp.HuntValue(f.Spot, sp.HuntWants(now))
+		earn += sp.HuntValueStock(f.Spot, sp.HuntWants(now))
 	}
 	return earn
 }

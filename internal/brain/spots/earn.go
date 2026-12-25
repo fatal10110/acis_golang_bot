@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -39,10 +40,10 @@ func dropShare(killer, mob int) float64 {
 }
 
 // EarnRate is the adena an hour the bot earns farming sp by its earning mode's
-// survival bound (earnMargin): the worth of a kill (KillValues, cut by
-// dropShare at the share level) averaged over sp's monsters by their spawn
-// totals, over its mean kill time (packFight over every monster, aggressive or
-// not). Not ok when the bot cannot last a kill there, packFight cannot judge it
+// survival bound (earnMargin): the worth of a kill (RatedKillValues at the
+// server's drop rates, #1549, cut by dropShare at the share level) averaged over
+// sp's monsters by their spawn totals, over its mean kill time (packFight over
+// every monster, aggressive or not). Not ok when the bot cannot last a kill there, packFight cannot judge it
 // (stats not in, an unpriced caster) or no travel map prices its drops. The
 // spawn rate is left out: a bot under a death penalty kills slower than a spot
 // respawns.
@@ -50,10 +51,20 @@ func (s *Spots) EarnRate(sp *datapack.Spot) (float64, bool) {
 	if !s.active() {
 		return 0, false
 	}
-	return s.earnRate(sp)
+	return s.earnRate(sp, s.dropRates())
 }
 
-func (s *Spots) earnRate(sp *datapack.Spot) (float64, bool) {
+// EarnRateStock is EarnRate at the stock drop rates (botclient.DefaultDropRates),
+// the unit of the hunt orders (Ledger.Orders, #1549), which the organizer weighs
+// a demand party's earnings against.
+func (s *Spots) EarnRateStock(sp *datapack.Spot) (float64, bool) {
+	if !s.active() {
+		return 0, false
+	}
+	return s.earnRate(sp, botclient.DefaultDropRates())
+}
+
+func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates) (float64, bool) {
 	m := s.travel()
 	if m == nil || len(sp.Monsters) == 0 {
 		return 0, false
@@ -62,12 +73,12 @@ func (s *Spots) earnRate(sp *datapack.Spot) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	level := s.shareLevel()
+	level, kills := s.shareLevel(), m.RatedKillValues(rates)
 	var n, v float64
 	for _, mob := range sp.Monsters {
 		c := float64(mob.Count)
 		n += c
-		v += c * m.KillValues()[mob.NPCID] * dropShare(level, mob.Level)
+		v += c * kills[mob.NPCID] * dropShare(level, mob.Level)
 	}
 	if n == 0 {
 		return 0, false
@@ -137,7 +148,7 @@ func (s *Spots) EarnOrder(cands []Cand, now time.Time) (rich, low []int) {
 		if !s.earnFits(sp, now) {
 			continue
 		}
-		if rate, ok := s.earnRate(sp); ok && rate > 0 {
+		if rate, ok := s.earnRate(sp, s.dropRates()); ok && rate > 0 {
 			ranked = append(ranked, paid{c, rate})
 		}
 	}
