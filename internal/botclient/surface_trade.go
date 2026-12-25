@@ -59,3 +59,7 @@ const HandoverWait = handoverWait
 
 // ListingManufacture is the kind of a workshop's listing (MarketListing.SetKind).
 const ListingManufacture = storeManufacture
+
+// HandoverScrollWait is how long a workshop's wait for the bought scroll's arrival in its bag is
+// bounded (handoverScrollWait).
+const HandoverScrollWait = handoverScrollWait

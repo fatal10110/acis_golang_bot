@@ -57,6 +57,12 @@ type Run struct {
 	Scroll           int32
 	ReadyAt          time.Time
 	Traded, Forced   bool
+	// TradedAt is when the trade ended, Held how many scrolls of the template the bag held then
+	// (the trade's, put in it by a later InventoryUpdate, not among them), Seen set once it
+	// held more (scrollGone).
+	TradedAt time.Time
+	Held     int32
+	Seen     bool
 	// Pays is the claimed sale's price, the adena the workshop adds; 0 for a project's
 	// hand-over.
 	Pays int32
@@ -408,6 +414,7 @@ func (t *Trade) claimLive(now time.Time) bool {
 func (t *Trade) forgetClaim() {
 	c := &t.hand
 	c.Claim, c.Customer, c.Recipe, c.Scroll, c.ReadyAt, c.Traded, c.Forced, c.Pays, c.Takes, c.Buys = 0, 0, 0, 0, time.Time{}, false, false, 0, nil, false
+	c.TradedAt, c.Held, c.Seen = time.Time{}, 0, false
 }
 
 // endSale forgets the claim of a sale (a price, a scroll) whose registration is over: the board keeps
@@ -432,6 +439,7 @@ func (t *Trade) claimed(e Handover) {
 		c.Scroll = t.d.Cfg.Travel.Recipes()[e.Recipe()].ScrollID
 	}
 	c.ReadyAt, c.Traded, c.Forced, c.Pays, c.Takes = time.Time{}, false, false, e.Price(), e.Rows()
+	c.TradedAt, c.Held, c.Seen = time.Time{}, 0, false
 	t.log().Info("recipe hand-over claimed", "id", e.ID(), "recipe", e.Recipe(), "item", e.Item(), "customer", e.Customer(), "price", e.Price(), "rows", len(e.Rows()))
 }
 
@@ -536,7 +544,7 @@ func (t *Trade) HandoverHolds(now time.Time) bool {
 			return false
 		}
 		refused := hk.ScrollRefused != nil && hk.ScrollRefused(c.Scroll)
-		if w.Recipes.Has(c.Recipe) || t.carried(c.Scroll) <= 0 || refused {
+		if w.Recipes.Has(c.Recipe) || t.scrollGone(now) || refused {
 			c.Forced = true
 			if hk.ForceWorkshop != nil {
 				hk.ForceWorkshop()
@@ -571,6 +579,19 @@ func (t *Trade) HandoverHolds(now time.Time) bool {
 		return true
 	}
 	return now.Sub(c.ReadyAt) < botclient.HandoverWait
+}
+
+// scrollGone reports whether the scroll the workshop took is gone from its bag at now: used
+// once it had been seen in it. The trade's end comes before the InventoryUpdate that puts the
+// scroll in the bag (botclient.HandoverScrollWait), so an empty bag counts only once the scroll
+// was seen there or the bound passed. The bag held Held scrolls of the template before the
+// trade: seen is more than that, and the scroll is gone with the bag back to it; a bag that
+// holds one of its own stays held until the book has the recipe, as when the scroll is not seen.
+func (t *Trade) scrollGone(now time.Time) bool {
+	c := &t.hand
+	n := t.carried(c.Scroll)
+	c.Seen = c.Seen || n > c.Held
+	return c.Seen && n <= c.Held || n <= 0 && now.Sub(c.TradedAt) >= botclient.HandoverScrollWait
 }
 
 // handoverPartner reports whether partner is the customer of the claim the workshop stands
@@ -713,7 +734,7 @@ func (t *Trade) Done(e botclient.SendTradeDone, now time.Time) {
 		return
 	}
 	if crafter {
-		h.Traded = true
+		h.Traded, h.TradedAt, h.Held, h.Seen = true, now, t.carried(h.Scroll), false
 		r.DoneHandover(h.Claim, self, now)
 		if h.Buys {
 			t.log().Info("demand: item bought", "id", h.Claim, "item", h.Scroll, "holder", h.Customer, "price", h.Pays)
