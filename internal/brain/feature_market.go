@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/inspect"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/loot"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
@@ -100,6 +101,9 @@ func wireMarket(b *Brain) {
 	}
 	if h := peek[*trip.Trip](b, "trip").Hooks(); h != nil {
 		h.BuyTown, h.SaleTown = m.BuyTown, m.SaleTown
+	}
+	if h := peek[*loot.Loot](b, "loot").Hooks(); h != nil {
+		h.DemandWants = m.LootWants
 	}
 	if h := wh.Hooks(); h != nil {
 		h.SaleScroll = m.SaleScroll

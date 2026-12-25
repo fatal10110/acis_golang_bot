@@ -13,10 +13,26 @@ import (
 // bot lacks is worth more than the adena in front of it.
 
 // wanted reports whether ground item it is one the bot takes before the rest:
-// a recipe scroll of the travel map, or an item the party's keeper takes
-// (Hooks.KeeperTakes: the crafting items of a workshop, the items of an order).
+// a recipe scroll of the travel map, or an item wantedMore names.
 func (l *Loot) wanted(it GroundItem) bool {
-	return l.isScroll(it.TemplateID) || l.keeperTakes(it)
+	return l.isScroll(it.TemplateID) || l.wantedMore(it)
+}
+
+// wantedMore reports whether ground item it is a wanted item that is no recipe
+// scroll of the travel map: one the party's keeper takes (Hooks.KeeperTakes: the
+// crafting items of a workshop, the items of an order), an ingredient of the
+// bot's own recipe project (Hooks.ProjectWants) or an item the market asks for
+// (Hooks.DemandWants, #1555). The two feature hooks read a set their owner
+// refreshes, so this is cheap enough for every queued item (rank).
+func (l *Loot) wantedMore(it GroundItem) bool {
+	return l.keeperTakes(it) || l.ownWants(it.TemplateID)
+}
+
+// ownWants reports whether template id is a project ingredient or a demanded
+// item (Hooks.ProjectWants, Hooks.DemandWants); nil hooks want nothing.
+func (l *Loot) ownWants(id int32) bool {
+	h := &l.hooks
+	return h.ProjectWants != nil && h.ProjectWants(id) || h.DemandWants != nil && h.DemandWants(id)
 }
 
 // The places of the queue: a recipe scroll first, then the other wanted items
@@ -32,14 +48,14 @@ func (l *Loot) rank(it GroundItem) int {
 	switch {
 	case l.isScroll(it.TemplateID):
 		return rankScroll
-	case l.keeperTakes(it):
+	case l.wantedMore(it):
 		return rankWanted
 	}
 	return rankRest
 }
 
 // enqueue queues item id, lying as it. A recipe scroll goes ahead of the other
-// items, behind the scrolls queued already; a wanted item (keeperTakes) goes
+// items, behind the scrolls queued already; a wanted item (wantedMore) goes
 // behind the scrolls and the wanted items queued and ahead of the rest, oldest
 // first among equals, and a head the bot clicked already keeps its place:
 // Failed pairs the server's answers with the head, so a click in flight is not

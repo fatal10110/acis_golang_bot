@@ -66,16 +66,16 @@ func (l *Loot) slotsFit(it GroundItem) bool {
 
 // wantsSlot reports whether ground item it is worth one of the last places of
 // the bag (slotsFit): what the bot keeps (a recipe scroll of a sale, a project
-// or a workshop), a valuable, what its party's keeper takes, a piece of gear, a
-// weapon or armor of any kind (a magic book, a fishing rod) or a crafting
-// material (TravelMap.Gear, TravelMap.Equipment, TravelMap.CraftItems, #1562).
-// The cheap
-// kinds are left: a recipe scroll nobody wants, a spellbook, a key, a life
-// stone, which the town visit sells once a merchant is within Shop.Reach;
-// until then the rule decides what is lost.
+// or a workshop), a valuable, what its party's keeper takes, an ingredient of
+// its project or an item the market asks for (wantedMore, #1555), a piece of
+// gear, a weapon or armor of any kind (a magic book, a fishing rod) or a
+// crafting material (TravelMap.Gear, TravelMap.Equipment, TravelMap.CraftItems,
+// #1562). The cheap kinds are left: a recipe scroll nobody wants, a spellbook,
+// a key, a life stone, which the town visit sells once a merchant is within
+// Shop.Reach; until then the rule decides what is lost.
 func (l *Loot) wantsSlot(it GroundItem) bool {
 	held := Item{TemplateID: it.TemplateID, Count: it.Count}
-	if l.keeperTakes(it) || l.keeps(held) || l.hooks.Valuable != nil && l.hooks.Valuable(held) {
+	if l.wantedMore(it) || l.keeps(held) || l.hooks.Valuable != nil && l.hooks.Valuable(held) {
 		return true
 	}
 	t := l.cfg.Travel

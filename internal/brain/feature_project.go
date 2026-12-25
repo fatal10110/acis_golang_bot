@@ -8,6 +8,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/inspect"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/loot"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
@@ -97,6 +98,9 @@ func wireProject(b *Brain) {
 	}
 	if h := peek[*spots.Spots](b, "spots").Hooks(); h != nil {
 		h.ProjectHunt = pj.Hunt
+	}
+	if h := peek[*loot.Loot](b, "loot").Hooks(); h != nil {
+		h.ProjectWants = pj.LootWants
 	}
 	if h := peek[*valuables.Valuables](b, "valuables").Hooks(); h != nil {
 		h.ProjectKeeps, h.SaleWanted = pj.Keeps, pj.Wanted
