@@ -9,7 +9,7 @@ import (
 )
 
 func init() {
-	registerSpecs(TestSpecLootScrollOnTheShippedWeights, TestSpecLootNearFullBagTakesTheScroll)
+	registerSpecs(TestSpecLootScrollOnTheShippedWeights, TestSpecLootNearFullBagKeepsPlaceForWhatIsWanted)
 }
 
 // The specs of the loot rule over the weights of the shipped datapack (#1560):
@@ -23,6 +23,11 @@ const (
 	// always had.
 	soulshotNG   int32 = 1835
 	lesserPotion int32 = 1060
+	// otherScroll is Recipe: Soulshot: C-Grade, which nobody keeps; junkSpellbook
+	// Spellbook: Soul of the Phoenix, bastardSword a piece of gear.
+	otherScroll   int32 = 1805
+	junkSpellbook int32 = 8877
+	bastardSword  int32 = 69
 )
 
 // weightedConfig is the default bot over the shipped datapack, carrying 1 kg
@@ -67,15 +72,21 @@ func TestSpecLootScrollOnTheShippedWeights(t *testing.T) {
 
 // Features: loot.
 //
-// A bag of 77 items under the limit of 80, a stack of animal skin and a recipe
-// scroll lying side by side: the skin would take one of the last places and the
-// bot leaves it; the scroll takes one and is clicked.
-func TestSpecLootNearFullBagTakesTheScroll(t *testing.T) {
+// A bag of 77 items under the limit of 80, five kinds lying side by side: the
+// bot keeps one of the recipe scrolls, so it takes it, and it takes a bastard
+// sword (gear) and a stack of animal skin (a material of a recipe); a recipe
+// scroll nobody wants and a spellbook would each take one of the last places
+// and are left, for the town visit that sells them.
+func TestSpecLootNearFullBagKeepsPlaceForWhatIsWanted(t *testing.T) {
 	const (
-		skin   = lootA
-		scroll = lootA + 1
+		keptScroll = lootA
+		sword      = lootA + 1
+		skin       = lootA + 2
+		junkScroll = lootA + 3
+		spellbook  = lootA + 4
 	)
 	cfg := weightedConfig(t)
+	cfg.Persona.Shop.Keep = append(cfg.Persona.Shop.Keep, broadSwordScroll)
 	s := newSpec(t, cfg)
 	var items []botclient.Item
 	for i := range int32(77) {
@@ -84,13 +95,20 @@ func TestSpecLootNearFullBagTakesTheScroll(t *testing.T) {
 	s.enter(loaded(me(0, 20, 0)), botclient.ItemList{Items: items}, monster(wolfID, 20001, botclient.Point{X: 40}))
 	s.feed(hitBy(wolfID)...)
 	s.feed(botclient.Die{ObjectID: wolfID},
-		dropped(wolfID, lies(skin, animalSkin, 20)),
-		dropped(wolfID, lies(scroll, broadSwordScroll, 20)))
+		dropped(wolfID, lies(junkScroll, otherScroll, 20)),
+		dropped(wolfID, lies(spellbook, junkSpellbook, 20)),
+		dropped(wolfID, lies(keptScroll, broadSwordScroll, 20)),
+		dropped(wolfID, lies(sword, bastardSword, 20)),
+		dropped(wolfID, lies(skin, animalSkin, 20)))
 	ids, _ := lootClicks(t, s.played(40*time.Second))
-	if !slices.Contains(ids, scroll) {
-		t.Errorf("clicked %x, want the scroll %x among them", ids, scroll)
+	for _, want := range []int32{keptScroll, sword, skin} {
+		if !slices.Contains(ids, want) {
+			t.Errorf("clicked %x, want %x among them", ids, want)
+		}
 	}
-	if slices.Contains(ids, skin) {
-		t.Errorf("clicked %x, the skin %x among them: it needs a place of the last five", ids, skin)
+	for _, left := range []int32{junkScroll, spellbook} {
+		if slices.Contains(ids, left) {
+			t.Errorf("clicked %x, %x among them: it needs a place of the last five and nobody wants it", ids, left)
+		}
 	}
 }

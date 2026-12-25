@@ -167,7 +167,7 @@ func TestKeepsWithoutAShop(t *testing.T) {
 
 // TestFits holds the cap of a pickup: the slot limit and the load.
 func TestFits(t *testing.T) {
-	sword := botclient.GroundItem{ObjectID: itemA, TemplateID: 2000, Count: 1}
+	sword := botclient.GroundItem{ObjectID: itemA, TemplateID: ringTpl, Count: 1}
 	newStack := botclient.GroundItem{ObjectID: itemA, TemplateID: 2001, Stackable: true, Count: 5}
 	heldStack := botclient.GroundItem{ObjectID: itemA, TemplateID: 3000, Stackable: true, Count: 5}
 	coins := botclient.GroundItem{ObjectID: itemA, TemplateID: adena, Stackable: true, Count: 120}
@@ -194,8 +194,9 @@ func TestFits(t *testing.T) {
 		{name: "at the limit: adena", lim: 80, item: coins, want: true},
 		{name: "at the limit: a herb", lim: 80, item: herb, want: true},
 		{name: "at the limit: a stack of a held template", lim: 80, item: heldStack, want: true},
-		{name: "ten places free", lim: 90, item: sword, want: true},
-		{name: "one more slot: a sword is left, the last places are kept for what the bot wants (#1560)", lim: 81, item: sword},
+		{name: "one more slot: a piece of gear", lim: 81, item: sword, want: true},
+		{name: "ten places free: junk", lim: 90, item: newStack, want: true},
+		{name: "one more slot: junk is left, the last places are kept for what the bot wants (#1560)", lim: 81, item: newStack},
 		{name: "limit unknown", item: sword, want: true},
 		{name: "finders keepers party: checked", lim: 80, setup: party(partyLootFindersKeepers), item: sword},
 		{name: "random party loot: not checked", lim: 80, setup: party(1), item: sword, want: true},

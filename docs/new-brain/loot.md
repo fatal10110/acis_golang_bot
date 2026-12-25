@@ -80,11 +80,14 @@ unknown.
 
 **The last places.** With 100 rolls a kill the bag fills with kinds. `slotsFit` (both brains) leaves an item that needs
 a new place once the bag is within `bagNear` (5, `view.BagFull`) of the inventory limit, unless the bot wants a place for
-it (`wantsSlot`): a recipe scroll of the travel map, a keeper's crafting item, what the bot keeps (the shop's `Keeps`: its
-supplies, a project's or a workshop's materials, the scrolls kept for a sale), a piece that beats what it wears, or a
-valuable. What it leaves lies on the ground and is counted left. A town visit still starts at that point when there is
-junk the merchant buys (`sellDue`: `BagFull` and junk), and sells it; a herb or a held stackable needs no place and is
-taken as before.
+it (`wantsSlot`): what it keeps (the shop's `Keeps`: its supplies, a project's or a workshop's materials, the recipe
+scrolls kept for a sale), a valuable, what the party's keeper takes, a piece of gear (`TravelMap.Gear`) or a crafting
+material (`TravelMap.CraftItems`). A recipe scroll is decided first, since `CraftItems` holds the scrolls too: it takes a
+last place only when kept or valuable, so a bag filling with cheap recipes, spellbooks, keys and life stones never blocks
+gear, materials or a scroll a workshop wants. What it leaves lies on the ground and is counted left. The sale of that
+junk needs a merchant within `Shop.Reach` (8000): a full bag alone starts a town visit only with junk to sell (`sellDue`:
+`BagFull` and junk) and sends no bot to town from where it stands, so until the next trip the rule decides what is
+lost. A herb or a held stackable needs no place and is taken as before.
 
 **What each item becomes once it is in the bag.** The weight now counts, in the stash (`weightstash`), the overweight
 shedding (`shedItem`), the load a trade accepts (`tradeReceivable`) and the load caps; where it was an unknown amount

@@ -13,6 +13,8 @@ const (
 	fillerItem int32 = 3000
 	herbOfLife int32 = 8600
 	slotLimit  int32 = 80
+	// slotSword is a piece of gear of newSlotLimitBrain's travel map.
+	slotSword int32 = 2000
 )
 
 // newSlotLimitBrain is a looting bot with inventory limit lim holding n
@@ -21,7 +23,7 @@ const (
 func newSlotLimitBrain(t *testing.T, lim int32, n int) *Brain {
 	t.Helper()
 	b, _ := newTestBrain(t, lootPersona())
-	b.cfg.Travel = &TravelMap{herbs: map[int32]bool{herbOfLife: true}}
+	b.cfg.Travel = &TravelMap{herbs: map[int32]bool{herbOfLife: true}, gear: map[int32]GearItem{slotSword: {}}}
 	b.world.Self.InvLimit = lim
 	items := []Item{{ObjectID: 0x50000000, TemplateID: adenaID, Count: 100}}
 	for i := range int32(n - 1) {
@@ -38,7 +40,7 @@ func newSlotLimitBrain(t *testing.T, lim int32, n int) *Brain {
 // the limit unknown, or in a party whose loot the server hands out without
 // checking the picker's room, it takes them all.
 func TestLootSlotLimit(t *testing.T) {
-	sword := GroundItem{ObjectID: junkDrop, TemplateID: 2000, Count: 1}
+	sword := GroundItem{ObjectID: junkDrop, TemplateID: slotSword, Count: 1}
 	newStack := GroundItem{ObjectID: junkDrop, TemplateID: 2001, Stackable: true, Count: 5}
 	heldStack := GroundItem{ObjectID: junkDrop, TemplateID: fillerItem, Stackable: true, Count: 5}
 	adena := GroundItem{ObjectID: adenaDrop, TemplateID: adenaID, Stackable: true, Count: 120}
@@ -62,9 +64,10 @@ func TestLootSlotLimit(t *testing.T) {
 		{name: "at the limit: a herb", lim: slotLimit, n: 80, item: herb, want: true},
 		{name: "at the limit: a stack of a held template", lim: slotLimit, n: 80, item: heldStack, want: true},
 		{name: "past the limit", lim: slotLimit, n: 81, item: sword},
-		{name: "one slot left: junk is left for what the bot wants (#1560)", lim: slotLimit, n: 79, item: sword},
-		{name: "five slots left: junk is left", lim: slotLimit, n: 75, item: sword},
-		{name: "six slots left", lim: slotLimit, n: 74, item: sword, want: true},
+		{name: "one slot left: gear is taken", lim: slotLimit, n: 79, item: sword, want: true},
+		{name: "five slots left: junk is left for what the bot wants (#1560)", lim: slotLimit, n: 75, item: newStack},
+		{name: "one slot left: junk is left", lim: slotLimit, n: 79, item: newStack},
+		{name: "six slots left: junk", lim: slotLimit, n: 74, item: newStack, want: true},
 		{name: "a dwarf's limit", lim: 100, n: 80, item: sword, want: true},
 		{name: "limit unknown", n: 80, item: sword, want: true},
 		{name: "finders keepers party: checked", lim: slotLimit, n: 80, setup: party(partyLootFindersKeepers), item: sword},

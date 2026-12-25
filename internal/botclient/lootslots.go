@@ -53,7 +53,7 @@ func (b *Brain) slotsNeeded(it GroundItem) int {
 // After a pickup refused for want of a slot (lootRefused), no item needing
 // one fits until the bot holds fewer items than it did then. Within bagNear
 // of the limit only an item the bot has a use for takes a slot (wantsSlot),
-// so the last places stay for gear, materials and recipe scrolls (#1560).
+// so the last places stay for gear, materials and the scrolls it keeps (#1560).
 // With the limit unknown only that refusal counts.
 func (b *Brain) slotsFit(it GroundItem) bool {
 	if b.slotsNeeded(it) == 0 {
@@ -74,21 +74,23 @@ func (b *Brain) slotsFit(it GroundItem) bool {
 }
 
 // wantsSlot reports whether ground item it is worth one of the last places of
-// the bag (slotsFit): a recipe scroll of the travel map (a workshop wants it, a
-// merchant or a workshop buys it, #1551), a keeper's crafting item, what the
-// bot keeps, a piece that beats what it wears, or a valuable. Any other kind
-// is junk the town visit sells, so it is left once the bag is nearly full.
+// the bag (slotsFit): what the bot keeps (a recipe scroll of a sale, a project
+// or a workshop, keepsItem), a valuable, what its party's keeper takes, a piece
+// of gear or a crafting material (TravelMap.Gear, TravelMap.CraftItems). The
+// cheap kinds are left: a recipe scroll nobody wants, a spellbook, a key, a life
+// stone, which the town visit sells (sellDue), once a merchant is within
+// Shop.Reach; until then the rule decides what is lost.
 func (b *Brain) wantsSlot(it GroundItem) bool {
-	t := b.cfg.Travel
-	if t != nil && t.recipes != nil && b.recipeScrolls()[it.TemplateID] != nil || b.keeperTakes(it) {
-		return true
-	}
 	held := Item{TemplateID: it.TemplateID, Count: it.Count}
-	if b.keepsItem(held) || b.valuable(held) {
+	if b.keeperTakes(it) || b.keepsItem(held) || b.valuable(held) {
 		return true
 	}
-	w := b.worn()
-	return b.beats(it.TemplateID, &w) && !b.bagFills(it.TemplateID, &w)
+	t := b.cfg.Travel
+	if t == nil || t.recipes != nil && b.recipeScrolls()[it.TemplateID] != nil {
+		return false
+	}
+	_, gear := t.gear[it.TemplateID]
+	return gear || t.craftItems[it.TemplateID]
 }
 
 // bagNear is how many free slots under its inventory limit make a bag full

@@ -44,7 +44,7 @@ func (l *Loot) slotsNeeded(it GroundItem) int {
 // want of a slot (Refused), no item needing one fits until the bot holds fewer
 // items than it did then. Within view.BagFull of the limit only an item the bot has
 // a use for takes a slot (wantsSlot), so the last places stay for gear,
-// materials and recipe scrolls (#1560). With the limit unknown only that
+// materials and the scrolls it keeps (#1560). With the limit unknown only that
 // refusal counts.
 func (l *Loot) slotsFit(it GroundItem) bool {
 	if l.slotsNeeded(it) == 0 {
@@ -65,17 +65,23 @@ func (l *Loot) slotsFit(it GroundItem) bool {
 }
 
 // wantsSlot reports whether ground item it is worth one of the last places of
-// the bag (slotsFit): a recipe scroll of the travel map (a workshop wants it, a
-// merchant or a workshop buys it, #1551), a keeper's crafting item, what the
-// bot keeps, a piece that beats what it wears, or a valuable. Any other kind is
-// junk the town visit sells, so it is left once the bag is nearly full.
+// the bag (slotsFit): what the bot keeps (a recipe scroll of a sale, a project
+// or a workshop), a valuable, what its party's keeper takes, a piece of gear or
+// a crafting material (TravelMap.Gear, TravelMap.CraftItems). The cheap kinds
+// are left: a recipe scroll nobody wants, a spellbook, a key, a life stone,
+// which the town visit sells once a merchant is within Shop.Reach; until then
+// the rule decides what is lost.
 func (l *Loot) wantsSlot(it GroundItem) bool {
-	if l.isScroll(it.TemplateID) || l.keeperTakes(it) {
+	held := Item{TemplateID: it.TemplateID, Count: it.Count}
+	if l.keeperTakes(it) || l.keeps(held) || l.hooks.Valuable != nil && l.hooks.Valuable(held) {
 		return true
 	}
-	held := Item{TemplateID: it.TemplateID, Count: it.Count}
-	h := &l.hooks
-	return l.keeps(held) || h.Valuable != nil && h.Valuable(held) || h.BeatsWorn != nil && h.BeatsWorn(it.TemplateID)
+	t := l.cfg.Travel
+	if t == nil || l.isScroll(it.TemplateID) {
+		return false
+	}
+	_, gear := t.Gear()[it.TemplateID]
+	return gear || t.CraftItems()[it.TemplateID]
 }
 
 // Refused handles a SystemMessage id: a refused pickup for want of a slot

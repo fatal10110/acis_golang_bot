@@ -8,15 +8,16 @@ import (
 
 // TestFitsNearFullBag holds the last places of the bag (#1560): within
 // view.BagFull's five of the limit an item needing a place fits only when the
-// bot has a use for it, a recipe scroll, a keeper's item, a kept item, a piece
-// that beats the worn one or a valuable; any other kind is left for the town
-// visit that sells it. A bag with room, or an item needing no place, is not
-// held back.
+// bot has a use for it: gear, a crafting material, a recipe scroll it keeps, a
+// keeper's item, a kept item or a valuable; any other kind, a recipe scroll
+// nobody wants included, is left for the town visit that sells it. A bag with
+// room, or an item needing no place, is not held back.
 func TestFitsNearFullBag(t *testing.T) {
 	newStem := botclient.GroundItem{ObjectID: itemA, TemplateID: stem, Count: 3}
 	stack := func(tpl int32) botclient.GroundItem {
 		return botclient.GroundItem{ObjectID: itemA, TemplateID: tpl, Stackable: true, Count: 1}
 	}
+	keepsRecipe := func(it Item) bool { return it.TemplateID == recipeTpl }
 	for _, tt := range []struct {
 		name  string
 		held  int
@@ -27,14 +28,17 @@ func TestFitsNearFullBag(t *testing.T) {
 		{name: "six places free: junk", held: 74, item: newStem, want: true},
 		{name: "five places free: junk is left", held: 75, item: newStem},
 		{name: "one place free: junk is left", held: 79, item: newStem},
-		{name: "five places free: a recipe scroll", held: 75, item: stack(recipeTpl), want: true},
-		{name: "one place free: a recipe scroll", held: 79, item: stack(recipeTpl), want: true},
-		{name: "no place free: a recipe scroll", held: 80, item: stack(recipeTpl)},
+		{name: "five places free: a recipe scroll nobody wants is left", held: 75, item: stack(recipeTpl)},
+		{name: "one place free: a recipe scroll nobody wants is left", held: 79, item: stack(recipeTpl)},
+		{name: "five places free: a recipe scroll the bot keeps", held: 75, item: stack(recipeTpl), hooks: Hooks{Keeps: keepsRecipe}, want: true},
+		{name: "one place free: a recipe scroll the bot keeps", held: 79, item: stack(recipeTpl), hooks: Hooks{Keeps: keepsRecipe}, want: true},
+		{name: "no place free: a recipe scroll the bot keeps", held: 80, item: stack(recipeTpl), hooks: Hooks{Keeps: keepsRecipe}},
+		{name: "five places free: a piece of gear", held: 75, item: botclient.GroundItem{ObjectID: itemA, TemplateID: ringTpl, Count: 1}, want: true},
+		{name: "one place free: a new crafting material", held: 79, item: stack(craftTpl), want: true},
 		{name: "five places free: what the bot keeps", held: 75, item: stack(potion), want: true},
 		{name: "five places free: a herb needs no place", held: 80, item: botclient.GroundItem{ObjectID: itemA, TemplateID: herbTpl, Count: 1}, want: true},
 		{name: "five places free: a keeper's item", held: 75, item: newStem, hooks: Hooks{KeeperTakes: func(botclient.GroundItem) bool { return true }}, want: true},
 		{name: "five places free: a valuable", held: 75, item: newStem, hooks: Hooks{Valuable: func(botclient.Item) bool { return true }}, want: true},
-		{name: "five places free: a piece that beats the worn one", held: 75, item: newStem, hooks: Hooks{BeatsWorn: func(int32) bool { return true }}, want: true},
 		{name: "five places free: no valuable", held: 75, item: newStem, hooks: Hooks{Valuable: func(botclient.Item) bool { return false }}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
