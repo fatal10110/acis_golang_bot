@@ -89,7 +89,10 @@ type Settings struct {
 	// -demand-cooldown, -demand-keep; botclient.DemandSettings, DH1, DH6),
 	// the hold, the cooldown and the keep in whole minutes: the bots read
 	// them from their next spot pick and demand check.
-	DemandWeight *float64 `json:"demand_weight,omitempty"`
+	DemandWeight   *float64 `json:"demand_weight,omitempty"`
+	DemandHold     *int64   `json:"demand_hold,omitempty"`
+	DemandCooldown *int64   `json:"demand_cooldown,omitempty"`
+	DemandKeep     *int64   `json:"demand_keep,omitempty"`
 	// DropRateItems, DropRateSpoil and DropRateCurrency are the game
 	// server's drop rates (-drop-rate-items, -drop-rate-spoil,
 	// -drop-rate-currency; botclient.DropRates, server.properties
@@ -100,9 +103,6 @@ type Settings struct {
 	DropRateItems    *float64 `json:"drop_rate_items,omitempty"`
 	DropRateSpoil    *float64 `json:"drop_rate_spoil,omitempty"`
 	DropRateCurrency *float64 `json:"drop_rate_currency,omitempty"`
-	DemandHold       *int64   `json:"demand_hold,omitempty"`
-	DemandCooldown   *int64   `json:"demand_cooldown,omitempty"`
-	DemandKeep       *int64   `json:"demand_keep,omitempty"`
 	// DemandParties and DemandMargin are the demand parties' settings
 	// (-demand-parties, -demand-margin; botparty.Demand, DH5): at most so
 	// many at once, 0 none, and the percent an order's worth an hour beats

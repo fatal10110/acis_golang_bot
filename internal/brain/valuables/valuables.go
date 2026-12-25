@@ -156,7 +156,7 @@ func (v *Valuables) policy() *botclient.ValuablePolicy { return &v.d.Persona.Val
 func (v *Valuables) travel() *botclient.TravelMap { return v.d.Cfg.Travel }
 
 // rates are the server's drop rates in effect (view.DropRates): the rarity of an item follows the
-// supply they make (TravelMap.RatedValueScore, #1556), so an item the item rate floods is rarer by
+// supply they make (TravelMap.RatedValueScore, #1556), so an item the item rate floods is less rare by
 // the factor.
 func (v *Valuables) rates() botclient.DropRates { return view.DropRates(v.d.Cfg) }
 

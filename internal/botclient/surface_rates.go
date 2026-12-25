@@ -192,8 +192,8 @@ func (m *TravelMap) RatedSupply(r DropRates, id int32) float64 {
 }
 
 // RatedValueScore is ValueScore at rates r: the rarity R follows the supply the
-// rolls make (RatedSupply), so an item the item rate floods is rarer by the
-// factor. The stock rates give ValueScore's score bit for bit.
+// rolls make (RatedSupply), so an item the item rate floods is less rare by
+// the factor. The stock rates give ValueScore's score bit for bit.
 func (m *TravelMap) RatedValueScore(r DropRates, p ValuablePolicy, id int32, enchant int) valueScore {
 	return m.valueScoreAt(p, id, enchant, m.RatedSupply(r, id))
 }

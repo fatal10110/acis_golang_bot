@@ -12,7 +12,7 @@ import (
 // TestSpecFirstAskFollowsDropRates (#1556): the ask of an item follows its
 // rarity, which follows the supply the server's drop rates make: a mob that
 // drops the sword 3 times an hour at rate 1 drops it 300 times at the live
-// server's item rate 100, so the sword is rarer by 2 less and asks for less.
+// server's item rate 100, so the sword is less rare (R 2 lower) and asks for less.
 // The stock rates, and a run with no spot registry, ask the rate 1 price.
 func TestSpecFirstAskFollowsDropRates(t *testing.T) {
 	const mob = int32(20100)
