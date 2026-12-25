@@ -114,6 +114,15 @@ func (p partyOptions) dropRates() botclient.DropRates {
 	return botclient.DropRates{Item: p.dropItems, Spoil: p.dropSpoil, Currency: p.dropCurrency}
 }
 
+// applyToSpots sets p's kill falloff, demand settings and drop rates on the
+// spot registry the swarm's bots share, which validate passed (the ui sets the
+// same through liveSettings).
+func (p partyOptions) applyToSpots(r *botclient.SpotRegistry) {
+	r.SetKillFalloff(p.killFalloff())
+	r.SetDemand(p.demand())
+	r.SetDropRates(p.dropRates())
+}
+
 // policy is the default policy with p's band, spread, cutoff and weights,
 // which validate passed.
 func (p partyOptions) policy() botparty.Policy {

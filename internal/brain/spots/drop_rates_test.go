@@ -145,22 +145,92 @@ func TestDropRatesLive(t *testing.T) {
 }
 
 // TestDropRatesHighestAttacker (#1549): the level penalty at the rated numbers
-// is the highest attacker's: a pick that judges a spot at a party's top
-// member's level (huntValuesBy at view.ShareLevel) cuts the rated worth, the
-// hunt value and the earn rate by the same tenth a level 40 killer takes, and
-// the kill time stays the bot's own.
+// is the highest attacker's: a bot leading a bot party with a level 40 member
+// takes a tenth of level 5 monsters' worth in its spot worth, hunt value and
+// earn rate alike, against the same bot solo (shareLevel, view.ShareLevel), the
+// kill time staying its own.
 func TestDropRatesHighestAttacker(t *testing.T) {
-	r := currencyRig(t)
-	r.cfg.Spots.SetDropRates(botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000})
-	s := r.spots()
-	kill := s.killTime
-	want := map[int32]float64{valueOre: 5000}
-	low, top := s.huntValueBy(0, want, kill, 6), s.huntValueBy(0, want, kill, 40)
-	if low <= 0 || math.Abs(top/low-dropShare(40, 5)) > 1e-9 || dropShare(40, 5) != 0.1 {
-		t.Errorf("hunt value %v at the bot's level, %v at its party's top level 40: want a tenth", low, top)
+	type values struct{ worth, hunt, earn, kill float64 }
+	measure := func(mate int32) (values, int) {
+		r := currencyRig(t)
+		r.cfg.Spots.SetDropRates(botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000})
+		r.hooks.ProjectHunt = func() map[int32]bool { return map[int32]bool{valueOre: true} }
+		r.p.Spots.ProjectHuntWeight = 2
+		if mate > 0 {
+			r.cfg.AttachLink()
+			r.cfg.Link().SetParty(botclient.Command{Kind: botclient.CommandLead, Arg: "Mate"})
+			r.w.Apply(botclient.PartySmallWindowAll{LeaderID: selfID, Loot: 1, Members: []botclient.PartyMember{{ObjectID: mateID, Name: "Mate", Level: mate, HP: 100, MaxHP: 100}}}, t0)
+		}
+		s := r.spots()
+		kill, ok := s.killTime(s.spotAt(0))
+		if !ok {
+			t.Fatal("no kill time")
+		}
+		var v values
+		v.kill = kill
+		_, v.worth = s.SpotWorth(0)
+		v.hunt = s.HuntValues(toadCands(), at(0))[0]
+		v.earn, _ = s.EarnRate(s.spotAt(0))
+		return v, s.shareLevel()
 	}
-	if w6, w40 := s.spotWorthAt(0, 6), s.spotWorthAt(0, 40); math.Abs(w40.drop/w6.drop-0.1) > 1e-9 {
-		t.Errorf("worth %v at level 6, %v at level 40: want a tenth", w6.drop, w40.drop)
+	solo, soloLevel := measure(0)
+	party, partyLevel := measure(40)
+	if soloLevel != int(squire6.level) || partyLevel != 40 {
+		t.Fatalf("share level solo %d, leading %d: want %d and 40", soloLevel, partyLevel, squire6.level)
+	}
+	if dropShare(40, 5) != 0.1 || dropShare(soloLevel, 5) != 1 {
+		t.Fatalf("fixture: shares %v and %v, want 0.1 and 1", dropShare(40, 5), dropShare(soloLevel, 5))
+	}
+	for name, ratio := range map[string]float64{
+		"spot worth": party.worth / solo.worth, "hunt value": party.hunt / solo.hunt, "earn rate": party.earn / solo.earn,
+	} {
+		if math.Abs(ratio-0.1) > 1e-9 {
+			t.Errorf("%s leading with a level 40 member is %v of its solo value, want a tenth (solo %+v, leading %+v)", name, ratio, solo, party)
+		}
+	}
+	if party.kill != solo.kill {
+		t.Errorf("kill time %v leading, %v solo: want the bot's own", party.kill, solo.kill)
+	}
+}
+
+// TestDropRatesStockUnit (#1549): EarnRateStock and HuntValueStock price at the
+// stock rates whatever the registry holds (the unit of the hunt orders), and
+// leave the live rates' cached worths alone.
+func TestDropRatesStockUnit(t *testing.T) {
+	stock := func() (float64, float64) {
+		r := currencyRig(t)
+		r.hooks.ProjectHunt = func() map[int32]bool { return map[int32]bool{valueOre: true} }
+		r.p.Spots.ProjectHuntWeight = 2
+		s := r.spots()
+		earn, _ := s.EarnRate(s.spotAt(0))
+		return earn, s.HuntValue(0, s.HuntWants(at(0)))
+	}
+	wantEarn, wantHunt := stock()
+	r := currencyRig(t)
+	r.hooks.ProjectHunt = func() map[int32]bool { return map[int32]bool{valueOre: true} }
+	r.p.Spots.ProjectHuntWeight = 2
+	live := botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000}
+	r.cfg.Spots.SetDropRates(live)
+	s := r.spots()
+	rated, _ := s.EarnRate(s.spotAt(0))
+	s.SpotWorth(0)
+	earn, _ := s.EarnRateStock(s.spotAt(0))
+	hunt := s.HuntValueStock(0, s.HuntWants(at(0)))
+	// The stock numbers are made apart: the cache of the live rates stays.
+	if s.worth.rates != live || len(s.worth.spots) == 0 {
+		t.Errorf("the worth cache holds rates %+v and %d spots after the stock calls, want the live rates' kept", s.worth.rates, len(s.worth.spots))
+	}
+	if wantEarn <= 0 || wantHunt <= 0 || rated <= wantEarn {
+		t.Fatalf("fixture: stock earn %v, hunt %v, rated earn %v", wantEarn, wantHunt, rated)
+	}
+	if earn != wantEarn || hunt != wantHunt {
+		t.Errorf("at the live rates the stock earn rate is %v and hunt value %v, want %v and %v", earn, hunt, wantEarn, wantHunt)
+	}
+	if again, _ := s.EarnRate(s.spotAt(0)); again != rated {
+		t.Errorf("earn rate %v after the stock call, was %v", again, rated)
+	}
+	if _, drop := s.SpotWorth(0); drop != 20000+3750 {
+		t.Errorf("worth %v after a stock hunt value, want the rated 23750", drop)
 	}
 }
 

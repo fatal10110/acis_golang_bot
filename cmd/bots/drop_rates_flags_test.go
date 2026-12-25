@@ -62,3 +62,38 @@ func TestDropRateFlags(t *testing.T) {
 		}
 	}
 }
+
+// TestDropRatesReachTheRegistry (#1549): both commands put -drop-rate-* on the
+// spot registry the bots read, `bots swarm` at its start and `bots ui` through
+// its live settings, which a panel change of another setting does not reset:
+// without it a home run would price at the stock rates and nothing would say so.
+func TestDropRatesReachTheRegistry(t *testing.T) {
+	live := botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000}
+	p := partyOptions{dropItems: live.Item, dropSpoil: live.Spoil, dropCurrency: live.Currency, falloffFactor: 1, demandWeight: 1}
+
+	reg := botclient.NewSpotRegistry(nil, 1)
+	p.applyToSpots(reg)
+	if got := reg.DropRates(); got != live {
+		t.Errorf("swarm: registry rates %+v, want %+v", got, live)
+	}
+
+	reg = botclient.NewSpotRegistry(nil, 1)
+	o, err := parseUIFlags([]string{"-secret-file", "s"}, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := newLiveSettings(botclient.NewAuthority(botclient.AuthorityConfig{Clock: botclient.SystemClock{}}), shared{spots: reg}, p)
+	l.ads = botclient.NewAdBoard(o.store.adRegionGap, o.store.adsPerHour)
+	if err := l.apply(o.flagSettings()); err != nil {
+		t.Fatal(err)
+	}
+	if got := reg.DropRates(); got != live {
+		t.Errorf("ui: registry rates %+v, want %+v", got, live)
+	}
+	if err := l.apply(o.flagSettings()); err != nil {
+		t.Fatal(err)
+	}
+	if got := reg.DropRates(); got != live {
+		t.Errorf("ui: after a second apply %+v, want %+v", got, live)
+	}
+}

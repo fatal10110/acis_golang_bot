@@ -48,20 +48,31 @@ func (s *Spots) SpotWorth(i int) (n, drop float64) {
 	if !s.active() || s.travel() == nil || s.Spot(i) == nil {
 		return 0, 0
 	}
-	w := s.spotWorthAt(i, s.shareLevel())
+	w := s.spotWorthAt(i, s.shareLevel(), s.dropRates())
 	return w.n, w.drop
 }
 
-// spotWorthAt is the worth at drop share level, which a pick judges once
-// (huntValuesBy).
-func (s *Spots) spotWorthAt(i, level int) spotWorth {
-	c, rates := &s.worth, s.dropRates()
+// spotWorthAt is the worth at drop share level and drop rates, which a pick
+// judges once (huntValuesBy). The cache holds the server's rates (dropRates);
+// other rates (the orders' unit, HuntValueStock) are made without it.
+func (s *Spots) spotWorthAt(i, level int, rates botclient.DropRates) spotWorth {
+	if rates != s.dropRates() {
+		return s.spotWorthOf(i, level, rates)
+	}
+	c := &s.worth
 	if c.spots == nil || c.level != level || c.rates != rates {
 		*c = spotWorths{level: level, rates: rates, spots: make(map[int]spotWorth)}
 	}
 	if w, ok := c.spots[i]; ok {
 		return w
 	}
+	w := s.spotWorthOf(i, level, rates)
+	c.spots[i] = w
+	return w
+}
+
+// spotWorthOf is spot i's worth at drop share level and rates.
+func (s *Spots) spotWorthOf(i, level int, rates botclient.DropRates) spotWorth {
 	m, sp := s.travel(), s.spotAt(i)
 	kills, spoils := m.RatedKillValues(rates), m.RatedSpoilValues(rates)
 	var w spotWorth
@@ -84,6 +95,5 @@ func (s *Spots) spotWorthAt(i, level int) spotWorth {
 			w.spoil = append(w.spoil, mobWorth{level: mob.Level, v: x})
 		}
 	}
-	c.spots[i] = w
 	return w
 }

@@ -257,14 +257,30 @@ outside. The **new brain** counts it so, from the `-drop-rate-items`, `-drop-rat
 registry's `DropRates`): the spot worth, the earn rate and the hunt value
 (`TravelMap.RatedKillValues`, `RatedSpoilValues`, `ItemDrop.RatedEach`) and the sources of the
 inspect (`RatedScrollSources`, a chance past 100 being scrolls a kill in percent). The present brain,
-`indexDrops` and `indexScrollSources` keep rate 1. At the live rates a Crokian Lad (level 41) is
+`indexDrops` and `indexScrollSources` keep rate 1.
+
+**One monster** (datapack-xml, through the code): at the live rates a Crokian Lad (level 41) is
 worth 743,137 adena a kill at the level penalty's 1 (895 at rate 1: the adena counts 1000 times, its
 drop items 100), a Karmian Tunic recipe 0.278 of a scroll a kill (3.6 kills a find, 359 at rate 1; 36 at
 the penalty's 0.1) and a spoiled kill's 538 stays 538. A hunt for a scroll worth 200,000 is then
-`0.278 x 200,000` = 55,700 a kill against the spot's 743,137 of adena: it ties spots near each other in
-adena, no longer outbids a richer one (at rate 1 it was 557 against 895), and a spoil hunt of the same
-chance is worth a hundredth of a drop hunt. Hunt orders (`Ledger.Orders`) and the organizer's demand
-parties stay at rate 1 (#1172, #1177), as does the restock plan's `addDrops`.
+`0.278 x 200,000` = 55,700 a kill against the spot's 743,137 of adena (at rate 1 it was 557 against 895), and a
+spoil hunt of the same chance is worth a hundredth of a drop hunt.
+
+**The choice, on the wants posted in run 54a3822** (`market-final.json` `.wants`: 515 recipe wants, the
+highest price 200,000; each want at its best source among the monsters of datapack-xml, npc ids
+25000-30000 left out, against that monster's plain kill, the level penalty cancelling, a Spoil that always
+lands; figures mine, not measured in the run): at rate 1 the best source is a spoil one for 265 wants,
+a drop one for 129 and none for 121 (not dropped by a monster of the table), and 200 wants are worth more
+a kill than the monster's plain kill. At 100 / 1 / 1000 the best source is a drop one for 379, a spoil one
+for 15 and none for 121, and one want is worth more than its monster's plain kill (Dwarven Chain Gaiters,
+200,000, a level 45 monster: 1.74 plain kills). So a drop hunt overtakes a spoil hunt, and almost no hunt
+outbids plain farming: the adena a kill gives counts 1000 times and a scroll's chance 100 times, so the
+hunt breaks ties between spots of near plain worth until `RecipeValueMax` (a persona default) is raised.
+
+**Not rated yet (#1556):** the hunt orders (`Ledger.Orders`) the organizer weighs a demand party by, the
+restock plan's `addDrops` and `demandhunt.go`'s `wantSources`. A new-brain bot reports its `EarnHour` to the
+organizer at rate 1 (`earnHour` takes `EarnRateStock` and `HuntValueStock`), the orders' unit, so the
+demand parties form as at rate 1; the rated `EarnRate` and `HuntValue` rank the bot's own spots.
 
 <a id="c-grade-scrolls-901"></a>**Kills a C scroll takes (#901).** One over the chance a kill drops it
 (`TravelMap.scrollSources`, rate 1, [rated](#drop-rates-1549) for the new brain), before the level penalty (`dropShare`) and the

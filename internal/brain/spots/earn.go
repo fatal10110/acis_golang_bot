@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -50,10 +51,20 @@ func (s *Spots) EarnRate(sp *datapack.Spot) (float64, bool) {
 	if !s.active() {
 		return 0, false
 	}
-	return s.earnRate(sp)
+	return s.earnRate(sp, s.dropRates())
 }
 
-func (s *Spots) earnRate(sp *datapack.Spot) (float64, bool) {
+// EarnRateStock is EarnRate at the stock drop rates (botclient.DefaultDropRates),
+// the unit of the hunt orders (Ledger.Orders, #1549), which the organizer weighs
+// a demand party's earnings against.
+func (s *Spots) EarnRateStock(sp *datapack.Spot) (float64, bool) {
+	if !s.active() {
+		return 0, false
+	}
+	return s.earnRate(sp, botclient.DefaultDropRates())
+}
+
+func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates) (float64, bool) {
 	m := s.travel()
 	if m == nil || len(sp.Monsters) == 0 {
 		return 0, false
@@ -62,7 +73,7 @@ func (s *Spots) earnRate(sp *datapack.Spot) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	level, kills := s.shareLevel(), m.RatedKillValues(s.dropRates())
+	level, kills := s.shareLevel(), m.RatedKillValues(rates)
 	var n, v float64
 	for _, mob := range sp.Monsters {
 		c := float64(mob.Count)
@@ -137,7 +148,7 @@ func (s *Spots) EarnOrder(cands []Cand, now time.Time) (rich, low []int) {
 		if !s.earnFits(sp, now) {
 			continue
 		}
-		if rate, ok := s.earnRate(sp); ok && rate > 0 {
+		if rate, ok := s.earnRate(sp, s.dropRates()); ok && rate > 0 {
 			ranked = append(ranked, paid{c, rate})
 		}
 	}

@@ -327,9 +327,9 @@ func (s *Spots) huntValuesBy(cands []Cand, kill func(*datapack.Spot) (float64, b
 		return nil
 	}
 	var out map[int]float64
-	share := s.shareLevel()
+	share, rates := s.shareLevel(), s.dropRates()
 	for _, c := range cands {
-		if v := s.huntValueBy(c.I, want, kill, share); v > 0 {
+		if v := s.huntValueBy(c.I, want, kill, share, rates); v > 0 {
 			if out == nil {
 				out = make(map[int]float64)
 			}
@@ -346,16 +346,27 @@ func (s *Spots) HuntValue(i int, want map[int32]float64) float64 {
 	if !s.active() || s.travel() == nil || s.Spot(i) == nil {
 		return 0
 	}
-	return s.huntValueBy(i, want, s.killTime, s.shareLevel())
+	return s.huntValueBy(i, want, s.killTime, s.shareLevel(), s.dropRates())
+}
+
+// HuntValueStock is HuntValue at the stock drop rates (botclient.DefaultDropRates),
+// the unit of the hunt orders (Ledger.Orders, #1549), which the organizer
+// weighs a demand party's earnings against.
+func (s *Spots) HuntValueStock(i int, want map[int32]float64) float64 {
+	if !s.active() || s.travel() == nil || s.Spot(i) == nil {
+		return 0
+	}
+	return s.huntValueBy(i, want, s.killTime, s.shareLevel(), botclient.DefaultDropRates())
 }
 
 // huntValueBy is HuntValue with kill the kill time of a spot and share the drop
-// share's level (shareLevel), judged once a pick (huntValuesBy).
-func (s *Spots) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool), share int) float64 {
+// share's level (shareLevel) and rates the drop rates (dropRates), both judged
+// once a pick (huntValuesBy).
+func (s *Spots) huntValueBy(i int, want map[int32]float64, kill func(*datapack.Spot) (float64, bool), share int, rates botclient.DropRates) float64 {
 	sp, m := s.spotAt(i), s.travel()
-	level, hw, rates := int(s.w.Self.Level), max(s.p.Spots.HuntWeight, 0), s.dropRates()
+	level, hw := int(s.w.Self.Level), max(s.p.Spots.HuntWeight, 0)
 	cast, spoils := s.spoilsKills()
-	w := s.spotWorthAt(i, share)
+	w := s.spotWorthAt(i, share, rates)
 	if w.n == 0 {
 		return 0
 	}
