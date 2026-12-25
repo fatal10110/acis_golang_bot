@@ -171,3 +171,29 @@ func RatedScrollSources(src []ScrollSource, r DropRates) []ScrollSource {
 	})
 	return out
 }
+
+// RatedSupply is the supply ceiling S of template id at rates r
+// (docs/valuables/score.md "Supply ceiling"): the DROP items an hour times the
+// item rolls plus the weighted SPOIL items an hour times the spoil rolls, as
+// RatedEach rolls them. HERB and CURRENCY categories count nothing at any rate.
+// It is S itself where both rolls are 1, so the stock rates keep its numbers
+// bit for bit. The supply is made once and never changed, so it is read by
+// every bot without a lock.
+func (m *TravelMap) RatedSupply(r DropRates, id int32) float64 {
+	sup := m.supply[id]
+	ki, ks := r.ItemRolls(), r.SpoilRolls()
+	if ki == 1 && ks == 1 {
+		return sup.perHour
+	}
+	// The drop part is what the sum leaves over once the spoil part is out,
+	// never below 0 (the sum was made in one order, the parts in another).
+	drop := max(sup.perHour-sup.spoilPerHour, 0)
+	return ki*drop + ks*sup.spoilPerHour
+}
+
+// RatedValueScore is ValueScore at rates r: the rarity R follows the supply the
+// rolls make (RatedSupply), so an item the item rate floods is rarer by the
+// factor. The stock rates give ValueScore's score bit for bit.
+func (m *TravelMap) RatedValueScore(r DropRates, p ValuablePolicy, id int32, enchant int) valueScore {
+	return m.valueScoreAt(p, id, enchant, m.RatedSupply(r, id))
+}

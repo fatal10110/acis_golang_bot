@@ -14,6 +14,7 @@ import (
 func (o uiOptions) flagSettings() botregistry.Settings {
 	ids := append([]int32{}, o.gm.commanders...)
 	servitorLines, xpCutoff, weights, factor, demand := o.servitorLines, o.party.xpCutoff, o.party.weights, o.party.falloffFactor, o.party.demandWeight
+	items, spoil, currency := o.party.dropItems, o.party.dropSpoil, o.party.dropCurrency
 	num := func(v int64) *int64 { return &v }
 	return botregistry.Settings{
 		Commanders:        &ids,
@@ -34,6 +35,9 @@ func (o uiOptions) flagSettings() botregistry.Settings {
 		KillFalloffGap:    num(o.party.falloffGap),
 		KillFalloffFactor: &factor,
 		DemandWeight:      &demand,
+		DropRateItems:     &items,
+		DropRateSpoil:     &spoil,
+		DropRateCurrency:  &currency,
 		DemandHold:        num(int64(o.party.demandHold / time.Minute)),
 		DemandCooldown:    num(int64(o.party.demandCooldown / time.Minute)),
 		DemandKeep:        num(int64(o.party.demandKeep / time.Minute)),
@@ -57,6 +61,7 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.party.weights = *s.PartyWeights
 	o.party.falloffGap, o.party.falloffFactor = *s.KillFalloffGap, *s.KillFalloffFactor
 	o.party.demandWeight = *s.DemandWeight
+	o.party.dropItems, o.party.dropSpoil, o.party.dropCurrency = *s.DropRateItems, *s.DropRateSpoil, *s.DropRateCurrency
 	o.party.demandHold, o.party.demandCooldown = time.Duration(*s.DemandHold)*time.Minute, time.Duration(*s.DemandCooldown)*time.Minute
 	o.party.demandKeep = time.Duration(*s.DemandKeep) * time.Minute
 	o.party.demandParties, o.party.demandMargin = int(*s.DemandParties), *s.DemandMargin
@@ -76,8 +81,8 @@ func (o *uiOptions) checkStartParty() error {
 
 // liveSettings applies the panel's settings while the bots run (#855):
 // the commanders and minimum level to the authority, the store limits to
-// the store registry, the ad limits to the ad board and the kill falloff
-// and the demand hunt's settings to the spot registry, each under its own lock, and the values each bot reads
+// the store registry, the ad limits to the ad board and the kill falloff,
+// the drop rates and the demand hunt's settings to the spot registry, each under its own lock, and the values each bot reads
 // when its next session starts, which mu owns. The online cap and the party
 // band, spread, xp cutoff and weights are the supervisor's own.
 type liveSettings struct {
@@ -86,19 +91,15 @@ type liveSettings struct {
 	stores *botclient.StoreRegistry
 	spots  *botclient.SpotRegistry
 	ads    *botclient.AdBoard
-	// rates are the run's drop rates (-drop-rate-*, #1549): not a panel
-	// setting, the server's are fixed for a run, but set on the spot registry
-	// beside the settings that are. The zero value is no drops.
-	rates botclient.DropRates
 
 	mu      sync.Mutex
 	session sessionSettings
 }
 
 // newLiveSettings is the run's liveSettings: the shared pieces its settings
-// reach, and the party options' run-wide drop rates.
-func newLiveSettings(auth *botclient.Authority, sh shared, p partyOptions) *liveSettings {
-	return &liveSettings{auth: auth, stores: sh.stores, spots: sh.spots, ads: sh.ads, rates: p.dropRates()}
+// reach.
+func newLiveSettings(auth *botclient.Authority, sh shared) *liveSettings {
+	return &liveSettings{auth: auth, stores: sh.stores, spots: sh.spots, ads: sh.ads}
 }
 
 // sessionSettings are the settings a bot reads when its session starts.
@@ -121,7 +122,7 @@ func (l *liveSettings) apply(s botregistry.Settings) error {
 	}
 	if l.spots != nil {
 		l.spots.SetKillFalloff(botclient.KillFalloff{Gap: *s.KillFalloffGap, Factor: *s.KillFalloffFactor})
-		l.spots.SetDropRates(l.rates)
+		l.spots.SetDropRates(botclient.DropRates{Item: *s.DropRateItems, Spoil: *s.DropRateSpoil, Currency: *s.DropRateCurrency})
 		l.spots.SetDemand(botclient.DemandSettings{
 			Weight: *s.DemandWeight, Hold: time.Duration(*s.DemandHold) * time.Minute, Cooldown: time.Duration(*s.DemandCooldown) * time.Minute,
 			Keep: time.Duration(*s.DemandKeep) * time.Minute,

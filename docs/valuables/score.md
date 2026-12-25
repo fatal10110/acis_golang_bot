@@ -17,7 +17,10 @@ every `<npc>` entry of a template with drops and every private of an entry:
 (placed once per NPC spawned). Privates are the entry's `<private>` rows, else its template's
 (`privatesOf`; V1 reads both). `p = category% × drop% / 10000`, `mean = (min + max) / 2`; DROP counts
 fully, SPOIL times `SpoilWeight` (0.2: only a spoiler rolls it), HERB and CURRENCY not at all; raid
-bosses like any spawn. Each maker's `<ai type>`, `<set>` params and `spawnTime` come with it
+bosses like any spawn. A DROP category whose drops sum past 100 gives the later ones the share the
+server's one pick leaves (`dropChances`, #1556). The new brain rates `S` by the server's drop rates
+(`RatedSupply`: the DROP part times the item rolls, the SPOIL part times the spoil rolls); the present
+brain's is the rate 1 one. Each maker's `<ai type>`, `<set>` params and `spawnTime` come with it
 (`datapack/spawnlist.go` `Maker`).
 
 **Share** (a private row takes its leader's):

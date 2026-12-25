@@ -44,11 +44,19 @@ func DefaultSupplyConfig() SupplyConfig {
 	}
 }
 
+// supplyHour is the supply ceiling of one item, as supplyPerHour sums it:
+// total is S, spoil the part of it SPOIL categories give.
+type supplyHour struct{ total, spoil float64 }
+
 // itemSupply is what the travel map knows of a priced template's supply.
 type itemSupply struct {
 	// perHour is the supply ceiling S: items a server-wide hour drops if
 	// every spawn were killed at respawn; 0 for no drop source.
 	perHour float64
+	// spoilPerHour is the part of perHour that SPOIL categories give, already
+	// weighted by SupplyConfig.SpoilWeight: what the spoil rate rolls again
+	// (RatedSupply).
+	spoilPerHour float64
 	// multisell marks a template a spawned NPC's multisell row makes from
 	// no weapon or armor; craftable a recipe product.
 	multisell, craftable bool
@@ -105,9 +113,9 @@ func indexSupply(dp *datapack.Datapack, spawns map[int32][]Point, cfg SupplyConf
 		}
 		out[id] = s
 	}
-	for id, perHour := range supplyPerHour(dp, cfg) {
+	for id, h := range supplyPerHour(dp, cfg) {
 		if s, ok := out[id]; ok {
-			s.perHour = perHour
+			s.perHour, s.spoilPerHour = h.total, h.spoil
 			out[id] = s
 		}
 	}
@@ -142,8 +150,8 @@ func indexSupply(dp *datapack.Datapack, spawns map[int32][]Point, cfg SupplyConf
 // supplyPerHour sums S, items per hour, of every item dropped by a spawn:
 // share × total × 3600 / cycle × p × mean over every maker, entry and private
 // (docs/valuables/score.md "Supply ceiling").
-func supplyPerHour(dp *datapack.Datapack, cfg SupplyConfig) map[int32]float64 {
-	out := make(map[int32]float64)
+func supplyPerHour(dp *datapack.Datapack, cfg SupplyConfig) map[int32]supplyHour {
+	out := make(map[int32]supplyHour)
 	byName := make(map[string]*datapack.Maker, len(dp.Spawnlist.Makers))
 	linked := make(map[string]bool)
 	for _, mk := range dp.Spawnlist.Makers {
@@ -191,15 +199,16 @@ func supplyPerHour(dp *datapack.Datapack, cfg SupplyConfig) map[int32]float64 {
 }
 
 // addDrops adds to out what count NPCs of npc killed every cycle drop in an
-// hour: each category's chance times each drop's times its mean quantity,
-// DROP fully, SPOIL by cfg.SpoilWeight, HERB and CURRENCY not at all.
-func addDrops(out map[int32]float64, npc datapack.NPC, count float64, cycle time.Duration, cfg SupplyConfig) {
+// hour: each category's chance times each drop's (the share its category's
+// roll gives it, dropChances) times its mean quantity, DROP fully, SPOIL by cfg.SpoilWeight, HERB and CURRENCY not at all.
+func addDrops(out map[int32]supplyHour, npc datapack.NPC, count float64, cycle time.Duration, cfg SupplyConfig) {
 	if count <= 0 || cycle <= 0 {
 		return
 	}
 	perHour := count * float64(time.Hour) / float64(cycle)
 	for _, cat := range npc.Drops {
 		weight := 0.0
+		spoil := cat.Kind == datapack.DropKindSpoil
 		switch cat.Kind {
 		case datapack.DropKindDrop:
 			weight = 1
@@ -209,9 +218,15 @@ func addDrops(out map[int32]float64, npc datapack.NPC, count float64, cycle time
 		if weight == 0 {
 			continue
 		}
-		for _, d := range cat.Drops {
-			p := cat.Chance * d.Chance / 10000
-			out[d.ItemID] += perHour * weight * p * float64(d.Min+d.Max) / 2
+		for d, chance := range dropChances(cat) {
+			p := cat.Chance * chance / 10000
+			n := perHour * weight * p * float64(d.Min+d.Max) / 2
+			h := out[d.ItemID]
+			h.total += n
+			if spoil {
+				h.spoil += n
+			}
+			out[d.ItemID] = h
 		}
 	}
 }

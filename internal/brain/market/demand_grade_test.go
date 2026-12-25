@@ -49,11 +49,11 @@ func TestGradePieces(t *testing.T) {
 			piece(gradeLegs, "legs", 400)
 			piece(gradeHead, "head", 200)
 			dp.ArmorSets = map[int32]datapack.ArmorSet{gradeChest: {Name: "G", Chest: gradeChest, Legs: gradeLegs}}
-			dp.NPCs[gradeMob] = datapack.NPC{ID: gradeMob, Type: "Monster", Drops: []datapack.DropCategory{{
-				Kind: datapack.DropKindDrop, Chance: 100, Drops: []datapack.Drop{
-					{ItemID: gradeChest, Min: 1, Max: 1, Chance: 100}, {ItemID: gradeLegs, Min: 1, Max: 1, Chance: 100},
-				},
-			}}}
+			dp.NPCs[gradeMob] = datapack.NPC{ID: gradeMob, Type: "Monster", Drops: []datapack.DropCategory{
+				// One category a drop: drops of 100 in one would leave the second none (#1556).
+				{Kind: datapack.DropKindDrop, Chance: 100, Drops: []datapack.Drop{{ItemID: gradeChest, Min: 1, Max: 1, Chance: 100}}},
+				{Kind: datapack.DropKindDrop, Chance: 100, Drops: []datapack.Drop{{ItemID: gradeLegs, Min: 1, Max: 1, Chance: 100}}},
+			}}
 			r := newRigDP(t, dp, func(p *botclient.Persona) { p.Supply.Extra = nil }, adena(tt.adena))
 			r.p.Gear.MaxGrade = 5
 			r.m.d.Build = func() facts.Build {
