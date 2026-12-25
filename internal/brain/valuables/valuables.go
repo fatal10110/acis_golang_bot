@@ -93,6 +93,10 @@ type Hooks struct {
 	// ProjectKeeps reports whether the open recipe project keeps template id (project's
 	// projectKeeps): false.
 	ProjectKeeps func(id int32) bool
+	// SaleWanted reports whether template id is a recipe scroll a workshop wants on the board and the
+	// bot sells (project's Wanted, #1551): it is no valuable, carried or stored, so no round deposits
+	// or advertises it: false.
+	SaleWanted func(id int32) bool
 	// StoreActive reports whether a private store is opening or open (the store's active): false.
 	StoreActive func() bool
 	// StorePrice is the store's price of one unit of a template of reference price ref at the
@@ -220,7 +224,7 @@ func (v *Valuables) ValuableUnworn(it Item) bool {
 	if it.Equipped || it.SubCategory == botclient.SubCategoryQuest || it.Augmentation != 0 || !v.template(it.TemplateID, it.Enchant) {
 		return false
 	}
-	if v.d.Keeps != nil && v.d.Keeps(it.TemplateID) {
+	if v.d.Keeps != nil && v.d.Keeps(it.TemplateID) || v.saleWanted(it.TemplateID) {
 		return false
 	}
 	return v.d.OwnHold == nil || !v.d.OwnHold(it).Keep
@@ -246,7 +250,12 @@ func (v *Valuables) template(id int32, enchant uint16) bool {
 // ledger.md "Stored rows with no entry"): the valuable test at the row's enchant without the carry
 // checks, which decide what the bot wants to carry, not what it stored.
 func (v *Valuables) row(r botclient.WarehouseItem) bool {
-	return r.SubCategory != botclient.SubCategoryQuest && r.Augmentation == 0 && !v.projectKeeps(r.TemplateID) && v.template(r.TemplateID, r.Enchant)
+	return r.SubCategory != botclient.SubCategoryQuest && r.Augmentation == 0 && !v.projectKeeps(r.TemplateID) && !v.saleWanted(r.TemplateID) && v.template(r.TemplateID, r.Enchant)
+}
+
+func (v *Valuables) saleWanted(id int32) bool {
+	f := v.hooks.SaleWanted
+	return f != nil && f(id)
 }
 
 func (v *Valuables) projectKeeps(id int32) bool {

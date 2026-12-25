@@ -26,6 +26,13 @@ import (
 // that town's workshops. A named workshop out hunting cuts its hunting spell and comes home to claim,
 // within the longer post window of a sale naming a workshop with no store open (SaleRosterTTL).
 //
+// The sale offers what a workshop wants first (#1551): a scroll some workshop that does not know its
+// recipe wants on the board goes before every other, the highest want's price first, then the shot
+// recipe's, then the lowest template; a visit may post several one after another (saleVisitPosts, one a
+// scroll), each once the one before is sold, refused or expired; a wanted scroll is no valuable
+// (Wanted) and one stored in the private warehouse is withdrawn at the visit by the project's request
+// (saleRows). A scroll no workshop wants goes the merchant's or the player's way as before.
+//
 // Pacing: the project hand-over's (one trade request per claim, one add and one confirm per side); a
 // trip to another town is the supply trip's (its gap, the gatekeeper trip's Travel.Gap and MaxPrice),
 // as is a named workshop's trip home (its gap after its last).
@@ -76,43 +83,81 @@ func (p *Project) scrollSaleOn() bool {
 	return p.on() && view.ScrollSaleOn(p.d.World, p.d.Persona, p.d.Cfg)
 }
 
-// PostScrollSale posts a sale hand-over of a carried sale scroll (saleScrolls) once per town visit (the
-// trade's Run.Post) and reports whether it did: the bot in a town of the board, the first in
-// saleScrolls' order (a shot recipe's, then the lowest template) some workshop of the town may buy
-// (saleOwners), so a scroll no one there takes never keeps another from its sale. The price is the
-// scroll's reference price, over the merchant's buy-back, or for a scroll a workshop of the town wants
-// on the board the want's price (scrollSale). A post naming a workshop with no listing in the town (one
-// the roster names, out hunting or out of its store) waits SaleRosterTTL instead of HandoverPostTTL,
-// the time it takes to come and claim it. It is the trade's Hooks.PostScrollSale. Off: false.
+// saleOffer is a scroll's sale in a town: the workshops it names, whether one has no listing there, its
+// price, and whether a workshop wants it on the board (the price is then the want's).
+type saleOffer struct {
+	scroll int32
+	owners []int32
+	away   bool
+	wanted bool
+	price  int32
+}
+
+// offers are the sales of the carried sale scrolls some workshop of town may buy that this visit has not
+// offered, in the order they are posted: the wanted first, the highest want's price first, then the
+// others in saleScrolls' order (a shot recipe's, then the lowest template).
+func (p *Project) offers(town int, now time.Time) []saleOffer {
+	var out []saleOffer
+	for _, scroll := range p.saleScrolls() {
+		if slices.Contains(p.offered, scroll) {
+			continue
+		}
+		if o := p.offer(scroll, town, now); len(o.owners) > 0 {
+			out = append(out, o)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b saleOffer) int {
+		if a.wanted && b.wanted {
+			return cmp.Compare(b.price, a.price)
+		}
+		return boolCmp(b.wanted, a.wanted)
+	})
+	return out
+}
+
+// PostScrollSale posts a sale hand-over of a carried sale scroll (saleScrolls) and reports whether it
+// did: the bot in a town of the board, the first of offers' order some workshop of the town may buy
+// (saleOwners), so a scroll no one there takes never keeps another from its sale. The visit's first post
+// is the trade's armed Run.Post; each scroll is offered once a visit, and once a post is sold, refused
+// or expired (the customer's slot is free again, Tick) the next goes, at most saleVisitPosts a visit.
+// The price is the scroll's reference price, over the merchant's buy-back, or for a scroll a workshop of
+// the town wants on the board the want's price (scrollSale). A post naming a workshop with no listing in
+// the town (one the roster names, out hunting or out of its store) waits SaleRosterTTL instead of
+// HandoverPostTTL, the time it takes to come and claim it. It is the trade's Hooks.PostScrollSale. Off:
+// false.
 func (p *Project) PostScrollSale(now time.Time) bool {
 	if !p.scrollSaleOn() {
 		return false
 	}
 	h := p.d.Trade.Hand()
-	if !h.Post {
+	if !h.Post && !p.again {
 		return false
 	}
 	town, ok := p.d.Trade.BoardTown(now)
 	if !ok {
+		p.again = false
 		return false
 	}
-	self := p.d.World.Self.ObjectID
-	for _, scroll := range p.saleScrolls() {
-		owners, away, price := p.scrollSale(scroll, town, now)
-		if len(owners) == 0 {
-			continue
-		}
-		ttl := botclient.HandoverPostTTL
-		if away {
-			ttl = botclient.SaleRosterTTL
-		}
-		recipe := p.recipeScrolls()[scroll][0]
-		id := p.d.Cfg.Market.PostHandoverFor(self, recipe, town, owners, price, ttl, now)
-		h.Post, h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price = false, id, time.Time{}, false, 0, scroll, price
-		p.log().Info("recipe scroll sale posted", "scroll", scroll, "price", price, "town", town, "owners", len(owners), "away", away)
-		return true
+	if len(p.offered) >= saleVisitPosts {
+		p.again = false
+		return false
 	}
-	return false
+	offers := p.offers(town, now)
+	if len(offers) == 0 {
+		p.again = false
+		return false
+	}
+	o := offers[0]
+	ttl := botclient.HandoverPostTTL
+	if o.away {
+		ttl = botclient.SaleRosterTTL
+	}
+	recipe := p.recipeScrolls()[o.scroll][0]
+	id := p.d.Cfg.Market.PostHandoverFor(p.d.World.Self.ObjectID, recipe, town, o.owners, o.price, ttl, now)
+	h.Post, h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price = false, id, time.Time{}, false, 0, o.scroll, o.price
+	p.offered, p.again = append(p.offered, o.scroll), true
+	p.log().Info("recipe scroll sale posted", "scroll", o.scroll, "price", o.price, "town", town, "owners", len(o.owners), "away", o.away, "wanted", o.wanted)
+	return true
 }
 
 // SaleTown is the town a supply trip takes the carried sale scrolls to (#920), the zero point for the
@@ -153,24 +198,37 @@ func (p *Project) SaleTown(now time.Time) Point {
 // the board (DH1) sells at the highest of their wants' prices to those whose want is that high; any
 // other at its reference price to them all.
 func (p *Project) scrollSale(scroll int32, town int, now time.Time) (owners []int32, away bool, price int32) {
-	owners, away = p.saleOwners(scroll, town, now)
-	price = int32(p.travel().Prices()[scroll])
-	board := p.d.Market.Board(now)
-	wants := make(map[int32]int64)
-	for _, w := range board.Wants() {
-		if w.Item() == scroll && slices.Contains(owners, w.Owner()) {
-			wants[w.Owner()] = max(wants[w.Owner()], w.Price())
-		}
-	}
+	o := p.offer(scroll, town, now)
+	return o.owners, o.away, o.price
+}
+
+// offer is scrollSale with whether a workshop wants the scroll.
+func (p *Project) offer(scroll int32, town int, now time.Time) saleOffer {
+	owners, away := p.saleOwners(scroll, town, now)
+	price := int32(p.travel().Prices()[scroll])
+	wants := p.wants(scroll, owners, now)
 	if len(wants) == 0 {
-		return owners, away, price
+		return saleOffer{scroll: scroll, owners: owners, away: away, price: price}
 	}
+	board := p.d.Market.Board(now)
 	best := slices.Max(slices.Collect(maps.Values(wants)))
 	owners = slices.DeleteFunc(owners, func(o int32) bool { return wants[o] < best })
 	away = slices.ContainsFunc(owners, func(o int32) bool {
 		return !slices.ContainsFunc(board.Listings(), func(l botclient.MarketListing) bool { return l.Town() == town && l.Owner() == o })
 	})
-	return owners, away, int32(min(best, math.MaxInt32))
+	return saleOffer{scroll: scroll, owners: owners, away: away, wanted: true, price: int32(min(best, math.MaxInt32))}
+}
+
+// wants are the prices of the board's wants of scroll by the workshops of owners (a workshop that does
+// not know its recipe, saleOwners), the highest of an owner's.
+func (p *Project) wants(scroll int32, owners []int32, now time.Time) map[int32]int64 {
+	wants := make(map[int32]int64)
+	for _, w := range p.d.Market.Board(now).Wants() {
+		if w.Item() == scroll && slices.Contains(owners, w.Owner()) {
+			wants[w.Owner()] = max(wants[w.Owner()], w.Price())
+		}
+	}
+	return wants
 }
 
 // saleOwners are the owners, sorted, of the workshops of town other than the bot that name a Create

@@ -36,8 +36,9 @@ import (
 // ProjectComplete, ProjectOrderable, HandoverOrder and PostScrollSale; the clan's ProjectRows,
 // ProjectOpen and ProjectTo; the trip's SaleTown; the warehouse's QueueProject; the orders'
 // AbandonProject; the status's and the inspect's Project; the spots' ProjectHunt; and the valuables'
-// ProjectKeeps. The trade's BuysScroll is the workshop's (docs/new-brain/workshop.md): it reads the
-// workshop's own state. Nothing here sends: every frame is the warehouse errand's or the trade's.
+// ProjectKeeps and SaleWanted. The trade's BuysScroll is the workshop's (docs/new-brain/workshop.md): it
+// reads the workshop's own state. Nothing here sends: every frame is the warehouse errand's or the
+// trade's.
 func init() {
 	register(featureEntry{place: "project", feature: botclient.FeatureRecipeProject, tags: []string{"project"}, wire: wireProject})
 }
@@ -98,7 +99,7 @@ func wireProject(b *Brain) {
 		h.ProjectHunt = pj.Hunt
 	}
 	if h := peek[*valuables.Valuables](b, "valuables").Hooks(); h != nil {
-		h.ProjectKeeps = pj.Keeps
+		h.ProjectKeeps, h.SaleWanted = pj.Keeps, pj.Wanted
 	}
 	if h := peek[*inspect.Inspect](b, "inspect").Hooks(); h != nil {
 		h.Project = pj.Inspection

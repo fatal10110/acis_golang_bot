@@ -111,8 +111,8 @@ func TestStoreSessionsEntry(t *testing.T) {
 	if got := nilFields(w.Hooks()); len(got) != 0 {
 		t.Errorf("workshop hooks unset with the store on: %v", got)
 	}
-	if got := nilFields(peek[*valuables.Valuables](on.b, "valuables").Hooks()); !slices.Equal(got, []string{"ProjectKeeps"}) {
-		t.Errorf("valuables hooks unset %v, want the project's alone", got)
+	if got := nilFields(peek[*valuables.Valuables](on.b, "valuables").Hooks()); !slices.Equal(got, []string{"ProjectKeeps", "SaleWanted"}) {
+		t.Errorf("valuables hooks unset %v, want the project's two", got)
 	}
 	if h := peek[*multisell.Multisell](on.b, "multisell").Hooks(); h.FreeCrystals == nil {
 		t.Error("multisell's FreeCrystals is not set")
