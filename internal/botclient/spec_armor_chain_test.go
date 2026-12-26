@@ -81,8 +81,9 @@ func (s *spec) armorBuysGemstones() {
 //
 // A workshop of Create Item 4 with Mithril Boots in its book (recipe 96, C-grade, 138 MP) that
 // carries every part but the nine Gemstone D (eight designs, eight Crafted Leather, a High Grade
-// Suede, forty Crystal D) walks to the merchant that sells the Gemstone D and buys nine. Its next town spell crafts the boots
-// (RequestRecipeItemMakeSelf 96 by rule "workshop"), and the boots made are listed in its sell
+// Suede, forty Crystal D) walks to the merchant that sells the Gemstone D and buys nine. Its craft step runs again in the
+// same town spell (#1581) and crafts the boots (RequestRecipeItemMakeSelf 96 by rule "workshop"),
+// and the boots made are listed in its sell
 // store at their reference price, 126,000. The new brain's: the present brain's plan sends a
 // merchant's material of a gear target to the stores only.
 func TestSpecArmorChainCrafts(t *testing.T) {

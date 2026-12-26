@@ -195,8 +195,8 @@ listing), the live scenario `TestLiveArmorChainNewBrain`, the shipped datapack's
 `TestPlanWorkshopBuysShippedBoots`. The present brain's `workshopOre` is not changed.
 
 What stays open: Crystallize (skill 248) is in no persona's `LearnSkills`, so a workshop that was not
-given it never buys D-grade gear for its Crystal D; the craft step runs once a town spell, so
-a purchase waits for the next one (#1579 to #1581), and the inspect has no per-recipe figure (#1582).
+given it never buys D-grade gear for its Crystal D (#1579), and the inspect has no per-recipe figure (#1582). A
+purchase made after the craft step is crafted in the same town spell (`craftAgain`, `docs/new-brain/workshop.md`).
 
 ## The intermediates of a chain (#1580)
 

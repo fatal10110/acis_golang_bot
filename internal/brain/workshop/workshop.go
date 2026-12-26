@@ -223,6 +223,12 @@ type Workshop struct {
 	refused map[int32]bool
 	// craftHold is until when the craft breaker holds the craft step.
 	craftHold time.Time
+	// againBase is the carried units of each chain material as the craft step planned, lowered
+	// on falls (trackAgain), againSeen set once taken, agains how many re-runs of the craft step
+	// started a make loop in this spell (craftAgain).
+	againBase map[int32]int64
+	againSeen bool
+	agains    int
 	// sessions picks the kind of the town spell's next store session.
 	sessions Sessions
 	// holds is the persona's keep hook as Wire found it.

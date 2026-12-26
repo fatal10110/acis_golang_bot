@@ -5,7 +5,8 @@
 rule `workshop`: a crafter outside a clan that rotates between hunting spells at a spot and town spells
 (`docs/crafter-market.md` section 1). Its town spell looks at the private warehouse, withdraws what its crafts take,
 runs the craft step (the make loop of crafting's own cycle), and then the store sessions the selector picks. The
-entry is `internal/brain/feature_workshop.go`.
+craft step runs again in the sessions step when a material of a learned target's chain arrives in the carried
+stock (`craftAgain`, #1581). The entry is `internal/brain/feature_workshop.go`.
 
 The waiting list at `docs/new-brain.md` 393-394 (the tags `workshop` and `workshop, project`, and the specs of the
 tag `store, workshop` above it) is stale after this lane: the 46 specs whose tags are all covered once the workshop
@@ -36,6 +37,7 @@ The decisions are the present ones line for line.
 | File | What |
 | --- | --- |
 | `workshop.go` | types, `Deps`, `Hooks`, the `Errand` interface, `New`, `Wire`, `Start`, the exports other packages read |
+| `again.go` | `craftAgain`: the craft step run again in the sessions step when a chain material arrives |
 | `cycle.go` | `Rotate`, the spells, `HuntOver`, `Call`, `Farms`, `saleCalls`, the sessions' idle test and pick, `endCraft` |
 | `rule.go` | `Rule` (the look, the stock request, the craft step, the walk back, the sessions), `keeper`, `stockRequest` |
 | `craft.go` | `craftStep`, `Replan`, `Trip`, `End`: the callbacks of crafting's own cycle |
@@ -113,7 +115,7 @@ The workshop sends no frame itself. Which limit bounds each thing it causes:
   `MinOpenGap` and its own retries;
 - the craft step is crafting's make loop: one frame per answer or timeout, at least `CraftGap` plus the jitter apart
   (over the server's silent 300 ms ManufactureDelay), and a `RequestRecipeBookOpen` per unknown page, one per
-  `recipeReplyTimeout`;
+  `recipeReplyTimeout`; the craft step run again (`craftAgain`) is the same loop and sends nothing of its own;
 - the walk back to the anchor goes through the walker (`MoveBackwardToLocation` through the frame pacer);
 - the sessions are opened by rule `store`, bound by its own pacing.
 
