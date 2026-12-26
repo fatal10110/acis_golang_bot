@@ -50,6 +50,14 @@ type visit struct {
 	fleet fleetPass
 	// pack is the pack its deaths taught it to pass over.
 	pack packBound
+	// route is the route question's state across a pick run (pickRouted); way are the
+	// aggressive spots the route to the spot held passes (routeAsk) and hazard the spots a
+	// death on the way taught the bot to read risky, until a time (learnRoute); killer is
+	// the monster of the death NoteDeath noted last.
+	route  routePass
+	way    []int
+	hazard kit.Holds[int]
+	killer killer
 
 	// retryAt is when the bot may look for a spot again after finding none.
 	retryAt time.Time

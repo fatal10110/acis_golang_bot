@@ -106,14 +106,14 @@ func (s *Spots) pickSpot(now time.Time) {
 	// One fight memo around both runs: the second does not work out the pack
 	// fights again.
 	defer s.closeFights(s.openFights(now))
-	s.pickOnce(now)
+	s.pickRouted(now)
 	if len(f.refused) == 0 {
 		return
 	}
 	refused, yielded := slices.Clone(f.refused), false
 	if s.fleetRunsAgain() {
 		f.off = true
-		s.pickOnce(now)
+		s.pickRouted(now)
 		yielded = s.visit.farming()
 	}
 	for _, x := range refused {
