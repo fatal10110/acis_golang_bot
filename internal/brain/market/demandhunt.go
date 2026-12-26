@@ -50,6 +50,10 @@ type demandHunt struct {
 	// heldSent are the recipe scrolls last reported held and heldAt when (NoteHeld, #1552).
 	heldSent []int32
 	heldAt   time.Time
+	// partsSent are the units of the drive's parts last reported held and partsAt when
+	// (noteHeldParts, #1587).
+	partsSent map[int32]int32
+	partsAt   time.Time
 	// renewAt is when the claims are renewed next.
 	renewAt time.Time
 	// claims are the want claims the bot holds, by item.
@@ -107,6 +111,7 @@ func (m *Market) DemandTick(now time.Time) {
 		m.wantChecks(now)
 	}
 	m.partyClaims(now)
+	m.noteHeldParts(now)
 	m.demandKeepTick(now)
 	m.refreshInterScrolls(now)
 	m.refreshLootWants(now)
@@ -132,8 +137,9 @@ func (m *Market) publishWants(now time.Time) {
 // (Hooks.HuntScrolls) at its capped worth (recipeWorth), the scroll of the intermediate its plan
 // asks for (workshopBuys.chain) at the same, and one of each drop-only shortfall
 // material (Hooks.HuntShortfall, no merchant sells it) at its reference price, each price at
-// most the adena past its workshop tier's floor: what it pays a seller. None when that leaves
-// nothing.
+// most the adena past its workshop tier's floor: what it pays a seller. The part of a recipe the
+// drive hunts (DriveBoard.Parts) is wanted in the units the parts of up to partPieces pieces lack
+// (readyParts, #1587), as many as that adena pays at its price. None when that leaves nothing.
 func (m *Market) wantPieces() []botclient.WantPiece {
 	t := m.travel()
 	left := int64(m.carried(adenaID)) - m.floor(needs.TierWorkshop)
@@ -169,25 +175,35 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 && !m.d.World.Recipes.Has(m.buys.chainRecipe) {
 		add(w.Item, w.Most)
 	}
+	// units are the parts' units, by item: the rest is one unit.
+	units := make(map[int32]int32)
 	if f := m.d.Hooks.HuntShortfall; f != nil {
-		var ready map[int32]bool
+		var ready map[int32]int32
+		var planned bool
 		for id := range f() {
 			// A part of the drive is wanted only for a piece the craft step makes with it
 			// (readyParts, #1575): a part nobody can craft with is worth no hunt.
 			if _, sold := t.Cheapest()[id]; sold {
 				continue
 			}
-			if board.HasPart(id) && ready == nil {
-				ready = m.readyParts()
+			if board.HasPart(id) && !planned {
+				ready, planned = m.readyParts(), true
 			}
-			if !board.HasPart(id) || ready[id] {
+			if n := ready[id]; !board.HasPart(id) || n > 0 {
 				add(id, int64(t.Prices()[id]))
+				if board.HasPart(id) {
+					units[id] = n
+				}
 			}
 		}
 	}
 	var out []botclient.WantPiece
 	for _, id := range slices.Sorted(maps.Keys(price)) {
-		out = append(out, wantPiece(id, 1, price[id]))
+		// The parts of up to partPieces pieces, as many as the adena past the floor pays at the
+		// part's price (#1587): a unit is bought at its price, so the units times it stay within
+		// what the workshop can pay (a price is at most left, so one unit is always paid).
+		n := int32(min(int64(max(units[id], 1)), left/price[id]))
+		out = append(out, wantPiece(id, n, price[id]))
 	}
 	return out
 }

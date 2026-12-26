@@ -15,7 +15,7 @@ const (
 
 // bootsPart is the part's hunt: two workshops know the recipe, the part has a drop source and a spoil one.
 func bootsPart() DriveRecipe {
-	return DriveRecipe{Scroll: partBoots, Recipe: 96, Knowers: 2, Part: true, Sources: []DriveSource{
+	return DriveRecipe{Scroll: partBoots, Recipe: 96, Knowers: 2, Units: 1, Part: true, Sources: []DriveSource{
 		driveSource(npcLow, 40, 0.3, false),
 		driveSource(npcSpoil, 40, 0.5, true),
 	}}
