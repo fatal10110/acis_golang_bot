@@ -746,8 +746,11 @@ func (s *Spots) Died(now time.Time) {
 	if !s.active() || s.registry() == nil {
 		return
 	}
+	k := s.visit.killer
+	s.visit.killer = killer{}
 	if d := s.p.Spots.DeathAvoid; s.visit.farming() && d > 0 {
 		s.learnPack(s.spotAt(s.visit.idx), now)
+		s.learnRoute(k, now, d)
 		s.moveOn(now, d)
 		return
 	}
@@ -788,6 +791,7 @@ func (s *Spots) leaveSpot() {
 		s.hooks.Left()
 	}
 	v.idx, v.held, v.beside, v.lower, v.demand, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, false, Point{}, false, 0
+	v.way, v.asked = v.way[:0], false
 }
 
 // now is the clock's time, the zero time without one.

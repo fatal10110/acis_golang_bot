@@ -432,8 +432,71 @@ a spot in and that ended with the bot farming nothing and on no trip runs again 
 says so once a spot (`spots: fleet bar yields`); with a spot to have besides, the bar is the line it is
 (`spots: fleet bar`, once a spot). The earning mode's orders drop the fleet's spots whether or not the
 bot's own breaker is broken. A process with no outcome log and no spot table reports no stay,
-so the record has no kills to weigh the deaths by and bars nothing. The route risk (points 1, 2 and
-4 of #1564) is not part of it.
+so the record has no kills to weigh the deaths by and bars nothing. The route risk is the next
+section's.
+
+## The route risk of the walk to a spot (#1564, points 1 to 3; new brain only)
+
+**What was missing.** The far walk's route check (`routeSafe`, #915) refused a route only past a spot
+whose aggressive monsters outlevel the bot (`AggroLevel` above level plus `AggroAbove`, 0 by default),
+and only the far walk asked it (`claimFar`); a claim within `Wander` (40,000 units) planned no route
+and read nothing. The 16 makers `rune06_2115_*` on the way to the azit spots are of the bot's own level
+(63 to 68, 32-monster packs, aggro range 1,000), so they were no risk to it by that rule, and the 570
+deaths on the way came to bots that no `spot: far walk` line had checked.
+
+**The question, once a claim.** Every claim asks the same question of the spot it takes, whatever path
+took it (`internal/brain/spots/route.go`): a spot of the bot's level, a fallback under it, a starter or
+earning spot, the far walk, a demand hunt (`TakeHunt`), a go order (`GoTo`). It plans the walker's route
+there (`Hierarchy.Route`, the doors as they stand) once, keeps the verdict per spot (valid for the same
+level and while the bot stands within 2,000 units of where it was planned, `farKnown`; the far walk's
+own plan is the same verdict, so a claim never plans twice), and writes one line, `spots: route`: the
+spot, the straight line, the path kind (`pick`, `lower`, `earn`, `demand`, `far`, `hunt`, `go`), how many
+aggressive spots the route passes, the spot that makes it risky and the answer (`kept`, `refused`,
+`yielded`, `noted`, `kept: out of refusals`). The line replaces the far walk's `spot: far walk`.
+
+**The reading.** A pass is an aggressive spot within its aggro range of a leg of the route, in 3D:
+the leg's Z range against the territory's `MinZ..MaxZ` (the gap shrinks the horizontal range to
+sqrt(range^2 - gap^2), as the neighbor reading of `datapack` does), so a floor above or below the walk is
+no reach. The spot of the destination is left out (the pick's fit judged it); a spot the route's first
+or last point is within reach of is left out of the pack reading (no route avoids it; the destination's
+neighbors are in the fit's pack). A route is risky when it passes
+
+- a spot whose aggressive monsters outlevel the bot (the rule of #915), kept for the far walk, which
+  never yields it;
+- a spot of the bot's level (`AggroLevel` at or above level less `SpotPolicy.Above`) whose pack
+  (`spotPack`: the aggressive monsters and minions within aggro plus clan range, the neighbors) is 8
+  or more (`routePack`). The model that fits the spots is not asked: it passes the azit spots, and a bot
+  that walks past a pack does not choose its fight;
+- a pack a death taught it to pass over (`learnPack`, `packBound.covers`);
+- a spot its own death on the way taught it to avoid (below).
+
+Both numbers are in the code, not the persona (PQ11: no persona default changes here). The azit
+spots themselves are barred by the fleet bar and the walk to them by nothing else: they earn nothing.
+
+**What a refusal does.** A refused claim is given back, the spot avoided for a minute and the pick
+runs again (at most 3 refusals a pick run; the next claim is kept). As the fleet bar does, a pick left
+with no spot and no trip yields: the refused spots are taken again with the question only noted, and the
+line says `yielded`; the bot is never left with no spot where it has one today. A demand hunt and a go
+order are asked and noted, never refused: the first is the market's claim (a refusal needs a change of
+`market`), the second the owner's order.
+
+**Learning from a death on the way.** `NoteDeath` keeps the monster that killed the bot; when it gives
+its spot back (`Died`) before it arrived, the spots of its route that spawn that monster (as masters,
+minions or neighbors) are read risky for `DeathAvoid`, whatever their pack: the walks to the siblings
+that share the route (hz446 died at `_25`, then `_21` and `_23` on the way) are refused, the walks that
+pass elsewhere are not. It is per bot, as `learnPack` is; the fleet record is not changed.
+
+**What it costs.** One `Hierarchy.Route` per claim, not per candidate (the claim's, up to the walker's
+400,000-cell budget; the far walk keeps its cap of 3 new routes a pick, and a refused pick re-plans none
+of a spot it asked already), plus a sweep of the spots: the path's box widened by a spot's range
+rejects most, the polygon test runs on the few left. `BenchmarkRoutePasses` (5,000 aggressive spots, 60
+legs over 20,000 units): about 60 microseconds and 5 allocations a sweep. A claim is once a spotRetry
+at most, and the walker plans its own route at the walk again (the same plan, counted twice). A refused
+pick runs `pickOnce` up to 5 times (3 refusals, the next claim, the yield), once a spotRetry, in one
+fight memo.
+
+**Left open.** The present brain's far walk (`spots_farwalk.go`) keeps its rule (point 4; PQ11), the
+demand hunt and the go order are not refused, and the learning is per bot.
 
 ## Thin spots: the worth pays for its deaths (#1572)
 
