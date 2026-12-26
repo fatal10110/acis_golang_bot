@@ -31,10 +31,7 @@ const maxAgain = 8
 // a rise while the step could not run (a hold, a zero streak, an unknown book, dead, the cap) is
 // taken into the baseline, so the hold's end does not fire it.
 func (w *Workshop) craftAgain(now time.Time) bool {
-	cur, fresh := w.trackAgain(now)
-	if fresh {
-		return false
-	}
+	cur := w.trackAgain(now)
 	rose := false
 	for t, n := range cur {
 		if n > w.againBase[t] {
@@ -58,19 +55,19 @@ func (w *Workshop) craftAgain(now time.Time) bool {
 }
 
 // trackAgain keeps craftAgain's baseline: the carried stock of the chain's materials is taken at
-// its first call (fresh) and lowered at the next ones to what is carried now. Rule calls it on
+// its first call and lowered at the next ones to what is carried now. Rule calls it on
 // every tick of the craft step, before walkBack can hold the turn, so an arrival after the step
 // planned is never taken into the baseline.
-func (w *Workshop) trackAgain(now time.Time) (cur map[int32]int64, fresh bool) {
-	cur = w.carriedMaterials(now)
+func (w *Workshop) trackAgain(now time.Time) map[int32]int64 {
+	cur := w.carriedMaterials(now)
 	if !w.againSeen {
 		w.againBase, w.againSeen = cur, true
-		return cur, true
+		return cur
 	}
 	for t, n := range w.againBase {
 		w.againBase[t] = min(n, cur[t])
 	}
-	return cur, false
+	return cur
 }
 
 // carriedMaterials counts the carried units of each material of a learned target's chain.
