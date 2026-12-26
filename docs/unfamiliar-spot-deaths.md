@@ -592,3 +592,48 @@ currency 1 moves the picks deeper (23.1, 0.96 deaths an hour).
   death) of the chosen picks is 2.6 M for the new half against 0.2 M as was, but the model has no respawn to wait
   for and the realized yields disagree (stays at a gap of 25 and more earned 1.3 to 1.7 M adena an hour against
   10 M at the edge). Whether the adena gain is kept is for the next split run (#1548).
+
+## A party leader dies again at a spot after its restart (#1585, new brain)
+
+`TestLiveBotPartyLeaderDeathNewBrain` fails now and then at its last step: after the GM's kill the restarted leader
+(a level 10 human fighter, two level 10 and 11 human mystics as members) died twice more, to Orc Fighters
+(npc 20093, level 10), `rule=critical`, `npc_of_spot=false`. The run of 2026-12-25 (run 59b103b, 21:00 to 22:32,
+`ui.log.final`: 524 present and 476 new bots; a leader is the account between a `party order` `lead` and its
+next order) says how often a leader of each half dies again at the same spot:
+
+| | present | new |
+| --- | --- | --- |
+| leader hours | 95.7 | 81.6 |
+| leader deaths (not entered dead) | 46 (0.48 an hour) | 54 (0.66 an hour) |
+| the same account's next death at the same spot within an hour of a leader death | 0 | 0 |
+| a leader death at a spot the account died at before (as a leader or not) | 1 | 0 |
+| leaders with 2 or more / 3 or more leader deaths | 13 / 8 | 12 / 5 |
+| deaths to a monster that is not of the spot (`npc_of_spot=false`) | 24 (0.25 an hour) | 42 (0.51 an hour) |
+| party stays (outcomes.jsonl, size 2 and more): deaths an hour | 0.57 | 0.37 |
+| `party leader: no spot of its band in reach, no trip` lines | 249 | 509 |
+
+- No leader of either half died twice at the same spot after its restart; the chains of three deaths hop between
+  spots. The pick rule is left alone: the count shows no repeat to prevent.
+- The leader death rate is 0.66 an hour against 0.48 (54 against 46 events, z about 1.6: not significant), and the
+  deaths an hour of the party stays are lower on the new half. What differs is where the leaders die: the deaths
+  to a monster that is not of the spot's own are about twice as many an hour (42 in 81.6 leader hours against 24 in
+  95.7, z about 2.9). All 42 are to an aggressive monster of the leader's level or lower, 31 of them with a spot
+  noted (the one it held: a walk to it, or a stray off it). The route reading refuses a pack of the bot's own level
+  for nothing unless a death taught it (route.go, `hardHit`, #1577), so a same-level aggressive pack on the way is
+  a risk only after a death. That is the lead for the follow-up; the scenario's death is one case of it.
+- Which it is: not the crew counted too strong, and not the neighbors' packs missing in the fit. The two later
+  deaths were 11 to 15 thousand units north of the held spot `gludio31_1725_25m1` (no 20093 in its makers, which
+  spawn 20131, 20006, 20326 and 20132), at the makers of `gludio31_1725_11` and `_12`, which do spawn 20093:
+  the leader died on the way or off its spot, where the fit of a crew at the spot is not asked. The scenario
+  is too blunt: it sets `SpotPolicy.DeathAvoid` to 0 (so the GM's kill does not make the restart pass over the
+  spot), and with it `Spots.Died` teaches nothing: no pack bound (learnPack), no route hazard (learnRoute, #1578),
+  no spot to move on from. After two real deaths on its way the leader walks the same route again; the lesson
+  of #1578 cannot act in that scenario. The scenario is in `internal/e2e`, not in this change (follow-up on #1375).
+- #1573's pay and #1578's route reach a leader's pick: `claimSpot` asks `routeKeeps` for the claims of a leader
+  that are its own walk (kinds pick, own, far, beside; demand, lower, starter and earn are solo paths), and `claimHunt` values a leader that is not a
+  workshop by `huntValuesBy`, the pay share (packOdds with the crew) in it. The specs `TestLeaderRouteLesson` and
+  `TestLeaderPickPaysItsDeaths` (spots/leader_spot_test.go) hold both. Four places a leader does not take them,
+  none shown to matter by the run, are recorded in the follow-up: a leader of a wide band orders its spots by the
+  crew's exp an hour (`PartyExpRates`) with no pay share; `allThin`'s lower spot is skipped for a leader
+  (`claimSpot`, `!party`); a party trip (a jump with a gatekeeper) plans no route check; and a demand party's hunt spot
+  (`claimHuntSpot`, `market.ClaimHuntSpot`, `TakeHunt`) is noted by `routeNote`, never refused.
