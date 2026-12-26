@@ -1,6 +1,7 @@
 package view
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -29,6 +30,46 @@ func ShotTable(m *botclient.TravelMap) map[int32]botclient.ShotItem {
 func WorkshopShot(m *botclient.TravelMap, id int32) bool {
 	s, ok := ShotTable(m)[id]
 	return ok && !s.Beginner() && !m.SpawnedSold()[id]
+}
+
+// SoldChain reports whether a gear target's chain waits for a purchase and nothing else (#1574):
+// need (craftplan.Shortfall of recipe from in's stock) lacks at least one item but adena, every
+// one a spawned merchant sells, and the craft step would make the piece once the shop errand has
+// bought them: craftplan.Build over what the craft step will carry (in's inventory, the stock
+// this chain takes and the lacks) holds a chain of recipe, with cfg, the max MP, the reference
+// prices and the chains that outrank it for the parts. A chain that lacks nothing is not one (it needs no
+// purchase); one that lacks a part or would not be made (a recipe over the max MP, a material
+// without a reference price) is not either, so no Gemstone is bought for it.
+func SoldChain(m *botclient.TravelMap, in craftplan.Input, cfg craftplan.Config, recipe int32, need craftplan.Need) bool {
+	buys := false
+	for _, g := range need.Lacks {
+		switch {
+		case g.ItemID == adenaID:
+		case m.SpawnedSold()[g.ItemID]:
+			buys = true
+		default:
+			return false
+		}
+	}
+	if !buys {
+		return false
+	}
+	inv := maps.Clone(in.Inventory)
+	if inv == nil {
+		inv = make(map[int32]int64)
+	}
+	for _, g := range need.Takes {
+		inv[g.ItemID] += max(0, int64(g.Count)-in.Inventory[g.ItemID])
+	}
+	for _, g := range need.Lacks {
+		if g.ItemID != adenaID {
+			inv[g.ItemID] += int64(g.Count)
+		}
+	}
+	in.Inventory, in.Stock = inv, map[int32]int64{}
+	return slices.ContainsFunc(craftplan.Build(in, cfg).Chains, func(c craftplan.Chain) bool {
+		return len(c.Steps) > 0 && c.Steps[len(c.Steps)-1].Recipe == recipe
+	})
 }
 
 // crystalOf is the crystal of grade g (1 D to 5 S), 0 for another.

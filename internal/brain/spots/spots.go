@@ -201,7 +201,7 @@ type Spots struct {
 func New(d Deps) *Spots {
 	return &Spots{
 		w: d.World, p: d.Persona, cfg: d.Cfg, build: d.Build, walker: d.Walker, combat: d.Combat, log: d.Log, clock: d.Clock, hooks: d.Hooks,
-		visit: visit{avoid: make(kit.Holds[int])}, price: defaultPrice,
+		visit: visit{avoid: make(kit.Holds[int]), hazard: make(kit.Holds[int]), route: routePass{avoided: make(kit.Holds[int])}}, price: defaultPrice,
 	}
 }
 
@@ -286,6 +286,7 @@ func (s *Spots) NoteDeath(npc int32, now time.Time) {
 		return
 	}
 	self := &s.w.Self
+	s.visit.killer = killer{npc: npc, at: now}
 	s.registry().NoteDeath(s.visit.idx, self.Level, self.ObjectID, npc, s.w.Party.In(), now)
 }
 

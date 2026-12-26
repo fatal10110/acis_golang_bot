@@ -57,6 +57,7 @@ func (s *Spots) TakeHunt(i int, at Point, weight int) {
 	s.leaveSpot()
 	v := &s.visit
 	v.idx, v.held, v.at, v.weight = i, true, at, weight
+	s.routeNote(i, "hunt", s.now())
 }
 
 // minDemandShare is the least share of a monster's drops a lower demand spot may give the

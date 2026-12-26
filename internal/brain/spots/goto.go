@@ -35,5 +35,6 @@ func (s *Spots) GoTo(name string, now time.Time) (moved bool, err error) {
 	s.leaveSpot()
 	v := &s.visit
 	v.idx, v.held, v.at, v.retryAt, v.weight = i, true, s.SpotDest(i, now), now, 1
+	s.routeNote(i, "go", now)
 	return true, nil
 }
