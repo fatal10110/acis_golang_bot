@@ -33,14 +33,19 @@ const (
 
 // bpStart is how bpTrioOn starts its three characters: at a level (0: as they are) and with the
 // leader's spots limited to those within island of recoverGround (0: all of the datapack's).
+//
+// noRaise is for a scenario in which no one can raise the dead: the members' restart does not wait
+// the party's five minutes either (ResurrectWait, a persona default, D6), as a member alone in the
+// field while its leader is dead may die and would miss the scenario's bound waiting.
 type bpStart struct {
-	level  int32
-	island float64
+	level   int32
+	island  float64
+	noRaise bool
 }
 
 // bpDeathStart is the start of the leader-death scenario: the level its arms' characters played at
 // when they passed at main, on the spots of Talking Island, where the dead restart (#1375).
-var bpDeathStart = bpStart{level: 10, island: 30000}
+var bpDeathStart = bpStart{level: 10, island: 30000, noRaise: true}
 
 // bpRunOn runs a whole watched Bot of account (runWatched) of class, on arm's brain, playing
 // persona (the caller's, from the arm's leader and member personas), its brain config adjusted by
@@ -167,8 +172,16 @@ func bpTrioOn(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, arm s
 	}
 	acc := func(n int) string { a, _ := tg.Account(group+arm.suffix, n); return a }
 	leader = bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel })
-	m1 = bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, arm.member(), nil)
-	m2 = bpRunOn(t, ctx, tg, arm, acc(3), &botclient.HumanMystic, arm.member(), nil)
+	member := arm.member()
+	if start.noRaise {
+		member = func() botclient.Persona {
+			p := arm.member()()
+			p.Recover.ResurrectWait = 10 * time.Second
+			return p
+		}
+	}
+	m1 = bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, member, nil)
+	m2 = bpRunOn(t, ctx, tg, arm, acc(3), &botclient.HumanMystic, member, nil)
 	if start.level > 0 {
 		for _, f := range []*farmer{leader, m1, m2} {
 			levelTo(t, ctx, gm, f, start.level)
