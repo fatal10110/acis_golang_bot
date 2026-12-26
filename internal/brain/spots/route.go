@@ -360,15 +360,21 @@ func (s *Spots) routeRunsAgain() bool {
 // learnRoute teaches the bot, on a death on the way to its spot (it never arrived), to read
 // the spots of the route that spawn the monster that killed it as risky for d (visit.hazard):
 // the spots that share the route are refused for a window as the one it died on its way to
-// is, whatever the packs. A death at the spot, or by a player, teaches nothing here.
+// is, whatever the packs. The leader of a bot party reads every spot of the route within
+// routeReadBelow levels of its party's lowest as risky, whatever monster killed it: the
+// leaders of run 59b103b died again on the walk back from a restart to another monster of
+// the same corridor than the one before (docs/unfamiliar-spot-deaths.md, #1590). A death at
+// the spot, or by a player, teaches nothing here.
 func (s *Spots) learnRoute(k killer, now time.Time, d time.Duration) {
 	v := &s.visit
 	if v.arrived || k.npc == 0 || now.Sub(k.at) > routeKillerFresh {
 		return
 	}
 	v.hazard.Prune(now)
+	leads := s.leadsBotMembers()
+	floor := int(s.routeLevel(int(s.w.Self.Level))) - routeReadBelow
 	for _, i := range v.way {
-		if spawnsNPC(s.spotAt(i), k.npc) {
+		if sp := s.spotAt(i); spawnsNPC(sp, k.npc) || leads && sp.AggroLevel >= floor {
 			v.hazard.Extend(i, now.Add(d))
 		}
 	}

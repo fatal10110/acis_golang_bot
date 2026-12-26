@@ -23,7 +23,14 @@ import (
 // straight-line reach. It skips without BOT_DATAPACK_XML; CI prints the
 // numbers and nothing fails on a time. The new brain's pick must not be slower
 // than the present one's (about 13 ms).
-func BenchmarkPickSpot(bm *testing.B) {
+func BenchmarkPickSpot(bm *testing.B) { benchPick(bm, false) }
+
+// BenchmarkPickSpotLeader is BenchmarkPickSpot for the leader of a bot party of one bot member
+// of its own level (asLeader): what a leader's pick costs on top of a solo bot's (#1590): the
+// crew's fights (claimHunt, PartyExpRates for a wide band) and the route question of each claim.
+func BenchmarkPickSpotLeader(bm *testing.B) { benchPick(bm, true) }
+
+func benchPick(bm *testing.B, leader bool) {
 	dir := os.Getenv("BOT_DATAPACK_XML")
 	if dir == "" {
 		bm.Skip("BOT_DATAPACK_XML not set")
@@ -62,6 +69,9 @@ func BenchmarkPickSpot(bm *testing.B) {
 		World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: wk, Clock: fakeClock{}, Hooks: Hooks{Profile: profile},
 		Build: func() facts.Build { return build.Get(self.ClassID, self.Level, &cfg.Persona, cfg) },
 	})
+	if leader {
+		asLeader(s, 30)
+	}
 	now := at(1e9)
 	here, ok := wk.Locate(wk.Standing(now))
 	if !ok {
