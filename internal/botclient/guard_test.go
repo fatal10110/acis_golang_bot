@@ -200,12 +200,20 @@ func TestGuardGatesAreIndependent(t *testing.T) {
 	if got := collectBreaches(r); got["emote"]+got["bypass"]+got["frames"] != 0 {
 		t.Errorf("breaches = %v, want none", got)
 	}
-	for range 12 {
-		g.observe(opcode.GameClientRequestBypassToServer, t0.Add(guardGap(gateBypass)))
+	// Fourteen frames of another opcode empty the bucket (it holds 11 frames
+	// by now) and go into debt (the last three see 0, -1 and -2 frames of credit), then a bypass between the
+	// stop line and the count line is past the gate and the bucket both.
+	at := t0.Add(guardGap(gateBypass))
+	for range 14 {
+		g.observe(opcode.GameClientRequestItemList, at)
 	}
+	g.observe(opcode.GameClientRequestBypassToServer, at.Add(guardStopGap(gateBypass)+time.Millisecond))
 	got := collectBreaches(r)
-	if got["bypass"] != 12 || got["frames"] != 1 || got["emote"] != 0 {
-		t.Errorf("breaches = %v, want bypass 12, frames 1", got)
+	if got["bypass"] != 1 || got["frames"] != 4 || got["emote"] != 0 {
+		t.Errorf("breaches = %v, want bypass 1, frames 4", got)
+	}
+	if g.stopped != nil {
+		t.Errorf("stopped = %v, want a guard still writing", g.stopped)
 	}
 }
 
@@ -217,8 +225,8 @@ func (l *logRecorder) Write(p []byte) (int, error) {
 }
 
 // TestGuardSendWritesEverything: the wrapper reads its own clock at each
-// Send, writes every frame whatever the count, returns the write's error, and
-// logs a limit once.
+// Send, writes every frame past the count line (above the stop line), returns
+// the write's error, and logs a limit once.
 func TestGuardSendWritesEverything(t *testing.T) {
 	r := botmetrics.NewRegistry()
 	clock := newFakeClock(t0)
