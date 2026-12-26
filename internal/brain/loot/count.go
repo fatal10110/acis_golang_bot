@@ -124,10 +124,14 @@ func (l *Loot) isScroll(id int32) bool {
 
 // End writes the session's line: what became of the recipe scrolls and the
 // wanted items the bot's kills dropped or it queued. Items still lying in sight
-// count as left. Nothing is written for a session that met none. Off: nothing.
-func (l *Loot) End(_ time.Time) {
+// count as left. Nothing is written for a session that met none. A visit to a
+// ground pile still open ends here too (endVisit). Off: nothing.
+func (l *Loot) End(now time.Time) {
 	if l == nil {
 		return
+	}
+	if !l.visit.since.IsZero() {
+		l.endVisit(now, "session end")
 	}
 	for id := range l.counts {
 		l.settle(id, evLeft)
