@@ -606,7 +606,7 @@ next order) says how often a leader of each half dies again at the same spot:
 | leader hours | 95.7 | 81.6 |
 | leader deaths (not entered dead) | 46 (0.48 an hour) | 54 (0.66 an hour) |
 | the same account's next death at the same spot within an hour of a leader death | 0 | 0 |
-| a leader death at a spot the account died at before | 0 | 0 |
+| a leader death at a spot the account died at before (as a leader or not) | 1 | 0 |
 | leaders with 2 or more / 3 or more leader deaths | 13 / 8 | 12 / 5 |
 | deaths to a monster that is not of the spot (`npc_of_spot=false`) | 24 (0.25 an hour) | 42 (0.51 an hour) |
 | party stays (outcomes.jsonl, size 2 and more): deaths an hour | 0.57 | 0.37 |
@@ -629,10 +629,11 @@ next order) says how often a leader of each half dies again at the same spot:
   spot), and with it `Spots.Died` teaches nothing: no pack bound (learnPack), no route hazard (learnRoute, #1578),
   no spot to move on from. After two real deaths on its way the leader walks the same route again; the lesson
   of #1578 cannot act in that scenario. The scenario is in `internal/e2e`, not in this change (follow-up on #1375).
-- #1573's pay and #1578's route reach a leader's pick: `claimSpot` asks `routeKeeps` for every claim of a leader
-  (kinds pick, demand, own, far, lower, starter, earn, beside), and `claimHunt` values a leader that is not a
+- #1573's pay and #1578's route reach a leader's pick: `claimSpot` asks `routeKeeps` for the claims of a leader
+  that are its own walk (kinds pick, own, far, beside; demand, lower, starter and earn are solo paths), and `claimHunt` values a leader that is not a
   workshop by `huntValuesBy`, the pay share (packOdds with the crew) in it. The specs `TestLeaderRouteLesson` and
-  `TestLeaderPickPaysItsDeaths` (spots/leader_spot_test.go) hold both. Three places a leader does not take them,
+  `TestLeaderPickPaysItsDeaths` (spots/leader_spot_test.go) hold both. Four places a leader does not take them,
   none shown to matter by the run, are recorded in the follow-up: a leader of a wide band orders its spots by the
   crew's exp an hour (`PartyExpRates`) with no pay share; `allThin`'s lower spot is skipped for a leader
-  (`claimSpot`, `!party`); and a party trip (a jump with a gatekeeper) plans no route check.
+  (`claimSpot`, `!party`); a party trip (a jump with a gatekeeper) plans no route check; and a demand party's hunt spot
+  (`claimHuntSpot`, `market.ClaimHuntSpot`, `TakeHunt`) is noted by `routeNote`, never refused.

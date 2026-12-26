@@ -21,8 +21,7 @@ const mateID = int32(0x10000002)
 func leader(t *testing.T, n *botclient.Nav, reg *botclient.SpotRegistry, level, mate int32) *Spots {
 	t.Helper()
 	s := claimer(t, n, reg, level)
-	s.slotOf = func() botclient.Command { return botclient.Command{Kind: botclient.CommandLead, Arg: "Mate"} }
-	s.w.Apply(botclient.PartySmallWindowAll{LeaderID: selfID, Loot: 1, Members: []botclient.PartyMember{{ObjectID: mateID, Name: "Mate", Level: mate, HP: 100, MaxHP: 100}}}, t0)
+	asLeader(s, mate)
 	return s
 }
 
