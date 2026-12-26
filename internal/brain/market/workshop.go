@@ -1,6 +1,7 @@
 package market
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"time"
@@ -34,6 +35,12 @@ type workshopBuys struct {
 	ore       []datapack.Ingredient
 	carriedAt map[int32]int32
 	scrolls   []needs.Want
+	// chain is the scroll want of the one intermediate recipe the workshop asks for (chainScroll),
+	// zero for none: it is in scrolls, too, and wantPieces posts it on the board.
+	chain needs.Want
+	// chainRecipe is the recipe chain's scroll teaches: wantPieces posts the want only while the
+	// book lacks it, so a scroll learned since the plan is asked for no more.
+	chainRecipe int32
 }
 
 // planWorkshopWants plans a workshop's own market buys at now, once per workshopBuysGap
@@ -45,7 +52,8 @@ type workshopBuys struct {
 // whose crystal the stock holds, its ore a spawned merchant sells for the shop errand (ore), so
 // no ore is bought for a crystal the workshop lacks and no crystal is bought for a shot; and
 // the scroll of each target not learned that it neither carries nor stores and whose
-// book page has room, at most at the target's capped value (recipeWorth). Nothing before
+// book page has room, at most at the target's capped value (recipeWorth), and the one scroll of
+// an intermediate those learned targets lack and the recipe would unlock (chainScroll, #1580). Nothing before
 // the private warehouse was looked at.
 func (m *Market) planWorkshopWants(now time.Time) {
 	c := &m.buys
@@ -70,12 +78,10 @@ func (m *Market) planWorkshopWants(now time.Time) {
 	lacks, ore := make(map[int32]int32), make(map[int32]int32)
 	planned := make(map[bool]int) // scrolls planned per book page, by dwarven
 	crafts := 0
+	var inter, unlearned []craftplan.Target
 	for _, tg := range m.readyFirst(in, craftplan.Targets(in, m.workshopGear())) {
 		if !tg.Learned {
-			if sw := m.scrollWant(tg, stock, planned); sw.Count > 0 && !slices.ContainsFunc(c.scrolls, func(o needs.Want) bool { return o.Item == sw.Item }) {
-				c.scrolls = append(c.scrolls, sw)
-				planned[t.Recipes()[tg.Recipe].Dwarven]++
-			}
+			unlearned = append(unlearned, tg)
 			continue
 		}
 		shot := view.WorkshopShot(t, tg.Product)
@@ -86,6 +92,7 @@ func (m *Market) planWorkshopWants(now time.Time) {
 		if !ok || need.Exhausted || view.ShotWithoutCrystal(t, tg.Product, need.Lacks) {
 			continue
 		}
+		inter = append(inter, view.ChainScrolls(left, craftConfig(), tg.Recipe, need)...)
 		if !shot {
 			crafts++
 		}
@@ -108,6 +115,18 @@ func (m *Market) planWorkshopWants(now time.Time) {
 			default:
 				lacks[g.ItemID] += g.Count
 			}
+		}
+	}
+	// The intermediate's scroll first: it finishes a recipe the workshop knows, so it takes its
+	// place on the page before the scrolls of the targets it has not begun (#1580).
+	if sw, tg := m.chainScroll(now, inter, stock, planned); sw.Count > 0 {
+		c.scrolls, c.chain, c.chainRecipe = append(c.scrolls, sw), sw, tg.Recipe
+		planned[t.Recipes()[tg.Recipe].Dwarven]++
+	}
+	for _, tg := range unlearned {
+		if sw := m.scrollWant(tg, stock, planned); sw.Count > 0 && !slices.ContainsFunc(c.scrolls, func(o needs.Want) bool { return o.Item == sw.Item }) {
+			c.scrolls = append(c.scrolls, sw)
+			planned[t.Recipes()[tg.Recipe].Dwarven]++
 		}
 	}
 	c.carriedAt = make(map[int32]int32, len(lacks)+len(ore))
@@ -166,6 +185,28 @@ func (m *Market) scrollWant(t craftplan.Target, stock map[int32]int64, planned m
 		return needs.Want{}
 	}
 	return needs.Want{Row: needs.Row{Item: t.Scroll, Count: 1}, Tier: needs.TierWorkshop, Most: most}
+}
+
+// chainScroll is the scroll want of the one intermediate recipe the workshop asks for (#1580): the
+// dearest of inter (view.ChainScrolls of the learned targets planned) whose scroll the workshop
+// wants (scrollWant: not carried or stored, room on its page past the scrolls planned, a worth)
+// and the drive does not manage, so a workshop asks for one intermediate at a time and the drive's
+// one-recipe-a-workshop assignment keeps its own scrolls. Its count 0 for none. A recipe two
+// targets lack is worth its dearer lack.
+func (m *Market) chainScroll(now time.Time, inter []craftplan.Target, stock map[int32]int64, planned map[bool]int) (needs.Want, craftplan.Target) {
+	slices.SortFunc(inter, func(a, b craftplan.Target) int {
+		return cmp.Or(cmp.Compare(b.Value, a.Value), cmp.Compare(a.Scroll, b.Scroll))
+	})
+	board, _ := m.driveAsk(now)
+	for _, tg := range inter {
+		if board.Managed(tg.Scroll) {
+			continue
+		}
+		if sw := m.scrollWant(tg, stock, planned); sw.Count > 0 {
+			return sw, tg
+		}
+	}
+	return needs.Want{}, craftplan.Target{}
 }
 
 // recipeWorth is the planner's capped value of recipe target t's scroll: the target's
