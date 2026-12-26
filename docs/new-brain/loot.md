@@ -104,3 +104,81 @@ to the merchant at half the reference price, and the heaviest unkept stack when 
 sellable) and a seal stone (weight 0, price 3 to 10, sellable; kept only in Seven Signs member mode, `KeepsPvPItem`) are
 junk unless the valuables keep them; a seal stone weighs nothing so the shed and the stash never pick it, and only a sale or
 the last places rule moves it. A herb (weight 0, not sellable) is used by the server at the pickup and never reaches the bag.
+
+## A ground pile (#1391)
+
+The new brain's loot only. The owner allowed it on 2026-12-26: bots may pick up the adena others left. No bot travels
+to a pile, and no spot, route or errand choice knows one.
+
+### Why the bots beside a pile did not empty it
+
+In the run `59b103b` (12-25, 92 minutes) the bots standing in the pile got 23 to 266 stacks each, where one click a
+decision allows thousands.
+
+Read in the code:
+
+- The queue was ordered by the time an item came due, then by object id, not by distance. An item stayed queued after
+  the bot left it behind, however far, so consecutive heads were points scattered across everything the bot had passed,
+  and most clicks followed a walk.
+- The radius test is flat (x and y), and a pile spans floors.
+- An item with no way to it cost a whole decision, which then went to the rules below.
+- The 3 s is not the cadence: it only re-clicks an unanswered head. After a success the next click goes at the next
+  decision.
+
+Not in the log, so inferred: how the time split between walking, resting and fighting (the log has no per-bot rule
+counts and no item positions). The bots' positions moved by thousands of units between their ten-minute pile lines,
+which fits the walking.
+
+### The rule (`internal/brain/loot/visit.go`)
+
+A **visit** opens when 50 stacks of the others' adena (`pileOver`: not the bot's own drops, not a party mate's) are
+queued within `Loot.Radius`. A kill leaves about ten stacks, so only a pile queues this many. Outside a visit the loot
+runs as before. In one:
+
+- the order is: recipe scrolls and wanted items (as before), the bot's own drops, then the nearest item in three
+  dimensions. A head the bot clicked or walks to keeps its place;
+- an item out of `Loot.Radius` goes back to the ground record, so the bot is not walked back across the pile. It is
+  queued again when in reach;
+- an item there is no way to (no stand point, a failed walk, an aggressive monster) is followed by the next in the same
+  decision, up to 8 (`pileTries`, each may cost a path search);
+- a stack with an aggressive monster on the way goes back to the ground record and is looked at again after a minute
+  (`pileHeld`): the monster moves on. A monster standing over much of a pile costs the visit the decisions that look at
+  those stacks each minute. One with no stand point or a failed walk stays given up.
+
+**How many bots:** every bot that stands there, no cap. None is sent there, a claim already keeps two bots off one
+stack (`GroundClaims`), and a cap would only make a bot beside the adena ignore it. A cap belongs with a rule that
+sends bots to a pile.
+
+**How near:** `Loot.Radius` (1000).
+
+**For how long:** 30 minutes from the visit's first decision (`pileFor`), then the others' adena is left alone for 10
+minutes (`pileRest`), while the bot's own drops, a mate's drops and every other item are still taken. The loot rule
+ranks above the gear, market and shop errands and `assist`: the pause gives them the turn. A visit with no adena in
+reach for `pileRest` is over. The rest, hunting and survival rules rank above the loot and hold it off as before; that
+time counts into the 30 minutes. A new session starts with no visit and no pause.
+
+### What it is worth
+
+One click a decision (1 to 1.5 s) is up to 2,900 clicks an hour; the run's stacks averaged roughly 6,000 to 11,000
+adena a pick (session adena over items picked: it includes kills and party shares, and the picks include other items,
+so it is rough). At 6,500 that is up to 19M adena an hour a bot before walking time, 8M at one click every 3 s,
+against 2.65M a bot-hour of farming in the same run (`outcomes.jsonl`). The server splits a party's adena between the
+members within 1500, which changes who gets it, not the sum. A visit gives no exp.
+
+### Pacing
+
+Unchanged: one click a decision. The server holds a picker 200 ms after a pickup and keeps one deferred click
+(`pickupParalyzeLock`, `deferOrFailPickup`), has no pickup flood gate (`network/floodprotector.go`) and caps a client at
+160 packets a second, 80 averaged over 5 s (`network/clientstats.go`). The frame bucket still bounds every frame.
+
+### The line
+
+When a visit ends (its time is up, no pile in reach, or the session's end) the bot writes
+`loot: a visit to a ground pile ended` with `why`, `minutes`, `clicks` and `picked` (the others' adena), `adena` (the
+sum of the stacks got) and `given_up` (items with no way to them). The next run reads the real rate and stack size from
+it.
+
+### Left open
+
+Nothing sends a bot to a pile, a pile is worth nothing to the spot or errand choice, and whether the piles shrink is
+unmeasured: #1391 stays open.

@@ -30,6 +30,7 @@ func (l *Loot) groundScan(now time.Time) {
 		case !ok:
 			delete(q.ground, id)
 		case now.Before(at) || dist2(from, it.Pos) > r*r:
+		case it.TemplateID == adenaID && now.Before(l.visit.restUntil) && !q.mates[id]:
 		default:
 			due = append(due, id)
 		}
@@ -198,9 +199,13 @@ func (l *Loot) nextLoot(now time.Time) int32 {
 	}
 	l.requeuePassed(now)
 	l.requeueAside(now)
+	l.pileStep(now)
 	q, self := &l.q, l.w.Self.ObjectID
 	for {
 		id := q.next(l.w.Ground, l.p.Loot.Timeout, now, l.clockFrom)
+		if id != 0 {
+			id = l.pileHead(id, now)
+		}
 		for _, gone := range q.expired {
 			l.note(GroundItem{ObjectID: gone}, evTimedOut)
 		}

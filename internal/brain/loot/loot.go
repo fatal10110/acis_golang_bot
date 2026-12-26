@@ -225,6 +225,8 @@ type Loot struct {
 	hooks    Hooks
 
 	q queue
+	// visit is the bot's visit to a ground pile (visit.go).
+	visit pileVisit
 	// counts are the items the loot counted, by object id, bounded by what lies
 	// in sight (count.go); sess is the session's tally of them; scrolls is the
 	// recipe scrolls' template ids, built on first use (isScroll).
@@ -400,6 +402,7 @@ func (l *Loot) Sent(a botclient.Action, now time.Time) {
 				q.started = now
 			}
 			q.clicked, q.pending = now, true
+			l.pileClick()
 		}
 	case botclient.ActDrop:
 		if q.dropped == nil {

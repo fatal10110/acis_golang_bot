@@ -95,14 +95,17 @@ func (l *Loot) wantedID(id int32) bool {
 // holdBack gives up queued head id, for an aggressive monster on the way to it
 // (walkClear). A wanted item is set aside, not lost: requeueAside queues it
 // again once the way is clear, while the items behind it go on. Any other is
-// left where it lies.
-func (l *Loot) holdBack(id int32) {
+// left where it lies; a visit to a pile records it again, to be looked at after
+// pileHeld.
+func (l *Loot) holdBack(id int32, now time.Time) {
 	q := &l.q
 	if l.wantedID(id) {
 		if q.aside == nil {
 			q.aside = make(map[int32]bool)
 		}
 		q.aside[id] = q.own[id]
+	} else if l.visit.on {
+		l.groundSeen(id, now, pileHeld)
 	}
 	q.skip()
 }

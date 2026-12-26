@@ -45,6 +45,7 @@ func (l *Loot) Event(ev botclient.Event, now time.Time) {
 		switch {
 		case e.PickerID == self:
 			l.settle(e.ObjectID, evPicked)
+			l.pilePicked(e.ObjectID)
 		case view.PartyMate(l.w, e.PickerID):
 			// The party has it: not a loss of the queue or the loot rule.
 			l.settle(e.ObjectID, evMate)
