@@ -35,12 +35,32 @@ and the same rule for what is worth a hunt.
 | Source | the monster with the most parts an hour for the group, as for a scroll: `DriveSource.Finds` is the part's expected count a kill at the server's rates (`ItemDrop.RatedEach`: a DROP rolls `ceil(RateDropItems)` times, a SPOIL `ceil(RateDropSpoil)`), then the spot's share and the level rule; a spoil source only with a spoiler in the group (`spoilLands`). At the live rates (100, 1) the best ordinary monster of a part drops 0.5 to 5 of it a kill before the level rule (Mithril Boots Design: 0.52 a kill from npc 20751); a group 20 to 30 levels over the monster gets a tenth of that (`DropShare`), about one part in 20 kills. Dozens a kill are raid bosses only. A spoil part comes about one in two to four kills before the cut | `botparty/drive.go` `driveRate` |
 | Group | the scroll's: a Damage leader and a healer, a spoiler for a spoil source, ranked hitters, the best prefix by rate; the spot choice has no price of deaths (`spots/pay.go`, #1572), the fight model bounds it | `botparty/drive.go` |
 | How many (#1587) | the want is **in units**: the parts of up to three pieces (`partPieces`, the workshop's own three crafts) the workshop's stock, carried and in its private warehouse, does not hold: 24 at a part of eight, none once it holds 24. A workshop that holds one piece's parts still wants the next two pieces'. The units are bounded by the adena past the workshop floor, the price of a unit being the part's reference price, capped at that adena: units times price stay within what the workshop can pay (at least one unit). Two targets of one part want the three pieces' parts, not six. With no board the want is one unit as before. The planner's need is the units the readers want less the parts **covered**; it forms **a party at each source** of the part (one party a source, `hunted`), up to that need and the bots `Drive.Bots` leaves, one a pass, and none while a demand party hunts the same part. The guard is one way: a demand party may still form for a part a drive party already hunts (`planner.demand` skips drive parties) | `market/drive.go` `readyParts`, `market/demandhunt.go` `wantPieces`, `botparty/drive.go` `drive` |
-| Parts held (#1587) | a bot that sells to workshops reports the units it carries of the board's parts that it would sell (`Market.noteHeldParts`, every `heldGap` and at once on a change: an in-process call, no packet; `StoreRegistry.NoteHeldParts`, counted for `HeldTTL`, taken back at the bot's stop). The organizer covers the part by them and by the finds on their way, **a bot once** (a finder with a found claim and a report counts the report's units, a claim with no report yet one unit). A part the bot keeps (its own recipe project's material) or demands itself is no cover, as it is no customer sale (`saleItems`). A workshop's own stock is no cover: its want is net of it, and a workshop reports none. A part in a warehouse of a bot that sells is not counted: the hand-over trades what is carried | `botregistry/drive.go` `partsCovered`, `botclient/surface_drive.go` |
+| Parts held (#1587) | a bot that sells to workshops reports the units it carries of the board's parts that it would sell (`Market.noteHeldParts`, every `heldGap` and at once on a change: an in-process call, no packet; `StoreRegistry.NoteHeldParts`, counted for `HeldTTL`, taken back at the bot's stop). The organizer covers the part by them and by the finds on their way, **a bot once** (a finder with a found claim and a report counts the report's units, a claim with no report yet one unit). A part the bot keeps (its own recipe project's material) or demands itself is no cover, as it is no customer sale (`saleItems`). A workshop's own stock is no cover: its want is net of it, and a workshop reports none. A part in a warehouse of a bot that sells is not counted: the hand-over trades what is carried, and nothing withdraws a part for a sale (#1596, "Parts in a warehouse" below) | `botregistry/drive.go` `partsCovered`, `botclient/surface_drive.go` |
 | The end | the party ends on a find (`huntFound`: the finder keeps what it found and takes its sale trip; the next party forms while the units are short), when the part leaves the organizer's list (no workshop that reads the board wants it: it holds enough, lost the recipe or its chain), when the parts held and the finds on their way cover the units (`WhyDriveCovered`), on `Demand.Hold` (the members and the source cool for `Demand.Cooldown`) and with the drive off. A recipe two workshops know does not end it |
 | How the parts reach the workshop | by the ways that exist: the finder sells to the want it hunted (customer sale, hand-over, **one unit a trade**: `trade/handover.go` moves one, the crafter accepts a row of one), so eight parts are eight trades, each paced as a trade is; the count in the sale is the trade's, not the drive's, and no sender is added. With the want in units, `wantTotal.Room` lets up to twice the units short of finds hunt the part, a solo hunter too (`DemandWants`), and a hunter stops hunting a part once it carries one |
 
-What this does not do yet: move more than one part a trade (the hand-over's count, a follow-up), count the
-parts a bot keeps in a warehouse, or start the hunt of a part for a workshop whose piece lacks Crystal D.
+**The count in the sale (#1595) is not built.** A finder carries one part, rarely two: a find is 1.05 to
+1.29 parts on average on the dry run's groups, the party ends on it, and a hunter does not hunt a part it
+carries. The exception is not measured: a bot that farms a part's monster near its own level gets the
+part without the level cut (0.4 to 5 a kill) and may gather a stock, which it sells one unit a town visit.
+`hunt: demand found` logs the units held at the find (`held`); a run that shows stocks is the reason to
+build the count.
+
+**Parts in a warehouse (#1596).** How a selling bot's part gets there, on the default settings:
+
+- A valuable: none of the 31 parts of the drive's recipes reaches the price floor of the valuable test
+  (10,000), so none is stored as one.
+- The half-speed stash: it runs while the bot is slowed, when the keep for a buyer (`demandKept`) lets the
+  part go, so it is junk the shop visit sells and the stash leaves. This holds with `shop.sell_at` over 0,
+  the default; with selling off the stash deposits it.
+- A recipe project whose chain has the part deposits it at each town visit. If the project ends before it
+  uses the stock, the part stays stored.
+
+No withdrawal brings a stored part to a sale, so it is not counted: the drive may hunt a part a bot has
+in store, and never counts on one it cannot get.
+
+What this does not do yet: move more than one part a trade (#1595), withdraw and count the
+parts a bot keeps in a warehouse (#1596), or start the hunt of a part for a workshop whose piece lacks Crystal D.
 
 ## Who owns the state
 
@@ -81,7 +101,9 @@ changes nothing for a bot of the present brain.
 The parts' dry run is part of the same test: on the data of the recipe night (`run-59b103b-recipe-night`:
 `market-final.json`'s wants tell which recipes the 30 workshops know, `bots-final.json` the fleet) it
 prints, per known recipe, the part, the source (drop or spoil, monster, level, spot), the group's levels,
-the parts an hour and the hours for the parts of three pieces (24 at level 4). Its "N workshops know it" is an **estimate** (the run's workshops less those that want the scroll), far too high:
+the parts an hour, the wait for the first find (the monsters killed until one gives the part, spoiled
+monsters for a spoil source, and the minutes; `firstFind`) and the hours for the parts of three pieces
+(24 at level 4). Its "N workshops know it" is an **estimate** (the run's workshops less those that want the scroll), far too high:
 the game database on 2026-12-25 22:40 counted the characters that know each recipe as Mithril Boots 96: 19, Assault Boots 95: 21,
 Chain Gaiters 98: 4, Chain Mail Shirt 97: 3, Boots of Seal 285: 1, Chain Boots 281: 1, Chain Gloves 287: 1 and Chain Hood 280: 0; of the 23
 C-grade armor recipes 9 are known at all and 6 by two or more. Those are the recipes whose parts the hunt could look for, and only for
@@ -89,7 +111,9 @@ the ones a workshop of the new brain that reads the board knows and whose piece'
 crafts Mithril Boots); the rest have no want and no party. The organizer itself reads the roster's books, not this estimate. A drop part comes 0.5 to 5 a
 kill before the level rule and about one in 20 kills for the groups of the run (level 66 to 77 against
 monsters of 41 to 45; Mithril Boots Design 2.57 parts an hour), so a party yields about one part and a
-piece takes about eight parties: the hours are the rate's, not the wait's.
+piece takes about eight parties: the hours are the rate's, not the wait's. On that run's fleet the first
+find comes after 2 to 20 kills of the monster, 7 to 25 minutes of fighting without the walk, and a find is
+1.05 to 1.29 parts on average.
 
 `TestDriveDryRun` (`internal/botregistry/drive_dryrun_test.go`, skipped without `BOT_DATAPACK_XML` and
 `BOT_DRIVE_RUN`) plans the recipes on the data of the run 54a3822 (1000 bots, 30 workshops) and logs
