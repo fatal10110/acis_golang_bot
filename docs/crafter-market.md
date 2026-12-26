@@ -113,7 +113,9 @@ the crafting-related drops (section 3). It reuses the clan crafter's parts that
 do not touch the clan: Create Item learning at the dwarven trainers, the class change to Artisan
 (20) and Warsmith (40) through I11, the recipe errand (`ruleRecipe`), the craft loop (one 0xaf per
 answer, ≥ 500 ms plus jitter, the breaker; `crafter_make.go`), crystallizing from Artisan on
-(`crafting.md` section 6, from its own stock) and `craftplan`. Its persona turns **valuables off**
+(`crafting.md` section 6, from its own stock) and `craftplan`. On the new brain it also learns
+Crystallize at those trainers (#1579, `Persona.LearnCrystallize`; `new-brain/training.md`,
+"Crystallize"); the present brain's workshops learn Create Item only. Its persona turns **valuables off**
 (`Valuables.Enabled = false`; classification is gated on `Enabled`, not the budget,
 `valuables.go:401-404`): products are priced and sold by this plan, not by D31-D34 rounds.
 

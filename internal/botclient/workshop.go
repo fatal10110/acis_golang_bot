@@ -88,6 +88,7 @@ func WorkshopPersona() Persona {
 	p := DefaultPersona()
 	p.Role = RoleCrafter
 	crafterLine(&p)
+	p.LearnCrystallize = true
 	p.Crafter = defaultCrafterPolicy()
 	p.Crafter.CheckEvery, p.Crafter.CheckJitter, p.Crafter.ReturnEvery = 0, 0, 0
 	p.JoinClan = nil
