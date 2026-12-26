@@ -38,6 +38,9 @@ type workshopBuys struct {
 	// chain is the scroll want of the one intermediate recipe the workshop asks for (chainScroll),
 	// zero for none: it is in scrolls, too, and wantPieces posts it on the board.
 	chain needs.Want
+	// chainRecipe is the recipe chain's scroll teaches: wantPieces posts the want only while the
+	// book lacks it, so a scroll learned since the plan is asked for no more.
+	chainRecipe int32
 }
 
 // planWorkshopWants plans a workshop's own market buys at now, once per workshopBuysGap
@@ -117,7 +120,7 @@ func (m *Market) planWorkshopWants(now time.Time) {
 	// The intermediate's scroll first: it finishes a recipe the workshop knows, so it takes its
 	// place on the page before the scrolls of the targets it has not begun (#1580).
 	if sw, tg := m.chainScroll(now, inter, stock, planned); sw.Count > 0 {
-		c.scrolls, c.chain = append(c.scrolls, sw), sw
+		c.scrolls, c.chain, c.chainRecipe = append(c.scrolls, sw), sw, tg.Recipe
 		planned[t.Recipes()[tg.Recipe].Dwarven]++
 	}
 	for _, tg := range unlearned {

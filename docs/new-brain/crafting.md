@@ -212,7 +212,12 @@ planner's own). Its value is the intermediate's reference price times the units 
 carries nor stores, with room on its page and no drive recipe (`DriveBoard.Managed`: the drive
 keeps one recipe a workshop for its own), and plans it ahead of the scrolls of the targets the
 workshop has not begun; `wantPieces` posts it on the board, so the bots that sell scrolls to
-workshops hunt it. With the recipe known the lacks are its materials (Cord, Leather, Coal), which
+workshops hunt it, and only while the book lacks the recipe (the plan is renewed by the market rule only,
+so `wantPieces` checks the book itself). The scroll of an ungraded intermediate (no crystal grade, no
+weapon or armor) is a sale scroll of the seller (`saleScroll`, `interScroll`) while another bot's want
+on the board names it (`refreshInterScrolls`, read by the demand tick as `lootWants` is): the route,
+the keep from the junk sale and the project's scroll sale at the want's price agree; the gear scrolls
+keep `SellGrade`. With the recipe known the lacks are its materials (Cord, Leather, Coal), which
 the demand ledger, the buy store and the hunt ask for as any base lack and the keep hook keeps.
 One level only: the Cord and Leather scrolls are not asked for. The workshop's own hunt of the
 scroll at the spots (`spots.huntScrolls`) and a sell row for a crafted surplus intermediate are

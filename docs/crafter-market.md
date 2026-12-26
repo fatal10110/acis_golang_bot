@@ -208,7 +208,8 @@ publish (template, the most they would pay). A target needs its recipe in the bo
   High Grade Suede) that a recipe the workshop could learn makes is a scroll want: the market asks
   for the one dearest such scroll at a time (`view.ChainScrolls`, `chainScroll`), at the
   intermediate's reference price times the units the craft lacks, up to `RecipeValueMax`, and posts
-  it on the board. Its materials are base lacks once the recipe is known. See
+  it on the board while the book lacks the recipe; the sellers' sale route for the scroll of an
+  ungraded intermediate opens while that want stands (`refreshInterScrolls`). Its materials are base lacks once the recipe is known. See
   `docs/new-brain/crafting.md`, "The intermediates of a chain".
 
 The **keep hook** (`Persona.Holds`) keeps every recipe scroll, every material in a target chain's

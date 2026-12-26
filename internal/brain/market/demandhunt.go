@@ -42,6 +42,11 @@ type demandHunt struct {
 	// the board's wants the bot hunts (DemandWants) and a workshop's own published wants,
 	// refreshed by the demand tick, so a read per queued item is a map lookup.
 	lootWants map[int32]bool
+	// interScrolls are the scrolls of an ungraded intermediate (no gear, no grade) that a
+	// workshop's want on the board names: the scroll sale's other scrolls (saleScroll, #1580),
+	// refreshed by the demand tick (refreshInterScrolls) as lootWants is, since Keeps asks per
+	// item.
+	interScrolls map[int32]bool
 	// heldSent are the recipe scrolls last reported held and heldAt when (NoteHeld, #1552).
 	heldSent []int32
 	heldAt   time.Time
@@ -103,6 +108,7 @@ func (m *Market) DemandTick(now time.Time) {
 	}
 	m.partyClaims(now)
 	m.demandKeepTick(now)
+	m.refreshInterScrolls(now)
 	m.refreshLootWants(now)
 }
 
@@ -159,7 +165,8 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	}
 	// The one intermediate recipe the plan asks for (#1580): the chain's scroll is no drive recipe,
 	// so every workshop that lacks the intermediate of a gear recipe it knows may post it.
-	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 {
+	// Not once the recipe is in the book: the plan that asked for it is a plan old (#1580).
+	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 && !m.d.World.Recipes.Has(m.buys.chainRecipe) {
 		add(w.Item, w.Most)
 	}
 	if f := m.d.Hooks.HuntShortfall; f != nil {

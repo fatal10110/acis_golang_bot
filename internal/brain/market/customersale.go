@@ -46,7 +46,9 @@ func (m *Market) scrollRecipes() map[int32][]int32 {
 
 // saleScroll reports whether template t is a scroll the bot keeps for a sale (scrollSaleOn): a
 // recipe scroll with a reference price, one of whose recipes makes a product of
-// ProjectPolicy.SellGrade or above (its crystal type), that is not the open project's scroll.
+// ProjectPolicy.SellGrade or above (its crystal type), that is not the open project's scroll;
+// and the scroll of an ungraded intermediate (interScroll) while a workshop wants it on the
+// board (refreshInterScrolls, #1580).
 func (m *Market) saleScroll(t int32) bool {
 	tm := m.travel()
 	if tm == nil || tm.Recipes() == nil {
@@ -56,10 +58,47 @@ func (m *Market) saleScroll(t int32) bool {
 	if !ok || tm.Prices()[t] <= 0 || !m.scrollSaleOn() || t == m.projectScroll() {
 		return false
 	}
-	return slices.ContainsFunc(ids, func(id int32) bool {
+	return m.hunt.interScrolls[t] || slices.ContainsFunc(ids, func(id int32) bool {
 		g, graded := tm.Grades()[tm.Recipes()[id].Product.ItemID]
 		return graded && int32(g) >= m.d.Persona.Project.SellGrade
 	})
+}
+
+// interScroll reports whether template t is the scroll of an ungraded intermediate: every recipe
+// it teaches makes a product with no crystal grade that is no weapon or armor, as the Crafted
+// Leather or the Mithril Alloy is. SellGrade has no meaning for it, so the gear scrolls keep
+// theirs.
+func (m *Market) interScroll(t int32) bool {
+	tm := m.travel()
+	ids := m.scrollRecipes()[t]
+	return len(ids) > 0 && !slices.ContainsFunc(ids, func(id int32) bool {
+		p := tm.Recipes()[id].Product.ItemID
+		_, graded := tm.Grades()[p]
+		return graded || tm.Equipment()[p]
+	})
+}
+
+// refreshInterScrolls rebuilds, at now, the set of the intermediates' scrolls a workshop wants on
+// the board (interScrolls) that the bot would sell: a scroll with a reference price in the want
+// of another bot. Without a sale (scrollSaleOn) or a board, none. Saved for a sale like a gear
+// scroll once it is looted, it reaches the workshop through the project's scroll sale at the
+// want's price.
+func (m *Market) refreshInterScrolls(now time.Time) {
+	m.hunt.interScrolls = nil
+	tm := m.travel()
+	if tm == nil || tm.Recipes() == nil || m.registry() == nil || !m.scrollSaleOn() {
+		return
+	}
+	self := m.d.World.Self.ObjectID
+	for _, w := range m.readBoard(now).Wants() {
+		if w.Owner() == self || w.Price() <= 0 || tm.Prices()[w.Item()] <= 0 || !m.interScroll(w.Item()) {
+			continue
+		}
+		if m.hunt.interScrolls == nil {
+			m.hunt.interScrolls = make(map[int32]bool)
+		}
+		m.hunt.interScrolls[w.Item()] = true
+	}
 }
 
 // projectScroll is the open recipe project's scroll, 0 for none or while the option is off.
