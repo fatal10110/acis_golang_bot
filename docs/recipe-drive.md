@@ -81,7 +81,12 @@ changes nothing for a bot of the present brain.
 The parts' dry run is part of the same test: on the data of the recipe night (`run-59b103b-recipe-night`:
 `market-final.json`'s wants tell which recipes the 30 workshops know, `bots-final.json` the fleet) it
 prints, per known recipe, the part, the source (drop or spoil, monster, level, spot), the group's levels,
-the parts an hour and the hours for the parts of three pieces (24 at level 4). A drop part comes 0.5 to 5 a
+the parts an hour and the hours for the parts of three pieces (24 at level 4). Its "N workshops know it" is an **estimate** (the run's workshops less those that want the scroll), far too high:
+the game database on 2026-12-25 22:40 counted the characters that know each recipe as Mithril Boots 96: 19, Assault Boots 95: 21,
+Chain Gaiters 98: 4, Chain Mail Shirt 97: 3, Boots of Seal 285: 1, Chain Boots 281: 1, Chain Gloves 287: 1 and Chain Hood 280: 0; of the 23
+C-grade armor recipes 9 are known at all and 6 by two or more. Those are the recipes whose parts the hunt could look for, and only for
+the ones a workshop of the new brain that reads the board knows and whose piece's chain the craft step can make with the part (#1583
+crafts Mithril Boots); the rest have no want and no party. The organizer itself reads the roster's books, not this estimate. A drop part comes 0.5 to 5 a
 kill before the level rule and about one in 20 kills for the groups of the run (level 66 to 77 against
 monsters of 41 to 45; Mithril Boots Design 2.57 parts an hour), so a party yields about one part and a
 piece takes about eight parties: the hours are the rate's, not the wait's.
