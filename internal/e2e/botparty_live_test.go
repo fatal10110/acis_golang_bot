@@ -31,6 +31,22 @@ const (
 	bpFarmBound = 10 * time.Minute
 )
 
+// bpStart is how bpTrioOn starts its three characters: at a level (0: as they are) and with the
+// leader's spots limited to those within island of recoverGround (0: all of the datapack's).
+//
+// noRaise is for a scenario in which no one can raise the dead: the members' restart does not wait
+// the party's five minutes either (ResurrectWait, a persona default, D6), as a member alone in the
+// field while its leader is dead may die and would miss the scenario's bound waiting.
+type bpStart struct {
+	level   int32
+	island  float64
+	noRaise bool
+}
+
+// bpDeathStart is the start of the leader-death scenario: the level its arms' characters played at
+// when they passed at main, on the spots of Talking Island, where the dead restart (#1375).
+var bpDeathStart = bpStart{level: 10, island: 30000, noRaise: true}
+
 // bpRunOn runs a whole watched Bot of account (runWatched) of class, on arm's brain, playing
 // persona (the caller's, from the arm's leader and member personas), its brain config adjusted by
 // brain when set, and logs its digest when the test fails.
@@ -144,14 +160,36 @@ func bpExpAll(fs ...*farmer) map[*farmer]int64 {
 // Island, recalls them to the GM at recoverGround (open ground about 4000
 // out of the village, where the dead restart) and forms the party.
 // The group of the accounts is group and the arm's suffix, the members play the arm's member
-// persona.
-func bpTrioOn(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, arm supplyArm, group string, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
+// persona. The characters keep their levels from run to run, and a leader that picks a spot off
+// the island leaves it for a town its members, who have no travel map here, cannot follow (#1375):
+// start.level above 0 has the GM set the three to it before the gather, start.island above 0 limits
+// the leader's spots to those within it of recoverGround.
+func bpTrioOn(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, arm supplyArm, group string, start bpStart, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
 	t.Helper()
-	spots, travel := spotRegistry(t, tg), travelMap(t, tg)
+	var spots *botclient.SpotRegistry
+	if start.island > 0 {
+		spots = spotRegistryWithin(t, tg, recoverGround, start.island)
+	} else {
+		spots = spotRegistry(t, tg)
+	}
+	travel := travelMap(t, tg)
 	acc := func(n int) string { a, _ := tg.Account(group+arm.suffix, n); return a }
 	leader = bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel })
-	m1 = bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, arm.member(), nil)
-	m2 = bpRunOn(t, ctx, tg, arm, acc(3), &botclient.HumanMystic, arm.member(), nil)
+	member := arm.member()
+	if start.noRaise {
+		member = func() botclient.Persona {
+			p := arm.member()()
+			p.Recover.ResurrectWait = 10 * time.Second
+			return p
+		}
+	}
+	m1 = bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, member, nil)
+	m2 = bpRunOn(t, ctx, tg, arm, acc(3), &botclient.HumanMystic, member, nil)
+	if start.level > 0 {
+		for _, f := range []*farmer{leader, m1, m2} {
+			levelTo(t, ctx, gm, f, start.level)
+		}
+	}
 	bpGather(t, ctx, tg, gm, leader, m1, m2)
 	bpForm(t, ctx, leader, m1, m2)
 	return leader, m1, m2
@@ -231,7 +269,7 @@ func liveBotPartyForms(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpf", arm.leader())
+	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpf", bpStart{}, arm.leader())
 
 	from := bpExpAll(leader, m1, m2)
 	bpGains(t, ctx, "the leader's kills paying every member exp", leader, from, leader, m1, m2)
@@ -246,8 +284,8 @@ func liveBotPartyForms(t *testing.T, arm supplyArm) {
 }
 
 // TestLiveBotPartyLeaderDeath has the GM kill the leader of a farming bot
-// party: unraised (its members are level 1), the leader restarts in the
-// village, and the same party farms together again, each member gaining
+// party: unraised (its three characters set to one level, on the spots of their island,
+// bpDeathStart), the leader restarts in the village, and the same party farms together again, each member gaining
 // exp in the leader's party.
 func TestLiveBotPartyLeaderDeath(t *testing.T) {
 	t.Parallel()
@@ -255,14 +293,15 @@ func TestLiveBotPartyLeaderDeath(t *testing.T) {
 }
 
 // TestLiveBotPartyLeaderDeathHunterParty is TestLiveBotPartyLeaderDeath for the hunter in a party
-// on the present brain (#1162). It fails on main on the present brain's last step (#1375) and
-// gates nothing.
+// on the present brain (#1162). It gates nothing.
 func TestLiveBotPartyLeaderDeathHunterParty(t *testing.T) {
 	t.Parallel()
 	liveBotPartyLeaderDeath(t, armPartyPresent)
 }
 
 // TestLiveBotPartyLeaderDeathNewBrain is TestLiveBotPartyLeaderDeathHunterParty on the new brain.
+// It fails now and then, when the restarted leader dies again at a spot its crew cannot hold
+// (#1585).
 func TestLiveBotPartyLeaderDeathNewBrain(t *testing.T) {
 	t.Parallel()
 	liveBotPartyLeaderDeath(t, armPartyNewBrain)
@@ -273,7 +312,7 @@ func liveBotPartyLeaderDeath(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpd", func() botclient.Persona {
+	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpd", bpDeathStart, func() botclient.Persona {
 		p := arm.leader()()
 		// No member can raise it: the restart need not wait the
 		// party's two minutes (a persona default, D6).

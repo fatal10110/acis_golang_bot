@@ -379,16 +379,7 @@ func strip(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, items ma
 	}
 	gmNext := func() {
 		t.Helper()
-		if err := gm.Command(ctx, "teleportto "+c.Self.Name); err != nil {
-			t.Fatal(err)
-		}
-		// The GM's own teleport first, as gmTo waits for it.
-		if _, err := gm.Await(ctx, EntryTimeout, teleportOf(gm.Self.ObjectID)); err != nil {
-			t.Fatalf("GM teleported to %s: %v", c.Self.Name, err)
-		}
-		if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(c.Self.ObjectID)); err != nil {
-			t.Fatalf("GM next to %s: %v", c.Self.Name, err)
-		}
+		gmNextTo(t, ctx, gm, c.Self.Name, c.Self.ObjectID)
 		if err := gm.Select(ctx, c.Self.ObjectID); err != nil {
 			t.Fatal(err)
 		}

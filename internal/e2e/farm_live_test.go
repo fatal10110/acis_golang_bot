@@ -129,11 +129,7 @@ func gmBackFor(t *testing.T, gm *GMClient, f *farmer, mob int32) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if err := gm.Command(ctx, "teleportto "+f.name); err != nil {
-		t.Logf("cleanup: GM back to %s: %v", f.name, err)
-		return
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(f.id)); err != nil {
+	if err := gmToChar(ctx, gm, f.name, f.id); err != nil {
 		t.Logf("cleanup: GM back to %s: %v", f.name, err)
 	}
 }

@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -76,18 +77,15 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 4*time.Minute)
 	account, _ := tg.Account("a", 2)
-	bot := enter(t, ctx, tg, account, character(t, account, nil), nil)
+	seen := NewWatch(botclient.SystemClock{})
+	bot := enter(t, ctx, tg, account, character(t, account, nil), seen)
 	gm := enterGM(t, ctx, tg)
 
-	if err := gm.Command(ctx, "teleportto "+bot.Self.Name); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(bot.Self.ObjectID)); err != nil {
-		t.Fatalf("GM next to the bot: %v", err)
-	}
+	gmNextTo(t, ctx, gm, bot.Self.Name, bot.Self.ObjectID)
 	if err := gm.Select(ctx, bot.Self.ObjectID); err != nil {
 		t.Fatal(err)
 	}
+	healSelf(t, ctx, gm, bot)
 	mob, err := gm.Spawn(ctx, gremlin)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +118,11 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 		logoutAtEnd(t, early) // give its place back
 	}
 	if !InUse(err) {
+		// The character left the world before its 15 s: say what the bot read.
+		all := seen.Seen(0)
+		for _, s := range all[max(0, len(all)-40):] {
+			t.Logf("bot read %s %T %+v", s.At.Format("15:04:05.000"), s.Event, s.Event)
+		}
 		t.Fatalf("login right after the drop = %v, want AccountInUse", err)
 	}
 	if err := gm.Delete(ctx, mob); err != nil {
@@ -128,6 +131,28 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 	again := enter(t, ctx, tg, account, botclient.Character{Name: bot.Self.Name}, nil)
 	if again.Self.Name != bot.Self.Name {
 		t.Fatalf("relogin entered as %q, want %q", again.Self.Name, bot.Self.Name)
+	}
+}
+
+// healSelf has the GM, whose target is bot, restore its HP and waits until
+// bot reads the full bar. The characters keep their HP from the run before:
+// one that enters with a few points dies to the first hit, the death ends the
+// combat stance and the server lets a dropped character go at once
+// (network/disconnect_delay.go detachDelay), which is no AccountInUse.
+func healSelf(t *testing.T, ctx context.Context, gm *GMClient, bot *Client) {
+	t.Helper()
+	ui := userInfo(t, bot)
+	if ui.HP >= ui.MaxHP {
+		return
+	}
+	if err := gm.Command(ctx, "heal"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bot.Await(ctx, EntryTimeout, func(ev botclient.Event) bool {
+		s, ok := ev.(botclient.StatusUpdate)
+		return ok && s.ObjectID == bot.Self.ObjectID && s.Set&botclient.StatusHP != 0 && s.HP >= ui.MaxHP
+	}); err != nil {
+		t.Fatalf("bot reads its HP full after the GM's heal (entered with %d of %d): %v", ui.HP, ui.MaxHP, err)
 	}
 }
 

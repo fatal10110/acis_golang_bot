@@ -58,6 +58,25 @@ func spotRegistry(t *testing.T, tg *Target) *botclient.SpotRegistry {
 	return botclient.NewSpotRegistry(dp.Spots(), 1)
 }
 
+// spotRegistryWithin is spotRegistry limited to the spots whose center lies within radius of at.
+func spotRegistryWithin(t *testing.T, tg *Target, at botclient.Point, radius float64) *botclient.SpotRegistry {
+	t.Helper()
+	dp, err := datapack.Load(tg.Config().Datapack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var near []datapack.Spot
+	for _, s := range dp.Spots() {
+		if dist(botclient.Point{X: s.Center.X, Y: s.Center.Y, Z: s.Z}, at) <= radius {
+			near = append(near, s)
+		}
+	}
+	if len(near) == 0 {
+		t.Fatalf("no spot within %.0f of %v", radius, at)
+	}
+	return botclient.NewSpotRegistry(near, 1)
+}
+
 // farmer is a whole brain-driven Bot farming the spots of a registry, and
 // the window on what it reads and writes.
 type farmer struct {
@@ -349,23 +368,38 @@ func gmGive(t *testing.T, ctx context.Context, gm *GMClient, f *farmer, tmpl, co
 	}
 }
 
-// gmTo teleports the GM next to f and waits until it sees f there. It
-// waits for the GM's own teleport first, which Await answers with
-// Appearing: a CharInfo of f broadcast before it (a store or gear change)
-// would end the wait with the GM still landing, and the server drops the
-// next teleport asked while one is landing (restartpoint.go
-// teleportLivePlayer).
-func gmTo(t *testing.T, ctx context.Context, gm *GMClient, f *farmer) {
-	t.Helper()
-	if err := gm.Command(ctx, "teleportto "+f.name); err != nil {
-		t.Fatal(err)
+// gmToChar teleports the GM next to the run character name, object id id,
+// and waits until it stands there and sees it: the one wait after a
+// teleportto (#1074). It waits for the GM's own teleport first, which Await
+// answers with Appearing: a CharInfo of the character broadcast before it (a
+// store or gear change) would end the wait with the GM still landing, and the
+// server drops the next teleport asked while one is landing (restartpoint.go
+// teleportLivePlayer). A failure names the step it ended on.
+func gmToChar(ctx context.Context, gm *GMClient, name string, id int32) error {
+	if err := gm.Command(ctx, "teleportto "+name); err != nil {
+		return err
 	}
 	if _, err := gm.Await(ctx, EntryTimeout, teleportOf(gm.Self.ObjectID)); err != nil {
-		t.Fatalf("GM teleported to %s: %v", f.name, err)
+		return fmt.Errorf("GM teleported to %s: %w", name, err)
 	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(f.id)); err != nil {
-		t.Fatalf("GM next to %s: %v", f.name, err)
+	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(id)); err != nil {
+		return fmt.Errorf("GM next to %s: %w", name, err)
 	}
+	return nil
+}
+
+// gmNextTo is gmToChar that fails the test.
+func gmNextTo(t *testing.T, ctx context.Context, gm *GMClient, name string, id int32) {
+	t.Helper()
+	if err := gmToChar(ctx, gm, name, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// gmTo teleports the GM next to f and waits until it sees f there (gmToChar).
+func gmTo(t *testing.T, ctx context.Context, gm *GMClient, f *farmer) {
+	t.Helper()
+	gmNextTo(t, ctx, gm, f.name, f.id)
 }
 
 // gmTeleport teleports the GM to p and waits until it stands there.

@@ -438,12 +438,7 @@ func dieToMonster(t *testing.T, ctx context.Context, gm *GMClient, c *Client, in
 // gmBeside brings the GM next to c and makes c its target.
 func gmBeside(t *testing.T, ctx context.Context, gm *GMClient, c *Client) {
 	t.Helper()
-	if err := gm.Command(ctx, "teleportto "+c.Self.Name); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(c.Self.ObjectID)); err != nil {
-		t.Fatalf("GM next to %s: %v", c.Self.Name, err)
-	}
+	gmNextTo(t, ctx, gm, c.Self.Name, c.Self.ObjectID)
 	if err := gm.Select(ctx, c.Self.ObjectID); err != nil {
 		t.Fatal(err)
 	}
