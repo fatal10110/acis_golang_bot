@@ -260,27 +260,36 @@ func runPanelOnce(t *testing.T, secret, dir string, more ...string) (int, string
 	return code, stderr.String()
 }
 
-// TestPanelStartsBotsOnTheSavedPresetBrain: `bots ui` restores each bot on the
-// brain the saved setting names for its preset.
-func TestPanelStartsBotsOnTheSavedPresetBrain(t *testing.T) {
-	secret, dir := presetBrainsPanel(t, "hunter=new")
-	code, out := runPanelOnce(t, secret, dir)
-	if code != 0 {
-		t.Fatalf("exit %d: %s", code, out)
-	}
-	got := map[string]string{}
-	for line := range strings.SplitSeq(out, "\n") {
-		if !strings.Contains(line, `msg="bot starts"`) {
-			continue
+// TestPanelStartsBotsOnTheNamedPresetBrain: `bots ui` restores each bot on the
+// brain -preset-brains or the saved setting names for its preset.
+func TestPanelStartsBotsOnTheNamedPresetBrain(t *testing.T) {
+	for _, tt := range []struct {
+		name, saved string
+		args        []string
+	}{
+		{name: "saved in the panel", saved: "hunter=new"},
+		{name: "flag alone", args: []string{"-preset-brains", "hunter=new"}},
+		{name: "saved over the flag", saved: "hunter=new", args: []string{"-preset-brains", "farmer=new"}},
+	} {
+		secret, dir := presetBrainsPanel(t, tt.saved)
+		code, out := runPanelOnce(t, secret, dir, tt.args...)
+		if code != 0 {
+			t.Fatalf("%s: exit %d: %s", tt.name, code, out)
 		}
-		for _, p := range []string{"hunter", "farmer"} {
-			if strings.Contains(line, "preset="+p+" ") {
-				got[p] = line[strings.LastIndex(line, "brain=")+len("brain="):]
+		got := map[string]string{}
+		for line := range strings.SplitSeq(out, "\n") {
+			if !strings.Contains(line, `msg="bot starts"`) {
+				continue
+			}
+			for _, p := range []string{"hunter", "farmer"} {
+				if strings.Contains(line, "preset="+p+" ") {
+					got[p] = line[strings.LastIndex(line, "brain=")+len("brain="):]
+				}
 			}
 		}
-	}
-	if got["hunter"] != brainNew || got["farmer"] != brainPresent {
-		t.Errorf("bots started on %v: %s", got, out)
+		if got["hunter"] != brainNew || got["farmer"] != brainPresent {
+			t.Errorf("%s: bots started on %v: %s", tt.name, got, out)
+		}
 	}
 }
 
