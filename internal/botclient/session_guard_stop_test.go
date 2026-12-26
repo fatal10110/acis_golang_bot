@@ -105,3 +105,60 @@ func TestSessionAfterSendLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestSessionSendLimitBeatsAPanic: a brain that floods the guard until it
+// stops and then panics (in its constructor or in Run) ends the session with
+// the stop, not the panic: the bot does not redial, whatever the persistence.
+// The panic is still logged and counted, and the connection is closed and the
+// reader joined.
+func TestSessionSendLimitBeatsAPanic(t *testing.T) {
+	flood := func(out Sender) {
+		for range 3 * (frameBurst + 2) {
+			if out.Send([]byte{opcode.GameClientRequestItemList}) != nil {
+				return
+			}
+		}
+	}
+	for _, where := range []string{"constructor", "Run"} {
+		for _, persistent := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s persistent %v", where, persistent), func(t *testing.T) {
+				n := &fakeNet{games: []gameScript{serverCloseEnd, serverCloseEnd, serverCloseEnd}}
+				b, clock, ctx := startBot(t, persistent, n)
+				reg := botmetrics.NewRegistry(RuleNames()...)
+				b.brain.Metrics = reg.NewBot()
+				b.cfg.Gate.ReportBreaker(reg)
+				b.newSession = func(w *World, q *Events, out Sender, c Clock, cfg BrainConfig) (SessionBrain, error) {
+					if where == "constructor" {
+						flood(out)
+						panic("brain bug")
+					}
+					return panicAfterFlood{flood: func() { flood(out) }}, nil
+				}
+				var still sync.Mutex
+				err := runBotUnmoved(ctx, b, clock, &still)
+				if !errors.Is(err, ErrSendLimit) {
+					t.Fatalf("Run = %v, want ErrSendLimit", err)
+				}
+				if _, ok := errors.AsType[*panicError](err); ok {
+					t.Errorf("Run = %v: the panic must not be in the stop's chain", err)
+				}
+				if n.entered != 1 {
+					t.Errorf("sessions entered = %d, want 1: the bot must not redial", n.entered)
+				}
+				snap := reg.Collect(t0)
+				if snap.Panics != 1 || snap.SendLimitStops["frames"] != 1 {
+					t.Errorf("panics %d, frames stops %d; want 1 and 1", snap.Panics, snap.SendLimitStops["frames"])
+				}
+				checkJoined(t, n)
+			})
+		}
+	}
+}
+
+// panicAfterFlood is a brain that floods the guard and panics in Run.
+type panicAfterFlood struct{ flood func() }
+
+func (p panicAfterFlood) Run(done, logout <-chan struct{}) error {
+	p.flood()
+	panic("brain bug")
+}

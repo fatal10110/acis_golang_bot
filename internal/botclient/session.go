@@ -456,7 +456,7 @@ func (b *Bot) pin(name string, classID int32) {
 // asks the brain to log out, which takes at most shutdownGrace. It closes
 // the connection and joins the reader before it returns, a panic included:
 // the brain's own deferred releases (Brain.Run) run first.
-func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
+func (b *Bot) play(ctx context.Context, g gameSession, self Self) (err error) {
 	done, logout := make(chan struct{}), make(chan struct{})
 	readerDone := make(chan struct{})
 	reading := false
@@ -486,6 +486,23 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 	// frame past a limit and stops the session at a wider one. It starts full
 	// now, so the frames of entering the game, written before, are not counted.
 	out := newSendGuard(g, b.cfg.Clock, entered, b.brain.Metrics, b.log)
+	// The guard stopped: that is why the session ends, whatever the brain
+	// returned (a brain that did not pass a send's error on, a lost connection
+	// that followed) and a panic of the same session included, which is logged
+	// and counted and does not make the bot redial (after takes a panicError
+	// first). The guard is the brain goroutine's, which this is; the deferred
+	// close and join of the connection run after this.
+	defer func() {
+		if out.stopped == nil {
+			return
+		}
+		if v := recover(); v != nil {
+			_ = b.recovered("session", v)
+			err = out.stopped
+		} else if !errors.Is(err, ErrSendLimit) {
+			err = out.stopped
+		}
+	}()
 	brain, err := b.buildBrain(w, q, out, b.sessionBrain(skips))
 	if err != nil {
 		return err

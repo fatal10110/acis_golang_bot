@@ -16,7 +16,8 @@ import (
 //   - The count line, at 80 % of the pacer's numbers: a frame past it is
 //     counted (botmetrics.SendLimitBreach), logged once a limit and written.
 //     This is the early warning, and a clean run reads zero.
-//   - The stop line, wider: a frame past it is not written. The guard ends the
+//   - The stop line, wider: a frame past it is not written, and is counted as
+//     a stop (botmetrics.SendLimitStop) and not as a breach. The guard ends the
 //     session with ErrSendLimit, and every frame after it, the brain's own
 //     Logout and what its releases send included, is dropped with the same
 //     error. The session stops the bot and does not redial (afterSession): a
@@ -38,7 +39,7 @@ import (
 // line's: a frame spaced less than half a gap, or the 25th of a burst the
 // pacer allows ten of, is no slip of an instant. The 30 % of a gap between
 // the lines is the margin that keeps a counted frame from ending a bot: it is
-// 600 ms of an emote's 2 s, and 150 ms of a bypass's 500 ms, orders above any
+// 900 ms of an emote's 3 s, and 150 ms of a bypass's 500 ms, orders above any
 // resolution of the clock and far above a refill's rounding. The server
 // refuses a gated frame early silently and kicks only on a flood of frames
 // (160 a second; the guard's bucket allows 6.25 a second), so the stop is the
@@ -133,31 +134,39 @@ func (s *sendGuard) Send(payload []byte) error {
 }
 
 // observe records a frame of opcode op written at at: it spends the bucket
-// and the gate's last instant, counts each limit the frame breaks, and stops
-// the guard when the frame is past a stop line (s.stopped is then set, and the
-// frame is not to be written).
+// and the gate's last instant. A frame past a stop line stops the guard
+// (s.stopped is then set, the frame is not to be written) and is counted as a
+// stop only; a frame to be written is counted against each limit of the count
+// line it breaks.
 func (s *sendGuard) observe(op byte, at time.Time) {
 	s.credit = min(guardBucket, s.credit+at.Sub(s.filled))
 	s.filled = at
-	if s.credit < guardFrame {
-		s.breach(botmetrics.SendFrames, op, "bucket short", guardFrame-s.credit, guardFrame)
-	}
 	if s.credit < guardStopCredit {
 		s.stop(botmetrics.SendFrames, op, "bucket short", guardFrame-s.credit, guardFrame-guardStopCredit)
 		return
 	}
+	bucketShort := s.credit < guardFrame
+	short := guardFrame - s.credit
 	s.credit -= guardFrame
+	var gapped bool
+	var gap time.Duration
 	g := opcodeGates[op]
-	if g == gateNone {
-		return
-	}
-	last := s.last[g]
-	s.last[g] = at
-	if gap := at.Sub(last); !last.IsZero() && gap < guardGap(g) {
-		s.breach(gateLimits[g], op, "after the last frame of the gate", gap, guardGap(g))
-		if gap < guardStopGap(g) {
+	if g != gateNone {
+		last := s.last[g]
+		s.last[g] = at
+		gap = at.Sub(last)
+		gapped = !last.IsZero() && gap < guardGap(g)
+		if gapped && gap < guardStopGap(g) {
 			s.stop(gateLimits[g], op, "after the last frame of the gate", gap, guardStopGap(g))
+			return
 		}
+	}
+	// The frame is written: what it broke of the count line is counted.
+	if bucketShort {
+		s.breach(botmetrics.SendFrames, op, "bucket short", short, guardFrame)
+	}
+	if gapped {
+		s.breach(gateLimits[g], op, "after the last frame of the gate", gap, guardGap(g))
 	}
 }
 

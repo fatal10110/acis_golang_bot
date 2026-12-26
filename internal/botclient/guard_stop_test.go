@@ -64,11 +64,11 @@ func TestGuardStopsAtEachThreshold(t *testing.T) {
 			wantStop bool
 			breaches uint64
 		}{
-			{"one ns under the stop gap", func(g gate) time.Duration { return guardStopGap(g) - 1 }, true, 1},
+			{"one ns under the stop gap", func(g gate) time.Duration { return guardStopGap(g) - 1 }, true, 0},
 			{"at the stop gap", func(g gate) time.Duration { return guardStopGap(g) }, false, 1},
 			{"one ns under the count gap", func(g gate) time.Duration { return guardGap(g) - 1 }, false, 1},
 			{"at the count gap", guardGap, false, 0},
-			{"at once", func(gate) time.Duration { return 0 }, true, 1},
+			{"at once", func(gate) time.Duration { return 0 }, true, 0},
 		} {
 			t.Run(tt.name+" "+c.name, func(t *testing.T) {
 				r := botmetrics.NewRegistry()
@@ -161,7 +161,8 @@ func TestGuardStopsAtTheBucket(t *testing.T) {
 
 // TestGuardStopIsFinal: after the stop every frame, of any opcode, is dropped
 // with the same error, counts nothing more and logs nothing more: the brain's
-// shutdown Logout and the frames its releases send reach a stopped guard.
+// shutdown Logout and the frames its releases send reach a stopped guard. The
+// frame that stops is a stop and no breach: it did not go out.
 func TestGuardStopIsFinal(t *testing.T) {
 	r := botmetrics.NewRegistry()
 	clock := newFakeClock(t0)
@@ -176,24 +177,39 @@ func TestGuardStopIsFinal(t *testing.T) {
 	if !errors.Is(stop, ErrSendLimit) {
 		t.Fatalf("Send = %v, want ErrSendLimit", stop)
 	}
-	clock.Advance(time.Hour)
-	for _, f := range [][]byte{bypass, {opcode.GameClientLogout}, {opcode.GameClientRequestItemList}, nil} {
-		if err := g.Send(f); err != stop {
-			t.Errorf("Send(%v) after the stop = %v, want the stop's error", f, err)
+	frames := [][]byte{bypass, {opcode.GameClientLogout}, {opcode.GameClientRequestItemList}, botwire.EncodeRequestBypassToServer("y"), nil}
+	check := func(when string) {
+		t.Helper()
+		for _, f := range frames {
+			if err := g.Send(f); err != stop {
+				t.Errorf("%s: Send(%v) after the stop = %v, want the stop's error", when, f, err)
+			}
+		}
+		if len(out.frames) != 1 {
+			t.Errorf("%s: frames written = %d, want the first only", when, len(out.frames))
+		}
+		if got := collectStops(r)["bypass"]; got != 1 {
+			t.Errorf("%s: bypass stops = %d, want 1", when, got)
+		}
+		if got := collectStops(r)["frames"]; got != 0 {
+			t.Errorf("%s: frames stops = %d, want 0", when, got)
+		}
+		if got := collectBreaches(r); got["bypass"] != 0 || got["frames"] != 0 {
+			t.Errorf("%s: breaches = %v, want none: the frame that stops did not go out", when, got)
+		}
+		if len(lr.lines) != 1 || !strings.Contains(lr.lines[0], "limit=bypass") || !strings.Contains(lr.lines[0], "frame is dropped") {
+			t.Errorf("%s: log = %q, want the stop's line only", when, lr.lines)
 		}
 	}
-	if len(out.frames) != 1 {
-		t.Errorf("frames written = %d, want the first only", len(out.frames))
+	// At the instant of the stop, where every frame past a line would count
+	// again were the guard to look, and an hour on, where every gate is free.
+	check("at the instant")
+	for range 3 * (frameBurst + 2) {
+		_ = g.Send([]byte{opcode.GameClientRequestItemList})
 	}
-	if got := collectStops(r)["bypass"]; got != 1 {
-		t.Errorf("bypass stops = %d, want 1", got)
-	}
-	if got := collectBreaches(r)["bypass"]; got != 1 {
-		t.Errorf("bypass breaches = %d, want 1", got)
-	}
-	if len(lr.lines) != 2 || !strings.Contains(lr.lines[0], "limit=bypass") || !strings.Contains(lr.lines[1], "limit=bypass") {
-		t.Errorf("log = %q, want the breach's line and the stop's", lr.lines)
-	}
+	check("a flood at the instant")
+	clock.Advance(time.Hour)
+	check("an hour on")
 }
 
 // TestGuardStopsOneBot: a guard's stop is its session's: another bot's guard
