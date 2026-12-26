@@ -40,6 +40,7 @@ func record(b *Bot, n int) {
 		b.ValuablesReleased(2)
 		b.DecodeErrors(0x4a, 0, 1)
 		b.SendLimitBreach(SendBypass)
+		b.SendLimitStop(SendBypass)
 		b.DecodeErrors(extendedOpcode, 0x12, 1)
 		b.LoginDecodeError(0x03)
 		b.PvPFight("duel")

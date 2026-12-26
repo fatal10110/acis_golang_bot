@@ -91,6 +91,11 @@ var (
 	// ErrCommandedLogout stops a bot a GM's whispered "logout" logged out:
 	// it stays out until the swarm restarts, and the session is no abort.
 	ErrCommandedLogout = errors.New("logged out on a GM command")
+	// ErrSendLimit stops a bot the send guard stopped: a frame went past a
+	// limit's stop line (guard.go), and was dropped. It is no abort: the bot
+	// does not redial, because a brain that floods floods again, and the
+	// remedy is the flag that switches the brain.
+	ErrSendLimit = errors.New("send limit passed")
 	// ErrConnLost is what a session's brain returns on a game connection
 	// that ended under it.
 	ErrConnLost = errors.New("game connection lost")
@@ -293,7 +298,7 @@ func (b *Bot) Account() string { return b.account }
 // character, a character that cannot be created, a character choice that
 // stops (ErrCharacterMissing, ErrAccountHasCharacters,
 // ErrNoCharacterToAdopt), ErrAccountTaken,
-// ErrRepeatedAborts, ErrPanic, ErrCommandedLogout, or, for a bot not
+// ErrRepeatedAborts, ErrPanic, ErrCommandedLogout, ErrSendLimit, or, for a bot not
 // persistent, the end of its session. It publishes the bot's state on the way (Status);
 // once it returns the bot is stopped and refuses commands.
 func (b *Bot) Run(ctx context.Context) (err error) {
@@ -451,7 +456,7 @@ func (b *Bot) pin(name string, classID int32) {
 // asks the brain to log out, which takes at most shutdownGrace. It closes
 // the connection and joins the reader before it returns, a panic included:
 // the brain's own deferred releases (Brain.Run) run first.
-func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
+func (b *Bot) play(ctx context.Context, g gameSession, self Self) (err error) {
 	done, logout := make(chan struct{}), make(chan struct{})
 	readerDone := make(chan struct{})
 	reading := false
@@ -477,10 +482,27 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) error {
 		}
 	}()
 	reading = true
-	// The brain writes through the send guard, which only counts (guard.go).
-	// It starts full now, so the frames of entering the game, written
-	// before, are not counted.
+	// The brain writes through the send guard (guard.go), which counts a
+	// frame past a limit and stops the session at a wider one. It starts full
+	// now, so the frames of entering the game, written before, are not counted.
 	out := newSendGuard(g, b.cfg.Clock, entered, b.brain.Metrics, b.log)
+	// The guard stopped: that is why the session ends, whatever the brain
+	// returned (a brain that did not pass a send's error on, a lost connection
+	// that followed) and a panic of the same session included, which is logged
+	// and counted and does not make the bot redial (after takes a panicError
+	// first). The guard is the brain goroutine's, which this is; the deferred
+	// close and join of the connection run after this.
+	defer func() {
+		if out.stopped == nil {
+			return
+		}
+		if v := recover(); v != nil {
+			_ = b.recovered("session", v)
+			err = out.stopped
+		} else if !errors.Is(err, ErrSendLimit) {
+			err = out.stopped
+		}
+	}()
 	brain, err := b.buildBrain(w, q, out, b.sessionBrain(skips))
 	if err != nil {
 		return err
@@ -633,6 +655,13 @@ func (b *Bot) afterInUse(err error) (time.Duration, error) {
 func (b *Bot) afterSession(played time.Duration, err error) (time.Duration, error) {
 	if errors.Is(err, ErrCommandedLogout) {
 		b.log.Info("logged out on a GM command: bot stops", "played", played.Round(time.Second))
+		return 0, err
+	}
+	if errors.Is(err, ErrSendLimit) {
+		// Not an abort: a reconnect replays a brain that floods, and an abort's
+		// count resets after any stable session. The bot stays out, and the
+		// reason is the error Run returns (Status.Err, the guard's counter).
+		b.log.Error("send guard stopped the session: bot stops", "played", played.Round(time.Second), "err", err)
 		return 0, err
 	}
 	if played >= stableSession {
