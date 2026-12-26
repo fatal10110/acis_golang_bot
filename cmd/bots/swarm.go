@@ -27,7 +27,7 @@ import (
 // exitStopped is the exit code of a swarm that stopped by itself: the
 // credential breaker tripped, or every bot stopped for a reason a restart
 // would only repeat (a refused credential, a taken account, repeated
-// aborts). The systemd unit does not restart on it
+// aborts, the send guard's stop). The systemd unit does not restart on it
 // (RestartPreventExitStatus): a restart loop is a login loop.
 const exitStopped = 3
 

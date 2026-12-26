@@ -500,6 +500,7 @@ func TestSupervisorEndStates(t *testing.T) {
 		{name: "repeated aborts", err: botclient.ErrRepeatedAborts, wantRun: RunCoolingDown, wantOnline: true, wantReason: botclient.ErrRepeatedAborts.Error()},
 		// A panic is a bug a restart repeats: stopped, not cooled down.
 		{name: "panicked", err: fmt.Errorf("%w (3 since the last stable session): panic in attempt: bug", botclient.ErrPanic), wantRun: RunNone, wantReason: botclient.ErrPanic.Error()},
+		{name: "send guard stop", err: guardStop(), wantRun: RunNone, wantReason: botclient.ErrSendLimit.Error()},
 		{name: "account taken", err: botclient.ErrAccountTaken, wantRun: RunNone, wantReason: botclient.ErrAccountTaken.Error()},
 		{name: "character missing", err: botclient.ErrCharacterMissing, wantRun: RunNone, wantReason: botclient.ErrCharacterMissing.Error()},
 		{name: "other error", err: errors.New("login refused: banned"), wantRun: RunNone, wantReason: "banned"},
