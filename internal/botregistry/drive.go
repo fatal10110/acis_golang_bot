@@ -22,6 +22,11 @@ const (
 	// driveWatchSources is how many sources of each recipe still short the bots report their kill
 	// times against (Watch): the likeliest first.
 	driveWatchSources = 3
+	// partSettle is how long the board lists a part before a want of it counts: a workshop posts the
+	// want once per market.demandGap (a minute), and a want posted before the board listed the part
+	// never passed the market's readyParts. Twice the gap is a pass of every workshop that reads the
+	// board with the part listed (#1575).
+	partSettle = 2 * time.Minute
 )
 
 // driveCatalog is a recipe of the drive as the travel map and the spots give it, as long as the drop
@@ -47,6 +52,8 @@ type driveState struct {
 	// view is the last board snapshot read, version its version.
 	view      botclient.MarketView
 	published *botclient.DriveBoard
+	// listed is when each part of the published board was first listed, kept while it stays listed.
+	listed map[int32]time.Time
 }
 
 // read are the recipes of the drive this pass, in the order the planner tries them, and the board
@@ -71,6 +78,7 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 	var out, parts []botparty.DriveRecipe
 	var asks []botclient.DriveAsk
 	var partItems []int32
+	listed := make(map[int32]time.Time)
 	for _, c := range d.catalog {
 		knowers := 0
 		var readers []int32
@@ -84,14 +92,21 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 		}
 		if c.part != 0 && len(readers) > 0 && len(c.partSources) > 0 {
 			partItems = append(partItems, c.part)
+			since, ok := d.listed[c.part]
+			if !ok {
+				since = now
+			}
+			listed[c.part] = since
 			// A part is hunted when a workshop that reads the board and knows the recipe wants it on
 			// the board: only a workshop whose chain the craft step makes with the part posts that
-			// want (the market's wantPieces), so the organizer needs to see no chain (#1575).
+			// want (the market's wantPieces), so the organizer needs to see no chain. The want counts
+			// once the board has listed the part for partSettle: an earlier one is the ungated want
+			// a workshop posted before it read the board's part.
 			asked := false
 			for _, w := range d.view.Wants() {
 				asked = asked || w.Item() == c.part && slices.Contains(readers, w.Owner())
 			}
-			if tot := found[c.part]; asked {
+			if tot := found[c.part]; asked && now.Sub(since) >= partSettle {
 				parts = append(parts, botparty.DriveRecipe{Scroll: c.part, Recipe: c.recipe, Knowers: knowers, Covered: len(tot.Found()), Part: true, Sources: c.partSources})
 			}
 		}
@@ -113,6 +128,7 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 		covered := max(held[c.scroll], len(tot.Found()))
 		out = append(out, botparty.DriveRecipe{Scroll: c.scroll, Recipe: c.recipe, Knowers: knowers, Covered: covered, Sources: c.sources})
 	}
+	d.listed = listed
 	// A part of a known recipe is hunted before a recipe is (docs/recipe-drive.md "Recipe or part").
 	out = append(parts, out...)
 	slices.Sort(partItems)
@@ -134,7 +150,7 @@ func (d *driveState) withdraw(src DemandSource) {
 	if d.published == nil {
 		return
 	}
-	d.published = nil
+	d.published, d.listed = nil, nil
 	if src.Stores != nil {
 		src.Stores.SetDrive(nil)
 	}

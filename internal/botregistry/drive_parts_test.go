@@ -163,7 +163,9 @@ func TestDriveReadPart(t *testing.T) {
 			src, stores := partSource(t)
 			tt.setup(stores)
 			var d driveState
-			got := d.read(src, on, t0)
+			d.read(src, on, t0)
+			// The board lists the part from the first pass; its want counts once it stood partSettle.
+			got := d.read(src, on, t0.Add(partSettle))
 			if len(got) != tt.recipes {
 				t.Fatalf("recipes = %+v, want %d", got, tt.recipes)
 			}
@@ -192,5 +194,87 @@ func TestDriveReadPart(t *testing.T) {
 				t.Fatalf("board parts = %v, want %v", parts, tt.board)
 			}
 		})
+	}
+}
+
+// TestDriveReadPartSettle: a want posted before the board listed the part never passed the market's
+// readyParts, so it counts only once the board has listed the part for partSettle; a part that leaves
+// the board and returns starts again.
+func TestDriveReadPartSettle(t *testing.T) {
+	on := botparty.Drive{Bots: 3}
+	src, stores := partSource(t)
+	driveRoster(stores, 1, driveRecipe)
+	driveRoster(stores, 2)
+	wantPart(stores, 1)
+	var d driveState
+	part := func(at time.Duration) bool {
+		got := d.read(src, on, t0.Add(at))
+		return len(got) > 0 && got[0].Part
+	}
+	steps := []struct {
+		at   time.Duration
+		want bool
+		then func()
+	}{
+		{at: 0},
+		{at: partSettle - time.Second},
+		{at: partSettle, want: true},
+		// The only reader stops reading the board: the part leaves it and its clock with it.
+		{at: partSettle + time.Minute, want: true, then: func() { driveRosterOld(stores, 1, driveRecipe) }},
+		{at: partSettle + 2*time.Minute, then: func() { driveRoster(stores, 1, driveRecipe) }},
+		{at: 2*partSettle + time.Minute},
+		{at: 3*partSettle + time.Minute, want: true},
+	}
+	for _, st := range steps {
+		if got := part(st.at); got != st.want {
+			t.Fatalf("at %v the part entry = %v, want %v", st.at, got, st.want)
+		}
+		if st.then != nil {
+			st.then()
+		}
+	}
+}
+
+// TestDriveReadPartOnly: a recipe whose scroll no monster drops but whose part one does is a part and
+// no ask: the workshops are asked for no scroll nobody can find.
+func TestDriveReadPartOnly(t *testing.T) {
+	tm, spots := partDataWith(func(dp *datapack.Datapack) {
+		n := dp.NPCs[partDrop]
+		n.Drops = n.Drops[:1]
+		dp.NPCs[partDrop] = n
+	})
+	stores := botclient.NewStoreRegistry([]botclient.Point{{}}, tm, 5, 150)
+	src := DemandSource{Stores: stores, Spots: botclient.NewSpotRegistry(spots, 1), Travel: tm}
+	driveRoster(stores, 1, driveRecipe)
+	driveRoster(stores, 2)
+	wantPart(stores, 1)
+	var d driveState
+	d.read(src, botparty.Drive{Bots: 3}, t0)
+	got := d.read(src, botparty.Drive{Bots: 3}, t0.Add(partSettle))
+	if len(got) != 1 || !got[0].Part {
+		t.Fatalf("entries = %+v, want the part alone", got)
+	}
+	if b := stores.Drive(); b == nil || len(b.Asks) != 0 || !b.HasPart(partItem) {
+		t.Fatalf("board = %+v, want the part and no ask", b)
+	}
+}
+
+// TestDriveReadPartRepublish: a board that differs only in its parts is published again, or the
+// workshops would keep reading the part they no longer may ask for.
+func TestDriveReadPartRepublish(t *testing.T) {
+	on := botparty.Drive{Bots: 3}
+	src, stores := partSource(t)
+	driveRoster(stores, 1, driveRecipe)
+	driveRoster(stores, 2)
+	var d driveState
+	d.read(src, on, t0)
+	if b := stores.Drive(); b == nil || !b.HasPart(partItem) {
+		t.Fatalf("board = %+v, want the part", b)
+	}
+	// The knower stops reading the board: the asks and the watch stay, the part goes.
+	driveRosterOld(stores, 1, driveRecipe)
+	d.read(src, on, t0.Add(time.Minute))
+	if b := stores.Drive(); b == nil || b.HasPart(partItem) {
+		t.Fatalf("board = %+v, want no part", b)
 	}
 }

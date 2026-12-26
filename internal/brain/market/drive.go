@@ -54,22 +54,24 @@ func (m *Market) driveHunt(h *botclient.PartyHunt) bool {
 	return b != nil && slices.ContainsFunc(h.Items, func(it int32) bool { return b.Managed(it) || b.HasPart(it) })
 }
 
-// partReady reports whether a learned gear target of the workshop makes its piece once the part is
-// found (#1575): the target's chain, planned from the stock the craft step reads (carried and the
-// private warehouse's), lacks the part and nothing else but what a spawned merchant sells, which the
-// shop errand buys (the armor chain, #1574). A chain that lacks a base material no merchant sells (the
-// Crystal D of a D-grade piece, while no workshop crystallizes) or an intermediate never made is not
-// ready: its part is worth no hunt. False before the private warehouse was looked at.
-func (m *Market) partReady(part int32) bool {
+// readyParts are the parts a learned gear target of the workshop makes its piece with once the part
+// is found (#1575): the target's chain, planned from the stock the craft step reads (carried and the
+// private warehouse's), lacks nothing but the part and what a spawned merchant sells, which the shop
+// errand buys (the armor chain, #1574). A chain that lacks a base material no merchant sells (the
+// Crystal D of a D-grade piece, while no workshop crystallizes) or an intermediate never made has no
+// ready part: its part is worth no hunt. Every target is planned once, whatever the parts asked
+// about. Nil before the private warehouse was looked at.
+func (m *Market) readyParts() map[int32]bool {
 	t, st := m.travel(), m.d.Warehouse.Private()
 	if t == nil || !st.Known {
-		return false
+		return nil
 	}
 	stock := make(map[int32]int64)
 	for _, r := range st.Contents {
 		stock[r.TemplateID] += int64(r.Count)
 	}
 	in := view.WorkshopInput(m.d.World, m.d.Persona, t, view.CraftStock(m.d.World, m.d.Persona, t), stock)
+	ready := make(map[int32]bool)
 	for _, tg := range craftplan.Targets(in, m.workshopGear()) {
 		if !tg.Learned {
 			continue
@@ -78,21 +80,19 @@ func (m *Market) partReady(part int32) bool {
 		if !ok || need.Exhausted {
 			continue
 		}
-		lacksPart, others := false, true
+		// The one item of the chain no merchant sells is the part this target waits for.
+		var part int32
+		unsold := 0
 		for _, g := range need.Lacks {
-			switch {
-			case g.ItemID == adenaID:
-			case g.ItemID == part:
-				lacksPart = true
-			case !t.SpawnedSold()[g.ItemID]:
-				others = false
+			if g.ItemID != adenaID && g.ItemID != part && !t.SpawnedSold()[g.ItemID] {
+				part, unsold = g.ItemID, unsold+1
 			}
 		}
-		if lacksPart && others {
-			return true
+		if unsold == 1 {
+			ready[part] = true
 		}
 	}
-	return false
+	return ready
 }
 
 // driveKills sets in out the bot's solo kill times against the monsters the drive watches, on the
