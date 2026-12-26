@@ -59,8 +59,16 @@ a `Send` can return.
   whatever the session's length: no redial, no abort, no reset of the abort count. `Run` returns
   the error, which is `Status.Err` of the stopped bot. A bot that is not persistent returns it
   unwrapped too.
-- A panel bot lands in the supervisor's default branch for an unknown error: offline, the error
-  as the reason. A distinct log level or a restart rule is the panel's (a follow-up).
+- A panel bot ends in its own case of `Supervisor.ended`, next to the commanded logout's: offline
+  (`Online` false) with `err.Error()` as its stop reason, which names the limit, the opcode and
+  the stop line, so the panel's table and the bot's page show it and `Out` does not count it as a
+  bot that should be running. No timer is armed, so nothing restarts it by itself; a panel
+  restart does not log it back in either (only a bot marked online is), and a person's spawn
+  does. It is logged at Error ("bot ended", then "stays offline: send guard stop; a person may
+  spawn it"), as the guard and the session log it; `bots swarm` logs "bot stopped" at Error too.
+  The count shows in `send_limit_stops_total` (`/debug/vars`, the panel's dashboard JSON) and as
+  the dashboard's "Send guard stops" stat. There is no state of its own: the commanded logout has
+  none either.
 - One bot's stop touches no other: the guard is one session's and its counters are the bot's.
 
 ## Proof
