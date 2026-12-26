@@ -1,12 +1,17 @@
 package e2e
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 )
 
 func TestLoadGM(t *testing.T) {
@@ -196,6 +201,130 @@ func TestScopeCheck(t *testing.T) {
 		err := scope(tt.target).check(tt.cmd)
 		if tt.ok != (err == nil) || err != nil && !errors.Is(err, ErrCommandRefused) {
 			t.Errorf("check(%q) with target %d = %v, want ok %v", tt.cmd, tt.target, err, tt.ok)
+		}
+	}
+}
+
+// TestGMToChar: the wait after a GM teleportto ends on the GM's own landing
+// (#1074). A CharInfo of the character broadcast before it, a store or gear
+// change, must not end the wait: the helper consumes the GM's own
+// TeleportToLocation (Await answers it with Appearing) and then a CharInfo
+// of the character.
+func TestGMToChar(t *testing.T) {
+	const gmID, charID, otherID int32 = 11, 22, 33
+	charInfo := func(id int32) botclient.Event { return botclient.CharInfo{ObjectID: id} }
+	landed := func(id int32) botclient.Event { return botclient.TeleportToLocation{ObjectID: id} }
+	command := botwire.EncodeSendBypassBuildCmd("teleportto e2eBot")
+	appearing := botwire.EncodeAppearing()
+	tests := []struct {
+		name string
+		char string
+		// in is what the server sends after the command.
+		in      []botclient.Event
+		wantErr string
+		// sent is what the GM sent.
+		sent [][]byte
+	}{
+		{
+			"a CharInfo before the landing does not end it", "e2eBot",
+			[]botclient.Event{charInfo(charID), landed(gmID), charInfo(charID)},
+			"",
+			[][]byte{command, appearing},
+		},
+		{
+			"the landing, then the CharInfo", "e2eBot",
+			[]botclient.Event{landed(gmID), charInfo(charID)},
+			"",
+			[][]byte{command, appearing},
+		},
+		{
+			"unrelated events between", "e2eBot",
+			[]botclient.Event{charInfo(otherID), landed(otherID), landed(gmID), charInfo(otherID), charInfo(charID)},
+			"",
+			[][]byte{command, appearing},
+		},
+		{
+			"no landing of the GM", "e2eBot",
+			[]botclient.Event{charInfo(charID), landed(otherID), charInfo(charID)},
+			"GM teleported to e2eBot",
+			[][]byte{command},
+		},
+		{
+			"the landing without the character", "e2eBot",
+			[]botclient.Event{landed(gmID), charInfo(otherID)},
+			"GM next to e2eBot",
+			[][]byte{command, appearing},
+		},
+		{
+			"a CharInfo of the character only before the landing", "e2eBot",
+			[]botclient.Event{charInfo(charID), landed(gmID)},
+			"GM next to e2eBot",
+			[][]byte{command, appearing},
+		},
+		{
+			"a character that is not the run's", "SomePlayer",
+			nil, "refused", nil,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newPipeConn()
+			c := newClient("gm", botclient.Self{ObjectID: gmID}, p, fireClock{}, func() {})
+			defer c.Close()
+			tg := &Target{scope: newScope()}
+			tg.scope.addChar("e2eBot", charID)
+			gm := &GMClient{Client: c, t: tg}
+			for _, ev := range tt.in {
+				c.in.push(item{ev: ev})
+			}
+			// The stream ends after them: a wait that wants more fails on the
+			// end instead of hanging.
+			c.in.close(io.EOF)
+			err := gmToChar(t.Context(), gm, tt.char, charID)
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Fatalf("gmToChar = %v, want nil", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Fatalf("gmToChar = %v, want an error naming %q", err, tt.wantErr)
+			}
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			if len(p.sent) != len(tt.sent) {
+				t.Fatalf("sent %d frames, want %d", len(p.sent), len(tt.sent))
+			}
+			for i, want := range tt.sent {
+				if !bytes.Equal(p.sent[i], want) {
+					t.Errorf("frame %d = %x, want %x", i, p.sent[i], want)
+				}
+			}
+			if tt.wantErr == "" {
+				if it, ok := c.in.pop(); ok && it.err == nil {
+					t.Errorf("unread %T after the wait ended: it ended before the CharInfo that followed the landing", it.ev)
+				}
+			}
+		})
+	}
+}
+
+// TestTeleporttoOnlyInGMToChar: every scenario's teleportto goes through
+// gmToChar, so none ends its wait on a CharInfo that came before the GM's
+// own landing (#1074).
+func TestTeleporttoOnlyInGMToChar(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		switch f {
+		case "helpers_m3_live_test.go", "gm_test.go", "gm.go":
+			continue
+		}
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(body), `"teleportto`) {
+			t.Errorf("%s sends teleportto itself: use gmToChar", f)
 		}
 	}
 }

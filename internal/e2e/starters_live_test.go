@@ -101,11 +101,7 @@ func killedAtSpot(f *farmer, sp datapack.Spot, leash int32) bool {
 func backToLevel1(t *testing.T, gm *GMClient, f *farmer) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if err := gm.Command(ctx, "teleportto "+f.name); err != nil {
-		t.Logf("cleanup: level of %s: %v", f.name, err)
-		return
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(f.id)); err != nil {
+	if err := gmToChar(ctx, gm, f.name, f.id); err != nil {
 		t.Logf("cleanup: level of %s: %v", f.name, err)
 		return
 	}

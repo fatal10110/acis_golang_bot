@@ -79,12 +79,7 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 	bot := enter(t, ctx, tg, account, character(t, account, nil), nil)
 	gm := enterGM(t, ctx, tg)
 
-	if err := gm.Command(ctx, "teleportto "+bot.Self.Name); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(bot.Self.ObjectID)); err != nil {
-		t.Fatalf("GM next to the bot: %v", err)
-	}
+	gmNextTo(t, ctx, gm, bot.Self.Name, bot.Self.ObjectID)
 	if err := gm.Select(ctx, bot.Self.ObjectID); err != nil {
 		t.Fatal(err)
 	}

@@ -297,12 +297,8 @@ func (c *runClan) dismissOn(t *testing.T, gm *GMClient, name string, objectID in
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if err := gm.Command(ctx, "teleportto "+name); err != nil {
+	if err := gmToChar(ctx, gm, name, objectID); err != nil {
 		t.Errorf("dismiss clan %s: %v", c.name, err)
-		return
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(objectID)); err != nil {
-		t.Errorf("dismiss clan %s: GM next to %s: %v", c.name, name, err)
 		return
 	}
 	if err := gm.OnTarget(ctx, objectID, "pledge dismiss"); err != nil {

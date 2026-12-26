@@ -48,12 +48,7 @@ func TestLiveClanInvite(t *testing.T) {
 	// when it stood in sight already, then recalls the bot to them both.
 	leaderID := leader.Self.ObjectID
 	tg.Own(leader.Self.Name, leaderID)
-	if err := gm.Command(ctx, "teleportto "+leader.Self.Name); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(leaderID)); err != nil {
-		t.Fatalf("GM next to %s: %v", leader.Self.Name, err)
-	}
+	gmNextTo(t, ctx, gm, leader.Self.Name, leaderID)
 	// The leader stays a stranger who never whispered: the bot accepts it
 	// as the commander it sees once its landing shows it, even when the
 	// invitation comes before that (#199).
