@@ -592,3 +592,123 @@ currency 1 moves the picks deeper (23.1, 0.96 deaths an hour).
   death) of the chosen picks is 2.6 M for the new half against 0.2 M as was, but the model has no respawn to wait
   for and the realized yields disagree (stays at a gap of 25 and more earned 1.3 to 1.7 M adena an hour against
   10 M at the edge). Whether the adena gain is kept is for the next split run (#1548).
+
+## A party leader dies again at a spot after its restart (#1585, new brain)
+
+`TestLiveBotPartyLeaderDeathNewBrain` fails now and then at its last step: after the GM's kill the restarted leader
+(a level 10 human fighter, two level 10 and 11 human mystics as members) died twice more, to Orc Fighters
+(npc 20093, level 10), `rule=critical`, `npc_of_spot=false`. The run of 2026-12-25 (run 59b103b, 21:00 to 22:32,
+`ui.log.final`: 524 present and 476 new bots; a leader is the account between a `party order` `lead` and its
+next order) says how often a leader of each half dies again at the same spot:
+
+| | present | new |
+| --- | --- | --- |
+| leader hours | 95.7 | 81.6 |
+| leader deaths (not entered dead) | 46 (0.48 an hour) | 54 (0.66 an hour) |
+| the same account's next death at the same spot within an hour of a leader death | 0 | 0 |
+| a leader death at a spot the account died at before (as a leader or not) | 1 | 0 |
+| leaders with 2 or more / 3 or more leader deaths | 13 / 8 | 12 / 5 |
+| deaths to a monster that is not of the spot (`npc_of_spot=false`) | 24 (0.25 an hour) | 42 (0.51 an hour) |
+| party stays (outcomes.jsonl, size 2 and more): deaths an hour | 0.57 | 0.37 |
+| `party leader: no spot of its band in reach, no trip` lines | 249 | 509 |
+
+- No leader of either half died twice at the same spot after its restart; the chains of three deaths hop between
+  spots. The pick rule is left alone: the count shows no repeat to prevent.
+- The leader death rate is 0.66 an hour against 0.48 (54 against 46 events, z about 1.6: not significant), and the
+  deaths an hour of the party stays are lower on the new half. What differs is where the leaders die: the deaths
+  to a monster that is not of the spot's own are about twice as many an hour (42 in 81.6 leader hours against 24 in
+  95.7, z about 2.9). All 42 are to an aggressive monster of the leader's level or lower, 31 of them with a spot
+  noted (the one it held: a walk to it, or a stray off it). The route reading refuses a pack of the bot's own level
+  for nothing unless a death taught it (route.go, `hardHit`, #1577), so a same-level aggressive pack on the way is
+  a risk only after a death. That is the lead for the follow-up; the scenario's death is one case of it.
+- Which it is: not the crew counted too strong, and not the neighbors' packs missing in the fit. The two later
+  deaths were 11 to 15 thousand units north of the held spot `gludio31_1725_25m1` (no 20093 in its makers, which
+  spawn 20131, 20006, 20326 and 20132), at the makers of `gludio31_1725_11` and `_12`, which do spawn 20093:
+  the leader died on the way or off its spot, where the fit of a crew at the spot is not asked. The scenario
+  is too blunt: it sets `SpotPolicy.DeathAvoid` to 0 (so the GM's kill does not make the restart pass over the
+  spot), and with it `Spots.Died` teaches nothing: no pack bound (learnPack), no route hazard (learnRoute, #1578),
+  no spot to move on from. After two real deaths on its way the leader walks the same route again; the lesson
+  of #1578 cannot act in that scenario. The scenario is in `internal/e2e`, not in this change (follow-up on #1375).
+- #1573's pay and #1578's route reach a leader's pick: `claimSpot` asks `routeKeeps` for the claims of a leader
+  that are its own walk (kinds pick, own, far, beside; demand, lower, starter and earn are solo paths), and `claimHunt` values a leader that is not a
+  workshop by `huntValuesBy`, the pay share (packOdds with the crew) in it. The specs `TestLeaderRouteLesson` and
+  `TestLeaderPickPaysItsDeaths` (spots/leader_spot_test.go) hold both. Four places a leader does not take them,
+  none shown to matter by the run, are recorded in the follow-up: a leader of a wide band orders its spots by the
+  crew's exp an hour (`PartyExpRates`) with no pay share; `allThin`'s lower spot is skipped for a leader
+  (`claimSpot`, `!party`); a party trip (a jump with a gatekeeper) plans no route check; and a demand party's hunt spot
+  (`claimHuntSpot`, `market.ClaimHuntSpot`, `TakeHunt`) is noted by `routeNote`, never refused.
+
+### Where the leaders die (#1590)
+
+The positions of the 42 deaths of the new half's leaders and the 24 of the present half's (`npc_of_spot=false`, run
+59b103b, `ui.log.final`; a leader is the account between a `party order` `lead` and its next order). The spot is the
+held maker's territory centre in the datapack (a straight line, no route). The run has neither #1578 (the route
+question of every claim) nor #1573 (the pay): its route check was the far walk's (`routeSafe`) alone, and it has no
+`spots: route` line.
+
+| death against the held spot | new (42) | present (24) | new an hour | present an hour |
+| --- | --- | --- | --- | --- |
+| over 3,500 units away (on the way) | 21 | 8 | 0.26 | 0.08 |
+| 3,500 or less (at it or near) | 10 | 8 | 0.12 | 0.08 |
+| no spot noted | 11 | 8 | 0.13 | 0.08 |
+
+| the last life event of the account before the death | new | present |
+| --- | --- | --- |
+| a restart (the walk back from town; the death comes 92 to 2,453 s later) | 23 | 8 |
+| the first life as leader | 11 | 8 |
+| a member's resurrection (the same place, 21 to 1,127 s later) | 8 | 8 |
+
+- The walk is the share. Only the far class differs (3.1 times), and of the three life stages only the walk back
+  from a restart does (23 against 8, 6.8 expected at an equal rate). The other two match the present half.
+- The leaders die inside the territory of a maker that spawns the killer in 31 of the 42 new deaths against 9 of the
+  24 present (0.38 an hour against 0.09): the walk passes through, or stands in, the reach of another spot's pack. The
+  killers are all aggressive, none the held spot's own, 27 of 42 within 15 levels under the leader (median gap 7.5 new,
+  8.5 present); rune floor monsters (npc 21445 to 21597) killed 14 of 42 new and 7 of 24 present.
+- The previous death of the same account (the one before the restart) was off its spot (`npc_of_spot=false`) in 16 of
+  the 23 new walks (3 of 8 present), and its killer was never the same monster as the next one's (0 of 23, 0 of 8): the
+  next death is to another monster of the same region (rune06 and rune07 spots, the Blazing Swamp, Schuttgart).
+  `learnRoute` (#1578) reads the spots of the route that spawn the one monster that killed the bot, so the lesson of
+  the first death did not touch the second walk. Of the 16, 2 had no spot noted (`Died` teaches nothing without a
+  spot), and in 11 of the other 14 the account held no `lead` order when it died (its last order was `unparty`, or none
+  yet): it led 34 to 917 s later. The 7 pairs that died close together (67 to 7,241 units) are all among those 11.
+- The packs do not tell them apart (`spotPack` of the killer's makers): the rune06 makers read 2.3 to 8.3 (one or
+  two monsters), the Blazing Swamp ones 5 to 13, the dion13 ones 14 to 17, against a median of 12 and a lower quartile
+  of 8.0 for the 2,713 aggressive spots of level 55 to 85. A refusal over a pack threshold low enough to catch these
+  refuses most walks (the 4,348 of 6,373 of the threshold 8 above), so no threshold is chosen from this run, and
+  reading the walk at a higher level (the leader's own, not its lowest member's) only loosens the check: every killer
+  is under the leader, so `hardHit` cannot fire, and a higher level drops spots out of `routeReadBelow`.
+- No leader of either half died twice at the same spot after its restart, and no leader died within 1,900 units of a
+  gatekeeper destination (teleports.xml, nearest 1,970), so no death at a landing.
+
+What the log cannot say: the route (the distance is a straight line to the maker's centre, and the restart line
+carries the corpse's position, not the town's); the party trip after a gatekeeper jump (the leader's jump writes no
+line, and `party trip: leaving the party` is a member's); whether a death was on the way or at the spot (`arrived`:
+`npc_of_spot=false` stands for "on the way" here); the share of the excess main already removes, since the run had no
+route question for a leader's own walk. Tonight's run is not that measure either: its build (main 7c2d30d4) has #1573
+and not #1578, so it writes no `spots: route` line (`answer=`, `near=`, `pack=`); it is the baseline of the leaders'
+deaths with #1573 alone. The first run with route lines is the one after it.
+
+The rule: a bot that dies on the way to its spot (it never arrived) notes every aggressive spot of that route, whatever
+monster killed it (`visit.wide`, `learnRoute`, for `DeathAvoid`), and a bot that leads bot members reads them risky
+(`routeRisk`) when their monsters are within `routeReadBelow` levels under its party's lowest member (the level of
+the read, not of the death) and the route neither starts nor ends within their reach (`routeHit.end`: no route
+avoids such a spot, and the pick judges the pack at the destination). The lesson is taught at any bot's death, as the
+leaders mostly led no party when the death before their restart happened. A solo bot keeps the lesson of the killer's
+spots (`visit.hazard`); a death at the spot or by a player teaches no route
+(`TestLeaderDeathOnTheWayTeachesTheNearPacks`). It acts on the walks that follow a death on the way, 14 of the 23 walks
+after a restart that taught a lesson, of which the 11 whose death came before the bot led a party; the 7 that follow a
+death at the spot are the pack bound's (`learnPack`), which reads the spot the bot held, not the way. A refusal costs
+picks, never the bot's spot: `routeRefuseMax` per pick, and the yield when it would leave the bot no spot
+(`pickRouted`).
+
+CPU of a leader's pick (`BenchmarkPickSpot`, `BenchmarkPickSpotLeader`, the whole datapack folded into the test
+navigation, the routes planned again every pick; a level 24 leader, the lowest level that claims a spot there, with a
+member of its level, no `PartyExpRates` or `ClaimHunt` hook): 3.24 to 3.30 ms and 87 pack fights an operation after the
+rule, 3.28 to 3.36 ms before it, against the solo bot's level 30 pick at 4.65 to 4.70 ms and 477 fights (4.65 to 4.67
+ms before). The rule adds nothing to a pick that holds no lesson (`routeRisk` reads `visit.wide` only while it is
+not empty). After a death on the way it adds the reads of the held spots per route question, and refusals: at most
+`routeRefuseMax`+1 more `pickOnce` runs, and one more for the yield, so up to five runs of about the pick's own cost
+(3.3 ms for the leader here, 16 ms in all) in a pick of the `DeathAvoid` window, one pick per `spotRetry`. The
+folded map has no route that passes a spot (the territories keep the Z of their own floors, and the spots are
+sparse), so a refusing pick cannot be measured on it; the bound is read from the code. #1591 points 1 and 2 are left:
+the replay (`TestReplayThinSpots`) is solo only and `outcomes.jsonl` has no leader flag or member levels.

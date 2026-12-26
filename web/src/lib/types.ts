@@ -153,6 +153,10 @@ export interface Metrics {
   reconnects: number;
   aborts: number;
   breaker_open: boolean;
+  /** Frames the bots wrote past a limit of the send guard, by limit (frames, emote, chat, bypass, drop, craft, multisell). */
+  send_limit_breaches_total: Record<string, number> | null;
+  /** Bots the send guard stopped, by the limit that stopped each; a stopped bot is offline with the limit as its reason. */
+  send_limit_stops_total: Record<string, number> | null;
   rules: Record<string, number> | null;
   queue_depth: Histogram;
   wake_lag_us: Histogram;

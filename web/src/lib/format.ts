@@ -113,3 +113,9 @@ export function matches(b: Bot, filter: string, names: ClassNames): boolean {
     s.toLowerCase().includes(f),
   );
 }
+
+/** The bots the send guard stopped, summed over the limits, and the limits that stopped some ("frames 2, chat 1"). */
+export function sendStops(byLimit: Record<string, number> | null | undefined): { total: number; hint: string } {
+  const hit = Object.entries(byLimit ?? {}).filter(([, n]) => n > 0);
+  return { total: hit.reduce((sum, [, n]) => sum + n, 0), hint: hit.map(([limit, n]) => `${limit} ${n}`).join(", ") };
+}

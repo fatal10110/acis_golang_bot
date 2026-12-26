@@ -1,8 +1,9 @@
 package botmetrics
 
 // SendLimit is one limit the session's send guard holds a bot's frames to
-// (botclient's sendGuard): the frame bucket and the reuse gates. The guard
-// only counts for now, so every count is a frame that went out anyway.
+// (botclient's sendGuard): the frame bucket and the reuse gates. A breach is
+// a frame past the count line, which went out anyway; a stop is a frame past
+// the wider stop line, which the guard dropped and which ended the bot.
 type SendLimit uint8
 
 const (
@@ -35,7 +36,16 @@ func (b *Bot) SendLimitBreach(l SendLimit) {
 	}
 }
 
-// zeroSendBreaches is Snapshot.SendLimitBreaches before any count.
+// SendLimitStop records that the guard stopped this bot at limit l. A guard
+// stops a bot once, so one bot adds at most one.
+func (b *Bot) SendLimitStop(l SendLimit) {
+	if b != nil && l < SendLimits {
+		b.sendStops[l].Add(1)
+	}
+}
+
+// zeroSendBreaches is Snapshot.SendLimitBreaches, and SendLimitStops, before
+// any count.
 func zeroSendBreaches() map[string]uint64 {
 	m := make(map[string]uint64, SendLimits)
 	for _, n := range sendLimitNames {

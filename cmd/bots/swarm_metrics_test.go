@@ -105,6 +105,10 @@ func TestServeMetrics(t *testing.T) {
 	reg := botmetrics.NewRegistry("rule")
 	reg.NewBot().Reconnect()
 	reg.NewBot().Abort()
+	// The send guard's stop and a breach show beside the other counters.
+	guarded := reg.NewBot()
+	guarded.SendLimitBreach(botmetrics.SendFrames)
+	guarded.SendLimitStop(botmetrics.SendFrames)
 	reg.SetBreaker(true)
 	tick := make(chan time.Time)
 	stop := serveMetrics(t.Context(), ln, reg, tick, slog.New(slog.DiscardHandler))
@@ -131,8 +135,11 @@ func TestServeMetrics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b := vars.Bots; b == nil || b.Bots != 2 || b.Reconnects != 1 || b.Aborts != 1 || !b.BreakerOpen || !b.At.Equal(at) {
-		t.Errorf("bots = %+v, want 2 bots, 1 reconnect, 1 abort, breaker open at %v", b, at)
+	if b := vars.Bots; b == nil || b.Bots != 3 || b.Reconnects != 1 || b.Aborts != 1 || !b.BreakerOpen || !b.At.Equal(at) {
+		t.Errorf("bots = %+v, want 3 bots, 1 reconnect, 1 abort, breaker open at %v", b, at)
+	}
+	if b := vars.Bots; b.SendLimitStops["frames"] != 1 || b.SendLimitBreaches["frames"] != 1 || b.SendLimitStops["chat"] != 0 {
+		t.Errorf("send limit stops %v breaches %v, want one frames each and a zero for every other limit", b.SendLimitStops, b.SendLimitBreaches)
 	}
 	if rt := vars.Bots.Runtime; rt.Goroutines == 0 || rt.HeapInuseBytes == 0 {
 		t.Errorf("runtime = %+v, want the process sampled by the collection", rt)

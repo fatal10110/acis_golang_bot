@@ -198,8 +198,13 @@ type Snapshot struct {
 	// SendLimitBreaches counts the frames the bots wrote past a limit of
 	// the session's send guard (Bot.SendLimitBreach), by limit, every limit
 	// listed: "frames" for the frame bucket and one per reuse gate. The
-	// guard only counts; a clean run reads zero everywhere.
+	// guard counts a frame past the count line and writes it; a clean run
+	// reads zero everywhere.
 	SendLimitBreaches map[string]uint64 `json:"send_limit_breaches_total"`
+	// SendLimitStops counts the bots the guard stopped past a limit
+	// (Bot.SendLimitStop), by the limit that stopped each, every limit
+	// listed. A stop is a bot ended for good, so a clean run reads zero.
+	SendLimitStops map[string]uint64 `json:"send_limit_stops_total"`
 	// NavBlocked, NavDesync and NavDoorReplan count the server's answers
 	// to the walker's own segments that differ from its check: a blocked
 	// stop, another destination, and another destination on a segment
@@ -408,8 +413,10 @@ func (r *Registry) collect(at time.Time) (*Snapshot, int64) {
 		s.NavPlans[planNames[i]] = sum.navPlans[i].Load()
 	}
 	s.SendLimitBreaches = make(map[string]uint64, SendLimits)
+	s.SendLimitStops = make(map[string]uint64, SendLimits)
 	for i := range sum.sendBreaches {
 		s.SendLimitBreaches[sendLimitNames[i]] = sum.sendBreaches[i].Load()
+		s.SendLimitStops[sendLimitNames[i]] = sum.sendStops[i].Load()
 	}
 	s.DecodeErrors = make(map[string]uint64)
 	for i := range sum.decodeErrors {
@@ -466,7 +473,7 @@ func (r *Registry) Last() *Snapshot {
 	for _, n := range planNames {
 		plans[n] = 0
 	}
-	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}, SendLimitBreaches: zeroSendBreaches()}
+	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}, SendLimitBreaches: zeroSendBreaches(), SendLimitStops: zeroSendBreaches()}
 	(&pvpSums{}).fill(s)
 	(&marketSums{}).fill(s)
 	(&lootSums{}).fill(s)
@@ -509,7 +516,7 @@ type Bot struct {
 	events, sent, paced, reconnects, aborts atomic.Uint64
 	panics                                  atomic.Uint64
 	decodeErrors                            [decodeSlots]atomic.Uint64
-	sendBreaches                            [SendLimits]atomic.Uint64
+	sendBreaches, sendStops                 [SendLimits]atomic.Uint64
 	navBlocked, navDesync, navDoorReplan    atomic.Uint64
 	navSegments, navFollowWater             atomic.Uint64
 	navPlans                                [planOutcomes]atomic.Uint64
@@ -557,6 +564,7 @@ func (b *Bot) fold(src *Bot) {
 	b.navFollowWater.Add(src.navFollowWater.Load())
 	for i := range src.sendBreaches {
 		b.sendBreaches[i].Add(src.sendBreaches[i].Load())
+		b.sendStops[i].Add(src.sendStops[i].Load())
 	}
 	for i := range src.navPlans {
 		b.navPlans[i].Add(src.navPlans[i].Load())

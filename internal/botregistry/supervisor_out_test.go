@@ -212,6 +212,7 @@ func TestSupervisorEndLogs(t *testing.T) {
 		runsOn bool
 	}{
 		{name: "commanded logout", err: botclient.ErrCommandedLogout, wantLevel: slog.LevelInfo, wantThen: "stays offline"},
+		{name: "send guard stop", err: guardStop(), wantLevel: slog.LevelError, wantThen: "stays offline: send guard stop; a person may spawn it"},
 		{name: "repeated aborts", err: botclient.ErrRepeatedAborts, wantLevel: slog.LevelWarn, wantThen: "restarts after the cool-down"},
 		{name: "account taken", err: botclient.ErrAccountTaken, wantLevel: slog.LevelWarn, wantThen: "stays offline"},
 		{name: "halted, breaker reset since", err: botclient.ErrLoginsHalted, wantLevel: slog.LevelWarn, wantThen: "restarts: the breaker was reset since", runsOn: true},

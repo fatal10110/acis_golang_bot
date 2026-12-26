@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/opcode"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -36,6 +37,11 @@ type sessionSpec struct {
 	brain botclient.Stepped
 	// broken makes every later frame fail to go out.
 	broken bool
+	// guard is the send guard between the brain and the connection, as
+	// Bot.play puts it; swallow makes the frames that reach the connection
+	// vanish, so that a flood to the guard (floodGuard) is not written.
+	guard   botclient.Sender
+	swallow bool
 }
 
 type sessionSender struct {
@@ -47,6 +53,9 @@ func (w sessionSender) Send(p []byte) error {
 	if w.s.broken {
 		return errSessionWrite
 	}
+	if w.s.swallow {
+		return nil
+	}
 	return w.out.Send(p)
 }
 
@@ -55,7 +64,9 @@ func newSessionSpec(t *testing.T, cfg botclient.BrainConfig) *sessionSpec {
 	t.Helper()
 	s := &sessionSpec{}
 	s.spec = newSpecBuilt(t, cfg, func(w *botclient.World, q *botclient.Events, out botclient.Sender, clock botclient.Clock, cfg botclient.BrainConfig, brain func(botclient.Sender) botclient.Stepped) botclient.Stepped {
-		s.brain = brain(sessionSender{s, out})
+		// The session's guard, a full bucket at entry as in Bot.play.
+		s.guard = botclient.GuardedSender(sessionSender{s, out}, clock, clock.Now(), nil)
+		s.brain = brain(s.guard)
 		return s.brain
 	})
 	return s
@@ -132,6 +143,24 @@ func (s *sessionSpec) ended(want error) {
 	}
 }
 
+// floodGuard sends frames past the guard's stop line, at one instant, as a
+// brain that floods would, and does not write them to the connection. The
+// guard is then stopped: the next frame the brain sends gets ErrSendLimit.
+func (s *sessionSpec) floodGuard() {
+	s.t.Helper()
+	s.swallow = true
+	defer func() { s.swallow = false }()
+	var err error
+	for range 3 * (botclient.FrameBurst + 2) {
+		if err = s.guard.Send([]byte{opcode.GameClientRequestItemList}); err != nil {
+			break
+		}
+	}
+	if !errors.Is(err, botclient.ErrSendLimit) {
+		s.t.Fatalf("a flood of frames ended with %v, want ErrSendLimit", err)
+	}
+}
+
 // sessionEnd is one way a session ends.
 type sessionEnd struct {
 	name string
@@ -169,6 +198,11 @@ func sessionEnds() []sessionEnd {
 			s.commandedOut()
 			unanswered(s)
 		}, botclient.ErrLogoutTimeout},
+		{"the send guard's stop", func(s *sessionSpec) {
+			s.floodGuard()
+			s.d.Logout(s.now)
+			s.run(sessionSoon)
+		}, botclient.ErrSendLimit},
 		{"a frame that does not go out", func(s *sessionSpec) {
 			s.broken = true
 			s.d.Logout(s.now)
@@ -181,12 +215,12 @@ func sessionEnds() []sessionEnd {
 //
 // TestSpecSessionEndsWith: what Run returns for each end of a session, which
 // is what the session does next: nil ends it cleanly, ErrCommandedLogout
-// stops the bot, a ServerClose or a LeaveWorld marks it kicked, a lost
+// and ErrSendLimit (the send guard's stop) stop the bot, a ServerClose or a LeaveWorld marks it kicked, a lost
 // connection is read for its cause, and any other error counts toward the
 // abort limit.
 func TestSpecSessionEndsWith(t *testing.T) {
 	// The errors the session tells apart.
-	named := []error{botclient.ErrCommandedLogout, botclient.ErrServerClose, botclient.ErrLeftWorld, botclient.ErrConnLost, botclient.ErrLogoutTimeout}
+	named := []error{botclient.ErrCommandedLogout, botclient.ErrServerClose, botclient.ErrLeftWorld, botclient.ErrConnLost, botclient.ErrLogoutTimeout, botclient.ErrSendLimit}
 	for _, e := range sessionEnds() {
 		t.Run(e.name, func(t *testing.T) {
 			s := newSessionSpec(t, specConfig())

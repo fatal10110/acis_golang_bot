@@ -42,9 +42,18 @@ type demandHunt struct {
 	// the board's wants the bot hunts (DemandWants) and a workshop's own published wants,
 	// refreshed by the demand tick, so a read per queued item is a map lookup.
 	lootWants map[int32]bool
+	// interScrolls are the scrolls of an ungraded intermediate (no gear, no grade) that a
+	// workshop's want on the board names: the scroll sale's other scrolls (saleScroll, #1580),
+	// refreshed by the demand tick (refreshInterScrolls) as lootWants is, since Keeps asks per
+	// item.
+	interScrolls map[int32]bool
 	// heldSent are the recipe scrolls last reported held and heldAt when (NoteHeld, #1552).
 	heldSent []int32
 	heldAt   time.Time
+	// partsSent are the units of the drive's parts last reported held and partsAt when
+	// (noteHeldParts, #1587).
+	partsSent map[int32]int32
+	partsAt   time.Time
 	// renewAt is when the claims are renewed next.
 	renewAt time.Time
 	// claims are the want claims the bot holds, by item.
@@ -102,7 +111,9 @@ func (m *Market) DemandTick(now time.Time) {
 		m.wantChecks(now)
 	}
 	m.partyClaims(now)
+	m.noteHeldParts(now)
 	m.demandKeepTick(now)
+	m.refreshInterScrolls(now)
 	m.refreshLootWants(now)
 }
 
@@ -123,10 +134,12 @@ func (m *Market) publishWants(now time.Time) {
 }
 
 // wantPieces are a workshop's wants, by item: one of each recipe scroll it hunts
-// (Hooks.HuntScrolls) at its capped worth (recipeWorth), and one of each drop-only shortfall
+// (Hooks.HuntScrolls) at its capped worth (recipeWorth), the scroll of the intermediate its plan
+// asks for (workshopBuys.chain) at the same, and one of each drop-only shortfall
 // material (Hooks.HuntShortfall, no merchant sells it) at its reference price, each price at
-// most the adena past its workshop tier's floor: what it pays a seller. None when that leaves
-// nothing.
+// most the adena past its workshop tier's floor: what it pays a seller. The part of a recipe the
+// drive hunts (DriveBoard.Parts) is wanted in the units the parts of up to partPieces pieces lack
+// (readyParts, #1587), as many as that adena pays at its price. None when that leaves nothing.
 func (m *Market) wantPieces() []botclient.WantPiece {
 	t := m.travel()
 	left := int64(m.carried(adenaID)) - m.floor(needs.TierWorkshop)
@@ -156,25 +169,41 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	if mine != nil && m.carried(mine.Scroll) == 0 {
 		add(mine.Scroll, min(mine.Worth, m.d.Persona.Spots.RecipeValueMax))
 	}
+	// The one intermediate recipe the plan asks for (#1580): the chain's scroll is no drive recipe,
+	// so every workshop that lacks the intermediate of a gear recipe it knows may post it.
+	// Not once the recipe is in the book: the plan that asked for it is a plan old (#1580).
+	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 && !m.d.World.Recipes.Has(m.buys.chainRecipe) {
+		add(w.Item, w.Most)
+	}
+	// units are the parts' units, by item: the rest is one unit.
+	units := make(map[int32]int32)
 	if f := m.d.Hooks.HuntShortfall; f != nil {
-		var ready map[int32]bool
+		// A part of the drive is wanted only for a piece the craft step makes with it (readyParts,
+		// #1575): a part nobody can craft with is worth no hunt. The parts come from the plan itself,
+		// not from the hook's shortfall: that one plans a single craft (Spots.HuntShortfall), so the
+		// stock that holds one piece's parts has dropped the part from it while the next two pieces
+		// still lack it (#1587).
+		if board != nil && len(board.Parts) > 0 {
+			for id, n := range m.readyParts() {
+				if _, sold := t.Cheapest()[id]; !sold && board.HasPart(id) && n > 0 {
+					add(id, int64(t.Prices()[id]))
+					units[id] = n
+				}
+			}
+		}
 		for id := range f() {
-			// A part of the drive is wanted only for a piece the craft step makes with it
-			// (readyParts, #1575): a part nobody can craft with is worth no hunt.
-			if _, sold := t.Cheapest()[id]; sold {
-				continue
-			}
-			if board.HasPart(id) && ready == nil {
-				ready = m.readyParts()
-			}
-			if !board.HasPart(id) || ready[id] {
+			if _, sold := t.Cheapest()[id]; !sold && !board.HasPart(id) {
 				add(id, int64(t.Prices()[id]))
 			}
 		}
 	}
 	var out []botclient.WantPiece
 	for _, id := range slices.Sorted(maps.Keys(price)) {
-		out = append(out, wantPiece(id, 1, price[id]))
+		// The parts of up to partPieces pieces, as many as the adena past the floor pays at the
+		// part's price (#1587): a unit is bought at its price, so the units times it stay within
+		// what the workshop can pay (a price is at most left, so one unit is always paid).
+		n := int32(min(int64(max(units[id], 1)), left/price[id]))
+		out = append(out, wantPiece(id, n, price[id]))
 	}
 	return out
 }

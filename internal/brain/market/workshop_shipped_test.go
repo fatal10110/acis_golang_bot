@@ -28,6 +28,13 @@ const (
 // keeper and no html pages (the warehouse look takes any keeper then).
 func shippedBootsRig(t *testing.T, items ...botclient.Item) *rig {
 	t.Helper()
+	return shippedBootsRigWith(t, nil, items...)
+}
+
+// shippedBootsRigWith is shippedBootsRig over a copy of the datapack's recipes that edit changes
+// (nil: none).
+func shippedBootsRigWith(t *testing.T, edit func(recipes map[int32]datapack.Recipe), items ...botclient.Item) *rig {
+	t.Helper()
 	if os.Getenv("BOT_DATAPACK_XML") == "" {
 		t.Skip("BOT_DATAPACK_XML not set")
 	}
@@ -37,6 +44,10 @@ func shippedBootsRig(t *testing.T, items ...botclient.Item) *rig {
 	}
 	d := *dp
 	d.NPCs = maps.Clone(dp.NPCs)
+	if edit != nil {
+		d.Recipes = maps.Clone(dp.Recipes)
+		edit(d.Recipes)
+	}
 	d.NPCs[keeper] = datapack.NPC{Type: "WarehouseKeeper"}
 	sl := *dp.Spawnlist
 	sl.Makers = append(slices.Clone(sl.Makers), &datapack.Maker{Spawns: []datapack.Spawn{{NPCID: keeper, Positions: []datapack.Position{{X: 100}}}}})

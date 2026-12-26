@@ -712,8 +712,12 @@ func cloneProject(p *botclient.Project) *botclient.Project {
 // once when the breaker was reset since; repeated aborts restart after
 // CoolDown; an account holding characters of no bot is dropped and the new
 // bot moves to the next account; every other end is stopped with its
-// reason. It logs the end, its reason and what follows: at Warn unless the
-// end was commanded, so a bot left out of the world shows in the log.
+// reason. The send guard's stop (ErrSendLimit) is one of them, as a commanded
+// logout is: offline with its reason, no restart by itself, and a person may
+// spawn the bot again. It logs the end, its reason and what follows: at Warn
+// unless the end was commanded, so a bot left out of the world shows in the
+// log; the guard's stop is logged at Error, as the guard and the session do,
+// because a bot that flooded the server is a defect.
 func (s *Supervisor) ended(account string, st *runState, err error) {
 	if err == nil {
 		err = errors.New("run ended")
@@ -741,6 +745,13 @@ func (s *Supervisor) ended(account string, st *runState, err error) {
 		logEnd(slog.LevelWarn, "moves to the next account")
 		delete(s.runs, account)
 		s.replace(b, err)
+	case errors.Is(err, botclient.ErrSendLimit):
+		// Never restarted by itself: the bot sent past a limit of the
+		// server, and a redial would send the same again. Offline, so a
+		// panel restart does not log it back in either; a person's spawn does.
+		logEnd(slog.LevelError, "stays offline: send guard stop; a person may spawn it")
+		delete(s.runs, account)
+		s.stopped(account, false, err.Error())
 	default:
 		level := slog.LevelWarn
 		if errors.Is(err, botclient.ErrCommandedLogout) {

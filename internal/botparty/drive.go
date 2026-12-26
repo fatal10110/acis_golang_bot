@@ -53,23 +53,26 @@ type DriveSource struct {
 // it wants them tried in.
 //
 // With Part set it is the hunt of the part of a recipe a workshop already knows (#1575): Scroll then
-// is the part's item, Recipe the recipe it is a material of, Covered the finds of it on their way to
-// a workshop and Sources the monsters that drop or spoil it. A part is one hunt, one party, however
-// many parts a piece takes: a find ends it (huntFound), and the want of the workshop that asks
-// decides whether another follows.
+// is the part's item, Recipe the recipe it is a material of, Units the parts the workshops that ask
+// want, Covered the parts of them held by a bot or on their way to a workshop (one a bot that found
+// parts and holds none yet) and Sources the monsters that drop or spoil it (#1587). A part party is
+// one at a source, as many as the units still short and the sources allow: a find ends the party
+// that made it (huntFound), and the want of the workshop that asks decides whether another follows.
 type DriveRecipe struct {
 	Scroll, Recipe int32
 	Knowers        int
 	Covered        int
+	Units          int
 	Part           bool
 	Sources        []DriveSource
 }
 
 // Need is the scrolls the drive still has to find: what DriveKnowers asks beyond the knowers and the
-// covered scrolls. A part is one find, whatever the knowers: it is wanted for a recipe they know.
+// covered scrolls. A part is the units the workshops want less the parts covered, whatever the
+// knowers: it is wanted for a recipe they know.
 func (r *DriveRecipe) Need() int {
 	if r.Part {
-		return 1 - r.Covered
+		return r.Units - r.Covered
 	}
 	return DriveKnowers - r.Knowers - r.Covered
 }
