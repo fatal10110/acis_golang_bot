@@ -140,7 +140,10 @@ runs as before. In one:
 - an item out of `Loot.Radius` goes back to the ground record, so the bot is not walked back across the pile. It is
   queued again when in reach;
 - an item there is no way to (no stand point, a failed walk, an aggressive monster) is followed by the next in the same
-  decision, up to 8 (`pileTries`, each a path search).
+  decision, up to 8 (`pileTries`, each may cost a path search);
+- a stack with an aggressive monster on the way goes back to the ground record and is looked at again after a minute
+  (`pileHeld`): the monster moves on. A monster standing over much of a pile costs the visit the decisions that look at
+  those stacks each minute. One with no stand point or a failed walk stays given up.
 
 **How many bots:** every bot that stands there, no cap. None is sent there, a claim already keeps two bots off one
 stack (`GroundClaims`), and a cap would only make a bot beside the adena ignore it. A cap belongs with a rule that

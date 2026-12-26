@@ -164,7 +164,7 @@ func TestPileKeeps(t *testing.T) {
 }
 
 // Only the others' adena makes a pile: not the bot's drops, a mate's, or other
-// items; and a loot stall keeps the order.
+// items.
 func TestPileIsOthersAdena(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -238,6 +238,63 @@ func TestPileGivesUpBehindAMonster(t *testing.T) {
 	}
 	if got := r.pick(now); got != pileID {
 		t.Fatalf("clicked %d, want the stack clear of the monster", got)
+	}
+}
+
+// A visit comes back to a stack it left for a monster, once pileHeld is over
+// and the way is clear; outside a visit the stack stays left.
+func TestPileMonsterMovesOn(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		n    int32
+		want int32
+	}{
+		{name: "in a visit", n: pileOver, want: 1},
+		{name: "outside a visit", n: 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, nil)
+			r.w.Apply(botclient.NPCInfo{ObjectID: 77, NPCID: ogreNPC, Attackable: true, Pos: botclient.Point{Y: 700}}, t0)
+			now := heap(r, 0, stack(1, 0, 500, 0))
+			for i := range tt.n {
+				r.see(stack(pileID+i, 600, 0, 0), t0)
+			}
+			// Outside a visit the decision ends with the stack given up.
+			for d := time.Duration(0); d <= lootRetry; d += lootRetry {
+				if got := r.pick(now.Add(d)); got != 0 {
+					taken(r, got, now.Add(d))
+					break
+				}
+			}
+			r.w.Apply(botclient.DeleteObject{ObjectID: 77}, now)
+			if got := r.pick(now.Add(pileHeld - time.Second)); got == 1 {
+				t.Fatal("looked again before pileHeld was over")
+			} else if got != 0 {
+				taken(r, got, now.Add(pileHeld-time.Second))
+			}
+			got := r.pick(now.Add(pileHeld + lootRetry))
+			if tt.want != 0 && got != tt.want || tt.want == 0 && got == 1 {
+				t.Fatalf("clicked %d once the monster left, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+// An own drop gone while queued behind the head is passed over: not clicked,
+// though without item weights (no travel map) nothing else holds it back.
+func TestPileDropGone(t *testing.T) {
+	const wolf = 77
+	r := newRig(t, nil)
+	r.cfg.Travel = nil
+	now := heap(r, pileOver, stack(1, 5, 0, 0))
+	// The pile is queued first, so the drop queues behind its head.
+	r.loot().Queued(now)
+	r.fight(wolf, now)
+	r.kill(wolf, stack(2, 25, 0, 0), now)
+	r.w.Apply(botclient.DeleteObject{ObjectID: wolf}, now)
+	r.feed(botclient.DeleteObject{ObjectID: 2}, now)
+	if got := r.pick(now.Add(lootFoughtFor)); got != 1 {
+		t.Fatalf("clicked %d, want the nearest stack", got)
 	}
 }
 

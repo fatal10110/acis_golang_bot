@@ -83,7 +83,7 @@ func (l *Loot) fetch(id int32, now time.Time) (act Action, ok, gaveUp bool) {
 	// lies, a wanted one set aside until the way is clear (walkClear, holdBack).
 	if (!open || !within3(from, at, pickupStand)) && !l.walkClear(from, at, now) {
 		l.log.Debug("loot: an item left, an aggressive monster above the bot stands on the way", "item", l.w.Ground[id].TemplateID)
-		l.holdBack(id)
+		l.holdBack(id, now)
 		return Action{}, false, true
 	}
 	if open {

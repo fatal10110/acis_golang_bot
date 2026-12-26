@@ -21,8 +21,11 @@ const (
 	// others' adena alone, and how long without adena in reach ends a visit.
 	pileRest = 10 * time.Minute
 	// pileTries is how many items one decision of a visit may give up for want
-	// of a way there before it passes the turn: each costs a path search.
+	// of a way there before it passes the turn: each may cost a path search.
 	pileTries = 8
+	// pileHeld is how long a visit leaves a stack an aggressive monster stands
+	// on the way to before it looks again: monsters move, the pile stays.
+	pileHeld = time.Minute
 )
 
 // pileVisit is the bot's visit to a ground pile and the tally of its line.
