@@ -166,10 +166,13 @@ func bpExpAll(fs ...*farmer) map[*farmer]int64 {
 // the leader's spots to those within it of recoverGround.
 func bpTrioOn(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, arm supplyArm, group string, start bpStart, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
 	t.Helper()
-	spots, travel := spotRegistry(t, tg), travelMap(t, tg)
+	var spots *botclient.SpotRegistry
 	if start.island > 0 {
 		spots = spotRegistryWithin(t, tg, recoverGround, start.island)
+	} else {
+		spots = spotRegistry(t, tg)
 	}
+	travel := travelMap(t, tg)
 	acc := func(n int) string { a, _ := tg.Account(group+arm.suffix, n); return a }
 	leader = bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel })
 	member := arm.member()

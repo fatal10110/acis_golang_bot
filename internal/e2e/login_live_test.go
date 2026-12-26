@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -84,6 +85,7 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 	if err := gm.Select(ctx, bot.Self.ObjectID); err != nil {
 		t.Fatal(err)
 	}
+	healSelf(t, ctx, gm, bot)
 	mob, err := gm.Spawn(ctx, gremlin)
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +131,28 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 	again := enter(t, ctx, tg, account, botclient.Character{Name: bot.Self.Name}, nil)
 	if again.Self.Name != bot.Self.Name {
 		t.Fatalf("relogin entered as %q, want %q", again.Self.Name, bot.Self.Name)
+	}
+}
+
+// healSelf has the GM, whose target is bot, restore its HP and waits until
+// bot reads the full bar. The characters keep their HP from the run before:
+// one that enters with a few points dies to the first hit, the death ends the
+// combat stance and the server lets a dropped character go at once
+// (network/disconnect_delay.go detachDelay), which is no AccountInUse.
+func healSelf(t *testing.T, ctx context.Context, gm *GMClient, bot *Client) {
+	t.Helper()
+	ui := userInfo(t, bot)
+	if ui.HP >= ui.MaxHP {
+		return
+	}
+	if err := gm.Command(ctx, "heal"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bot.Await(ctx, EntryTimeout, func(ev botclient.Event) bool {
+		s, ok := ev.(botclient.StatusUpdate)
+		return ok && s.ObjectID == bot.Self.ObjectID && s.Set&botclient.StatusHP != 0 && s.HP >= ui.MaxHP
+	}); err != nil {
+		t.Fatalf("bot reads its HP full after the GM's heal (entered with %d of %d): %v", ui.HP, ui.MaxHP, err)
 	}
 }
 
