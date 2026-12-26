@@ -106,7 +106,9 @@ func liveArmorChain(t *testing.T, arm supplyArm) {
 		switch {
 		case len(sentOf(f.watch.Sent(), botclient.OpRequestBuyItem)) == 0:
 			return fmt.Sprintf("no RequestBuyItem (rule %q, %d adena)", f.bot.Status().Rule, f.carries(adena))
-		case f.carries(gemstoneD) < 9:
+		case f.carries(gemstoneD) < 9 && len(sentOf(f.watch.Sent(), opcode.GameClientRequestRecipeItemMakeSelf)) == 0:
+			// The craft step run again takes the nine at once: a bag with none left and the craft
+			// sent is the purchase made.
 			return fmt.Sprintf("%d Gemstone D (rule %q)", f.carries(gemstoneD), f.bot.Status().Rule)
 		}
 		return ""
