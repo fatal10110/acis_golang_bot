@@ -218,7 +218,7 @@ The 27 that stayed whole, by reason:
 | `Rotate`: the sale cut needs a spot registry | equivalent: with no registry `Rotate` never leaves a town spell |
 | `Rule`: the craft step holds the turn (`ok \|\| step == stepCraft`) | equivalent: the fall-through finds the step still `craft` and answers the same |
 | `keepSets`: the cache; a chain `Shortfall` can not plan | equivalent: the cache is cost only, a chain it can not plan needs nothing |
-| `stockRequest`: a craft past the plan's `Exhausted` cap; a recipe scroll among the carried materials | the cap is 200,000 nodes: the project's `TestExhaustedChain` reaches it, but the workshop's stock request has no fixture with a graph that deep (#1523); `CraftStock` holds no scroll, so the guard is defensive |
+| `stockRequest`: a recipe scroll among the carried materials | `CraftStock` holds no scroll, so the guard is defensive; the plan's `Exhausted` cap beside it is held by `TestStockRequestPlanCap` |
 | `gearRows`: no Crystallize skill | equivalent: `CrystallizeWant` returns none at level 0 itself |
 | `hold`, `Learn`, `BuysScroll`, `Learnable`, `StampProducts`: the guard on a nil recipes map | defensive: reading a nil map is empty; the answers are the same |
 | `Learn`: a refusal naming scroll 0 | equivalent: template 0 is no carried item |
