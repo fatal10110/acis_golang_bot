@@ -23,7 +23,22 @@ import (
 // straight-line reach. It skips without BOT_DATAPACK_XML; CI prints the
 // numbers and nothing fails on a time. The new brain's pick must not be slower
 // than the present one's (about 13 ms).
-func BenchmarkPickSpot(bm *testing.B) {
+func BenchmarkPickSpot(bm *testing.B) { benchPick(bm, benchSolo) }
+
+// BenchmarkPickSpotLeader is BenchmarkPickSpot for the leader of a bot party of one bot member of
+// its own level (asLeader), at the lowest level from 20 where it claims a spot over the folded
+// map: the pick path of a leader (the party's weight, the route question of each claim) without
+// the kernel's hooks (PartyExpRates, ClaimHunt), which the rig has none of (#1590).
+func BenchmarkPickSpotLeader(bm *testing.B) { benchPick(bm, benchLeader) }
+
+type benchMode int
+
+const (
+	benchSolo benchMode = iota
+	benchLeader
+)
+
+func benchPick(bm *testing.B, mode benchMode) {
 	dir := os.Getenv("BOT_DATAPACK_XML")
 	if dir == "" {
 		bm.Skip("BOT_DATAPACK_XML not set")
@@ -74,11 +89,29 @@ func BenchmarkPickSpot(bm *testing.B) {
 			near++
 		}
 	}
-	// One pick, opened by hand, to count the fights it runs.
-	opened := s.openFights(now)
-	s.pickSpot(now)
-	fights := s.visit.fights.computed
-	s.closeFights(opened)
+	// One pick, opened by hand, to count the fights it runs. A leader looks for the lowest level
+	// that claims a spot: most levels have none of the band in reach of the folded map.
+	var fights int
+	for level := int32(20); ; level++ {
+		if mode == benchSolo {
+			level = self.Level
+		} else {
+			self.Level = level
+			asLeader(s, level)
+		}
+		s.Leave()
+		s.visit.retryAt = now.Add(-1)
+		opened := s.openFights(now)
+		s.pickSpot(now)
+		fights = s.visit.fights.computed
+		s.closeFights(opened)
+		if s.Farm().Held {
+			break
+		}
+		if mode == benchSolo || level > 70 {
+			bm.Fatal("the pick claimed no spot: the benchmark measures nothing")
+		}
+	}
 	if fights == 0 {
 		bm.Fatal("the pick fought no spot: the benchmark measures nothing")
 	}
@@ -86,9 +119,11 @@ func BenchmarkPickSpot(bm *testing.B) {
 	for range bm.N {
 		s.Leave()
 		s.visit.retryAt = now.Add(-1)
+		s.visit.far = nil
 		s.pickSpot(now)
 	}
 	bm.ReportMetric(float64(fights), "fights/op")
+	bm.ReportMetric(float64(self.Level), "level")
 	bm.ReportMetric(float64(len(moved)), "spots")
 	bm.ReportMetric(float64(near), "near-spots")
 }

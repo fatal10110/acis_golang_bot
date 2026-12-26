@@ -8,7 +8,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Loading } from "../components/ui/States";
 import { api } from "../lib/api";
-import { time } from "../lib/format";
+import { sendStops, time } from "../lib/format";
 import type { Sample } from "../lib/history";
 import type { Dashboard as DashboardData } from "../lib/types";
 import { useRun } from "../lib/useRun";
@@ -36,6 +36,7 @@ export function Dashboard({ dash, samples, ask }: { dash: DashboardData | undefi
   );
   if (!dash) return <Loading what="the dashboard" />;
   const m = dash.metrics;
+  const stops = sendStops(m?.send_limit_stops_total);
   const rules = Object.entries(m?.rules ?? {}).sort((a, b) => b[1] - a[1]);
   const plans = Object.entries(m?.nav_plans_total ?? {}).sort((a, b) => b[1] - a[1]);
   const planTime = m?.nav_plan_us;
@@ -106,6 +107,7 @@ export function Dashboard({ dash, samples, ask }: { dash: DashboardData | undefi
         <Stat label="Bots" value={dash.bots} hint="in the registry" />
         <Stat label="Reconnects" value={m?.reconnects ?? 0} />
         <Stat label="Server aborts" value={m?.aborts ?? 0} />
+        <Stat label="Send guard stops" value={stops.total} hint={stops.hint || "bots stopped past a send limit"} />
         <Stat label="Packets sent" value={m?.sent ?? 0} />
         <Stat label="Paced" value={m?.paced ?? 0} hint="sends held by a pacing gate" />
         <Stat label="Events" value={m?.events ?? 0} />
