@@ -95,6 +95,11 @@ type Run struct {
 	// after it: a run that ends right after reporting never loses them. It
 	// is called before the RunFunc returns.
 	Learned func(name string, classID int32)
+	// Brain is the brain the run plays (Config.BrainName), read once at its
+	// start: the run builds its bot with it, so that a setting changed
+	// meanwhile reaches the next run and the log, the bot list and the
+	// party organizer keep naming this one's. "" without the hook.
+	Brain string
 	// Live hands the supervisor the run's bot once the RunFunc built it,
 	// before it runs: until the run reports its end, the supervisor reads
 	// its status (Status.Live) and passes it commands (Command). Like
@@ -143,7 +148,9 @@ type Config struct {
 	// (composition.md, "TR1"), read on the supervisor goroutine; nil takes
 	// those of the preset's name, the support and workshop presets'.
 	PresetTraits func(name string) Traits
-	// NewBrain says whether a bot of a preset plays the new brain, in a run
+	// NewBrain says whether a run of a bot of a preset plays the new brain,
+	// asked once at its start. A run that is not split may leave it nil or
+	// answer the same for every bot; a run
 	// split between two brains (a share of the bots strictly between 0 and 1
 	// on the new one): the organizer keeps the halves out of each other's
 	// parties (Candidate.NewBrain), read on the supervisor goroutine; nil for
@@ -236,6 +243,10 @@ type runState struct {
 	// bot is the live run's bot once it handed it over (Run.Live), nil
 	// otherwise.
 	bot runBot
+	// brain, newBrain and drive are Config.BrainName, NewBrain and
+	// OnNewBrain as the run started: the brain its bot was built with.
+	brain           string
+	newBrain, drive bool
 	// party is the organizer's record of the live run.
 	party partyLink
 }
@@ -547,7 +558,10 @@ func (s *Supervisor) start(account string) {
 		s.slots[account] = slot
 	}
 	ctx, cancel := context.WithCancel(s.base)
-	s.runs[account] = &runState{cancel: cancel}
+	st := &runState{cancel: cancel, brain: s.brainOf(b)}
+	st.newBrain = s.cfg.NewBrain != nil && s.cfg.NewBrain(b.Preset, b.Account)
+	st.drive = s.cfg.OnNewBrain != nil && s.cfg.OnNewBrain(b.Preset, b.Account)
+	s.runs[account] = st
 	r := Run{
 		Account:   account,
 		Character: ch,
@@ -558,6 +572,7 @@ func (s *Supervisor) start(account string) {
 		Project:   cloneProject(b.Project),
 		Markers:   s.cfg.Registry.Markers(),
 		Metrics:   slot,
+		Brain:     st.brain,
 		Learned: func(name string, classID int32) {
 			s.mail.post(event{account: account, learned: true, name: name, class: classID})
 		},
@@ -570,8 +585,8 @@ func (s *Supervisor) start(account string) {
 		s.mail.post(event{account: account, err: err})
 	})
 	args := []any{"account", account, "preset", b.Preset}
-	if brain := s.brainOf(b); brain != "" {
-		args = append(args, "brain", brain)
+	if st.brain != "" {
+		args = append(args, "brain", st.brain)
 	}
 	s.log.Info("bot starts", args...)
 }
@@ -837,6 +852,10 @@ func (s *Supervisor) List(ctx context.Context) ([]Status, error) {
 			v := Status{Bot: b, Run: st.state(), Brain: s.brainOf(b)}
 			if v.Run == RunCoolingDown {
 				v.RestartAt = st.retryAt
+			}
+			if st != nil && st.cancel != nil {
+				// A live run keeps the brain it started with.
+				v.Brain = st.brain
 			}
 			if st != nil && st.bot != nil {
 				snap := st.bot.Status()

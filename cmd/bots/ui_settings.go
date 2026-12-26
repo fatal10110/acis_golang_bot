@@ -15,12 +15,14 @@ func (o uiOptions) flagSettings() botregistry.Settings {
 	ids := append([]int32{}, o.gm.commanders...)
 	servitorLines, xpCutoff, weights, factor, demand := o.servitorLines, o.party.xpCutoff, o.party.weights, o.party.falloffFactor, o.party.demandWeight
 	items, spoil, currency := o.party.dropItems, o.party.dropSpoil, o.party.dropCurrency
+	presetBrains := o.presetBrains
 	num := func(v int64) *int64 { return &v }
 	return botregistry.Settings{
 		Commanders:        &ids,
 		GMMinLevel:        num(int64(o.gm.minLevel)),
 		MaxOnline:         num(int64(o.maxOnline)),
 		ServitorLines:     &servitorLines,
+		PresetBrains:      &presetBrains,
 		StoreBudget:       num(o.store.budget),
 		ValuablesBudget:   num(o.store.valuablesBudget),
 		WorkshopBudget:    num(o.store.workshopBudget),
@@ -54,6 +56,7 @@ func (o *uiOptions) useSettings(s botregistry.Settings) {
 	o.gm.minLevel = int(*s.GMMinLevel)
 	o.maxOnline = int(*s.MaxOnline)
 	o.servitorLines = *s.ServitorLines
+	o.presetBrains = *s.PresetBrains
 	o.store.budget, o.store.valuablesBudget, o.store.workshopBudget = *s.StoreBudget, *s.ValuablesBudget, *s.WorkshopBudget
 	o.store.perTown, o.store.spacing = int(*s.StoresPerTown), int(*s.StoreSpacing)
 	o.store.adsPerHour, o.store.adRegionGap = int(*s.AdsPerHour), time.Duration(*s.AdRegionGapMS)*time.Millisecond
@@ -106,12 +109,24 @@ func newLiveSettings(auth *botclient.Authority, sh shared) *liveSettings {
 type sessionSettings struct {
 	storeBudget, workshopBudget, valuablesBudget int64
 	servitorLines                                bool
+	// presetBrains is replaced whole and never written to.
+	presetBrains botregistry.PresetBrains
 }
 
 // apply is the supervisor's botregistry.Config.ApplySettings: s has every
 // field set, each in its flag's bounds.
 func (l *liveSettings) apply(s botregistry.Settings) error {
-	// The one that can refuse goes first, so a refusal changes nothing.
+	// Those that can refuse go first, so a refusal changes nothing.
+	var named botregistry.PresetBrains
+	if s.PresetBrains != nil {
+		var err error
+		if named, err = botregistry.ParsePresetBrains(*s.PresetBrains); err != nil {
+			return fmt.Errorf("%w: %w", botregistry.ErrSetting, err)
+		}
+		if err := checkPresetBrains(named); err != nil {
+			return fmt.Errorf("%w: %w", botregistry.ErrSetting, err)
+		}
+	}
 	if err := l.ads.SetLimits(time.Duration(*s.AdRegionGapMS)*time.Millisecond, int(*s.AdsPerHour)); err != nil {
 		return err
 	}
@@ -132,9 +147,16 @@ func (l *liveSettings) apply(s botregistry.Settings) error {
 	defer l.mu.Unlock()
 	l.session = sessionSettings{
 		storeBudget: *s.StoreBudget, workshopBudget: *s.WorkshopBudget, valuablesBudget: *s.ValuablesBudget,
-		servitorLines: *s.ServitorLines,
+		servitorLines: *s.ServitorLines, presetBrains: named,
 	}
 	return nil
+}
+
+// presetBrains is the preset_brains setting in effect.
+func (l *liveSettings) presetBrains() botregistry.PresetBrains {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.session.presetBrains
 }
 
 // onSession sets sh's per-session values to the settings in effect, for a

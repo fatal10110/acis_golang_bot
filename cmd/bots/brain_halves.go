@@ -4,10 +4,10 @@ import (
 	"cmp"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
 )
 
-// halves is the hook of botregistry.OrganizerConfig.NewBrain and
-// botregistry.Config.NewBrain: whether account's run of the named preset plays
+// halves is the hook of botregistry.OrganizerConfig.NewBrain: whether account's run of the named preset plays
 // the new brain, so that the organizer keeps the two halves of a split run out
 // of each other's parties (Candidate.NewBrain). Nil unless the share is
 // strictly between 0 and 1: under -brain, with no share or with all of them,
@@ -21,6 +21,17 @@ func (c brainChoice) halves() func(preset, account string) bool {
 		p, ok := findPreset(preset)
 		return ok && c.forAccount(p, account).newBrain()
 	}
+}
+
+// brainHooks sets the panel supervisor's preset check and brain hooks, each
+// reading choice, the setting in effect, when the supervisor asks: the hooks at
+// a run's start, which keeps the answers. NewBrain answers in a run on one brain too, alike for every bot:
+// the presets' brains may differ, and change, without a share.
+func brainHooks(cfg *botregistry.Config, datapack string, choice func() brainChoice) {
+	cfg.CheckPreset = func(name string) error { return checkPanelPreset(name, datapack, choice()) }
+	onNew := func(preset, account string) bool { return choice().onNew(preset, account) }
+	cfg.NewBrain, cfg.OnNewBrain = onNew, onNew
+	cfg.BrainName = func(preset, account string) string { return choice().nameOf(preset, account) }
 }
 
 // onNew is the hook of botregistry.OrganizerConfig.OnNewBrain and botregistry.Config.OnNewBrain:
@@ -51,5 +62,9 @@ func (c brainChoice) nameOf(preset, account string) string {
 // logs it: the brain given for the run, or the presets' own, and the share on
 // the new brain.
 func (c brainChoice) attrs() []any {
-	return []any{"brain", cmp.Or(c.flag, "preset's own"), "brain_new_share", c.share}
+	attrs := []any{"brain", cmp.Or(c.flag, "preset's own"), "brain_new_share", c.share}
+	if len(c.presets) > 0 {
+		attrs = append(attrs, "preset_brains", c.presets.String())
+	}
+	return attrs
 }

@@ -312,8 +312,14 @@ brain costs). Judge one change per run: before a split run, every other switch i
   0 the halves differ by more than the brain. Judge such a change among the new half, bots with
   `switches=` naming it against bots without (the `session meter` line); the present half never has
   them.
+- **Brain by preset.** The panel may also put single presets on the new brain, by `-preset-brains`
+  or the Settings page's `preset_brains` (`hunter=new`; [`cli.md`](cli.md)). No preset is named by
+  default. For a split run leave it empty, or the halves differ by preset too. To undo it without a
+  build, clear the field (or set `preset=present`), then despawn and spawn the bots of the preset or
+  restart the panel.
 - **What names the brain.** `panel starts` and `swarm starts` log `brain` (`preset's own` when
-  `-brain` is not given) and `brain_new_share`. `bot starts` (the panel) names each bot's brain, the
+  `-brain` is not given) and `brain_new_share`; `panel starts` adds `preset_brains` when a preset is
+  named. `bot starts` (the panel) names each bot's brain, the
   panel's bot list and a bot's page show it, each `session meter` line carries `brain=present` or
   `brain=new`, and each outcome record of `-outcome-log` has a `brain` field, so the stays can be
   split afterwards. All of them come from the constructor the bot's sessions use, never from a

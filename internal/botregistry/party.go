@@ -32,8 +32,7 @@ func (s *Supervisor) candidates() []botparty.Candidate {
 		}
 		st.party.poll()
 		c := partyCandidateOf(s.cfg.PresetTraits, b.Account, b.Preset, st.bot.Status(), &st.party)
-		c.NewBrain = s.cfg.NewBrain != nil && s.cfg.NewBrain(b.Preset, b.Account)
-		c.DriveBrain = s.cfg.OnNewBrain != nil && s.cfg.OnNewBrain(b.Preset, b.Account)
+		c.NewBrain, c.DriveBrain = st.newBrain, st.drive
 		c.Character = cmp.Or(c.Character, b.Name)
 		c.Mode, c.Group, c.Lead = b.PartyMode, b.PartyGroup, b.PartyLead
 		out = append(out, c)

@@ -38,6 +38,10 @@ Ships in P7. Party mode and pins: [organizer](organizer.md#pinned-parties).
   `level 20`); one the server does not name is refused (`ErrSetting`). The next pass and
   `FormParty` read it: an auto party with a bot member a stricter one leaves out breaks as
   `xp cutoff`, and `FormParty` refuses such an auto party.
+- **Halves**: the panel's organizer keeps bots on different brains out of each other's parties
+  (`Candidate.NewBrain`), whether a share split them or `preset_brains` names a preset's brain
+  ([composition](composition.md#halves-of-a-split-run)). Each bot's half is the brain its run
+  started with.
 - **Weights** (#1008): the Settings page's `party_weights` (flag `-party-weights`), a text setting of
   `preset=weight` entries and optional `role:damage|healer|support` factors
   ([composition](composition.md#grouping)), saved in one form (presets, then roles, each in name

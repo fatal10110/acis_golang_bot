@@ -52,13 +52,18 @@ type Settings struct {
 	MaxOnline *int64 `json:"max_online,omitempty"`
 	// ServitorLines is every bot's persona switch ServitorLines
 	// (-servitor-lines).
-	ServitorLines   *bool  `json:"servitor_lines,omitempty"`
-	StoreBudget     *int64 `json:"store_budget,omitempty"`
-	ValuablesBudget *int64 `json:"valuables_budget,omitempty"`
-	WorkshopBudget  *int64 `json:"workshop_budget,omitempty"`
-	StoresPerTown   *int64 `json:"stores_per_town,omitempty"`
-	StoreSpacing    *int64 `json:"store_spacing,omitempty"`
-	AdsPerHour      *int64 `json:"ads_per_hour,omitempty"`
+	ServitorLines *bool `json:"servitor_lines,omitempty"`
+	// PresetBrains names the brain of the presets it lists, in its text form
+	// (-preset-brains; ParsePresetBrains: "preset=present" or "preset=new"
+	// entries, empty for none). A bot takes it on its next run; -brain
+	// overrides it.
+	PresetBrains    *string `json:"preset_brains,omitempty"`
+	StoreBudget     *int64  `json:"store_budget,omitempty"`
+	ValuablesBudget *int64  `json:"valuables_budget,omitempty"`
+	WorkshopBudget  *int64  `json:"workshop_budget,omitempty"`
+	StoresPerTown   *int64  `json:"stores_per_town,omitempty"`
+	StoreSpacing    *int64  `json:"store_spacing,omitempty"`
+	AdsPerHour      *int64  `json:"ads_per_hour,omitempty"`
 	// AdRegionGapMS is -ad-region-gap in milliseconds.
 	AdRegionGapMS *int64 `json:"ad_region_gap_ms,omitempty"`
 	// PartyBand and PartyMaxSpread are the party organizer's Band and
@@ -141,6 +146,7 @@ var settingList = []Setting{
 	{Name: "gm_min_level", Flag: "gm-min-level", Applies: AppliesNow, Min: 0, Max: 8, num: func(s *Settings) **int64 { return &s.GMMinLevel }},
 	{Name: "max_online", Flag: "max-online", Applies: AppliesNewSpawns, Min: 1, Max: math.MaxInt32, num: func(s *Settings) **int64 { return &s.MaxOnline }},
 	{Name: "servitor_lines", Flag: "servitor-lines", Applies: AppliesNextSession},
+	{Name: "preset_brains", Flag: "preset-brains", Applies: AppliesNextSession},
 	{Name: "store_budget", Flag: "store-budget", Applies: AppliesNextSession, Min: 1, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.StoreBudget }},
 	{Name: "valuables_budget", Flag: "valuables-budget", Applies: AppliesNextSession, Min: 1, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.ValuablesBudget }},
 	{Name: "workshop_budget", Flag: "workshop-budget", Applies: AppliesNextSession, Min: 1, Max: math.MaxInt64, num: func(s *Settings) **int64 { return &s.WorkshopBudget }},
@@ -188,6 +194,10 @@ func (st Setting) Value(s Settings) any {
 	case st.Name == "servitor_lines":
 		if s.ServitorLines != nil {
 			return *s.ServitorLines
+		}
+	case st.Name == "preset_brains":
+		if s.PresetBrains != nil {
+			return *s.PresetBrains
 		}
 	case st.Name == "party_xp_cutoff":
 		if s.PartyXPCutoff != nil {
@@ -241,6 +251,11 @@ func (s Settings) Validate() error {
 			if id <= 0 {
 				return fmt.Errorf("%w: commanders: object id %d: want a positive number", ErrSetting, id)
 			}
+		}
+	}
+	if s.PresetBrains != nil {
+		if _, err := ParsePresetBrains(*s.PresetBrains); err != nil {
+			return fmt.Errorf("%w: %w", ErrSetting, err)
 		}
 	}
 	if s.PartyXPCutoff != nil {
@@ -346,6 +361,14 @@ func (s Settings) Merge(over Settings) Settings {
 	if b := pick(s.ServitorLines, over.ServitorLines); b != nil {
 		v := *b
 		out.ServitorLines = &v
+	}
+	if x := pick(s.PresetBrains, over.PresetBrains); x != nil {
+		v := *x
+		// The text ParsePresetBrains reads, in its one form.
+		if b, err := ParsePresetBrains(v); err == nil {
+			v = b.String()
+		}
+		out.PresetBrains = &v
 	}
 	if x := pick(s.PartyXPCutoff, over.PartyXPCutoff); x != nil {
 		v := *x
