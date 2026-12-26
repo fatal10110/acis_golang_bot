@@ -162,3 +162,37 @@ func (p panicAfterFlood) Run(done, logout <-chan struct{}) error {
 	p.flood()
 	panic("brain bug")
 }
+
+// TestSessionSendLimitBeatsABrainThatIgnoresIt: a brain that floods the guard,
+// ignores the error of the send and ends with something else (a kick) ends the
+// session with the stop, so the bot does not redial.
+func TestSessionSendLimitBeatsABrainThatIgnoresIt(t *testing.T) {
+	for _, persistent := range []bool{true, false} {
+		t.Run(fmt.Sprintf("persistent %v", persistent), func(t *testing.T) {
+			n := &fakeNet{games: []gameScript{serverCloseEnd, serverCloseEnd}}
+			b, clock, ctx := startBot(t, persistent, n)
+			b.newSession = func(w *World, q *Events, out Sender, c Clock, cfg BrainConfig) (SessionBrain, error) {
+				return ignoringBrain{out: out}, nil
+			}
+			var still sync.Mutex
+			err := runBotUnmoved(ctx, b, clock, &still)
+			if !errors.Is(err, ErrSendLimit) {
+				t.Fatalf("Run = %v, want ErrSendLimit", err)
+			}
+			if n.entered != 1 {
+				t.Errorf("sessions entered = %d, want 1: the bot must not redial", n.entered)
+			}
+			checkJoined(t, n)
+		})
+	}
+}
+
+// ignoringBrain floods its sender, drops the errors and ends as a kick does.
+type ignoringBrain struct{ out Sender }
+
+func (p ignoringBrain) Run(done, logout <-chan struct{}) error {
+	for range 3 * (frameBurst + 2) {
+		_ = p.out.Send([]byte{opcode.GameClientRequestItemList})
+	}
+	return ErrServerClose
+}

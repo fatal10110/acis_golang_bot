@@ -125,11 +125,14 @@ func TestGuardStopsAtTheBucket(t *testing.T) {
 		wait    time.Duration
 		written int
 		stops   uint64
+		// breaches are the frames written past the count line: the 13th to
+		// the 24th, and the 25th once refilled. The frame that stops is none.
+		breaches uint64
 	}{
-		{"24 at the start", 24, 0, 24, 0},
-		{"the 25th", 25, 0, 24, 1},
-		{"24, a frame refilled, the 25th", 25, guardFrame, 25, 0},
-		{"24, one ns short of a frame, the 25th", 25, guardFrame - 1, 24, 1},
+		{"24 at the start", 24, 0, 24, 0, 12},
+		{"the 25th", 25, 0, 24, 1, 12},
+		{"24, a frame refilled, the 25th", 25, guardFrame, 25, 0, 13},
+		{"24, one ns short of a frame, the 25th", 25, guardFrame - 1, 24, 1, 12},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := botmetrics.NewRegistry()
@@ -154,6 +157,9 @@ func TestGuardStopsAtTheBucket(t *testing.T) {
 			}
 			if got := collectStops(r)["frames"]; got != tt.stops {
 				t.Errorf("frames stops = %d, want %d", got, tt.stops)
+			}
+			if got := collectBreaches(r)["frames"]; got != tt.breaches {
+				t.Errorf("frames breaches = %d, want %d", got, tt.breaches)
 			}
 		})
 	}
