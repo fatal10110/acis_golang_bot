@@ -1,6 +1,7 @@
 package market
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -14,7 +15,7 @@ import (
 // store registry (botclient.DriveBoard) and the bots read it: a workshop asks only for the recipe it
 // is assigned, every bot lists its kill times against the drive's monsters (its spots filtered by the
 // fight model with the pack read as ReadAdded), the leader of a drive party claims its spot by the
-// same reading, and a bot that holds recipe scrolls says so (NoteHeld). With no board published,
+// same reading, and a bot that holds recipe scrolls or parts says so (NoteHeld, noteHeldParts). With no board published,
 // every one of them does what it did.
 
 const (
@@ -54,14 +55,22 @@ func (m *Market) driveHunt(h *botclient.PartyHunt) bool {
 	return b != nil && slices.ContainsFunc(h.Items, func(it int32) bool { return b.Managed(it) || b.HasPart(it) })
 }
 
+// partPieces is how many pieces of one target the want of a part counts parts for (#1587): the
+// parts of three pieces, the bound the workshop's own plan keeps (workshopCrafts).
+const partPieces = 3
+
 // readyParts are the parts a learned gear target of the workshop makes its piece with once the part
-// is found (#1575): the target's chain, planned from the stock the craft step reads (carried and the
-// private warehouse's), lacks nothing but the part and what a spawned merchant sells, which the shop
-// errand buys (the armor chain, #1574). A chain that lacks a base material no merchant sells (the
-// Crystal D of a D-grade piece, while no workshop crystallizes) or an intermediate never made has no
-// ready part: its part is worth no hunt. Every target is planned once, whatever the parts asked
-// about. Nil before the private warehouse was looked at.
-func (m *Market) readyParts() map[int32]bool {
+// is found (#1575), each with the units the workshop wants of it (#1587): the target's chain, planned
+// from the stock the craft step reads (carried and the private warehouse's), lacks nothing but the
+// part and what a spawned merchant sells, which the shop errand buys (the armor chain, #1574). A
+// chain that lacks a base material no merchant sells (the Crystal D of a D-grade piece, while no
+// workshop crystallizes) or an intermediate never made has no ready part: its part is worth no hunt.
+// The units are the part a chain of partPieces pieces lacks of the stock: the stock that holds one
+// piece's parts leaves the want for the next two (a chain of one piece that lacks nothing unsold is
+// ready by the three). Two targets of one part want the most of them, not the sum: the pieces are
+// the same three. Every target is planned once, whatever the parts asked about. Nil before the
+// private warehouse was looked at.
+func (m *Market) readyParts() map[int32]int32 {
 	t, st := m.travel(), m.d.Warehouse.Private()
 	if t == nil || !st.Known {
 		return nil
@@ -71,7 +80,7 @@ func (m *Market) readyParts() map[int32]bool {
 		stock[r.TemplateID] += int64(r.Count)
 	}
 	in := view.WorkshopInput(m.d.World, m.d.Persona, t, view.CraftStock(m.d.World, m.d.Persona, t), stock)
-	ready := make(map[int32]bool)
+	ready := make(map[int32]int32)
 	for _, tg := range craftplan.Targets(in, m.workshopGear()) {
 		if !tg.Learned {
 			continue
@@ -80,19 +89,44 @@ func (m *Market) readyParts() map[int32]bool {
 		if !ok || need.Exhausted {
 			continue
 		}
-		// The one item of the chain no merchant sells is the part this target waits for.
-		var part int32
-		unsold := 0
-		for _, g := range need.Lacks {
-			if g.ItemID != adenaID && g.ItemID != part && !t.SpawnedSold()[g.ItemID] {
-				part, unsold = g.ItemID, unsold+1
-			}
+		part, unsold := unsoldLack(t, need)
+		// The pieces' plan: a chain that lacks nothing unsold for one piece may lack the part for the
+		// next two, and a chain that lacks the part for one lacks it more for three.
+		many, ok := craftplan.Shortfall(in, craftConfig(), tg.Recipe, partPieces)
+		if ok && !many.Exhausted && unsold == 0 {
+			part, unsold = unsoldLack(t, many)
 		}
-		if unsold == 1 {
-			ready[part] = true
+		if unsold != 1 {
+			continue
 		}
+		units := lackOf(need, part)
+		if ok && !many.Exhausted {
+			units = max(units, lackOf(many, part))
+		}
+		ready[part] = max(ready[part], units)
 	}
 	return ready
+}
+
+// unsoldLack is the one item of need's lacks no spawned merchant sells (and no adena) and how many
+// items of the kind there are: the part a target waits for when it is one.
+func unsoldLack(t *botclient.TravelMap, need craftplan.Need) (part int32, unsold int) {
+	for _, g := range need.Lacks {
+		if g.ItemID != adenaID && g.ItemID != part && !t.SpawnedSold()[g.ItemID] {
+			part, unsold = g.ItemID, unsold+1
+		}
+	}
+	return part, unsold
+}
+
+// lackOf is how many of item need lacks.
+func lackOf(need craftplan.Need, item int32) int32 {
+	for _, g := range need.Lacks {
+		if g.ItemID == item {
+			return g.Count
+		}
+	}
+	return 0
 }
 
 // driveKills sets in out the bot's solo kill times against the monsters the drive watches, on the
@@ -161,4 +195,36 @@ func (m *Market) NoteHeld(held map[int32]bool, now time.Time) {
 	}
 	d.heldSent, d.heldAt = ids, now
 	r.NoteHeld(m.d.World.Self.ObjectID, ids, now)
+}
+
+// noteHeldParts reports to the drive's board the units of its parts the bot carries (#1587), every
+// demand tick: the drive counts them against a workshop's want before it sends a group to hunt the
+// part. Only the carried ones count, as the hand-over trades them and a find is noted by them
+// (wantChecks), only those the bot would sell (saleItems: not what its own recipe project keeps,
+// not what it demands itself), and not a workshop's, whose want is net of its own stock. It tells
+// the registry when the units changed and every heldGap otherwise (the registry counts a report for
+// HeldTTL); the report is an in-process call, no packet. A bot with no sale route (itemSaleOn: no workshop) holds a
+// part for no workshop. Off: nothing.
+func (m *Market) noteHeldParts(now time.Time) {
+	r, d := m.registry(), &m.hunt
+	if r == nil {
+		return
+	}
+	var held map[int32]int32
+	if b := m.drive(); b != nil && m.itemSaleOn() {
+		sale := m.saleItems()
+		for _, id := range b.Parts {
+			if n := m.carried(id); n > 0 && slices.Contains(sale, id) {
+				if held == nil {
+					held = make(map[int32]int32)
+				}
+				held[id] = n
+			}
+		}
+	}
+	if len(held) == 0 && len(d.partsSent) == 0 || maps.Equal(held, d.partsSent) && now.Sub(d.partsAt) < heldGap {
+		return
+	}
+	d.partsSent, d.partsAt = held, now
+	r.NoteHeldParts(m.d.World.Self.ObjectID, held, now)
 }

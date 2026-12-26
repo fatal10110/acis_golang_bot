@@ -74,6 +74,7 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 	}
 	roster := d.view.Roster()
 	held := src.Stores.HeldScrolls(now)
+	heldParts := src.Stores.HeldParts(now)
 	found := d.view.HuntTotals()
 	var out, parts []botparty.DriveRecipe
 	var asks []botclient.DriveAsk
@@ -102,12 +103,18 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 			// want (the market's wantPieces), so the organizer needs to see no chain. The want counts
 			// once the board has listed the part for partSettle: an earlier one is the ungated want
 			// a workshop posted before it read the board's part.
-			asked := false
+			// The units asked are the readers' wants of it summed: a workshop wants the parts of
+			// up to three pieces net of its own stock (#1587).
+			var units int
 			for _, w := range d.view.Wants() {
-				asked = asked || w.Item() == c.part && slices.Contains(readers, w.Owner())
+				if w.Item() == c.part && slices.Contains(readers, w.Owner()) {
+					units += int(w.Units())
+				}
 			}
-			if tot := found[c.part]; asked && now.Sub(since) >= partSettle {
-				parts = append(parts, botparty.DriveRecipe{Scroll: c.part, Recipe: c.recipe, Knowers: knowers, Covered: len(tot.Found()), Part: true, Sources: c.partSources})
+			if units > 0 && now.Sub(since) >= partSettle {
+				tot := found[c.part]
+				covered := partsCovered(c.part, tot.Found(), heldParts, readers)
+				parts = append(parts, botparty.DriveRecipe{Scroll: c.part, Recipe: c.recipe, Knowers: knowers, Units: units, Covered: covered, Part: true, Sources: c.partSources})
 			}
 		}
 		if len(c.sources) == 0 {
@@ -134,6 +141,28 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 	slices.Sort(partItems)
 	d.publish(src, &botclient.DriveBoard{Asks: asks, Watch: driveWatch(out), Parts: partItems})
 	return out
+}
+
+// partsCovered are the units of part the drive counts as covered (#1587): the parts the bots carry
+// (held, by owner) and the finds on their way (found, the bots with a found claim), the two of one bot
+// once: a finder that carries eight parts has a found claim and a report, and covers eight, a finder
+// whose report has not come yet covers the one find its claim says. The workshops' own stock is none of
+// it: their want is net of it, and a workshop reports no parts (readers are left out).
+func partsCovered(part int32, found []int32, held map[int32]map[int32]int32, readers []int32) int {
+	units := make(map[int32]int32)
+	for owner, h := range held {
+		if n := h[part]; n > 0 && !slices.Contains(readers, owner) {
+			units[owner] = n
+		}
+	}
+	for _, bot := range found {
+		units[bot] = max(units[bot], 1)
+	}
+	var n int
+	for _, u := range units {
+		n += int(u)
+	}
+	return n
 }
 
 // publish sets the registry's board to b, only when it differs from the last published one.

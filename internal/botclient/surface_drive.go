@@ -2,6 +2,7 @@ package botclient
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -93,6 +94,14 @@ type driveBoard struct {
 	board atomic.Pointer[DriveBoard]
 	mu    sync.Mutex
 	held  map[int32]heldScrolls
+	// parts are the parts the bots report they carry, by owner (NoteHeldParts, #1587).
+	parts map[int32]heldParts
+}
+
+// heldParts are the units of each drive part a bot reported it carries, and when.
+type heldParts struct {
+	units map[int32]int32
+	at    time.Time
 }
 
 // heldScrolls are the recipe scrolls a bot reported it carries or stores, and when.
@@ -147,6 +156,45 @@ func (r *StoreRegistry) HeldScrolls(now time.Time) map[int32]int {
 	}
 	return out
 }
+
+// NoteHeldParts records that bot owner carries the units of the parts given (by item, each above
+// zero) at now; none clears the record (#1587). It is the scrolls' NoteHeld with counts: a part is
+// wanted in units, a bot that holds eight covers eight. A bot renews it as it does the scrolls', and a
+// record not renewed within HeldTTL stops counting.
+func (r *StoreRegistry) NoteHeldParts(owner int32, held map[int32]int32, now time.Time) {
+	d := &r.drive
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(held) == 0 {
+		delete(d.parts, owner)
+		return
+	}
+	if d.parts == nil {
+		d.parts = make(map[int32]heldParts)
+	}
+	d.parts[owner] = heldParts{units: maps.Clone(held), at: now}
+}
+
+// HeldParts are the units of the drive's parts the bots hold at now, by owner and then item: the
+// organizer counts the parts a workshop's want is covered by, apart from the workshops' own stock,
+// which the want is net of (#1587). A record past HeldTTL is dropped.
+func (r *StoreRegistry) HeldParts(now time.Time) map[int32]map[int32]int32 {
+	d := &r.drive
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := make(map[int32]map[int32]int32)
+	for owner, h := range d.parts {
+		if now.Sub(h.at) >= HeldTTL {
+			delete(d.parts, owner)
+			continue
+		}
+		out[owner] = maps.Clone(h.units)
+	}
+	return out
+}
+
+// Units returns the units of a WantPiece: how many of the item its owner wants.
+func (w WantPiece) Units() int32 { return w.units }
 
 // DropShareOf is the share of its drops a monster of level mob gives a killer of level killer
 // (dropShare, the server's level rule): the organizer's copy (botparty.DropShare) is held to it.
