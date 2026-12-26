@@ -3,6 +3,7 @@ package botregistry
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,7 +39,7 @@ func TestDriveDryRun(t *testing.T) {
 	}
 	tm := botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig())
 	spots := dp.Spots()
-	catalog := buildDriveCatalog(tm, spots, botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000})
+	catalog := buildDriveCatalog(tm, spots, driveDryRates)
 	if len(catalog) == 0 {
 		t.Fatal("no recipe of the drive in the datapack")
 	}
@@ -122,7 +123,8 @@ func TestDriveDryRun(t *testing.T) {
 			knowers = max(workshops-n, 0)
 		}
 		if c.part != 0 && len(c.partSources) > 0 && knowers > 0 {
-			partRecipes = append(partRecipes, botparty.DriveRecipe{Scroll: c.part, Recipe: c.recipe, Knowers: knowers, Part: true, Sources: c.partSources})
+			// The units one workshop wants (#1587): the parts of driveDryPieces pieces, none covered.
+			partRecipes = append(partRecipes, botparty.DriveRecipe{Scroll: c.part, Recipe: c.recipe, Knowers: knowers, Part: true, Units: driveDryPieces * int(c.partCount), Sources: c.partSources})
 			partCatalog = append(partCatalog, c)
 		}
 	}
@@ -207,15 +209,34 @@ func TestDriveDryRun(t *testing.T) {
 	}
 }
 
+// driveDryRates are the live server's drop rates.
+var driveDryRates = botclient.DropRates{Item: 100, Spoil: 1, Currency: 1000}
+
 // driveDryPieces is how many pieces' parts the dry run prices.
 const driveDryPieces = 3
 
-// partLines are, per known recipe whose part the drive hunts, the source, the group (the levels only)
-// and the expected hours for the parts of driveDryPieces pieces at the group's rate. The group is the
-// one the planner forms for the part alone. A part with no group of the fleet says so.
+// firstFind is the wait for a group's first find of a part: the monsters it kills until one gives the
+// part, and the minutes that takes. perKill is the parts a kill gives after the level rule, over the
+// server's rolls a kill (rolls), each giving one part at most, and perHour the group's parts an hour
+// (Party.Worth). A kill gives several parts at high rates, so the wait is longer than 60/perHour. A
+// spoil is one roll: its kills are the spoiled ones, and the chance to land is in perHour. No find:
+// +Inf.
+func firstFind(perKill, rolls, perHour float64) (kills, minutes float64) {
+	if perKill <= 0 || rolls <= 0 || perHour <= 0 {
+		return math.Inf(1), math.Inf(1)
+	}
+	hit := 1 - math.Pow(1-min(perKill/rolls, 1), rolls)
+	return 1 / hit, 60 * perKill / (perHour * hit)
+}
+
+// partLines are, per known recipe whose part the drive hunts, the source, the group (the levels only),
+// the wait for its first find (firstFind) and the expected hours for the parts of driveDryPieces
+// pieces at the group's rate. The group is the one the planner forms for the part alone. A part with
+// no group of the fleet says so.
 func partLines(t *testing.T, tm *botclient.TravelMap, cands []botparty.Candidate, parts []botparty.DriveRecipe, cat []driveCatalog, p botparty.Policy) []string {
 	t.Helper()
 	var lines []string
+	var hunted int
 	for i, r := range parts {
 		c := cat[i]
 		name := tm.ItemNames()[tm.Recipes()[r.Recipe].Product.ItemID]
@@ -224,8 +245,10 @@ func partLines(t *testing.T, tm *botclient.TravelMap, cands []botparty.Candidate
 			lines = append(lines, fmt.Sprintf("%q recipe %d: part %d x%d, %d workshops know it (estimate), %d sources, no group of the fleet hunts it", name, r.Recipe, c.part, c.partCount, r.Knowers, len(r.Sources)))
 			continue
 		}
+		hunted++
 		pt := st.Parties[0]
 		var levels []int32
+		var top int32 // the highest attacker's level, which cuts the drops (DropShare)
 		accounts := []string{pt.Leader.Account}
 		for _, m := range pt.Members {
 			accounts = append(accounts, m.Account)
@@ -234,17 +257,28 @@ func partLines(t *testing.T, tm *botclient.TravelMap, cands []botparty.Candidate
 			for _, cd := range cands {
 				if cd.Account == a {
 					levels = append(levels, cd.Level)
+					if cd.Attacks {
+						top = max(top, cd.Level)
+					}
 				}
 			}
 		}
-		kind := "drop"
+		kind, rolls, killed := "drop", math.Ceil(driveDryRates.Item), "kills"
+		var perKill float64
 		// A monster that both drops and spoils the part is told by its likelier kind.
-		if i := slices.IndexFunc(r.Sources, func(s botparty.DriveSource) bool { return s.NPC == pt.Hunt.NPC }); i >= 0 && r.Sources[i].Spoil {
-			kind = "spoil"
+		if i := slices.IndexFunc(r.Sources, func(s botparty.DriveSource) bool { return s.NPC == pt.Hunt.NPC }); i >= 0 {
+			perKill = r.Sources[i].Finds * botparty.DropShare(top, pt.Hunt.Level)
+			if r.Sources[i].Spoil {
+				kind, rolls, killed = "spoil", math.Ceil(driveDryRates.Spoil), "spoiled kills"
+			}
 		}
+		kills, minutes := firstFind(perKill, rolls, pt.Worth)
 		need := float64(driveDryPieces * c.partCount)
-		lines = append(lines, fmt.Sprintf("%q recipe %d: part %d x%d, %d workshops know it (estimate); %s source npc %d level %d at %s; group levels %v; %.2f parts an hour; %.2f hours for %d parts (%d pieces)",
-			name, r.Recipe, c.part, c.partCount, r.Knowers, kind, pt.Hunt.NPC, pt.Hunt.Level, pt.Hunt.Spot, levels, pt.Worth, need/pt.Worth, int(need), driveDryPieces))
+		lines = append(lines, fmt.Sprintf("%q recipe %d: part %d x%d, %d workshops know it (estimate); %s source npc %d level %d at %s; group levels %v; %.2f parts an hour; first find after %.0f %s, %.1f minutes; %.2f hours for %d parts (%d pieces)",
+			name, r.Recipe, c.part, c.partCount, r.Knowers, kind, pt.Hunt.NPC, pt.Hunt.Level, pt.Hunt.Spot, levels, pt.Worth, kills, killed, minutes, need/pt.Worth, int(need), driveDryPieces))
+	}
+	if hunted == 0 && len(parts) > 0 {
+		t.Error("no group of the fleet hunts any part")
 	}
 	slices.Sort(lines)
 	return lines
