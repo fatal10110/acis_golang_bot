@@ -530,7 +530,8 @@ breaking it once. Four come before any feature's specs:
 - *How a session starts and ends.* Entering the world and the first decision, logout asked and
   refused, death and the restart, the prompts a bot answers. And what the session is told at
   the end, because it acts on it (`afterSession`): nil after the bot's own logout;
-  `ErrCommandedLogout`, which stops the bot; a `ServerClose` or a `LeaveWorld`, after which the
+  `ErrCommandedLogout`, which stops the bot, and so does `ErrSendLimit`, the send guard's stop
+  (NB9, `docs/new-brain/guard.md`); a `ServerClose` or a `LeaveWorld`, after which the
   bot waits a minute and stops at the next `AccountInUse` instead of fighting the other login;
   a lost connection with its cause, which the session reads; a logout the server never
   answered; anything else, which counts toward the abort limit. A second brain that returned
@@ -1587,17 +1588,23 @@ server, the session's sender gains a guard.
   site: no opcode has two gates. Today the gate belongs to the kind of an action (five kinds
   share the chat gate, two the bypass gate, three the craft gate), so the guard gets a table
   by opcode, and a test builds an action of every gated kind and keeps the two in step.
-- It sits under both brains, so it is a change for the present one too. It first only counts
-  and logs, through the live scenarios and a home run. It ends sessions only after it has read
-  zero there for the present brain; that run cannot prove the guard works, which is the unit
-  test's job, but it can show a false trip.
-- Past a limit it then drops the frame and ends the session with a named error of its own, and
-  the bot stops, as it does on `ErrCommandedLogout`, with its own counter and the reason in the
-  status. It does not go the way of an abort: an abort means the server cut the session, it
-  reconnects, and its limit of three is reset by any session of ten minutes, so a brain that
-  trips every eleven would log in again all night. A brain that floods is deterministic, a
-  reconnect replays it, and the remedy is the flag that switches the brain. This end joins
-  BT4's list of how a session ends.
+- It sits under both brains, so it is a change for the present one too. It first only counted
+  and logged, through the live scenarios and a home run, and ended sessions only after it had
+  read zero there (the home run of 2026-12-22 and the recipe night of 2026-12-25 read zero for
+  every limit); that run cannot prove the guard works, which is the unit test's job, but it
+  can show a false trip.
+- It has two lines. The count line is the numbers above: a frame past it is counted and logged
+  once, and written. The stop line is wider: half of the pacer's gap for a gate, and a bucket
+  twice as large (24 frames at one instant). A frame past it is dropped and the guard ends the
+  session with a named error of its own, `ErrSendLimit`, which also names the limit; every
+  frame after it, the brain's own `Logout` included, is dropped with the same error. The bot
+  stops, as it does on `ErrCommandedLogout`, with its own counter (`send_limit_stops_total`,
+  by limit) and the reason in the status. It does not go the way of an abort: an abort means
+  the server cut the session, it reconnects, and its limit of three is reset by any session of
+  ten minutes, so a brain that trips every eleven would log in again all night. A brain that
+  floods is deterministic, a reconnect replays it, and the remedy is the flag that switches the
+  brain. This end joins BT4's list of how a session ends. The margin between the lines and its
+  reason are in `docs/new-brain/guard.md`.
 - Its proof is a unit test with the fake clock that it trips at each threshold.
 
 It is a backstop and not the pacing: the new brain uses the present pacer's code.
