@@ -195,6 +195,26 @@ listing), the live scenario `TestLiveArmorChainNewBrain`, the shipped datapack's
 `TestPlanWorkshopBuysShippedBoots`. The present brain's `workshopOre` is not changed.
 
 What stays open: Crystallize (skill 248) is in no persona's `LearnSkills`, so a workshop that was not
-given it never buys D-grade gear for its Crystal D; the intermediates' recipes (Crafted Leather, High
-Grade Suede) are no target and nobody wants their scrolls; the craft step runs once a town spell, so
+given it never buys D-grade gear for its Crystal D; the craft step runs once a town spell, so
 a purchase waits for the next one (#1579 to #1581), and the inspect has no per-recipe figure (#1582).
+
+## The intermediates of a chain (#1580)
+
+An intermediate (Crafted Leather, recipe 41; High Grade Suede, 33; Metallic Fiber, Varnish of
+Purity, Silver Mold, Blacksmith's Frame, Mithril Alloy) is a base lack of a gear recipe while its
+own recipe is not in the book, and only a player's sell store gives it. `view.ChainScrolls` names
+the scroll that would end the lack: for each learned target the market plans, the lack that is a
+direct material of the gear recipe and that the planner, handed the book with the intermediate's
+recipe added, no longer lacks (so the craft level, the success rate and the max MP are the
+planner's own). Its value is the intermediate's reference price times the units the craft lacks
+(8 Crafted Leather: 45,600), capped by `RecipeValueMax` as every scroll's (`recipeWorth`).
+`market.planWorkshopWants` asks for one such scroll at a time, the dearest the workshop neither
+carries nor stores, with room on its page and no drive recipe (`DriveBoard.Managed`: the drive
+keeps one recipe a workshop for its own), and plans it ahead of the scrolls of the targets the
+workshop has not begun; `wantPieces` posts it on the board, so the bots that sell scrolls to
+workshops hunt it. With the recipe known the lacks are its materials (Cord, Leather, Coal), which
+the demand ledger, the buy store and the hunt ask for as any base lack and the keep hook keeps.
+One level only: the Cord and Leather scrolls are not asked for. The workshop's own hunt of the
+scroll at the spots (`spots.huntScrolls`) and a sell row for a crafted surplus intermediate are
+left open. The specs are `TestSpecArmorIntermediateScrollWanted` and
+`TestSpecArmorIntermediateLearnsAndCrafts`, the plans `TestPlanWorkshopWantsChain*`.

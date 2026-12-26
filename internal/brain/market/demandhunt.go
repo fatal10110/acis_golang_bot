@@ -123,7 +123,8 @@ func (m *Market) publishWants(now time.Time) {
 }
 
 // wantPieces are a workshop's wants, by item: one of each recipe scroll it hunts
-// (Hooks.HuntScrolls) at its capped worth (recipeWorth), and one of each drop-only shortfall
+// (Hooks.HuntScrolls) at its capped worth (recipeWorth), the scroll of the intermediate its plan
+// asks for (workshopBuys.chain) at the same, and one of each drop-only shortfall
 // material (Hooks.HuntShortfall, no merchant sells it) at its reference price, each price at
 // most the adena past its workshop tier's floor: what it pays a seller. None when that leaves
 // nothing.
@@ -155,6 +156,11 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	}
 	if mine != nil && m.carried(mine.Scroll) == 0 {
 		add(mine.Scroll, min(mine.Worth, m.d.Persona.Spots.RecipeValueMax))
+	}
+	// The one intermediate recipe the plan asks for (#1580): the chain's scroll is no drive recipe,
+	// so every workshop that lacks the intermediate of a gear recipe it knows may post it.
+	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 {
+		add(w.Item, w.Most)
 	}
 	if f := m.d.Hooks.HuntShortfall; f != nil {
 		var ready map[int32]bool
