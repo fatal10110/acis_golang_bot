@@ -41,6 +41,11 @@ func TestDemandSwitchFlag(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			so, swarmErr := parseSwarmFlags(append(swarm, tt.args...), io.Discard)
 			uo, uiErr := parseUIFlags(append(ui, tt.args...), io.Discard)
+			// The panel checks at start, after its saved settings, which may
+			// name a preset's brain (TestPanelDemandSwitchNeedsTheNewBrain).
+			if uiErr == nil {
+				uiErr = uo.rest.checkBrains(uo.brains())
+			}
 			for cmd, got := range map[string]struct {
 				rest restShares
 				err  error

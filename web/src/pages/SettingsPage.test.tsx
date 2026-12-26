@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Toaster } from "../components/Toaster";
 import type { Settings } from "../lib/types";
-import { addID, parseCutoff, parseDemandWeight, parseFactor, parseIDs, parseRate, parseWeights, SettingsView } from "./SettingsPage";
+import { addID, parseCutoff, parseDemandWeight, parseFactor, parseIDs, parsePresetBrains, parseRate, parseWeights, SettingsView } from "./SettingsPage";
 
 const data: Settings = {
   settings: [
@@ -18,6 +18,7 @@ const data: Settings = {
     { name: "kill_falloff_gap", flag: "kill-falloff-gap", value: 5, source: "flag", applies: "now", min: 0, max: 2 ** 63 },
     { name: "kill_falloff_factor", flag: "kill-falloff-factor", value: 0.8333333333333334, source: "flag", applies: "now" },
     { name: "drop_rate_items", flag: "drop-rate-items", value: 100, source: "flag", applies: "now" },
+    { name: "preset_brains", flag: "preset-brains", value: "hunter=new", source: "panel", applies: "next_session" },
   ],
 };
 
@@ -57,6 +58,18 @@ describe("parseIDs", () => {
     expect(parseIDs("-5")).toBeNull();
     expect(parseIDs("2147483648")).toBeNull();
     expect(parseIDs("abc")).toBeNull();
+  });
+});
+
+describe("parsePresetBrains", () => {
+  it("reads the entries in one form, empty naming none", () => {
+    expect(parsePresetBrains("Town=Present, hunter=new")).toBe("hunter=new town=present");
+    expect(parsePresetBrains("  ")).toBe("");
+  });
+  it("refuses an unknown preset or brain and a preset named twice", () => {
+    for (const text of ["wizard=new", "hunter=old", "hunter", "hunter=new hunter=present"]) {
+      expect(parsePresetBrains(text)).toBeNull();
+    }
   });
 });
 
@@ -139,6 +152,23 @@ describe("SettingsView", () => {
     await user.click(screen.getByRole("button", { name: "Save Party xp cutoff" }));
     expect(await screen.findByText("done")).toBeInTheDocument();
     expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { party_xp_cutoff: "none" } }]);
+  });
+
+  it("saves an emptied preset brains field, which undoes a naming", async () => {
+    const user = userEvent.setup();
+    const next: Settings = { settings: data.settings.map((s) => (s.name === "preset_brains" ? { ...s, value: "" } : s)) };
+    const calls = answers([200, next]);
+    show();
+    const brains = row("Preset brains");
+    const field = within(brains).getByRole("textbox");
+    expect(field).toHaveValue("hunter=new");
+    await user.clear(field);
+    await user.type(field, "wizard=new");
+    expect(screen.getByRole("button", { name: "Save Preset brains" })).toBeDisabled();
+    await user.clear(field);
+    await user.click(screen.getByRole("button", { name: "Save Preset brains" }));
+    expect(await screen.findByText("done")).toBeInTheDocument();
+    expect(calls).toEqual([{ url: "/api/settings", method: "POST", body: { preset_brains: "" } }]);
   });
 
   it("saves the party weights in one form, refusing an unknown preset or a weight past 100", async () => {

@@ -62,14 +62,17 @@ halves share spots, parties, the market and the ground (docs/composition.md, NB1
 takes the better spots lowers the other. The organizer keeps the halves out of each other's
 parties where it forms them: `Candidate.NewBrain` is the half of a bot (the swarm's `Organizer`
 and the panel's supervisor set it from `OrganizerConfig.NewBrain` and `Config.NewBrain`, which
-`cmd/bots` builds from the same draw the bot's own config uses, `brainChoice.halves`), and `joins`
+`cmd/bots` builds from the same draw the bot's own config uses: `brainChoice.halves` for the swarm,
+`brainHooks` for the panel), and `joins`
 refuses a candidate whose half differs from that of any bot member of the group. Every path that
 takes a member goes through `joins`: a leader's healer, the fill, a carried bot, the surplus
 healer, a healer from another town (`away`, and `awayWhy`, so the reasons stay those of the same
 planning), a demand party and the fill of a live party. A healer or a filler left out for its
 half gets the reasons it gets for any other refusal (`seat none`, `no trip`); no reason is added.
-With a share of 0 or 1, under `-brain`, or with no hook, every candidate has the zero value and
-the plans are the same as with no split (`TestPlanHalvesIdentical`).
+With a share of 0 or 1, under `-brain`, or with no hook, every candidate has the same value and
+the plans are the same as with no split (`TestPlanHalvesIdentical`). The panel's presets may differ
+in brain without a share (`preset_brains`), so its supervisor's hooks answer for every run
+(`brainHooks`), once at the run's start, and the run keeps that half until it ends.
 
 What still mixes the halves:
 

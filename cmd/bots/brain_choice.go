@@ -13,8 +13,8 @@ import (
 // The two brains a bot can play (docs/composition.md, "A second brain"): the
 // present one (internal/botclient) and the new one (internal/brain, D70).
 const (
-	brainPresent = "present"
-	brainNew     = "new"
+	brainPresent = botregistry.BrainPresent
+	brainNew     = botregistry.BrainNew
 )
 
 // addBrainFlag adds -brain, the one-run override of every preset's brain.
@@ -34,8 +34,8 @@ func validateBrain(name string) error {
 
 // withBrain returns p playing the brain override names, p's own when override
 // is empty. The preset's own is the present brain until a preset names its
-// brain (preset.brainName): no preset does yet. A share of a fleet on the new
-// brain is brainChoice's.
+// brain (preset.brainName): no preset does yet. A naming of -preset-brains and
+// a share of a fleet on the new brain are brainChoice's.
 func (p preset) withBrain(override string) preset {
 	p.brainName = cmp.Or(override, p.brainName)
 	return p
@@ -68,6 +68,25 @@ func (p preset) forBrain(cfg *botclient.BotConfig) {
 		return
 	}
 	cfg.NewBrain = botclient.NewBrain
+}
+
+// addPresetBrainsFlag adds -preset-brains, the brain of single presets.
+func addPresetBrainsFlag(fs *flag.FlagSet, text *string) {
+	fs.StringVar(text, "preset-brains", "", "the brain of single presets, \"preset=present\" or \"preset=new\" entries separated by spaces or commas (for example \"hunter=new\"); a preset not listed plays its own, the present brain. -brain overrides it, and -brain-new-share moves a share of the bots still on the present brain. The preset_brains panel setting")
+}
+
+// checkPresetBrains refuses a naming that puts a preset on the new brain
+// which cannot play it (brain.Supports).
+func checkPresetBrains(named botregistry.PresetBrains) error {
+	for _, p := range presets {
+		if named[p.name] != brainNew {
+			continue
+		}
+		if err := brain.Supports(p.persona()); err != nil {
+			return fmt.Errorf("-preset-brains %s=new: %w", p.name, err)
+		}
+	}
+	return nil
 }
 
 // checkPanelPreset is the panel's preset check (botregistry.Config.

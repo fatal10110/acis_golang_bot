@@ -77,6 +77,9 @@ type uiOptions struct {
 	// brainShare is -brain-new-share, the share of the bots on the new
 	// brain, drawn by account, by flag only; not with -brain.
 	brainShare float64
+	// presetBrains is -preset-brains, the brain of single presets in its text
+	// form (botregistry.ParsePresetBrains): the preset_brains setting.
+	presetBrains string
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -127,6 +130,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	addServitorLinesFlag(fs, &o.servitorLines)
 	addBrainFlag(fs, &o.brain)
 	addBrainShareFlag(fs, &o.brainShare)
+	addPresetBrainsFlag(fs, &o.presetBrains)
 	addRestShareFlags(fs, &o.rest)
 	addPartyFlags(fs, &o.party)
 	fs.StringVar(&o.metrics, "metrics", "", "loopback address (for example 127.0.0.1:6060) that serves live metrics at "+botmetrics.VarsPath+"; default: serve none (the panel's dashboard shows them)")
@@ -172,7 +176,11 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	if err := o.brains().validate(); err != nil {
 		return o, err
 	}
-	if err := o.rest.checkBrains(o.brains()); err != nil {
+	named, err := botregistry.ParsePresetBrains(o.presetBrains)
+	if err != nil {
+		return o, fmt.Errorf("-preset-brains: %w", err)
+	}
+	if err := checkPresetBrains(named); err != nil {
 		return o, err
 	}
 	if err := validateSpotDryShare(o.spotDryShare); err != nil {
@@ -270,6 +278,16 @@ type uiRunner struct {
 	brains brainChoice
 }
 
+// choice is the brain setting in effect: brains, with the preset_brains
+// setting as the panel has it now.
+func (u uiRunner) choice() brainChoice {
+	c := u.brains
+	if u.live != nil {
+		c.presets = u.live.presetBrains()
+	}
+	return c
+}
+
 // run is a botregistry.RunFunc. The password derives from the secret here
 // and is never stored.
 func (u uiRunner) run(ctx context.Context, r botregistry.Run) error {
@@ -298,10 +316,20 @@ func (u uiRunner) botConfig(r botregistry.Run) (botclient.SessionConfig, botclie
 	}
 	p, _ := findPreset(r.Preset)
 	// Refused by preset, whatever the account draws (brainChoice.check).
-	if err := u.brains.check(p); err != nil {
+	choice := u.choice()
+	if err := choice.check(p); err != nil {
 		return u.cfg, none, fmt.Errorf("preset: %w", err)
 	}
-	p = u.brains.forAccount(p, r.Account)
+	if r.Brain != "" {
+		// The supervisor's answer at the start of the run (BrainName), so
+		// that a setting changed meanwhile waits for the next one.
+		p.brainName = r.Brain
+		if err := checkBrain(p); err != nil {
+			return u.cfg, none, fmt.Errorf("preset: %w", err)
+		}
+	} else {
+		p = choice.forAccount(p, r.Account)
+	}
 	if err := walkReady(p, u.shared.nav); err != nil {
 		return u.cfg, none, fmt.Errorf("preset: %w", err)
 	}
@@ -330,7 +358,7 @@ func (u uiRunner) brain(p preset, r botregistry.Run) botclient.BrainConfig {
 	cfg.Metrics, cfg.Branch = r.Metrics, r.Branch
 	u.rest.apply(&cfg.Persona, r.Account)
 	if p.newBrain() {
-		// p went through brainChoice.forAccount (botConfig).
+		// p went through botConfig's brain choice.
 		u.rest.applyNewBrain(&cfg.Persona, r.Account)
 	}
 	if m := r.PvP; m != nil {
@@ -394,13 +422,20 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	if err := prepareRegistry(reg, o, log); err != nil {
 		return err
 	}
-	if err := checkRestoredBrains(reg.Bots(), o.brains()); err != nil {
-		return err
-	}
 	// The panel's saved settings win over their flags (#855).
 	flags := o.flagSettings()
 	effective := reg.StartSettings(flags, func(f string) bool { return o.explicit[f] }, log)
 	o.useSettings(effective)
+	// Both after the saved settings, which may name a preset's brain.
+	if err := o.rest.checkBrains(o.brains()); err != nil {
+		return err
+	}
+	if err := checkRestoredBrains(reg.Bots(), o.brains()); err != nil {
+		if o.presetBrains != "" {
+			err = fmt.Errorf("%w (preset_brains %q: a value saved in the panel wins over -preset-brains; change it on the Settings page or in bots.json)", err, o.presetBrains)
+		}
+		return err
+	}
 	if err := o.checkStartParty(); err != nil {
 		return err
 	}
@@ -465,25 +500,23 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	// every botregistry.PartyTick, on the band and spread the start runs
 	// with; the supervisor owns its copy of the policy (SetSettings).
 	party := o.party.policy()
-	sup, err := botregistry.New(botregistry.Config{
+	supCfg := botregistry.Config{
 		Registry:      reg,
 		Run:           runner.run,
 		Gate:          gate,
 		Clock:         clock,
 		MaxOnline:     o.maxOnline,
 		Metrics:       metrics,
-		CheckPreset:   func(name string) error { return checkPanelPreset(name, o.datapack, o.brains()) },
 		PresetClasses: presetClasses,
 		PresetTraits:  traitsOf(presets),
-		NewBrain:      o.brains().halves(),
-		OnNewBrain:    o.brains().onNew,
-		BrainName:     o.brains().nameOf,
 		Log:           log,
 		Party:         &party,
 		Demand:        botregistry.DemandSource{Stores: runner.shared.stores, Spots: runner.shared.spots, Travel: runner.shared.travel},
 		Flags:         flags,
 		ApplySettings: live.apply,
-	})
+	}
+	brainHooks(&supCfg, o.datapack, runner.choice)
+	sup, err := botregistry.New(supCfg)
 	if err != nil {
 		return err
 	}

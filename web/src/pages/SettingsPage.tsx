@@ -25,6 +25,10 @@ const about: Record<string, { label: string; help: string }> = {
     help: "most bots online at once; the server's MaximumOnlineUsers must cover it. Lowering logs no bot out, it refuses new spawns",
   },
   servitor_lines: { label: "Servitor lines", help: "every bot's servitor class lines (the persona switch ServitorLines)" },
+  preset_brains: {
+    label: "Preset brains",
+    help: "the brain of single presets, preset=present or preset=new entries (for example hunter=new); empty for none, a preset left out plays the present brain. A bot takes it when it next starts: despawn and spawn it, or restart the panel (a reconnect keeps its brain). -brain overrides it for a run, and -brain-new-share moves a share of the bots still on the present brain",
+  },
   store_budget: { label: "Store budget", help: "adena each merchant's private store may sell for per session" },
   valuables_budget: {
     label: "Valuables budget",
@@ -253,6 +257,22 @@ export function parseWeights(text: string): string | null {
   return [...out, ...weightRoles.filter((r) => roles.has(r)).map((r) => `role:${r}=${roles.get(r)}`)].join(" ");
 }
 
+/** parsePresetBrains is the preset brains' text in one form (preset name order), "" naming none, or null when it names a preset twice or one unknown, or a brain other than present or new. */
+export function parsePresetBrains(text: string): string | null {
+  const brains = new Map<string, string>();
+  for (const f of text.toLowerCase().split(/[\s,]+/)) {
+    if (f === "") continue;
+    const m = /^([a-z-]+)=(present|new)$/.exec(f);
+    const name = m?.[1] ?? "";
+    if (m === null || brains.has(name) || !weightPresets.includes(name)) return null;
+    brains.set(name, m[2] ?? "");
+  }
+  return weightPresets
+    .filter((p) => brains.has(p))
+    .map((p) => `${p}=${brains.get(p)}`)
+    .join(" ");
+}
+
 /** parseFactor is a kill falloff factor's text as a number, or null when it is not a decimal number in (0, 1]. */
 export function parseFactor(text: string): number | null {
   const t = text.trim();
@@ -281,6 +301,7 @@ export function parseRate(text: string): number | null {
 function parseDraft(s: Setting, text: string): number | number[] | string | null {
   if (Array.isArray(s.value)) return parseIDs(text);
   if (s.name === "party_weights") return parseWeights(text);
+  if (s.name === "preset_brains") return parsePresetBrains(text);
   if (s.name === "kill_falloff_factor") return parseFactor(text);
   if (s.name === "demand_weight") return parseDemandWeight(text);
   if (s.name.startsWith("drop_rate_")) return parseRate(text);

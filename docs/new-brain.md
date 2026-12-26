@@ -395,7 +395,8 @@ seven of the panel (farmer, support, town, merchant, crafter, workshop, pvp) and
 `TestNewBrainPlaysTheHunter` (`cmd/bots`) asks the same of the persona the catalog builds, and refuses only the
 fake `lacking` preset. A preset names a feature the table lacks no more, so `-brain new` and
 `-brain-new-share` refuse none of them at start. No preset names the new brain (`TestBrainChoice`):
-it is reached by `-brain new` or by a share of the bots (`-brain-new-share`), and the switch of a preset's
+it is reached by `-brain new`, by a share of the bots (`-brain-new-share`) or, in `bots ui`, by naming the
+preset (`-preset-brains`, the `preset_brains` setting), and the switch of a preset's
 default is #1165, which waits on the split home run (the per-preset list is on the issue). Every spec whose tags
 the table covers runs on the new brain (`TestNewBrainSpecs1` to `6`, registered by `TestBrainRegistration`, the
 limits check on each as on the present brain).
@@ -418,7 +419,8 @@ The seam of a session on the new brain is `botclient.SessionBrain` (the one meth
 refusal ends the bot with `ErrBrainRefused` and no second login: the check is made at start,
 `brain.Supports(persona)`, by `bots swarm` (the persona and `-workshops`' preset) and by `bots ui` (each
 run and the panel's preset check). `-brain present|new` overrides the preset's own brain of every bot for one run
-(`preset.brainName` is the profile's choice, empty for every preset until #1165), and
+(`preset.brainName` is the profile's choice, empty for every preset until #1165; `preset_brains`, `bots ui`
+only, names single presets' brains over it and under `-brain`), and
 `-brain-new-share S` plays a share of the bots on the new brain instead, drawn by account
 (`brainDraw`, `cmd/bots/brain_share.go`): the two do not combine, the same account plays the same
 brain on every start, restart and restore, and with a share above 0 every preset of the run must be one

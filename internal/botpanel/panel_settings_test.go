@@ -90,6 +90,8 @@ func TestPanelSettings(t *testing.T) {
 		{"xp cutoff not a string", map[string]any{"party_xp_cutoff": 20}},
 		{"weights of an unknown preset", map[string]any{"party_weights": "wizard=1"}},
 		{"weights not a string", map[string]any{"party_weights": 1}},
+		{"brains of an unknown preset", map[string]any{"preset_brains": "wizard=new"}},
+		{"an unknown brain", map[string]any{"preset_brains": "hunter=old"}},
 		{"kill falloff gap -1", map[string]any{"kill_falloff_gap": -1}},
 		{"kill falloff factor 0", map[string]any{"kill_falloff_factor": 0}},
 		{"kill falloff factor over 1", map[string]any{"kill_falloff_factor": 1.5}},
@@ -120,6 +122,7 @@ func TestPanelSettings(t *testing.T) {
 		"store_budget": 7, "valuables_budget": 8, "workshop_budget": 9, "stores_per_town": 1, "store_spacing": 0,
 		"ads_per_hour": 4, "ad_region_gap_ms": 1000, "party_band": 4, "party_max_spread": 25,
 		"party_xp_cutoff": "None", "party_weights": "Workshop=2, farmer=1",
+		"preset_brains":    "Town=present, hunter=new",
 		"kill_falloff_gap": 0, "kill_falloff_factor": 1,
 		"demand_weight": 0.5, "demand_hold": 30, "demand_cooldown": 0, "demand_keep": 30, "demand_parties": 1, "demand_margin": 50, "recipe_drive": 6,
 		"drop_rate_items": 100, "drop_rate_spoil": 0, "drop_rate_currency": 2.5,
@@ -138,6 +141,9 @@ func TestPanelSettings(t *testing.T) {
 	}
 	if got["party_weights"].Value != "farmer=1 workshop=2" {
 		t.Fatalf("saved party_weights %v, want farmer=1 workshop=2", got["party_weights"].Value)
+	}
+	if got["preset_brains"].Value != "hunter=new town=present" {
+		t.Fatalf("saved preset_brains %v, want hunter=new town=present", got["preset_brains"].Value)
 	}
 	if got["kill_falloff_gap"].Value != float64(0) || got["kill_falloff_factor"].Value != float64(1) {
 		t.Fatalf("saved kill_falloff_gap %v kill_falloff_factor %v, want 0 and 1", got["kill_falloff_gap"].Value, got["kill_falloff_factor"].Value)
