@@ -511,15 +511,7 @@ func (b *Bot) play(ctx context.Context, g gameSession, self Self) (err error) {
 	defer stop()
 	b.setInSession(true)
 	defer b.setInSession(false)
-	err = brain.Run(done, logout)
-	// The guard stopped: that is why the session ends, whatever the brain
-	// returned (a brain that did not pass a send's error on, or a lost
-	// connection that followed). The guard is the brain goroutine's, which
-	// this is.
-	if out.stopped != nil && !errors.Is(err, ErrSendLimit) {
-		err = out.stopped
-	}
-	return err
+	return brain.Run(done, logout)
 }
 
 // The brain names of the pprof label and the session meter line: the strings
