@@ -207,6 +207,8 @@ type Workshop struct {
 	anchor   Point
 	deadline time.Time
 	queued   bool
+	// waitsLogged is set once the town spell logged what its targets wait for (logWaits).
+	waitsLogged bool
 	// backBy is when the walk back to the anchor before the sessions is given up, zero while none
 	// runs.
 	backBy time.Time

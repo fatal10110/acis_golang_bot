@@ -69,6 +69,10 @@ func (w *Workshop) Rule(now time.Time) (Action, bool) {
 		}
 	}
 	if w.step == stepCraft {
+		if !w.waitsLogged {
+			w.waitsLogged = true
+			w.logWaits()
+		}
 		if a, ok := w.craftStep(now); ok || w.step == stepCraft {
 			return a, ok
 		}
@@ -174,24 +178,38 @@ func (w *Workshop) stockRequest(now time.Time) Request {
 	takes := make(map[int32]int64)
 	n := 0
 	m := w.d.Cfg.Travel
-	for _, t := range craftplan.Targets(in, w.Gear()) {
-		shot := view.WorkshopShot(m, t.Product)
-		if !t.Learned || n == crafts && !shot {
-			continue
-		}
-		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
-		if !ok || need.Exhausted || slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return g.ItemID != adenaID }) {
-			continue
-		}
-		for _, g := range need.Takes {
-			id, c := g.ItemID, int64(g.Count)
-			takes[id] += c
-			from := min(c, left.Inventory[id])
-			left.Inventory[id] -= from
-			left.Stock[id] = max(0, left.Stock[id]-(c-from))
-		}
-		if !shot {
-			n++
+	targets := craftplan.Targets(in, w.Gear())
+	taken := make(map[int32]bool)
+	// Two passes over the targets by value: the chains the stock covers whole (and a shot's), then,
+	// for the crafts slots left, the gear chains that wait for a purchase and nothing else
+	// (view.SoldChain: the market's plan has the shop errand buy it, #1574, so the chain's parts
+	// stay carried). A chain waiting for its purchase never takes the slot of one that can be
+	// crafted now.
+	for pass := range 2 {
+		for _, t := range targets {
+			shot := view.WorkshopShot(m, t.Product)
+			if !t.Learned || taken[t.Recipe] || n == crafts && !shot {
+				continue
+			}
+			need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
+			if !ok || need.Exhausted {
+				continue
+			}
+			whole := !slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return g.ItemID != adenaID })
+			if pass == 0 && !whole || pass == 1 && (shot || whole || !view.SoldChain(m, left, craftplan.DefaultConfig(), t.Recipe, need)) {
+				continue
+			}
+			taken[t.Recipe] = true
+			for _, g := range need.Takes {
+				id, c := g.ItemID, int64(g.Count)
+				takes[id] += c
+				from := min(c, left.Inventory[id])
+				left.Inventory[id] -= from
+				left.Stock[id] = max(0, left.Stock[id]-(c-from))
+			}
+			if !shot {
+				n++
+			}
 		}
 	}
 	// The planned exchange's crystals (the Crystal C batch) are carried to it: withdrawn, never

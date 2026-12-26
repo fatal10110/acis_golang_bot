@@ -190,6 +190,20 @@ publish (template, the most they would pay). A target needs its recipe in the bo
 - **Shortfall**: for each target whose recipe is in the book, what its chain still lacks per base
   material, intermediates crafted from below as today. It drives the buy store (5.2), the market
   wants (7.1), the keep hook and the hunt.
+- **Merchant-sold lacks of a gear target (new brain, #1574).** A material a spawned merchant sells
+  (Gemstone D, C) is not a market want: the market plans it as the shop errand's workshop-tier row
+  (`WorkshopOre`, as a shot's ore) once nothing else of the chain lacks and the craft step would make
+  the piece with them in stock (`view.SoldChain`: at least one such lack, and `craftplan.Build` over
+  the stock plus the lacks holds the chain, so the max MP and the reference prices count), so no
+  gemstone is bought for a piece whose parts the workshop does not hold or whose craft is never made.
+  Such a chain counts as covered for the stock request after the chains the stock covers whole (its
+  parts stay carried, the stored ones are withdrawn), and it stands ahead of dearer targets whose
+  parts are missing in the market's best `workshopCrafts` (`readyFirst`); a chain that lacks nothing
+  keeps its place by value. Mithril Boots, 126,000, is the 14th of the 23 learned targets of a
+  workshop that knows every dwarven C-grade armor recipe of craft level 4 or less (13 are dearer).
+  The craft follows at the next town spell. Each town spell logs one
+  line a learned target of the C grade or better, `workshop waits` (`product`, `recipe`, `for`: the
+  base materials its chain still lacks with their counts, `nothing` for a covered chain).
 
 The **keep hook** (`Persona.Holds`) keeps every recipe scroll, every material in a target chain's
 shortfall or stock, and the products until listed or released to crystallize (`releasedGear`,
