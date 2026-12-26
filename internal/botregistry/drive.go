@@ -30,6 +30,12 @@ type driveCatalog struct {
 	scroll, recipe, level int32
 	worth                 int64
 	sources               []botparty.DriveSource
+	// part is the item of the recipe's own part (its first material, no merchant sells it and no
+	// recipe makes it), partCount how many a craft takes and partSources the monsters that drop or
+	// spoil it, the likeliest first, at the same rates (#1575). 0 and none for a recipe with no part
+	// a monster of a spot gives.
+	part, partCount int32
+	partSources     []botparty.DriveSource
 }
 
 // driveState is the drive's state of the organizer: the catalog it built for the rates it was built
@@ -62,14 +68,35 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 	roster := d.view.Roster()
 	held := src.Stores.HeldScrolls(now)
 	found := d.view.HuntTotals()
-	var out []botparty.DriveRecipe
+	var out, parts []botparty.DriveRecipe
 	var asks []botclient.DriveAsk
+	var partItems []int32
 	for _, c := range d.catalog {
 		knowers := 0
+		var readers []int32
 		for _, e := range roster {
 			if slices.Contains(e.Book(), c.recipe) {
 				knowers++
+				if e.ReadsDrive() {
+					readers = append(readers, e.Owner())
+				}
 			}
+		}
+		if c.part != 0 && len(readers) > 0 && len(c.partSources) > 0 {
+			partItems = append(partItems, c.part)
+			// A part is hunted when a workshop that reads the board and knows the recipe wants it on
+			// the board: only a workshop whose chain the craft step makes with the part posts that
+			// want (the market's wantPieces), so the organizer needs to see no chain (#1575).
+			asked := false
+			for _, w := range d.view.Wants() {
+				asked = asked || w.Item() == c.part && slices.Contains(readers, w.Owner())
+			}
+			if tot := found[c.part]; asked {
+				parts = append(parts, botparty.DriveRecipe{Scroll: c.part, Recipe: c.recipe, Knowers: knowers, Covered: len(tot.Found()), Part: true, Sources: c.partSources})
+			}
+		}
+		if len(c.sources) == 0 {
+			continue
 		}
 		asking := botparty.DriveKnowers - knowers
 		// Nobody asks for it: no workshop that reads the board lacks it at a level that crafts it. The
@@ -86,13 +113,16 @@ func (d *driveState) read(src DemandSource, p botparty.Drive, now time.Time) []b
 		covered := max(held[c.scroll], len(tot.Found()))
 		out = append(out, botparty.DriveRecipe{Scroll: c.scroll, Recipe: c.recipe, Knowers: knowers, Covered: covered, Sources: c.sources})
 	}
-	d.publish(src, &botclient.DriveBoard{Asks: asks, Watch: driveWatch(out)})
+	// A part of a known recipe is hunted before a recipe is (docs/recipe-drive.md "Recipe or part").
+	out = append(parts, out...)
+	slices.Sort(partItems)
+	d.publish(src, &botclient.DriveBoard{Asks: asks, Watch: driveWatch(out), Parts: partItems})
 	return out
 }
 
 // publish sets the registry's board to b, only when it differs from the last published one.
 func (d *driveState) publish(src DemandSource, b *botclient.DriveBoard) {
-	if d.published != nil && slices.Equal(d.published.Asks, b.Asks) && slices.Equal(d.published.Watch, b.Watch) {
+	if d.published != nil && slices.Equal(d.published.Asks, b.Asks) && slices.Equal(d.published.Watch, b.Watch) && slices.Equal(d.published.Parts, b.Parts) {
 		return
 	}
 	d.published = b
@@ -133,6 +163,10 @@ func driveWatch(rs []botparty.DriveRecipe) []int32 {
 // those holding the monster.
 func buildDriveCatalog(t *botclient.TravelMap, spots []datapack.Spot, rates botclient.DropRates) []driveCatalog {
 	var out []driveCatalog
+	made := make(map[int32]bool)
+	for _, r := range t.Recipes() {
+		made[r.Product.ItemID] = true
+	}
 	for _, r := range t.Recipes() {
 		gear, ok := t.Gear()[r.Product.ItemID]
 		if r.Level != DriveLevel || r.ScrollID == 0 || !ok || !armorPiece(gear.Tmpl()) {
@@ -148,7 +182,14 @@ func buildDriveCatalog(t *botclient.TravelMap, spots []datapack.Spot, rates botc
 				c.sources = append(c.sources, ds)
 			}
 		}
-		if len(c.sources) > 0 {
+		// The recipe's own part is its first material (recipes.xml); a piece with another first
+		// material (a merchant's or an intermediate) has no part to hunt.
+		if len(r.Materials) > 0 {
+			if m := r.Materials[0]; !made[m.ItemID] && !sold(t, m.ItemID) {
+				c.part, c.partCount, c.partSources = m.ItemID, m.Count, partSources(t, spots, rates, m.ItemID)
+			}
+		}
+		if len(c.sources) > 0 || len(c.partSources) > 0 {
 			out = append(out, c)
 		}
 	}
@@ -156,6 +197,44 @@ func buildDriveCatalog(t *botclient.TravelMap, spots []datapack.Spot, rates botc
 		return cmp.Or(cmp.Compare(b.worth, a.worth), cmp.Compare(a.scroll, b.scroll))
 	})
 	return out
+}
+
+// partSources are the monsters of the spots that drop or spoil item, at rates, the likeliest first
+// (the expected count a kill, as ItemDrop.RatedEach rolls it, the lower level on a tie): a drop
+// source and a spoil source of one monster are two. Each carries the spots that hold it.
+func partSources(t *botclient.TravelMap, spots []datapack.Spot, rates botclient.DropRates, item int32) []botparty.DriveSource {
+	var out []botparty.DriveSource
+	seen := make(map[int32]bool)
+	for i := range spots {
+		for _, mob := range spots[i].Monsters {
+			if seen[mob.NPCID] {
+				continue
+			}
+			seen[mob.NPCID] = true
+			for _, d := range t.Drops()[mob.NPCID] {
+				if f := d.RatedEach(rates); d.Item() == item && f > 0 {
+					out = append(out, botparty.DriveSource{NPC: mob.NPCID, Level: int32(mob.Level), Spoil: d.Spoil(), Finds: f, Spots: driveSpots(spots, mob.NPCID)})
+				}
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b botparty.DriveSource) int {
+		return cmp.Or(cmp.Compare(b.Finds, a.Finds), cmp.Compare(a.Level, b.Level), cmp.Compare(a.NPC, b.NPC), cmp.Compare(btoi(a.Spoil), btoi(b.Spoil)))
+	})
+	return out
+}
+
+// sold reports a merchant selling item.
+func sold(t *botclient.TravelMap, item int32) bool {
+	_, ok := t.Cheapest()[item]
+	return ok
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // armorParts are the body parts of the armor the drive hunts for: the body, the legs, the head, the

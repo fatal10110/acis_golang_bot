@@ -34,6 +34,10 @@ type DriveBoard struct {
 	// Watch are the monster templates of the drive's sources the bots report their kill times
 	// against (Status.OrderKills), on the spots they pass the fight model at.
 	Watch []int32
+	// Parts are the items of the parts of recipes a workshop that reads the board knows (#1575): a
+	// workshop posts the want of one only when the craft step makes its piece with it (the market's
+	// wantPieces), and the drive hunts a part a workshop wants.
+	Parts []int32
 }
 
 // Managed reports whether scroll is a recipe of the drive: a workshop posts its want only if the
@@ -41,6 +45,9 @@ type DriveBoard struct {
 func (b *DriveBoard) Managed(scroll int32) bool {
 	return b != nil && slices.ContainsFunc(b.Asks, func(a DriveAsk) bool { return a.Scroll == scroll })
 }
+
+// HasPart reports whether item is the part of a recipe the drive may hunt a part of.
+func (b *DriveBoard) HasPart(item int32) bool { return b != nil && slices.Contains(b.Parts, item) }
 
 // Watches reports whether npc is a monster of the drive's sources.
 func (b *DriveBoard) Watches(npc int32) bool { return b != nil && slices.Contains(b.Watch, npc) }

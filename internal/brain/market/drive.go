@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -49,7 +51,48 @@ func (m *Market) driveAsk(now time.Time) (*botclient.DriveBoard, *botclient.Driv
 // is a gate that must not depend on it.
 func (m *Market) driveHunt(h *botclient.PartyHunt) bool {
 	b := m.drive()
-	return b != nil && slices.ContainsFunc(h.Items, b.Managed)
+	return b != nil && slices.ContainsFunc(h.Items, func(it int32) bool { return b.Managed(it) || b.HasPart(it) })
+}
+
+// partReady reports whether a learned gear target of the workshop makes its piece once the part is
+// found (#1575): the target's chain, planned from the stock the craft step reads (carried and the
+// private warehouse's), lacks the part and nothing else but what a spawned merchant sells, which the
+// shop errand buys (the armor chain, #1574). A chain that lacks a base material no merchant sells (the
+// Crystal D of a D-grade piece, while no workshop crystallizes) or an intermediate never made is not
+// ready: its part is worth no hunt. False before the private warehouse was looked at.
+func (m *Market) partReady(part int32) bool {
+	t, st := m.travel(), m.d.Warehouse.Private()
+	if t == nil || !st.Known {
+		return false
+	}
+	stock := make(map[int32]int64)
+	for _, r := range st.Contents {
+		stock[r.TemplateID] += int64(r.Count)
+	}
+	in := view.WorkshopInput(m.d.World, m.d.Persona, t, view.CraftStock(m.d.World, m.d.Persona, t), stock)
+	for _, tg := range craftplan.Targets(in, m.workshopGear()) {
+		if !tg.Learned {
+			continue
+		}
+		need, ok := craftplan.Shortfall(in, craftConfig(), tg.Recipe, 1)
+		if !ok || need.Exhausted {
+			continue
+		}
+		lacksPart, others := false, true
+		for _, g := range need.Lacks {
+			switch {
+			case g.ItemID == adenaID:
+			case g.ItemID == part:
+				lacksPart = true
+			case !t.SpawnedSold()[g.ItemID]:
+				others = false
+			}
+		}
+		if lacksPart && others {
+			return true
+		}
+	}
+	return false
 }
 
 // driveKills sets in out the bot's solo kill times against the monsters the drive watches, on the

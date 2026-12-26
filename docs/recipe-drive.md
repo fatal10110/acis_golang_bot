@@ -20,6 +20,28 @@ of bots, 0 off), the panel setting `recipe_drive`. It sends no packet of its own
 | The spot's fit | the leader's brain | a source is a candidate only on a spot the bot reports in `OrderKill.Spots`, which `Market.orderKills` lists after `DemandReadFits` (the neighbors added, `charmodel.ReadAdded`, in the gear worn), also for a monster that is a top hunt order of the ledger; every bot reports, whatever its level over the monster: the cut the level rule makes is the planner's to price (`DropShare`). The claim asks `PackFits` with the crew and the same reading again, for **any** hunt that carries a scroll of the board (not only a watched monster: the watch list moves on while a party hunts) |
 | Who asks the workshops for it | each workshop | `Market.wantPieces` reads the board the organizer publishes (`StoreRegistry.Drive`): the workshops that miss a recipe, ordered by owner, take the recipes in order, one recipe each, two workshops a recipe; a workshop posts the scroll of a drive recipe only if it is its own. Only a workshop of the new brain asks: its roster entry says so (`RosterEntry.ReadsDrive`, set by `workshop.publishRoster`), the present brain's does not read the board, and `Assign` and the organizer's "someone asks for it" check (`driveState.read`) both skip an entry without it, so a recipe is never assigned to a workshop that would not post it and a recipe only present-brain workshops lack is on no board and forms no party (`-brain-new-share` below 1) |
 
+## Recipe or part (#1575)
+
+A C-grade armor craft takes eight (nine at level 5) of the piece's own part, its first material in
+`recipes.xml` (Mithril Boots Design 1958 for recipe 96); a known recipe is no piece until its part is
+found. The drive hunts the part of a recipe a workshop already knows, with the same machinery as a scroll
+and the same rule for what is worth a hunt.
+
+| Decision | Rule | Where |
+| --- | --- | --- |
+| Recipe or part | **Parts first.** The organizer hands the planner the parts of the known recipes ahead of the recipes: a recipe known with every other material in reach is worth more than one more recipe nobody can use, and the planner forms one party a pass in that order. A part is hunted only while a workshop wants it; once no part is wanted (or each wanted one has a find on its way), the recipes follow | `botregistry/drive.go` `read`: `out = append(parts, out...)` |
+| Which parts | the part of a catalog recipe (its first material, no recipe makes it and no merchant sells it) a monster of a spot drops or spoils, for a recipe a workshop that **reads the board** knows (`RosterEntry.ReadsDrive`: a workshop of the present brain posts no want the drive reads) | `buildDriveCatalog`, `driveState.read` |
+| Worth a hunt | a part nobody can craft with is worth none (the armor chain, #1574). The organizer cannot see a workshop's chain, so the workshop decides and the **board's want is the signal**: with the part on the board (`DriveBoard.Parts`), `Market.wantPieces` posts its want only when a learned gear target's chain lacks the part and nothing else but what a spawned merchant sells (`Market.partReady`; the shop errand buys the rest). A piece whose chain lacks the Crystal D no one sells (Crystallize, skill 248, is in no persona's `LearnSkills`) or an intermediate nobody crafts posts no want, so no party forms: the part would be dead stock, and the want comes the day the workshop holds the crystals or buys them | `market/drive.go` |
+| Source | the monster with the most parts an hour for the group, as for a scroll: `DriveSource.Finds` is the part's expected count a kill at the server's rates (`ItemDrop.RatedEach`: a DROP rolls `ceil(RateDropItems)` times, a SPOIL `ceil(RateDropSpoil)`), then the spot's share and the level rule; a spoil source only with a spoiler in the group (`spoilLands`). At the live rates (100, 1) a drop part comes dozens a kill and a spoil part about one in two to four kills | `botparty/drive.go` `driveRate` |
+| Group | the scroll's: a Damage leader and a healer, a spoiler for a spoil source, ranked hitters, the best prefix by rate; the spot choice has no price of deaths (`spots/pay.go`, #1572), the fight model bounds it | `botparty/drive.go` |
+| How many | **one party a part**, whatever the pieces take (`DriveRecipe.Need` of a part is one less the finds of it on the board), and none while a demand party hunts the same part | `botparty/drive.go` `drive` |
+| The end | the party ends on a find (`huntFound`: the finder keeps what it found and takes its sale trip, a drop source gives it more than a piece takes), when the part leaves the organizer's list (no workshop that reads the board wants it: it holds enough, lost the recipe or its chain), when a find of it is on its way (`WhyDriveCovered`), on `Demand.Hold` (the members and the source cool for `Demand.Cooldown`) and with the drive off. A recipe two workshops know does not end it |
+| How the parts reach the workshop | by the ways that exist: the finder sells to the want it hunted (customer sale, hand-over, one unit a trade), one more want of a workshop at a time; no sender is added |
+
+What this does not do yet: raise the want to the parts of a few pieces (it posts one unit, the finder's
+one trade after another carries the rest as long as the workshop wants), count parts held (the end is
+a find on its way, not a stock), or start the hunt of a part for a workshop whose piece lacks Crystal D.
+
 ## Who owns the state
 
 - The organizer's goroutine (`Organizer.Run`; in `bots ui` the supervisor's `partyPass`) owns the
@@ -49,9 +71,18 @@ of bots, 0 off), the panel setting `recipe_drive`. It sends no packet of its own
 
 It forms no party for a recipe nobody can ask for (no workshop lacks it), does not change the
 present brain's wants, the demand parties' own rules (#1172, #1177) or the hunt orders' prices
-(#1556), and does not cover wanted sources other than recipes (#1555).
+(#1556), and does not cover wanted sources other than recipes and the parts of the known ones (#1555). The part
+drive adds no goroutine, state or flag: it is a list the organizer builds each pass, a board field
+(`DriveBoard.Parts`) and the workshop's own want; it is off with the drive (`-recipe-drive 0`) and
+changes nothing for a bot of the present brain.
 
 ## The dry run
+
+The parts' dry run is part of the same test: on the data of the recipe night (`run-59b103b-recipe-night`:
+`market-final.json`'s wants tell which recipes the 30 workshops know, `bots-final.json` the fleet) it
+prints, per known recipe, the part, the source (drop or spoil, monster, level, spot), the group's levels,
+the parts an hour and the hours for the parts of three pieces (24 at level 4). A drop part comes dozens a
+kill, so the first find ends the party long before the hours: they are the rate's, not the wait's.
 
 `TestDriveDryRun` (`internal/botregistry/drive_dryrun_test.go`, skipped without `BOT_DATAPACK_XML` and
 `BOT_DRIVE_RUN`) plans the recipes on the data of the run 54a3822 (1000 bots, 30 workshops) and logs

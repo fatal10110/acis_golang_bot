@@ -158,7 +158,9 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	}
 	if f := m.d.Hooks.HuntShortfall; f != nil {
 		for id := range f() {
-			if _, sold := t.Cheapest()[id]; !sold {
+			// A part of the drive is wanted only for a piece the craft step makes with it
+			// (partReady, #1575): a part nobody can craft with is worth no hunt.
+			if _, sold := t.Cheapest()[id]; !sold && (!board.HasPart(id) || m.partReady(id)) {
 				add(id, int64(t.Prices()[id]))
 			}
 		}
