@@ -60,7 +60,7 @@ func (s *Spots) logNoSpot(now time.Time, n int, here *walk.NavPoint) {
 	}
 	// The fleet bar is about to yield and run the pick again (pickSpot): the bot
 	// has a spot after all, and this line would be false.
-	if s.fleetRunsAgain() {
+	if s.fleetRunsAgain() || s.routeRunsAgain() {
 		return
 	}
 	level := slog.LevelDebug

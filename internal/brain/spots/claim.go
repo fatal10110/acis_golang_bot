@@ -140,10 +140,17 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 			return
 		}
 	}
+	lower := isLow(i)
+	kind := "pick"
+	if lower {
+		kind = "demand"
+	}
+	if !s.routeKeeps(i, w, kind, false) {
+		return
+	}
 	// A spot claimed after a landing ends the path the trip was on.
 	s.endOnward()
 	s.leaveSpot()
-	lower := isLow(i)
 	if !lower {
 		v.tiered = false
 	}
@@ -404,6 +411,9 @@ func (s *Spots) claimOwn(here walk.NavPoint, now time.Time) bool {
 		}
 		return false
 	}
+	if !s.routeKeeps(i, w, "own", false) {
+		return false
+	}
 	s.endOnward()
 	s.leaveSpot()
 	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), w, false
@@ -516,6 +526,9 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	}
 	if !ok {
 		return false
+	}
+	if !s.routeKeeps(i, 1, "lower", false) {
+		return true
 	}
 	s.endOnward()
 	s.leaveSpot()
@@ -630,6 +643,9 @@ func (s *Spots) takeStarter(cands []Cand) bool {
 	if !ok {
 		return false
 	}
+	if !s.routeKeeps(i, 1, "starter", false) {
+		return true
+	}
 	s.endOnward()
 	s.leaveSpot()
 	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), 1, false
@@ -668,6 +684,9 @@ func (s *Spots) claimEarn(here walk.NavPoint, now time.Time) bool {
 	if !ok {
 		return false
 	}
+	if !s.routeKeeps(i, 1, "earn", false) {
+		return true
+	}
 	s.endOnward()
 	s.leaveSpot()
 	v.idx, v.held, v.earning, v.at = i, true, true, candAt(all, i)
@@ -689,7 +708,7 @@ func (s *Spots) farmBeside(cands []Cand, order []int, w int) {
 	if !s.p.Spots.Beside {
 		return
 	}
-	if i, ok := r.FarmBesideN(order, w); ok {
+	if i, ok := r.FarmBesideN(order, w); ok && s.routeKeeps(i, w, "beside", true) {
 		v.idx, v.beside, v.at, v.weight = i, true, candAt(cands, i), w
 	}
 }
@@ -746,8 +765,11 @@ func (s *Spots) Died(now time.Time) {
 	if !s.active() || s.registry() == nil {
 		return
 	}
+	k := s.visit.killer
+	s.visit.killer = killer{}
 	if d := s.p.Spots.DeathAvoid; s.visit.farming() && d > 0 {
 		s.learnPack(s.spotAt(s.visit.idx), now)
+		s.learnRoute(k, now, d)
 		s.moveOn(now, d)
 		return
 	}
