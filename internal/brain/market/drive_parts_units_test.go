@@ -6,6 +6,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -26,6 +27,24 @@ func storedPart(n int32) func(r *rig) {
 		r.useWarehouse()
 		r.know(botclient.WarehouseItem{ObjectID: 701, TemplateID: wsPart, Count: n})
 	}
+}
+
+// realPartHook has the market's hunt shortfall be the brain's: Spots.HuntShortfall, a plan of one
+// craft over the stock carried and in the private warehouse, so a stock that holds a piece's parts no
+// longer lists the part (a stub that always lists it hides that).
+func (r *rig) realPartHook() {
+	r.wantPartHook()
+	sp := spots.New(spots.Deps{World: r.w, Persona: r.p, Cfg: r.cfg, Hooks: spots.Hooks{
+		WorkshopGear: r.m.d.Hooks.WorkshopGear,
+		Stored: func() []botclient.WarehouseRow {
+			var rows []botclient.WarehouseRow
+			for _, it := range r.m.d.Warehouse.Private().Contents {
+				rows = append(rows, botclient.WarehouseRow{TemplateID: it.TemplateID, Count: it.Count, Object: it.ObjectID})
+			}
+			return rows
+		},
+	}})
+	r.m.d.Hooks.HuntShortfall = sp.HuntShortfall
 }
 
 // TestSpecWantPiecesPartUnits: the want of a part the drive hunts is in units (#1587): the parts of
@@ -59,6 +78,7 @@ func TestSpecWantPiecesPartUnits(t *testing.T) {
 		{name: "part of a piece held", mats: sold, drive: true, post: storedPart(5), want: 19},
 		{name: "a piece's parts held: the next two pieces' still wanted", mats: sold, drive: true, post: storedPart(8), want: 16},
 		{name: "more than a piece's held", mats: sold, drive: true, post: storedPart(10), want: 14},
+		{name: "all but a unit of the three pieces' parts held", mats: sold, drive: true, post: storedPart(23), want: 1},
 		{name: "carried parts count as stock", mats: sold, drive: true, post: func(r *rig) {
 			r.w.Apply(botclient.ItemList{Items: []botclient.Item{adena(1000000), {ObjectID: 702, TemplateID: wsPart, Count: 6}}}, t0)
 		}, want: 18},
@@ -81,8 +101,8 @@ func TestSpecWantPiecesPartUnits(t *testing.T) {
 			r := partRig(t, tt.mats, tt.drive, tt.edits...)
 			if tt.post != nil {
 				tt.post(r)
-				r.wantPartHook()
 			}
+			r.realPartHook()
 			if got := partWant(r); got != tt.want {
 				t.Fatalf("units of the part = %d, want %d", got, tt.want)
 			}
@@ -145,5 +165,38 @@ func TestSpecNoteHeldPartsWorkshop(t *testing.T) {
 	r.m.noteHeldParts(t0)
 	if got := r.cfg.Market.HeldParts(t0); len(got) != 0 {
 		t.Fatalf("held = %v, want a workshop's stock left out", got)
+	}
+}
+
+// TestSpecNoteHeldPartsKept: a bot reports only the parts it would sell: not a part its own recipe
+// project keeps (the shop's keep list stands for it) nor one it demands itself, which no customer sale
+// of it posts either (saleItems), so the organizer does not count them as on their way to a workshop.
+func TestSpecNoteHeldPartsKept(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(r *tradeRig)
+		want int32
+	}{
+		{name: "a part to sell", want: 8},
+		{name: "a part the bot keeps", edit: func(r *tradeRig) { r.p.Shop.Keep = []int32{wsPart} }},
+		{name: "a part the bot demands itself", edit: func(r *tradeRig) {
+			var p botclient.DemandPiece
+			p.SetItem(wsPart)
+			r.m.pub.sent = []botclient.DemandPiece{p}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := botclient.NewStoreRegistry([]Point{{}, farTown}, nil, 5, 150)
+			reg.SetDrive(&botclient.DriveBoard{Parts: []int32{wsPart}})
+			r := newTradeRig(t, reg, selfID, adena(20000), botclient.Item{ObjectID: 702, TemplateID: wsPart, Count: 8})
+			if tt.edit != nil {
+				tt.edit(r)
+			}
+			r.m.noteHeldParts(t0)
+			if got := reg.HeldParts(t0)[selfID][wsPart]; got != tt.want {
+				t.Fatalf("held = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }

@@ -178,22 +178,22 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	// units are the parts' units, by item: the rest is one unit.
 	units := make(map[int32]int32)
 	if f := m.d.Hooks.HuntShortfall; f != nil {
-		var ready map[int32]int32
-		var planned bool
-		for id := range f() {
-			// A part of the drive is wanted only for a piece the craft step makes with it
-			// (readyParts, #1575): a part nobody can craft with is worth no hunt.
-			if _, sold := t.Cheapest()[id]; sold {
-				continue
-			}
-			if board.HasPart(id) && !planned {
-				ready, planned = m.readyParts(), true
-			}
-			if n := ready[id]; !board.HasPart(id) || n > 0 {
-				add(id, int64(t.Prices()[id]))
-				if board.HasPart(id) {
+		// A part of the drive is wanted only for a piece the craft step makes with it (readyParts,
+		// #1575): a part nobody can craft with is worth no hunt. The parts come from the plan itself,
+		// not from the hook's shortfall: that one plans a single craft (Spots.HuntShortfall), so the
+		// stock that holds one piece's parts has dropped the part from it while the next two pieces
+		// still lack it (#1587).
+		if board != nil && len(board.Parts) > 0 {
+			for id, n := range m.readyParts() {
+				if _, sold := t.Cheapest()[id]; !sold && board.HasPart(id) && n > 0 {
+					add(id, int64(t.Prices()[id]))
 					units[id] = n
 				}
+			}
+		}
+		for id := range f() {
+			if _, sold := t.Cheapest()[id]; !sold && !board.HasPart(id) {
+				add(id, int64(t.Prices()[id]))
 			}
 		}
 	}
