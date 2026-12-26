@@ -89,16 +89,17 @@ func (m *Market) planWorkshopWants(now time.Time) {
 		if !shot {
 			crafts++
 		}
+		// A shot's merchant-sold ore is the shop errand's at once; a gear target's only when its
+		// chain waits for nothing else and the craft step would make it (view.SoldChain), so no
+		// Gemstone is bought for a piece whose parts the workshop does not hold or whose craft
+		// is never made. Decided before the takes leave the stock.
+		toShop := shot || view.SoldChain(t, left, craftConfig(), tg.Recipe, need)
 		for _, g := range need.Takes {
 			id, n := g.ItemID, int64(g.Count)
 			from := min(n, left.Inventory[id])
 			left.Inventory[id] -= from
 			left.Stock[id] = max(0, left.Stock[id]-(n-from))
 		}
-		// A shot's merchant-sold ore is the shop errand's at once; a gear target's only when
-		// nothing else of its chain lacks (view.OnlySoldLacks), so no Gemstone is bought for a
-		// piece whose parts the workshop does not hold.
-		toShop := shot || view.OnlySoldLacks(t, need.Lacks)
 		for _, g := range need.Lacks {
 			switch {
 			case g.ItemID == adenaID:
@@ -120,12 +121,13 @@ func (m *Market) planWorkshopWants(now time.Time) {
 	}
 }
 
-// readyFirst is targets with the learned gear targets whose chain only a spawned merchant's
-// materials lack (view.OnlySoldLacks, nothing at all included) from the stock in, ahead of the
-// rest, each group in its order: the best workshopCrafts learned targets plan buys, and a chain
-// that waits for nothing but a purchase must not stand behind dearer ones whose parts the
-// workshop does not hold (Mithril Boots at the ninth of the C-grade armor, #1574). A shot's
-// target stays where it is: its ore is bought past the count.
+// readyFirst is targets with the learned gear targets whose chain waits for a purchase and
+// nothing else (view.SoldChain) from the stock in, ahead of the rest, each group in its order:
+// the best workshopCrafts learned targets plan buys, and a chain that waits for nothing but a
+// purchase must not stand behind dearer ones whose parts the workshop does not hold (Mithril
+// Boots at the 14th of the 23 C-grade armor recipes, #1574). A chain that lacks nothing needs
+// no purchase and keeps its place by value. A shot's target stays where it is: its ore is
+// bought past the count.
 func (m *Market) readyFirst(in craftplan.Input, targets []craftplan.Target) []craftplan.Target {
 	t := m.travel()
 	ready := func(tg craftplan.Target) bool {
@@ -133,7 +135,7 @@ func (m *Market) readyFirst(in craftplan.Input, targets []craftplan.Target) []cr
 			return false
 		}
 		need, ok := craftplan.Shortfall(in, craftConfig(), tg.Recipe, 1)
-		return ok && !need.Exhausted && view.OnlySoldLacks(t, need.Lacks)
+		return ok && !need.Exhausted && view.SoldChain(t, in, craftConfig(), tg.Recipe, need)
 	}
 	var first, rest []craftplan.Target
 	for _, tg := range targets {

@@ -123,46 +123,63 @@ func TestShippedBootsTarget(t *testing.T) {
 	if rank < 0 || !got[rank].Learned || got[rank].Value != 126000 {
 		t.Fatalf("targets = %+v, want the boots among them, learned, at 126000", got)
 	}
+	book := cArmorBook(r)
+	r.w.Recipes.Dwarven = book
+	all := craftplan.Targets(view.WorkshopInput(r.w, r.p, r.tm, empty, empty), r.m.workshopGear())
+	rank, n := 0, 0
+	for _, tg := range all {
+		if !tg.Learned {
+			continue
+		}
+		n++
+		if tg.Product != bootsItem && tg.Value > 126000 {
+			rank++
+		}
+	}
+	if len(book) != 23 || n != 23 || rank != 13 {
+		t.Fatalf("%d C-grade armor recipes in the book, %d learned targets, %d dearer than the boots: want 23, 23, 13", len(book), n, rank)
+	}
+}
+
+// cArmorBook is every dwarven C-grade armor recipe of craft level 4 or less of the datapack
+// (shields, helmets, gloves, boots and jewels included), ascending: the 23 pieces of #1574, the
+// boots (recipe 96) the 14th by value.
+func cArmorBook(r *rig) []int32 {
 	var book []int32
 	for id, rcp := range r.tm.Recipes() {
-		if g, ok := r.tm.Gear()[rcp.Product.ItemID]; ok && rcp.Dwarven && rcp.Level <= 4 && g.Grade() == 2 && g.Part() != 0 && g.Kind() != "" && !weaponKind(g.Kind()) {
+		if g, ok := r.tm.Gear()[rcp.Product.ItemID]; ok && rcp.Dwarven && rcp.Level <= 4 && g.Grade() == 2 && g.Tmpl().Type == "Armor" {
 			book = append(book, id)
 		}
 	}
 	slices.Sort(book)
-	r.w.Recipes.Dwarven = book
-	all := craftplan.Targets(view.WorkshopInput(r.w, r.p, r.tm, empty, empty), r.m.workshopGear())
-	n := 0
-	for i, tg := range all {
-		if tg.Learned {
-			n++
-			t.Logf("learned target %d: product %d recipe %d value %d", i, tg.Product, tg.Recipe, tg.Value)
-		}
-	}
-	t.Logf("%d C-grade armor recipes in the book, boots rank %d", len(book), slices.IndexFunc(all, func(g craftplan.Target) bool { return g.Product == bootsItem }))
+	return book
 }
 
-// weaponKind reports whether kind is a weapon's weapon_type.
-func weaponKind(kind string) bool {
-	switch kind {
-	case "LIGHT", "HEAVY", "MAGIC":
-		return false
-	}
-	return true
-}
-
-// TestPlanWorkshopBuysBootsBehindDearerTargets: a workshop that knows the six dearer C-grade
-// armor recipes of craft level 4 too, and holds every part of the Mithril Boots but the Gemstone
-// D, still plans the shop errand's nine: the boots, the ninth learned target by value, wait for
+// TestPlanWorkshopBuysBootsBehindDearerTargets: a workshop that knows every C-grade armor recipe
+// of craft level 4 or less, and holds every part of the Mithril Boots but the Gemstone D, still
+// plans the shop errand's nine: the boots, the 14th of the 23 learned targets by value, wait for
 // a purchase only, so they stand ahead of the dearer chains whose parts it does not hold (#1574).
 func TestPlanWorkshopBuysBootsBehindDearerTargets(t *testing.T) {
 	r := shippedBootsRig(t,
 		botclient.Item{ObjectID: 11, TemplateID: design, Count: 8}, botclient.Item{ObjectID: 12, TemplateID: leather, Count: 8},
 		botclient.Item{ObjectID: 13, TemplateID: suede, Count: 1}, botclient.Item{ObjectID: 14, TemplateID: bootsCrysD, Count: 40})
-	r.w.Recipes.Dwarven = append(r.w.Recipes.Dwarven, 97, 98, 99, 100, 92, 279)
+	r.w.Recipes.Dwarven = cArmorBook(r)
 	r.m.planWorkshopWants(t0)
 	want := []datapack.Ingredient{{ItemID: gemstoneD, Count: 9}}
 	if got := r.m.buys.ore; !slices.Equal(got, want) {
 		t.Fatalf("ore = %v, want %v (lacks %v)", got, want, r.m.buys.lacks)
+	}
+}
+
+// TestPlanWorkshopBuysBootsOverMaxMP: the shipped Mithril Boots recipe costs 138 MP, so a
+// workshop of max MP 100 never crafts it and the shop errand buys no Gemstone D for it (#1574).
+func TestPlanWorkshopBuysBootsOverMaxMP(t *testing.T) {
+	r := shippedBootsRig(t,
+		botclient.Item{ObjectID: 11, TemplateID: design, Count: 8}, botclient.Item{ObjectID: 12, TemplateID: leather, Count: 8},
+		botclient.Item{ObjectID: 13, TemplateID: suede, Count: 1}, botclient.Item{ObjectID: 14, TemplateID: bootsCrysD, Count: 40})
+	r.w.Self.MaxMP = 100
+	r.m.planWorkshopWants(t0)
+	if got := r.m.buys.ore; len(got) != 0 {
+		t.Fatalf("ore = %v, want none: the recipe costs more MP than the workshop has", got)
 	}
 }

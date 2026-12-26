@@ -187,9 +187,10 @@ and `noteBought` are left to their owners), `feature_crafting.go` 128 and a 40-l
 
 A workshop of the new brain with a C-grade armor recipe in its book (Mithril Boots, recipe 96) now
 buys the Gemstone D at a spawned merchant: `market.planWorkshopWants` sends a merchant-sold lack of a
-gear target to the shop errand's rows when nothing else of its chain lacks, `workshop.stockRequest`
-treats that chain as covered, and `readyFirst` puts it ahead of dearer chains the workshop cannot
-make. The spec is `TestSpecArmorChainCrafts` (the purchase, the craft at the next town spell and the
+gear target to the shop errand's rows when nothing else of its chain lacks and the craft step would
+make the piece with it (`view.SoldChain`), `workshop.stockRequest` treats that chain as covered after
+the chains the stock covers whole, and `readyFirst` puts it ahead of dearer chains the workshop
+cannot make (the boots are the 14th of 23 by value). The spec is `TestSpecArmorChainCrafts` (the purchase, the craft at the next town spell and the
 listing), the live scenario `TestLiveArmorChainNewBrain`, the shipped datapack's plan
 `TestPlanWorkshopBuysShippedBoots`. The present brain's `workshopOre` is not changed.
 

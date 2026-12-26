@@ -99,6 +99,7 @@ func TestWaits(t *testing.T) {
 func TestLogWaits(t *testing.T) {
 	var log bytes.Buffer
 	r := armorRig(t, &log, stack(10, armPart, 2))
+	r.w.Recipes.Dwarven = []int32{wsSwordRcp, armBootsRcp} // the D-grade piece would use up the parts
 	r.w.Skills[skillCreateItem] = botclient.KnownSkill{ID: skillCreateItem, Level: 2}
 	r.wh.private = botclient.WarehouseStatus{Known: true}
 	r.ws.Rotate(t0)
@@ -144,5 +145,54 @@ func TestStockRequestSoldLacks(t *testing.T) {
 				t.Fatalf("request = withdraw %v deposit %v, want withdraw %v deposit %v", got.Withdraw, got.Deposit, tt.wantWithdraw, tt.wantDeposit)
 			}
 		})
+	}
+}
+
+// crowdData adds to armorData three dear chains (200000 to 180000) that each lack only the
+// Gemstone and one cheaper chain (60000) of a part the stock covers whole.
+func crowdData(dp *datapack.Datapack) {
+	armorData(dp)
+	const wholePart int32 = 9244
+	add := func(rcp, product, part, price int32, mats []datapack.Ingredient) {
+		dp.Recipes[rcp] = datapack.Recipe{ID: rcp, Level: 1, SuccessRate: 100, Dwarven: true, Materials: mats, Product: datapack.Ingredient{ItemID: product, Count: 1}}
+		dp.Items[product] = datapack.Item{ID: product, Type: "Armor", BodyPart: "feet", Grade: 2, Price: price}
+		dp.Prices[product], dp.Prices[part] = price, 1000
+	}
+	for i, price := range []int32{200000, 190000, 180000} {
+		part := 9241 + int32(i)
+		add(9261+int32(i), 9251+int32(i), part, price, []datapack.Ingredient{{ItemID: part, Count: 1}, {ItemID: armGem, Count: 1}})
+	}
+	add(9264, 9254, wholePart, 60000, []datapack.Ingredient{{ItemID: wholePart, Count: 2}})
+}
+
+// TestStockRequestWholeBeforeWaiting: three chains that wait for a purchase never take the crafts
+// slots of a fourth, cheaper chain the stock covers whole: its parts stay carried, and the waiting
+// chains take the slots left.
+func TestStockRequestWholeBeforeWaiting(t *testing.T) {
+	r := newRigWith(t, crowdData,
+		stack(10, 9241, 1), stack(11, 9242, 1), stack(12, 9243, 1), stack(13, 9244, 2))
+	r.w.Recipes.Dwarven = []int32{9261, 9262, 9263, 9264}
+	r.w.Skills[skillCreateItem] = botclient.KnownSkill{ID: skillCreateItem, Level: 2}
+	r.wh.private = botclient.WarehouseStatus{Known: true}
+	got := r.ws.stockRequest(t0)
+	if len(got.Withdraw) != 0 || len(got.Deposit) != 0 {
+		t.Fatalf("request = withdraw %v deposit %v, want neither: the whole chain's two parts stay carried", got.Withdraw, got.Deposit)
+	}
+}
+
+// TestStockRequestUnbuilt: a chain that lacks only the Gemstone but would not be crafted once it
+// is bought (the Gemstone has no reference price) is not covered: its carried parts but one unit
+// go to the warehouse.
+func TestStockRequestUnbuilt(t *testing.T) {
+	r := newRigWith(t, func(dp *datapack.Datapack) {
+		armorData(dp)
+		delete(dp.Prices, armGem)
+	}, stack(10, armPart, 2))
+	r.w.Recipes.Dwarven = []int32{armBootsRcp}
+	r.w.Skills[skillCreateItem] = botclient.KnownSkill{ID: skillCreateItem, Level: 2}
+	r.wh.private = botclient.WarehouseStatus{Known: true}
+	got := r.ws.stockRequest(t0)
+	if want := []Row{{TemplateID: armPart, Count: 1}}; !slices.Equal(got.Deposit, want) || len(got.Withdraw) != 0 {
+		t.Fatalf("request = withdraw %v deposit %v, want deposit %v", got.Withdraw, got.Deposit, want)
 	}
 }
