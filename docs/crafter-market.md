@@ -146,7 +146,9 @@ target and has no scroll it can register within reach (carried or in its private
 learnable now and not refused this session, or a posted sale hand-over naming it that it would
 claim) farms like a farmer to level up (`workshopFarms`): its hunting spell's end sends it home on
 no workshop supply trip (`huntOver`), and a town spell it starts anyway (a farmer's supply trip, a
-death) runs the look, the stock and the craft step, then ends at the sessions step as soon as no
+death) runs the look, the stock and the craft step (the new brain runs it again in the spell when a material of
+a target's chain arrives after it, from a purchase or a hand-over, never while a store stands or a hand-over is
+claimed, `craftAgain`, #1581; the present brain's craft step runs once a spell), then ends at the sessions step as soon as no
 store session has work (`sessionsIdle`) instead of idling until the spell's end. Its craft levels
 bring its targets' scrolls within reach of its hunt (section 3); no scroll is seeded. A posted
 sale that names it (7.5, its roster entry) ends its hunting spell at once (`saleCalls`, #1005): the

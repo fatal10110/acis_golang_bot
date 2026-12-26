@@ -92,6 +92,7 @@ func (w *Workshop) townSpell(now time.Time) {
 	p := &w.d.Persona.Workshop
 	w.town, w.until = true, now.Add(w.spell(p.TownMin, p.TownMax))
 	w.step, w.anchor, w.deadline, w.queued, w.waitsLogged = stepLook, w.d.World.Self.Position(now), now.Add(stepTimeout), false, false
+	w.againBase, w.againSeen, w.agains = nil, false, 0
 	w.backBy = time.Time{}
 	w.errand().Put(warehouse.SourceWorkshop, Request{})
 	w.d.Spots.Leave()

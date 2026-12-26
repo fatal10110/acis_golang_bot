@@ -81,6 +81,12 @@ func (w *Workshop) Rule(now time.Time) (Action, bool) {
 		if a, ok := w.walkBack(now); ok {
 			return a, true
 		}
+		if w.craftAgain(now) {
+			// A material the plan wants arrived: the craft step again (#1581).
+			if a, ok := w.craftStep(now); ok || w.step == stepCraft {
+				return a, ok
+			}
+		}
 		w.pickSession(now)
 	}
 	return Action{}, false

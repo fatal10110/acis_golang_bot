@@ -31,28 +31,29 @@ const (
 	// Item 4 the GM sets), armorAdena the nine gemstones and the floors of its errands.
 	armorLevel int32 = 40
 	armorAdena int32 = 200000
-	// armorTown is the town spell's length: the craft is the next spell's after the purchase.
-	armorTown = 3 * time.Minute
+	// armorCraftWait is how long after the purchase the craft is awaited: the persona's own town
+	// spell (workshopPersona: an hour) is far longer, so a craft this soon is the same
+	// spell's, the craft step run again (#1581).
+	armorCraftWait = 5 * time.Minute
 )
 
 // TestLiveArmorChainNewBrain has a workshop of the new brain (Create Item 4, level 40) at Giran's
 // blacksmith with Mithril Boots to learn and carrying every part of the pair but the nine Gemstone D
 // (#1574): it buys the nine Gemstone D at Giran's grocer, a spawned merchant, with one RequestBuyItem
-// of nine; its next town spell crafts the boots (RequestRecipeItemMakeSelf 96); and its sell store
-// lists them at the product markup of their reference price.
+// of nine; the same town spell crafts the boots (RequestRecipeItemMakeSelf 96), the craft step run
+// again once the purchase arrived (#1581); and its sell store lists them at the product markup of their reference price.
 func TestLiveArmorChainNewBrain(t *testing.T) {
 	t.Parallel()
 	liveArmorChain(t, armWorkshopNewBrain)
 }
 
 // armorPersona is the workshop persona of the scenario (workshopPersona) with its shop errand on,
-// which buys the Gemstone D, no shots or supplies to spend the adena on, and town spells of
-// armorTown, so the craft after the purchase comes in the next one.
+// which buys the Gemstone D, no shots or supplies to spend the adena on, and its own town spell:
+// the craft after the purchase comes in the same one.
 func armorPersona() botclient.Persona {
 	p := workshopPersona(marketSession)
 	p.Shop = botclient.WorkshopPersona().Shop
 	p.Shop.Restock, p.Shop.Soulshots, p.Shop.Spiritshots, p.Shop.Comfort = nil, botclient.ShotStock{}, botclient.ShotStock{}, false
-	p.Workshop.TownMin, p.Workshop.TownMax = armorTown, armorTown
 	return p
 }
 
@@ -110,7 +111,7 @@ func liveArmorChain(t *testing.T, arm supplyArm) {
 		}
 		return ""
 	})
-	untilServedBy(t, ctx, f.name+" crafts the Mithril Boots", time.Now().Add(2*armorTown+8*time.Minute), f.watch, armorNoRefusal(f.watch), func() string {
+	untilServedBy(t, ctx, f.name+" crafts the Mithril Boots", time.Now().Add(armorCraftWait), f.watch, armorNoRefusal(f.watch), func() string {
 		switch {
 		case len(sentOf(f.watch.Sent(), opcode.GameClientRequestRecipeItemMakeSelf)) == 0:
 			return fmt.Sprintf("no RequestRecipeItemMakeSelf (rule %q, %d Gemstone D, %d designs)", f.bot.Status().Rule, f.carries(gemstoneD), f.carries(bootsDesign))
