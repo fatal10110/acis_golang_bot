@@ -617,8 +617,8 @@ next order) says how often a leader of each half dies again at the same spot:
 - The leader death rate is 0.66 an hour against 0.48 (54 against 46 events, z about 1.6: not significant), and the
   deaths an hour of the party stays are lower on the new half. What differs is where the leaders die: the deaths
   to a monster that is not of the spot's own are about twice as many an hour (42 in 81.6 leader hours against 24 in
-  95.7, z about 2.9). All 42 are to an aggressive monster of the leader's level or lower, 30 of them while the
-  leader held a spot (a walk to it, or a stray off it). The route reading refuses a pack of the bot's own level
+  95.7, z about 2.9). All 42 are to an aggressive monster of the leader's level or lower, 31 of them with a spot
+  noted (the one it held: a walk to it, or a stray off it). The route reading refuses a pack of the bot's own level
   for nothing unless a death taught it (route.go, `hardHit`, #1577), so a same-level aggressive pack on the way is
   a risk only after a death. That is the lead for the follow-up; the scenario's death is one case of it.
 - Which it is: not the crew counted too strong, and not the neighbors' packs missing in the fit. The two later
