@@ -169,17 +169,23 @@ func (s *Spots) hardHit(hits []routeHit, level int) int {
 // routeRisk reads what a route passes for a bot of level at now: the spot that makes the
 // walk risky, and whether it outlevels the bot (hard), else -1. A spot counts when a death
 // at a spot taught the bot to pass over its pack (packBound.covers), or its own deaths on
-// the way taught it to avoid it (visit.hazard), whatever its pack.
+// the way taught it to avoid it (visit.hazard), whatever its pack. While the bot leads bot
+// members, a spot a death on the way taught it (visit.wide, whatever killed it) counts too
+// when its monsters are within routeReadBelow levels under level or above, and the route
+// does not start or end within its reach (no route avoids that one: h.end).
 func (s *Spots) routeRisk(c *farRoute, level int, now time.Time) (spot int, hard bool) {
 	if i := s.hardHit(c.passed, level); i >= 0 {
 		return i, true
 	}
 	v := &s.visit
+	leads := len(v.wide) > 0 && s.leadsBotMembers()
 	for _, h := range c.passed {
 		switch {
 		case v.hazard.Held(h.i, now):
 			return h.i, false
 		case h.end:
+		case leads && v.wide.Held(h.i, now) && s.spotAt(h.i).AggroLevel >= level-routeReadBelow:
+			return h.i, false
 		case v.pack.covers(s.spotAt(h.i), level, s.w.Self.RunSpeed, now):
 			return h.i, false
 		}
@@ -360,17 +366,24 @@ func (s *Spots) routeRunsAgain() bool {
 // learnRoute teaches the bot, on a death on the way to its spot (it never arrived), to read
 // the spots of the route that spawn the monster that killed it as risky for d (visit.hazard):
 // the spots that share the route are refused for a window as the one it died on its way to
-// is, whatever the packs. A death at the spot, or by a player, teaches nothing here.
+// is, whatever the packs. It notes every spot of the route besides (visit.wide), whatever
+// killed it, for the bot to read while it leads bot members (routeRisk): the leaders of run
+// 59b103b died again on the walk back from a restart to another monster of the same corridor
+// than the one before, most often after a death they had before they led a party
+// (docs/unfamiliar-spot-deaths.md, #1590). A death at the spot, or by a player, teaches
+// nothing here.
 func (s *Spots) learnRoute(k killer, now time.Time, d time.Duration) {
 	v := &s.visit
 	if v.arrived || k.npc == 0 || now.Sub(k.at) > routeKillerFresh {
 		return
 	}
 	v.hazard.Prune(now)
+	v.wide.Prune(now)
 	for _, i := range v.way {
 		if spawnsNPC(s.spotAt(i), k.npc) {
 			v.hazard.Extend(i, now.Add(d))
 		}
+		v.wide.Extend(i, now.Add(d))
 	}
 }
 
