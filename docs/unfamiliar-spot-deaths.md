@@ -485,7 +485,9 @@ spot the bot holds stays held with its stay open (no `Left`, no new stay record)
 avoided for five minutes and the pick runs again (at most 3 refusals a pick run; the next claim is
 kept). As the fleet bar does, a pick left with no spot and no trip yields: the refused spots are taken
 again with the question only noted, and the line says `yielded`; the bot is never left with no spot where
-it has one today. A demand hunt and a go order are asked and noted, never refused: the first is the
+it has one today. The yield outlasts the pick that refused: the spots the route avoided are remembered
+until their avoid ends, a later pick that finds the bot no spot (the one it kept was lost) yields on them
+too, and lifts only the avoid the route set, not the one of a death or a failed walk. A demand hunt and a go order are asked and noted, never refused: the first is the
 market's claim (a refusal needs a change of `market`), the second the owner's order.
 
 **Learning from a death on the way.** `NoteDeath` keeps the monster that killed the bot; when it gives

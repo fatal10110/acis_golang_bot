@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -73,6 +74,10 @@ type routePass struct {
 	// pick to run again.
 	refused []int
 	again   bool
+	// avoided are the spots the route question avoided, each until the time it set: kept
+	// across picks, as the avoid is, so a pick that finds the bot no spot yields on them
+	// while they last (routeRunsAgain).
+	avoided kit.Holds[int]
 }
 
 // killer is the monster of the death NoteDeath noted last.
@@ -293,8 +298,10 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 		s.registry().ReleaseN(i, w)
 	}
 	f.refused, f.again = append(f.refused, i), true
+	until := f.now.Add(routeAvoid)
 	v.avoid.Prune(f.now)
-	v.avoid.Set(i, f.now.Add(routeAvoid))
+	v.avoid.Set(i, until)
+	f.avoided.Set(i, until)
 	return false
 }
 
@@ -317,6 +324,7 @@ func (s *Spots) pickRouted(now time.Time) {
 	v := &s.visit
 	f := &v.route
 	f.now, f.off, f.refused = now, false, f.refused[:0]
+	f.avoided.Prune(now)
 	for range routeRefuseMax + 1 {
 		f.again = false
 		s.pickOnce(now)
@@ -328,20 +336,25 @@ func (s *Spots) pickRouted(now time.Time) {
 	if !s.routeRunsAgain() {
 		return
 	}
-	// None of them was avoided when it was claimed, so none was held before the refusal.
-	for _, i := range f.refused {
-		delete(v.avoid, i)
+	// Only the avoid the route set is lifted: a spot avoided for a death, or a walk that
+	// failed, since keeps its own (the later time).
+	for i, until := range f.avoided {
+		if v.avoid[i].Equal(until) {
+			delete(v.avoid, i)
+		}
+		delete(f.avoided, i)
 	}
 	f.off = true
 	s.pickOnce(now)
 	f.off = false
 }
 
-// routeRunsAgain reports whether the pick that is running refused a route and leaves the
-// bot no spot and no trip: pickRouted yields, so the bot has a spot after all.
+// routeRunsAgain reports whether the pick that is running leaves the bot no spot and no
+// trip while the route question avoids a spot (this run's refusal, or an earlier pick's
+// still in force): pickRouted yields, so the bot has a spot after all.
 func (s *Spots) routeRunsAgain() bool {
 	f := &s.visit.route
-	return !f.off && len(f.refused) > 0 && !s.visit.farming() && !(s.hooks.TripActive != nil && s.hooks.TripActive())
+	return !f.off && len(f.avoided) > 0 && !s.visit.farming() && !(s.hooks.TripActive != nil && s.hooks.TripActive())
 }
 
 // learnRoute teaches the bot, on a death on the way to its spot (it never arrived), to read

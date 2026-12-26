@@ -159,6 +159,65 @@ func TestRouteRefusalYields(t *testing.T) {
 	}
 }
 
+// TestRouteYieldsAfterTheSpotKeptIsLost holds that the yield outlasts the pick that refused:
+// a bot that keeps the far spot of two (the near one refused, avoided for routeAvoid) and
+// loses it a minute later is left no spot by the next pick, so that pick yields on the refusal
+// still in force, takes the near spot at once and writes no false `no spot` line.
+func TestRouteYieldsAfterTheSpotKeptIsLost(t *testing.T) {
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) })
+	s := rig.s
+	s.pickSpot(at(0))
+	if f := s.Farm(); !f.Held || f.Spot != 1 || rig.count("answer=refused") != 1 {
+		t.Fatalf("farms %+v, want the far spot after one refusal\n%s", f, rig.buf)
+	}
+	// An idle move gives the far spot up, avoided for the hour.
+	s.MoveOn(at(10*time.Second), time.Hour)
+	rig.buf.Reset()
+	s.pickSpot(at(time.Minute))
+	if f := s.Farm(); !f.Held || f.Spot != 0 || rig.count("answer=yielded") != 1 || rig.count("no spot") != 0 {
+		t.Errorf("farms %+v, want the near spot yielded without a `no spot` line:\n%s", f, rig.buf)
+	}
+	if len(s.visit.route.avoided) != 0 {
+		t.Errorf("the yield left %d spots avoided by the route", len(s.visit.route.avoided))
+	}
+}
+
+// TestRouteYieldKeepsTheAvoidOfADeath holds that a yield lifts only the avoid the route set: a
+// spot yielded and died at keeps its DeathAvoid, and an avoid set since by something else (a
+// later time) is kept too.
+func TestRouteYieldKeepsTheAvoidOfADeath(t *testing.T) {
+	pack := func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) }
+	rig := newRouteRig(t, pack)
+	s := rig.s
+	s.visit.avoid.Set(1, at(24*time.Hour))
+	s.pickSpot(at(0))
+	if f := s.Farm(); !f.Held || f.Spot != 0 || rig.count("answer=yielded") != 1 {
+		t.Fatalf("farms %+v, want the near spot yielded\n%s", f, rig.buf)
+	}
+	s.Died(at(time.Second))
+	death := s.visit.avoid[0]
+	if !s.visit.avoid.Held(0, at(routeAvoid+time.Second)) {
+		t.Fatalf("the death's avoid ends with the route's: until %v", death)
+	}
+	s.pickSpot(at(2 * time.Minute))
+	if f := s.Farm(); f.Held || !s.visit.avoid.Held(0, at(2*time.Minute)) || !s.visit.avoid[0].Equal(death) {
+		t.Errorf("farms %+v, the avoid of the death was lifted (until %v, was %v):\n%s", f, s.visit.avoid[0], death, rig.buf)
+	}
+	// An avoid set after the refusal, to a later time, is not the route's to lift.
+	rig = newRouteRig(t, pack)
+	s = rig.s
+	s.pickSpot(at(0))
+	if f := s.Farm(); !f.Held || f.Spot != 1 {
+		t.Fatalf("farms %+v, want the far spot after the refusal\n%s", f, rig.buf)
+	}
+	s.visit.avoid.Set(0, at(2*time.Hour))
+	s.MoveOn(at(10*time.Second), time.Hour)
+	s.pickSpot(at(time.Minute))
+	if s.Farm().Held || !s.visit.avoid.Held(0, at(time.Hour)) {
+		t.Errorf("an avoid set since by another was lifted:\n%s", rig.buf)
+	}
+}
+
 // TestRouteRefusalsAreBounded holds that a pick refuses routeRefuseMax claims at most and
 // keeps the next one.
 func TestRouteRefusalsAreBounded(t *testing.T) {
