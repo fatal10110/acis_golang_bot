@@ -149,13 +149,12 @@ type Config struct {
 	// those of the preset's name, the support and workshop presets'.
 	PresetTraits func(name string) Traits
 	// NewBrain says whether a run of a bot of a preset plays the new brain,
-	// asked once at its start. A run that is not split may leave it nil or
-	// answer the same for every bot; a run
-	// split between two brains (a share of the bots strictly between 0 and 1
-	// on the new one): the organizer keeps the halves out of each other's
-	// parties (Candidate.NewBrain), read on the supervisor goroutine; nil for
-	// a run that is not split. It is drawn from the account, never saved in
-	// the registry.
+	// asked once at its start, on the supervisor goroutine. The organizer
+	// keeps the two halves of a split run (a share of the bots strictly
+	// between 0 and 1 on the new brain) out of each other's parties
+	// (Candidate.NewBrain). A run that is not split may leave it nil or
+	// answer the same for every bot. The answer comes from the settings in
+	// effect and the account, and is never saved in the registry.
 	NewBrain func(preset, account string) bool
 	// OnNewBrain says whether a bot of a preset plays the new brain, in any run: the recipe drive
 	// draws only those bots (Candidate.DriveBrain, #1552), read on the supervisor goroutine. Nil:

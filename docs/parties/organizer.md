@@ -65,9 +65,10 @@ play `support`; a swarm of one preset forms nothing. `-no-parties` runs no organ
 preset the weights put at 0 (`town`, `crafter`, `hunter`, `hunter-market`, `hunter-party`, `hunter-supplies`, `hunter-town` by default) starts none.
 With `-brain-new-share` strictly between 0 and 1 the organizer is given each bot's half
 (`OrganizerConfig.NewBrain`, `cmd/bots/brain_halves.go`) and keeps the two halves out of each
-other's parties ([composition](composition.md#halves-of-a-split-run)); the panel's supervisor
-takes the same hook (`Config.NewBrain`), and the registry saves no half: a restart draws it again
-from the account.
+other's parties ([composition](composition.md#halves-of-a-split-run)). The panel's supervisor
+takes the same hook (`Config.NewBrain`), which answers in every run (`brainHooks`), as
+`preset_brains` may put presets on different brains with no share. The registry saves no bot's
+half: a restart draws it again from the preset's naming and the account.
 
 ## Which orders arrived
 

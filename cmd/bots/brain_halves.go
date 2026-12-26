@@ -25,8 +25,9 @@ func (c brainChoice) halves() func(preset, account string) bool {
 
 // brainHooks sets the panel supervisor's preset check and brain hooks, each
 // reading choice, the setting in effect, when the supervisor asks: the hooks at
-// a run's start, which keeps the answers. NewBrain answers in a run on one brain too, alike for every bot:
-// the presets' brains may differ, and change, without a share.
+// a run's start, which keeps the answers. NewBrain answers in a run on one
+// brain too, alike for every bot: the presets' brains may differ, and change,
+// without a share.
 func brainHooks(cfg *botregistry.Config, datapack string, choice func() brainChoice) {
 	cfg.CheckPreset = func(name string) error { return checkPanelPreset(name, datapack, choice()) }
 	onNew := func(preset, account string) bool { return choice().onNew(preset, account) }

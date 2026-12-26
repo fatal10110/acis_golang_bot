@@ -166,10 +166,12 @@ by default; the other rules are off:
   within the bots it changes.
 - The two `demand-*` switches are for the new brain: the present brain does not read them, so a
   bot on the present brain never has them on (the share is drawn for the bots that play the new
-  brain, `-brain new` or the `-brain-new-share` half, so with `-brain-new-share 0.5` and
-  `-demand-worn-grade-share 0.5` about a quarter of the fleet has it). A share above `0` is
-  refused at start when no bot can play the new brain (neither `-brain new` nor
-  `-brain-new-share` above `0`). Their draw has a salt of its own, apart from the other four.
+  brain: `-brain new`, the `-brain-new-share` half or a preset named `new` by `-preset-brains` or
+  `preset_brains` (`bots ui`), so with `-brain-new-share 0.5` and `-demand-worn-grade-share 0.5`
+  about a quarter of the fleet has it). A share above `0` is refused at start when no bot can play
+  the new brain (none of those three); clearing the naming on the Settings page while such a share
+  is on the command line therefore makes the next `bots ui` start refuse. Their draw has a salt of
+  its own, apart from the other four.
 - None of them changes a bot that hunts players, force-attacks or fights in arenas or sieges. They
   are not panel settings: `bots ui` takes them from its command line at every start.
 

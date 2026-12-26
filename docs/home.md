@@ -347,9 +347,12 @@ brain costs). Judge one change per run: before a split run, every other switch i
   start; `last_gc_pause` of seconds or `heap_inuse_bytes` near `GOMEMLIMIT`; `wake_stalls` rising
   or the WARN lines with `goroutines` or `heap_objects` growing (section 4); the process at its
   `-max-procs` cores for long.
-- **Roll back.** Restart with `-brain-new-share 0` (or without the flag), or with `-brain present`:
-  every bot plays the present brain again, with no build or file change, and the registry keeps no
-  brain to clear. An account that returns to a split run later has the half it had.
+- **Roll back.** Restart with `-brain present` in place of `-brain-new-share` (the two are refused
+  together) and with no `demand-*` share (refused when no bot plays the new brain): every bot plays
+  the present brain again, whatever is saved, with no build or file change. Restarting with
+  `-brain-new-share 0` or without the flag does the same only while no preset is named new: a saved
+  `preset_brains` (`bots.json`) keeps its presets on the new brain until you clear it on the Settings
+  page. No bot's half is saved: an account that returns to a split run later has the half it had.
 
 ## 5. Dead lines and reconnects
 
