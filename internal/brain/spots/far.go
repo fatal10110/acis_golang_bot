@@ -98,11 +98,13 @@ func (s *Spots) claimFar(here walk.NavPoint, now time.Time) bool {
 		if !ok {
 			continue
 		}
+		if !s.routeKeeps(i, w, "far", false) {
+			return true
+		}
 		s.endOnward()
 		s.leaveSpot()
 		// A far spot fits the bot's level, not a lower trip's tier (claimSpot).
 		v.idx, v.held, v.at, v.weight, v.farUnsafe, v.tiered = i, true, c.at, w, false, false
-		// The claim's line is the route question's (routeKeeps), which every claim asks.
 		return true
 	}
 	return false
@@ -136,8 +138,17 @@ func (s *Spots) farSafe(i int, here walk.NavPoint, level int32) farRoute {
 			c.safe = !s.routeHard(c.passed, int(c.level))
 		}
 	}
-	if v.far == nil || len(v.far) >= routeKeep {
+	if v.far == nil {
 		v.far = make(map[int]farRoute)
+	}
+	if len(v.far) >= routeKeep {
+		// Only the verdicts that no longer hold go: the far walk meets the next spots of a long
+		// list past the ones it planned, and starts over from the nearest if all are forgotten.
+		for k := range v.far {
+			if _, ok := s.farKnown(k, here.At, level); !ok {
+				delete(v.far, k)
+			}
+		}
 	}
 	v.far[i] = c
 	return c

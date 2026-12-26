@@ -140,10 +140,17 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 			return
 		}
 	}
+	lower := isLow(i)
+	kind := "pick"
+	if lower {
+		kind = "demand"
+	}
+	if !s.routeKeeps(i, w, kind, false) {
+		return
+	}
 	// A spot claimed after a landing ends the path the trip was on.
 	s.endOnward()
 	s.leaveSpot()
-	lower := isLow(i)
 	if !lower {
 		v.tiered = false
 	}
@@ -404,6 +411,9 @@ func (s *Spots) claimOwn(here walk.NavPoint, now time.Time) bool {
 		}
 		return false
 	}
+	if !s.routeKeeps(i, w, "own", false) {
+		return false
+	}
 	s.endOnward()
 	s.leaveSpot()
 	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), w, false
@@ -516,6 +526,9 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	}
 	if !ok {
 		return false
+	}
+	if !s.routeKeeps(i, 1, "lower", false) {
+		return true
 	}
 	s.endOnward()
 	s.leaveSpot()
@@ -630,6 +643,9 @@ func (s *Spots) takeStarter(cands []Cand) bool {
 	if !ok {
 		return false
 	}
+	if !s.routeKeeps(i, 1, "starter", false) {
+		return true
+	}
 	s.endOnward()
 	s.leaveSpot()
 	v.idx, v.held, v.at, v.weight, v.tiered = i, true, candAt(cands, i), 1, false
@@ -668,6 +684,9 @@ func (s *Spots) claimEarn(here walk.NavPoint, now time.Time) bool {
 	if !ok {
 		return false
 	}
+	if !s.routeKeeps(i, 1, "earn", false) {
+		return true
+	}
 	s.endOnward()
 	s.leaveSpot()
 	v.idx, v.held, v.earning, v.at = i, true, true, candAt(all, i)
@@ -689,7 +708,7 @@ func (s *Spots) farmBeside(cands []Cand, order []int, w int) {
 	if !s.p.Spots.Beside {
 		return
 	}
-	if i, ok := r.FarmBesideN(order, w); ok {
+	if i, ok := r.FarmBesideN(order, w); ok && s.routeKeeps(i, w, "beside", true) {
 		v.idx, v.beside, v.at, v.weight = i, true, candAt(cands, i), w
 	}
 }
@@ -791,7 +810,6 @@ func (s *Spots) leaveSpot() {
 		s.hooks.Left()
 	}
 	v.idx, v.held, v.beside, v.lower, v.demand, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, false, Point{}, false, 0
-	v.way, v.asked = v.way[:0], false
 }
 
 // now is the clock's time, the zero time without one.

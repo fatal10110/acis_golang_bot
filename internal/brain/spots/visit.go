@@ -54,11 +54,8 @@ type visit struct {
 	// aggressive spots the route to the spot held passes (routeAsk) and hazard the spots a
 	// death on the way taught the bot to read risky, until a time (learnRoute); killer is
 	// the monster of the death NoteDeath noted last.
-	route routePass
-	way   []int
-	// asked is set when a claim made outside the pick (a demand hunt, a go order) asked the
-	// route question, which it is not refused for (routeNote).
-	asked  bool
+	route  routePass
+	way    []int
 	hazard kit.Holds[int]
 	killer killer
 

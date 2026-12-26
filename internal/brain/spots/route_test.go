@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -59,8 +60,9 @@ func newRouteRig(t *testing.T, pack func(z int32) datapack.Spot, extra ...datapa
 func (r *routeRig) count(sub string) int { return strings.Count(r.buf.String(), sub) }
 
 // TestRouteQuestionReadsThePacksOnTheWay holds the reading: the walk to the nearer spot
-// is refused for the pack it passes, and the bot claims the other; each row changes the
-// pack or the walk.
+// is refused for the pack it passes when that outlevels the bot or a death taught the bot
+// to pass it over, and the bot claims the other; a pack of its level is read in the line and
+// refused for nothing (#1577 sets the threshold). Each row changes the pack or the walk.
 func TestRouteQuestionReadsThePacksOnTheWay(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -71,15 +73,15 @@ func TestRouteQuestionReadsThePacksOnTheWay(t *testing.T) {
 		want            int
 		answer          string
 	}{
-		{"a pack of its level", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) }, false, false, 1, "answer=refused"},
 		{"a pack above its level", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) }, false, false, 1, "hard=true"},
-		{"a pack well under its level", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 10, z) }, false, false, 0, ""},
-		{"a small pack", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 2, 20, z) }, false, false, 0, ""},
-		{"a pack of the other floor", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z+5000) }, false, false, 0, ""},
-		{"a pack out of its aggro range", func(z int32) datapack.Spot { return packSpot("pack", 2750, 3800, 10, 20, z) }, false, false, 0, ""},
-		{"a pack the destination stands beside", func(z int32) datapack.Spot { return packSpot("pack", 4500, 2500, 10, 20, z) }, false, false, 0, ""},
+		{"a pack of its level, read in the line only", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) }, false, false, 0, "near=1 pack=10"},
+		{"a pack under its level, read in the line only", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 10, z) }, false, false, 0, "near=1 pack=10"},
+		{"a pack far under its level", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 3, z) }, false, false, 0, "near=0 pack=0"},
+		{"a pack of the other floor", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z+5000) }, false, false, 0, "passes=0"},
+		{"a pack out of its aggro range", func(z int32) datapack.Spot { return packSpot("pack", 2750, 3800, 10, 40, z) }, false, false, 0, "passes=0"},
 		{"a small pack a death on the way taught", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 2, 20, z) }, true, false, 1, "answer=refused"},
 		{"a small pack a death at a spot taught", func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 2, 20, z) }, false, true, 1, "answer=refused"},
+		{"a pack the destination stands beside, a death at a spot taught", func(z int32) datapack.Spot { return packSpot("pack", 4500, 2500, 10, 20, z) }, false, true, 0, "near=0"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rig := newRouteRig(t, tt.pack)
@@ -116,7 +118,7 @@ func TestRouteQuestionReadsThePacksOnTheWay(t *testing.T) {
 // already (the far walk's, claimFar) and plans none again: a verdict kept for the spot, from
 // where the bot stands, is the answer.
 func TestRouteKeepsTheVerdictOfAPlan(t *testing.T) {
-	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) })
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) })
 	s := rig.s
 	here := Point{X: 1000, Y: 2000}
 	// The verdict of a walk that passes nothing, which the pack would refuse were it planned.
@@ -131,7 +133,7 @@ func TestRouteKeepsTheVerdictOfAPlan(t *testing.T) {
 // does: with no other spot to claim, the one refused is taken, its line says so, and the
 // bot does not wait.
 func TestRouteRefusalYields(t *testing.T) {
-	pack := func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) }
+	pack := func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) }
 	rig := newRouteRig(t, pack)
 	s := rig.s
 	// The far spot is full: the near one is all the bot can have.
@@ -164,7 +166,7 @@ func TestRouteRefusalsAreBounded(t *testing.T) {
 	for i := range 3 {
 		behind = append(behind, farmSpot(fmt.Sprintf("behind%d", i), 4600+int32(i)*100, 18, 22))
 	}
-	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) }, behind...)
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) }, behind...)
 	// The far spot is out of reach: every spot the bot can claim lies behind the pack.
 	rig.s.visit.avoid.Set(1, at(time.Hour))
 	rig.s.pickSpot(at(0))
@@ -227,7 +229,7 @@ func TestRouteLearnsFromADeathOnTheWay(t *testing.T) {
 // TestRouteNotesHuntAndGoOrder holds that a demand hunt and a go order ask the question and
 // write the line, and are never refused.
 func TestRouteNotesHuntAndGoOrder(t *testing.T) {
-	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) })
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) })
 	s := rig.s
 	if moved, err := s.GoTo("near", at(0)); err != nil || !moved {
 		t.Fatalf("GoTo = %v, %v", moved, err)
@@ -250,18 +252,168 @@ func TestRouteNotesHuntAndGoOrder(t *testing.T) {
 	}
 }
 
-// TestRouteHuntIsNotRefusedByThePick holds that the spot a demand hunt took (TakeHunt) is not
+// TestRouteHeldSpotIsNotAskedAgain holds that the spot a demand hunt took (TakeHunt) is not
 // asked again, nor refused, by the pick that follows it.
-func TestRouteHuntIsNotRefusedByThePick(t *testing.T) {
-	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) })
+func TestRouteHeldSpotIsNotAskedAgain(t *testing.T) {
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) })
 	s := rig.s
+	s.visit.avoid.Set(1, at(time.Hour))
 	i, _ := s.registry().ClaimN([]int{0}, 1)
 	s.TakeHunt(i, Point{X: 4500, Y: 2000}, 1)
-	if !s.routeKeeps(at(0)) {
-		t.Errorf("the pick refused the hunt's spot:\n%s", rig.buf)
-	}
-	if f := s.Farm(); !f.Held || f.Spot != 0 || rig.count("answer=refused") != 0 || rig.count("kind=hunt") != 1 {
+	s.pickSpot(at(0))
+	if f := s.Farm(); !f.Held || f.Spot != 0 || rig.count("answer=refused") != 0 || rig.count("maker=near") != 1 {
 		t.Errorf("farms %+v, the hunt spot was asked again or refused:\n%s", f, rig.buf)
+	}
+}
+
+// TestRouteRefusalKeepsTheHeldSpot holds that a refused claim gives back only the new claim:
+// a bot holding a lower spot that picks again, with the one spot of its level behind a pack,
+// keeps the spot it holds, its stay open (no StayEnd, no Left) and its arrival.
+func TestRouteRefusalKeepsTheHeldSpot(t *testing.T) {
+	low := farmSpot("low", 1000, 10, 12)
+	low.Center.Y = 3500
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) }, low)
+	s := rig.s
+	// The far spot is not to be had: the only spot of its level is behind the pack.
+	s.visit.avoid.Set(1, at(time.Hour))
+	if moved, err := s.GoTo("low", at(0)); err != nil || !moved {
+		t.Fatalf("GoTo = %v, %v", moved, err)
+	}
+	var ends, lefts int
+	s.hooks.StayEnd = func(time.Time) { ends++ }
+	s.hooks.Left = func() { lefts++ }
+	s.visit.arrived = true
+	rig.buf.Reset()
+	for minute := range 5 {
+		s.pickSpot(at(time.Duration(minute) * spotRetry))
+	}
+	if f := s.Farm(); !f.Held || f.Spot != 3 || !s.visit.arrived || ends != 0 || lefts != 0 {
+		t.Errorf("farms %+v arrived %v after %d stay ends and %d lefts, want the lower spot kept\n%s", f, s.visit.arrived, ends, lefts, rig.buf)
+	}
+	if rig.count("answer=refused") == 0 || s.registry().Held(0) != 0 || s.registry().Held(3) != 1 {
+		t.Errorf("the pack's walk was not asked about, or its claim not given back (%d held there, %d at the lower spot):\n%s", s.registry().Held(0), s.registry().Held(3), rig.buf)
+	}
+	// The refused spot is avoided for routeAvoid: five picks of a minute ask once.
+	if n := rig.count("maker=near"); n != 1 {
+		t.Errorf("the refused spot is asked about %d times in five picks, want once:\n%s", n, rig.buf)
+	}
+}
+
+// TestRouteAsksTheSpotFarmedBeside holds that a spot a bot farms beside (every spot full) is
+// asked about like any other, refused and yielded as one, and its walk is kept for what a
+// death on it teaches.
+func TestRouteAsksTheSpotFarmedBeside(t *testing.T) {
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) })
+	s := rig.s
+	s.p.Spots.Beside, s.p.Spots.Overflow = true, false
+	for _, i := range []int{0, 1} {
+		for {
+			if _, ok := s.registry().ClaimN([]int{i}, 1); !ok {
+				break
+			}
+		}
+	}
+	s.pickSpot(at(0))
+	f := s.Farm()
+	if f.Held || !s.visit.beside || s.visit.idx != 1 {
+		t.Fatalf("farms %+v beside %v at %d, want beside the far spot\n%s", f, s.visit.beside, s.visit.idx, rig.buf)
+	}
+	if rig.count("kind=beside") != 2 || rig.count("answer=refused") != 1 {
+		t.Errorf("want a line for each spot asked, the walk past the pack refused:\n%s", rig.buf)
+	}
+	if !s.visit.avoid.Held(0, at(0)) || s.registry().Beside(0) != 0 || s.registry().Beside(1) != 1 {
+		t.Errorf("the refused spot is not avoided or its count not given back (%d beside it, %d beside the far spot)", s.registry().Beside(0), s.registry().Beside(1))
+	}
+}
+
+// TestRouteEveryClaimPathAsks holds that each path that claims a spot asks the route question of
+// it before it commits it (a spot of the bot's own level is in the pick tests above): the line
+// names the path, a refusal gives back only the new claim (the registry's count and the avoid
+// hold it), and the bot holds nothing it was refused.
+func TestRouteEveryClaimPathAsks(t *testing.T) {
+	// The bot stands at (1000, 2000); the pack lies on the straight walk east, a death on that
+	// walk taught it to read the pack risky (hazard).
+	pack := func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 2, 20, z) }
+	for _, tt := range []struct {
+		name   string
+		kind   string
+		spot   datapack.Spot
+		claim  func(s *Spots, here walk.NavPoint) bool
+		prep   func(s *Spots)
+		wantOK bool
+	}{
+		{"a lower spot", "lower", farmSpot("low", 4500, 3, 10), func(s *Spots, here walk.NavPoint) bool { return s.claimLower(here, at(0)) }, nil, true},
+		{"an earning spot", "earn", farmSpot("hard", 4500, 25, 30), func(s *Spots, here walk.NavPoint) bool { return s.claimEarn(here, at(0)) },
+			func(s *Spots) { s.w.Self.DeathPenalty = 2 }, true},
+		{"a starter spot", "starter", farmSpot("start", 4500, 3, 3), func(s *Spots, _ walk.NavPoint) bool {
+			return s.takeStarter([]Cand{{I: 3, At: Point{X: 4500, Y: 2000}}})
+		}, nil, true},
+		{"a far spot", "far", farmSpot("far2", 7000, 18, 22), func(s *Spots, here walk.NavPoint) bool { return s.claimFar(here, at(0)) },
+			func(s *Spots) { s.p.Spots.Wander, s.p.Spots.MaxTravel, s.p.Spots.FarWalk = 3000, 3000, 20000 }, true},
+		{"a spot of its own level, for a band", "own", farmSpot("own", 4500, 17, 18), func(s *Spots, here walk.NavPoint) bool { return s.claimOwn(here, at(0)) },
+			func(s *Spots) {
+				s.slotOf = func() botclient.Command { return botclient.Command{Kind: botclient.CommandLead, Arg: "Mate"} }
+				s.w.Apply(botclient.PartySmallWindowAll{LeaderID: selfID, Loot: 1, Members: []botclient.PartyMember{{ObjectID: mateID, Name: "Mate", Level: 22, HP: 100, MaxHP: 100}}}, t0)
+			}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rig := newRouteRig(t, pack, tt.spot)
+			s := rig.s
+			// Nothing else is to be claimed: the near and far spots and the pack itself.
+			for _, i := range []int{0, 1, 2} {
+				s.visit.avoid.Set(i, at(time.Hour))
+			}
+			s.visit.hazard.Set(2, at(time.Hour))
+			if tt.prep != nil {
+				tt.prep(s)
+			}
+			here, ok := s.walker.Locate(Point{X: 1000, Y: 2000})
+			if !ok {
+				t.Fatal("off the navigation")
+			}
+			s.visit.route.now = at(0)
+			if got := tt.claim(s, here); got != tt.wantOK {
+				t.Errorf("claim = %v, want %v\n%s", got, tt.wantOK, rig.buf)
+			}
+			if rig.count("kind="+tt.kind) != 1 || rig.count("answer=refused") != 1 || rig.count("risk=pack") != 1 {
+				t.Errorf("want one line of kind %s, refused for the pack:\n%s", tt.kind, rig.buf)
+			}
+			if f := s.Farm(); f.Held || s.registry().Held(3) != 0 || !s.visit.avoid.Held(3, at(0)) || !s.visit.route.again {
+				t.Errorf("farms %+v, %d held at the refused spot, avoided %v, again %v", f, s.registry().Held(3), s.visit.avoid.Held(3, at(0)), s.visit.route.again)
+			}
+		})
+	}
+}
+
+// TestRouteKeepsEveryVerdictThatHolds holds that the verdicts of a long list of far spots are
+// kept as long as they hold (the far walk meets the next ones of the list on the next picks,
+// nearest first), and that the ones that do not (another level, planned too far from the bot)
+// are the ones dropped.
+func TestRouteKeepsEveryVerdictThatHolds(t *testing.T) {
+	var spots []datapack.Spot
+	for i := range 3 * routeKeep {
+		spots = append(spots, farmSpot(fmt.Sprintf("far%d", i), 2000+int32(i)*10, 18, 22))
+	}
+	s := claimer(t, splitNav(t), botclient.NewSpotRegistry(spots, 1), 20)
+	here, ok := s.walker.Locate(Point{X: 1000, Y: 2000})
+	if !ok {
+		t.Fatal("off the navigation")
+	}
+	for i := range spots {
+		s.farSafe(i, here, 20)
+	}
+	if len(s.visit.far) != len(spots) {
+		t.Fatalf("%d verdicts kept, want all %d", len(s.visit.far), len(spots))
+	}
+	for i := range spots {
+		if _, ok := s.farKnown(i, here.At, 20); !ok {
+			t.Fatalf("no verdict for spot %d", i)
+		}
+	}
+	// The same bot at another level: only the plan it makes now stays.
+	s.farSafe(0, here, 30)
+	if len(s.visit.far) != 1 {
+		t.Errorf("%d verdicts kept at another level, want the new one", len(s.visit.far))
 	}
 }
 
