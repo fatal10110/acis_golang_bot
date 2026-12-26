@@ -40,6 +40,9 @@ func TestCraftAgain(t *testing.T) {
 	if !r.crafts(3 * time.Second) {
 		t.Fatalf("no craft after the ore arrived, step %d", r.ws.step)
 	}
+	if r.ws.agains != 1 {
+		t.Fatalf("agains %d, want the started loop counted", r.ws.agains)
+	}
 	if !r.ws.town || r.ws.step != stepCraft || !r.cr.Own() {
 		t.Fatalf("town %v step %d own %v, want the craft step of the town spell", r.ws.town, r.ws.step, r.cr.Own())
 	}
@@ -58,8 +61,8 @@ func TestCraftAgainNoLoop(t *testing.T) {
 			t.Fatalf("tick %d: step %d own %v, want the sessions step after the step that found nothing", i, r.ws.step, r.cr.Own())
 		}
 	}
-	if r.ws.agains != 1 {
-		t.Fatalf("%d re-runs for one arrival, want 1", r.ws.agains)
+	if r.ws.agains != 0 {
+		t.Fatalf("%d loops counted for a re-run that made nothing, want 0 (a burst of arrivals cannot spend the cap)", r.ws.agains)
 	}
 	r.ore(2)
 	if !r.crafts(10 * time.Second) {

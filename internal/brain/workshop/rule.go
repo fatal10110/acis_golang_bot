@@ -83,7 +83,11 @@ func (w *Workshop) Rule(now time.Time) (Action, bool) {
 		}
 		if w.craftAgain(now) {
 			// A material the plan wants arrived: the craft step again (#1581).
-			if a, ok := w.craftStep(now); ok || w.step == stepCraft {
+			a, ok := w.craftStep(now)
+			if w.d.Crafting.Own() {
+				w.agains++
+			}
+			if ok || w.step == stepCraft {
 				return a, ok
 			}
 		}

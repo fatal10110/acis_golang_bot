@@ -4,8 +4,10 @@ import (
 	"time"
 )
 
-// maxAgain bounds how many times one town spell runs its craft step again (craftAgain): a spell
-// of an hour sees a handful of purchases and hand-overs, never this many.
+// maxAgain bounds how many make loops one town spell starts again (craftAgain): a spell of an
+// hour sees a handful of purchases and hand-overs, never this many. A re-run whose plan finds
+// nothing starts no loop and is not counted: the burst of arrivals before a purchase (a GM's
+// gifts, the warehouse's withdrawal) cannot spend the bound.
 const maxAgain = 8
 
 // craftAgain runs the craft step again in the town spell's sessions step (#1581): when a material
@@ -17,7 +19,7 @@ const maxAgain = 8
 // The trigger is a rise of a carried material over the baseline: the first tick at the sessions
 // step takes the baseline, a fall lowers it (a sale, a craft), and an arming takes it, so a rise
 // arms the step once. A step that finds nothing to make ends on the sessions step at the next
-// tick's baseline, and no loop follows; the spell is capped at maxAgain re-runs. craftStep keeps
+// tick's baseline, and no loop follows; the spell is capped at maxAgain re-runs that start a loop. craftStep keeps
 // its own gates (the breaker's hold and streaks, the book, the plan): the re-run sends no packet
 // of its own, only the make loop's, bound by the same CraftGap as the spell's first run. A rise
 // while a store stands or opens, or a hand-over is claimed, waits, unaltered, until it does not
@@ -50,9 +52,8 @@ func (w *Workshop) craftAgain(now time.Time) bool {
 	if !w.canCraft(now) || w.agains >= maxAgain {
 		return false
 	}
-	w.agains++
 	w.step, w.deadline = stepCraft, now.Add(stepTimeout)
-	w.info("workshop craft step again", "run", w.agains)
+	w.info("workshop craft step again", "started", w.agains)
 	return true
 }
 
