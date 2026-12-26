@@ -19,7 +19,8 @@ import (
 // walking, resting and the fights between them counted), the same against every monster.
 const driveKillSeconds = 146
 
-// TestDriveDryRun is the drive's dry run on the data of the run 54a3822 (docs/recipe-drive.md): for each
+// Every count of workshops that know a recipe is an estimate (the workshops less those that want the
+// scroll), not the game database's. TestDriveDryRun is the drive's dry run on the data of the run 54a3822 (docs/recipe-drive.md): for each
 // recipe of Create Item 4 armor, the workshops that know it (the run's workshops less those that want
 // it on market-final.json), the source the drive picks for the 1000 bots of bots-final-live.json at the
 // live server's rates (100, 1, 1000) and the level rule, the group it sends (the levels only) and the
@@ -67,7 +68,12 @@ func TestDriveDryRun(t *testing.T) {
 			} `json:"build"`
 		} `json:"live"`
 	}
-	readJSON(t, filepath.Join(run, "bots-final-live.json"), &bots)
+	// The run's bots: the live snapshot (54a3822) or the final one (59b103b, the recipe night).
+	botsFile := filepath.Join(run, "bots-final-live.json")
+	if _, err := os.Stat(botsFile); err != nil {
+		botsFile = filepath.Join(run, "bots-final.json")
+	}
+	readJSON(t, botsFile, &bots)
 
 	// The fleet as the planner reads it: every bot of the run on the new brain.
 	workshops := 0
@@ -93,6 +99,9 @@ func TestDriveDryRun(t *testing.T) {
 	}
 	var recipes []botparty.DriveRecipe
 	for _, c := range catalog {
+		if len(c.sources) == 0 {
+			continue
+		}
 		knowers := workshops
 		if n, ok := wanting[c.scroll]; ok {
 			knowers = max(workshops-n, 0)
@@ -104,7 +113,20 @@ func TestDriveDryRun(t *testing.T) {
 	// bot's rule in internal/brain/market/drive.go). What the dry run assumes: the kill time (the same
 	// against every monster); the fight model and the walk are not applied, every spot holding the
 	// monster is listed as walkable and passed.
-	watch := driveWatch(recipes)
+	// The parts of the recipes some workshop knows (#1575): one entry each, ahead of the recipes.
+	var partRecipes []botparty.DriveRecipe
+	var partCatalog []driveCatalog
+	for _, c := range catalog {
+		knowers := workshops
+		if n, ok := wanting[c.scroll]; ok {
+			knowers = max(workshops-n, 0)
+		}
+		if c.part != 0 && len(c.partSources) > 0 && knowers > 0 {
+			partRecipes = append(partRecipes, botparty.DriveRecipe{Scroll: c.part, Recipe: c.recipe, Knowers: knowers, Part: true, Sources: c.partSources})
+			partCatalog = append(partCatalog, c)
+		}
+	}
+	watch := driveWatch(slices.Concat(partRecipes, recipes))
 	var kills []botparty.OrderKill
 	for _, npc := range watch {
 		var makers []string
@@ -116,7 +138,7 @@ func TestDriveDryRun(t *testing.T) {
 	for i := range cands {
 		cands[i].OrderKills = slices.Clone(kills)
 		if cands[i].Preset != botparty.PresetWorkshop {
-			for _, r := range recipes {
+			for _, r := range slices.Concat(partRecipes, recipes) {
 				cands[i].Sells = append(cands[i].Sells, r.Scroll)
 			}
 		}
@@ -137,7 +159,7 @@ func TestDriveDryRun(t *testing.T) {
 		open++
 		st, _ := botparty.PlanDrive(botparty.State{}, slices.Clone(cands), nil, []botparty.DriveRecipe{r}, p, t0)
 		if len(st.Parties) == 0 {
-			lines = append(lines, fmt.Sprintf("%d %q: %d of %d workshops know it, %d sources, no group of the fleet hunts it", r.Scroll, name, r.Knowers, workshops, len(r.Sources)))
+			lines = append(lines, fmt.Sprintf("%d %q: %d of %d workshops know it (estimate), %d sources, no group of the fleet hunts it", r.Scroll, name, r.Knowers, workshops, len(r.Sources)))
 			continue
 		}
 		pt := st.Parties[0]
@@ -156,10 +178,11 @@ func TestDriveDryRun(t *testing.T) {
 		h := float64(botparty.DriveKnowers-r.Knowers) / pt.Worth
 		planned++
 		hours = append(hours, h)
-		lines = append(lines, fmt.Sprintf("%d %q: %d of %d workshops know it; source npc %d level %d at %s; group levels %v; %.4f scrolls an hour; %.1f hours for %d",
+		lines = append(lines, fmt.Sprintf("%d %q: %d of %d workshops know it (estimate); source npc %d level %d at %s; group levels %v; %.4f scrolls an hour; %.1f hours for %d",
 			r.Scroll, name, r.Knowers, workshops, pt.Hunt.NPC, pt.Hunt.Level, pt.Hunt.Spot, levels, pt.Worth, h, botparty.DriveKnowers-r.Knowers))
 	}
 	slices.Sort(lines)
+	t.Logf("parts of the known recipes:\n%s", strings.Join(partLines(t, tm, cands, partRecipes, partCatalog, p), "\n"))
 	t.Logf("watch: %d monsters of the %d missing recipes' best %d sources each", len(watch), open, driveWatchSources)
 	t.Logf("fleet: %d bots online, %d workshops; kill %d s; rates 100/1/1000; drive recipes %d: %d done (two workshops know them), %d missing, %d with a group",
 		len(cands), workshops, driveKillSeconds, len(recipes), done, open, planned)
@@ -182,6 +205,49 @@ func TestDriveDryRun(t *testing.T) {
 		slices.Sort(hours)
 		t.Logf("hours to the scrolls: min %.1f median %.1f max %.1f", hours[0], hours[len(hours)/2], hours[len(hours)-1])
 	}
+}
+
+// driveDryPieces is how many pieces' parts the dry run prices.
+const driveDryPieces = 3
+
+// partLines are, per known recipe whose part the drive hunts, the source, the group (the levels only)
+// and the expected hours for the parts of driveDryPieces pieces at the group's rate. The group is the
+// one the planner forms for the part alone. A part with no group of the fleet says so.
+func partLines(t *testing.T, tm *botclient.TravelMap, cands []botparty.Candidate, parts []botparty.DriveRecipe, cat []driveCatalog, p botparty.Policy) []string {
+	t.Helper()
+	var lines []string
+	for i, r := range parts {
+		c := cat[i]
+		name := tm.ItemNames()[tm.Recipes()[r.Recipe].Product.ItemID]
+		st, _ := botparty.PlanDrive(botparty.State{}, slices.Clone(cands), nil, []botparty.DriveRecipe{r}, p, t0)
+		if len(st.Parties) == 0 {
+			lines = append(lines, fmt.Sprintf("%q recipe %d: part %d x%d, %d workshops know it (estimate), %d sources, no group of the fleet hunts it", name, r.Recipe, c.part, c.partCount, r.Knowers, len(r.Sources)))
+			continue
+		}
+		pt := st.Parties[0]
+		var levels []int32
+		accounts := []string{pt.Leader.Account}
+		for _, m := range pt.Members {
+			accounts = append(accounts, m.Account)
+		}
+		for _, a := range accounts {
+			for _, cd := range cands {
+				if cd.Account == a {
+					levels = append(levels, cd.Level)
+				}
+			}
+		}
+		kind := "drop"
+		// A monster that both drops and spoils the part is told by its likelier kind.
+		if i := slices.IndexFunc(r.Sources, func(s botparty.DriveSource) bool { return s.NPC == pt.Hunt.NPC }); i >= 0 && r.Sources[i].Spoil {
+			kind = "spoil"
+		}
+		need := float64(driveDryPieces * c.partCount)
+		lines = append(lines, fmt.Sprintf("%q recipe %d: part %d x%d, %d workshops know it (estimate); %s source npc %d level %d at %s; group levels %v; %.2f parts an hour; %.2f hours for %d parts (%d pieces)",
+			name, r.Recipe, c.part, c.partCount, r.Knowers, kind, pt.Hunt.NPC, pt.Hunt.Level, pt.Hunt.Spot, levels, pt.Worth, need/pt.Worth, int(need), driveDryPieces))
+	}
+	slices.Sort(lines)
+	return lines
 }
 
 func readJSON(t *testing.T, path string, v any) {
