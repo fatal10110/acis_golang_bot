@@ -49,8 +49,10 @@ func TestSpecCraftAgainStoreStands(t *testing.T) {
 	}
 	ask := botwire.EncodeRequestActionUse(botwire.ActionDwarvenManufacture)
 	s := storeShop(t, ask, storeFees)
-	s.feed(botclient.RecipeShopManageList{OwnerID: selfID, Adena: 1000, Dwarven: true,
-		Book: []botwire.WorkshopRecipe{{RecipeID: botclient.WorkshopSwordRcp, Index: 1}, {RecipeID: botclient.WorkshopHelmRcp, Index: 2}}})
+	s.feed(botclient.RecipeShopManageList{
+		OwnerID: selfID, Adena: 1000, Dwarven: true,
+		Book: []botwire.WorkshopRecipe{{RecipeID: botclient.WorkshopSwordRcp, Index: 1}, {RecipeID: botclient.WorkshopHelmRcp, Index: 2}},
+	})
 	s.storeExpects(30*time.Second, "list", botwire.EncodeRequestRecipeShopListSet(storeFeeOffers()))
 	s.storeShownAs(5)
 	s.raw(time.Minute)
