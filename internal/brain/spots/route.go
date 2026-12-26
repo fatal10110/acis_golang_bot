@@ -263,12 +263,10 @@ func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, ri
 // risky route is refused unless the pass is the yield run (routePass.off) or the pick
 // already refused routeRefuseMax: only the new claim is released (the spot the bot holds is
 // not touched), the spot avoided for routeAvoid, and the pick left to run again. The line is
-// written either way. The spot the bot holds is not asked again. kind names the path.
+// written either way. kind names the path. The spot the bot holds is not asked again: the pick
+// leaves it out of its candidates (spotCands).
 func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 	v, f := &s.visit, &s.visit.route
-	if v.held && !v.beside && v.idx == i {
-		return true
-	}
 	c, level, risk, hard, ok := s.routeAsk(i, f.now)
 	if !ok {
 		s.setWay(&c, false)

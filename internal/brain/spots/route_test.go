@@ -343,18 +343,24 @@ func TestRouteEveryClaimPathAsks(t *testing.T) {
 		wantOK bool
 	}{
 		{"a lower spot", "lower", farmSpot("low", 4500, 3, 10), func(s *Spots, here walk.NavPoint) bool { return s.claimLower(here, at(0)) }, nil, true},
-		{"an earning spot", "earn", farmSpot("hard", 4500, 25, 30), func(s *Spots, here walk.NavPoint) bool { return s.claimEarn(here, at(0)) },
-			func(s *Spots) { s.w.Self.DeathPenalty = 2 }, true},
+		{
+			"an earning spot", "earn", farmSpot("hard", 4500, 25, 30), func(s *Spots, here walk.NavPoint) bool { return s.claimEarn(here, at(0)) },
+			func(s *Spots) { s.w.Self.DeathPenalty = 2 }, true,
+		},
 		{"a starter spot", "starter", farmSpot("start", 4500, 3, 3), func(s *Spots, _ walk.NavPoint) bool {
 			return s.takeStarter([]Cand{{I: 3, At: Point{X: 4500, Y: 2000}}})
 		}, nil, true},
-		{"a far spot", "far", farmSpot("far2", 7000, 18, 22), func(s *Spots, here walk.NavPoint) bool { return s.claimFar(here, at(0)) },
-			func(s *Spots) { s.p.Spots.Wander, s.p.Spots.MaxTravel, s.p.Spots.FarWalk = 3000, 3000, 20000 }, true},
-		{"a spot of its own level, for a band", "own", farmSpot("own", 4500, 17, 18), func(s *Spots, here walk.NavPoint) bool { return s.claimOwn(here, at(0)) },
+		{
+			"a far spot", "far", farmSpot("far2", 7000, 18, 22), func(s *Spots, here walk.NavPoint) bool { return s.claimFar(here, at(0)) },
+			func(s *Spots) { s.p.Spots.Wander, s.p.Spots.MaxTravel, s.p.Spots.FarWalk = 3000, 3000, 20000 }, true,
+		},
+		{
+			"a spot of its own level, for a band", "own", farmSpot("own", 4500, 17, 18), func(s *Spots, here walk.NavPoint) bool { return s.claimOwn(here, at(0)) },
 			func(s *Spots) {
 				s.slotOf = func() botclient.Command { return botclient.Command{Kind: botclient.CommandLead, Arg: "Mate"} }
 				s.w.Apply(botclient.PartySmallWindowAll{LeaderID: selfID, Loot: 1, Members: []botclient.PartyMember{{ObjectID: mateID, Name: "Mate", Level: 22, HP: 100, MaxHP: 100}}}, t0)
-			}, false},
+			}, false,
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			rig := newRouteRig(t, pack, tt.spot)
