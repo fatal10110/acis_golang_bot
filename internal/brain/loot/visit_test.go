@@ -1,6 +1,7 @@
 package loot
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -132,6 +133,10 @@ func TestPileTail(t *testing.T) {
 			if got := r.pick(now.Add(lootGrace - time.Second + tt.gap)); got != tt.want {
 				t.Fatalf("clicked %d, want %d", got, tt.want)
 			}
+			// The line of a lapsed visit ends where its pile was last in reach.
+			if want := `why="no pile in reach" minutes=0`; tt.gap >= pileRest && !strings.Contains(r.log.String(), want) {
+				t.Fatalf("log lacks %s: %s", want, r.log.String())
+			}
 		})
 	}
 }
@@ -223,6 +228,10 @@ func TestPileGivesUpOn(t *testing.T) {
 			}
 			if got := r.pick(now.Add(lootRetry)); got != pileID {
 				t.Fatalf("second decision clicked %d, want %d", got, pileID)
+			}
+			r.loot().End(now.Add(lootRetry))
+			if want := fmt.Sprintf("given_up=%d", tt.blocked); tt.pile >= pileOver && !strings.Contains(r.log.String(), want) {
+				t.Fatalf("log lacks %s: %s", want, r.log.String())
 			}
 		})
 	}
