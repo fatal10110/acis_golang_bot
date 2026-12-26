@@ -51,16 +51,28 @@ type DriveSource struct {
 // scrolls already covered (held or stored by a bot, or found and on their way to a workshop) and the
 // sources the scroll has. The caller hands only recipes some workshop may still ask for, the order
 // it wants them tried in.
+//
+// With Part set it is the hunt of the part of a recipe a workshop already knows (#1575): Scroll then
+// is the part's item, Recipe the recipe it is a material of, Covered the finds of it on their way to
+// a workshop and Sources the monsters that drop or spoil it. A part is one hunt, one party, however
+// many parts a piece takes: a find ends it (huntFound), and the want of the workshop that asks
+// decides whether another follows.
 type DriveRecipe struct {
 	Scroll, Recipe int32
 	Knowers        int
 	Covered        int
+	Part           bool
 	Sources        []DriveSource
 }
 
 // Need is the scrolls the drive still has to find: what DriveKnowers asks beyond the knowers and the
-// covered scrolls.
-func (r *DriveRecipe) Need() int { return DriveKnowers - r.Knowers - r.Covered }
+// covered scrolls. A part is one find, whatever the knowers: it is wanted for a recipe they know.
+func (r *DriveRecipe) Need() int {
+	if r.Part {
+		return 1 - r.Covered
+	}
+	return DriveKnowers - r.Knowers - r.Covered
+}
 
 // DriveKey is a source of a recipe, a scroll and a monster: the key of State.DriveCool.
 type DriveKey struct{ Scroll, NPC int32 }
@@ -157,7 +169,8 @@ func (pl *planner) tendDrive(pt *Party) {
 	switch {
 	case pl.p.Drive.Bots <= 0:
 		pl.breakParty(pt, WhyDriveOff)
-	case r == nil || r.Knowers >= DriveKnowers:
+	case r == nil || !r.Part && r.Knowers >= DriveKnowers:
+		// A part's entry is gone once no workshop asks for it any more (the organizer hands none).
 		pl.breakParty(pt, WhyDriveDone)
 	case r.Need() <= 0:
 		pl.breakParty(pt, WhyDriveCovered)
@@ -185,16 +198,25 @@ func (pl *planner) drive() {
 	}
 	held := make(map[int32]int)
 	hunted := make(map[DriveKey]bool)
+	// A part a demand party hunts is held: one party hunts it (#1575), whichever planner formed it.
+	demanded := make(map[int32]bool)
 	for i := range pl.st.Parties {
-		if pt := &pl.st.Parties[i]; pt.State != Broken && pt.Drive {
+		pt := &pl.st.Parties[i]
+		switch {
+		case pt.State == Broken || pt.Hunt == nil:
+		case pt.Drive:
 			held[pt.Hunt.Items[0]]++
 			hunted[DriveKey{pt.Hunt.Items[0], pt.Hunt.NPC}] = true
+		default:
+			for _, it := range pt.Hunt.Items {
+				demanded[it] = true
+			}
 		}
 	}
 	free := slices.DeleteFunc(pl.free(), func(c *Candidate) bool { return !c.DriveBrain || c.Stranded || pl.demandCooling(c.Account) })
 	for i := range pl.recipes {
 		r := &pl.recipes[i]
-		if held[r.Scroll] >= r.Need() {
+		if held[r.Scroll] >= r.Need() || r.Part && demanded[r.Scroll] {
 			continue
 		}
 		if pl.formDrive(r, free, min(left, pl.size()), hunted) {
