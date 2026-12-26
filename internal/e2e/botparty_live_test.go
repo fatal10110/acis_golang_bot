@@ -29,10 +29,18 @@ const (
 	// bpFarmBound bounds a party's wait for exp: the leader picks a spot,
 	// gathers its members and kills.
 	bpFarmBound = 10 * time.Minute
-	// bpDeathLevel is the level the leader-death scenario starts its three characters at: the
-	// level its arms' characters played at when they passed, on the island's own spots (#1375).
-	bpDeathLevel int32 = 10
 )
+
+// bpStart is how bpTrioOn starts its three characters: at a level (0: as they are) and with the
+// leader's spots limited to those within island of recoverGround (0: all of the datapack's).
+type bpStart struct {
+	level  int32
+	island float64
+}
+
+// bpDeathStart is the start of the leader-death scenario: the level its arms' characters played at
+// when they passed at main, on the spots of Talking Island, where the dead restart (#1375).
+var bpDeathStart = bpStart{level: 10, island: 30000}
 
 // bpRunOn runs a whole watched Bot of account (runWatched) of class, on arm's brain, playing
 // persona (the caller's, from the arm's leader and member personas), its brain config adjusted by
@@ -147,19 +155,23 @@ func bpExpAll(fs ...*farmer) map[*farmer]int64 {
 // Island, recalls them to the GM at recoverGround (open ground about 4000
 // out of the village, where the dead restart) and forms the party.
 // The group of the accounts is group and the arm's suffix, the members play the arm's member
-// persona. A level above 0 has the GM set the three to it before the gather: the characters keep
-// their levels from run to run, and a leader that outgrew the spots of its island leaves it for a
-// town its members, with no route there, cannot follow (#1375).
-func bpTrioOn(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, arm supplyArm, group string, level int32, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
+// persona. The characters keep their levels from run to run, and a leader that picks a spot off
+// the island leaves it for a town its members, who have no travel map here, cannot follow (#1375):
+// start.level above 0 has the GM set the three to it before the gather, start.island above 0 limits
+// the leader's spots to those within it of recoverGround.
+func bpTrioOn(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, arm supplyArm, group string, start bpStart, leaderPersona func() botclient.Persona) (leader, m1, m2 *farmer) {
 	t.Helper()
 	spots, travel := spotRegistry(t, tg), travelMap(t, tg)
+	if start.island > 0 {
+		spots = spotRegistryWithin(t, tg, recoverGround, start.island)
+	}
 	acc := func(n int) string { a, _ := tg.Account(group+arm.suffix, n); return a }
 	leader = bpRunOn(t, ctx, tg, arm, acc(1), &botclient.HumanFighter, leaderPersona, func(cfg *botclient.BrainConfig) { cfg.Spots, cfg.Travel = spots, travel })
 	m1 = bpRunOn(t, ctx, tg, arm, acc(2), &botclient.HumanMystic, arm.member(), nil)
 	m2 = bpRunOn(t, ctx, tg, arm, acc(3), &botclient.HumanMystic, arm.member(), nil)
-	if level > 0 {
+	if start.level > 0 {
 		for _, f := range []*farmer{leader, m1, m2} {
-			levelTo(t, ctx, gm, f, level)
+			levelTo(t, ctx, gm, f, start.level)
 		}
 	}
 	bpGather(t, ctx, tg, gm, leader, m1, m2)
@@ -241,7 +253,7 @@ func liveBotPartyForms(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 15*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpf", 0, arm.leader())
+	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpf", bpStart{}, arm.leader())
 
 	from := bpExpAll(leader, m1, m2)
 	bpGains(t, ctx, "the leader's kills paying every member exp", leader, from, leader, m1, m2)
@@ -283,7 +295,7 @@ func liveBotPartyLeaderDeath(t *testing.T, arm supplyArm) {
 	tg := Live(t, NeedGM, NeedDatapack)
 	ctx := scenarioCtx(t, 25*time.Minute)
 	gm := enterGM(t, ctx, tg)
-	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpd", bpDeathLevel, func() botclient.Persona {
+	leader, m1, m2 := bpTrioOn(t, ctx, tg, gm, arm, "bpd", bpDeathStart, func() botclient.Persona {
 		p := arm.leader()()
 		// No member can raise it: the restart need not wait the
 		// party's two minutes (a persona default, D6).

@@ -58,6 +58,25 @@ func spotRegistry(t *testing.T, tg *Target) *botclient.SpotRegistry {
 	return botclient.NewSpotRegistry(dp.Spots(), 1)
 }
 
+// spotRegistryWithin is spotRegistry limited to the spots whose center lies within radius of at.
+func spotRegistryWithin(t *testing.T, tg *Target, at botclient.Point, radius float64) *botclient.SpotRegistry {
+	t.Helper()
+	dp, err := datapack.Load(tg.Config().Datapack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var near []datapack.Spot
+	for _, s := range dp.Spots() {
+		if dist(botclient.Point{X: s.Center.X, Y: s.Center.Y, Z: s.Z}, at) <= radius {
+			near = append(near, s)
+		}
+	}
+	if len(near) == 0 {
+		t.Fatalf("no spot within %.0f of %v", radius, at)
+	}
+	return botclient.NewSpotRegistry(near, 1)
+}
+
 // farmer is a whole brain-driven Bot farming the spots of a registry, and
 // the window on what it reads and writes.
 type farmer struct {
