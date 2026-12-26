@@ -73,6 +73,7 @@ func (w *Workshop) Rule(now time.Time) (Action, bool) {
 			w.waitsLogged = true
 			w.logWaits()
 		}
+		w.trackAgain(now)
 		if a, ok := w.craftStep(now); ok || w.step == stepCraft {
 			return a, ok
 		}

@@ -223,8 +223,9 @@ type Workshop struct {
 	refused map[int32]bool
 	// craftHold is until when the craft breaker holds the craft step.
 	craftHold time.Time
-	// againBase is the carried units of each chain material at the sessions step (craftAgain),
-	// againSeen set once taken, agains how many times the spell ran the craft step again.
+	// againBase is the carried units of each chain material as the craft step planned, lowered
+	// on falls (trackAgain), againSeen set once taken, agains how many re-runs of the craft step
+	// started a make loop in this spell (craftAgain).
 	againBase map[int32]int64
 	againSeen bool
 	agains    int

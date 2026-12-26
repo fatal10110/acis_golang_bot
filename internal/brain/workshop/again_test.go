@@ -172,3 +172,69 @@ func TestCraftAgainPostedHandover(t *testing.T) {
 		t.Fatal("the workshop claimed nothing: the rig does not hold the case")
 	}
 }
+
+// TestCraftAgainWalkBack: the keeper stands out of the town, so the craft step ends and walkBack
+// holds the turn; ore bought meanwhile (the shop's row comes before the workshop's) is a rise at
+// the sessions step, not part of its baseline, and the craft follows it.
+func TestCraftAgainWalkBack(t *testing.T) {
+	r := leaving(t)
+	r.w.Recipes = botclient.RecipeBook{Dwarven: []int32{wsSwordRcp}, DwarvenKnown: true, CommonKnown: true, MaxMP: 100}
+	r.w.Skills[skillCreateItem] = botclient.KnownSkill{ID: skillCreateItem, Level: 1}
+	r.ore(0)
+	r.ws.step, r.ws.deadline = stepCraft, at(stepTimeout)
+	r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: 4300 + botclient.StoreTownRadius + 500}}, t0)
+	if a, ok := r.ws.Rule(at(time.Second)); ok && a.Kind() == botclient.ActCraft {
+		t.Fatal("a craft with no ore")
+	}
+	if !r.ws.againSeen {
+		t.Fatal("the craft step took no baseline")
+	}
+	r.ore(2)
+	r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: r.ws.anchor}, t0)
+	for i := 2; i < 10; i++ {
+		if r.crafts(time.Duration(i) * time.Second) {
+			return
+		}
+	}
+	t.Fatalf("no craft after the walk back, step %d base %v", r.ws.step, r.ws.againBase)
+}
+
+// TestCraftAgainDuringLoop: ore that arrives while the make loop runs is not in the loop's plan
+// and not in the baseline: the craft follows the loop's last answer.
+func TestCraftAgainDuringLoop(t *testing.T) {
+	r := newRig(t, stack(200, wsOre, 2))
+	r.ws.Rotate(t0)
+	r.ws.step, r.ws.deadline = stepCraft, at(stepTimeout)
+	if !r.crafts(time.Second) {
+		t.Fatal("no first craft")
+	}
+	r.ore(0)
+	r.ws.Rule(at(1500 * time.Millisecond)) // the loop waits for its answer, its two ore spent
+	r.ore(2)                               // a purchase during the loop
+	r.ws.End()                             // the loop's last answer
+	for i := 2; i < 10; i++ {
+		if r.crafts(time.Duration(i) * time.Second) {
+			return
+		}
+	}
+	t.Fatalf("no craft after the loop, step %d base %v", r.ws.step, r.ws.againBase)
+}
+
+// TestCraftAgainClaimAfterWait: the hand-over's wait (HandoverWait) ended, so HandoverHolds is
+// false, but the claim lives on until its TTL: ClaimLive alone holds the re-run.
+func TestCraftAgainClaimAfterWait(t *testing.T) {
+	r := claimed(t)
+	r.w.Recipes.Dwarven, r.w.Recipes.DwarvenKnown, r.w.Recipes.CommonKnown = []int32{wsSwordRcp}, true, true
+	r.w.Skills[skillCreateItem] = botclient.KnownSkill{ID: skillCreateItem, Level: 1}
+	r.ore(0)
+	r.ws.Rule(at(time.Second))
+	r.ws.d.Trade.HandoverHolds(at(time.Second)) // the workshop is ready on the board
+	r.ore(2)
+	late := time.Second + botclient.HandoverWait + time.Second
+	if r.ws.d.Trade.HandoverHolds(at(late)) || !r.ws.d.Trade.ClaimLive(at(late)) {
+		t.Fatalf("holds %v live %v, want the wait over and the claim alive", r.ws.d.Trade.HandoverHolds(at(late)), r.ws.d.Trade.ClaimLive(at(late)))
+	}
+	if r.crafts(late) {
+		t.Fatal("a craft while the hand-over is claimed")
+	}
+}
