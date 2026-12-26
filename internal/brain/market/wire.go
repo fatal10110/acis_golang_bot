@@ -59,10 +59,12 @@ func (m *Market) Stop() {
 	}
 	if r := m.registry(); r != nil && m.d.World.Self.ObjectID != 0 {
 		r.NoteHeld(m.d.World.Self.ObjectID, nil, time.Time{})
+		r.NoteHeldParts(m.d.World.Self.ObjectID, nil, time.Time{})
 	}
 	m.pub = publishedDemand{}
 	m.hunt.pubNext, m.hunt.pubSent, m.hunt.lootWants, m.hunt.interScrolls = time.Time{}, nil, nil, nil
 	m.hunt.heldSent, m.hunt.heldAt = nil, time.Time{}
+	m.hunt.partsSent, m.hunt.partsAt = nil, time.Time{}
 }
 
 // Wire sets the hooks of the packages below that the market owns, in full: gear's
