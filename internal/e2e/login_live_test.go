@@ -76,7 +76,8 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 	tg := Live(t, NeedGM)
 	ctx := scenarioCtx(t, 4*time.Minute)
 	account, _ := tg.Account("a", 2)
-	bot := enter(t, ctx, tg, account, character(t, account, nil), nil)
+	seen := NewWatch(botclient.SystemClock{})
+	bot := enter(t, ctx, tg, account, character(t, account, nil), seen)
 	gm := enterGM(t, ctx, tg)
 
 	gmNextTo(t, ctx, gm, bot.Self.Name, bot.Self.ObjectID)
@@ -115,6 +116,11 @@ func TestLiveLogoutRefusedInCombat(t *testing.T) {
 		logoutAtEnd(t, early) // give its place back
 	}
 	if !InUse(err) {
+		// The character left the world before its 15 s: say what the bot read.
+		all := seen.Seen(0)
+		for _, s := range all[max(0, len(all)-40):] {
+			t.Logf("bot read %s %T %+v", s.At.Format("15:04:05.000"), s.Event, s.Event)
+		}
 		t.Fatalf("login right after the drop = %v, want AccountInUse", err)
 	}
 	if err := gm.Delete(ctx, mob); err != nil {
