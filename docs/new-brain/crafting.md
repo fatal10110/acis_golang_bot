@@ -198,13 +198,14 @@ What stays open: Crystallize (skill 248) is in no persona's `LearnSkills`, so a 
 given it never buys D-grade gear for its Crystal D (#1579), and the inspect has no per-recipe figure (#1582). A
 purchase made after the craft step is crafted in the same town spell (`craftAgain`, `docs/new-brain/workshop.md`).
 
-## The intermediates of a chain (#1580)
+## The intermediates of a chain (#1580, #1593)
 
 An intermediate (Crafted Leather, recipe 41; High Grade Suede, 33; Metallic Fiber, Varnish of
 Purity, Silver Mold, Blacksmith's Frame, Mithril Alloy) is a base lack of a gear recipe while its
 own recipe is not in the book, and only a player's sell store gives it. `view.ChainScrolls` names
 the scroll that would end the lack: for each learned target the market plans, the lack that is a
-direct material of the gear recipe and that the planner, handed the book with the intermediate's
+material of the gear recipe, or of an intermediate under it that the plan crafts (`Need.Steps`),
+and that the planner, handed the book with the intermediate's
 recipe added, no longer lacks (so the craft level, the success rate and the max MP are the
 planner's own). Its value is the intermediate's reference price times the units the craft lacks
 (8 Crafted Leather: 45,600), capped by `RecipeValueMax` as every scroll's (`recipeWorth`).
@@ -218,8 +219,22 @@ weapon or armor) is a sale scroll of the seller (`saleScroll`, `interScroll`) wh
 on the board names it (`refreshInterScrolls`, read by the demand tick as `lootWants` is): the route,
 the keep from the junk sale and the project's scroll sale at the want's price agree; the gear scrolls
 keep `SellGrade`. With the recipe known the lacks are its materials (Cord, Leather, Coal), which
-the demand ledger, the buy store and the hunt ask for as any base lack and the keep hook keeps.
-One level only: the Cord and Leather scrolls are not asked for. The workshop's own hunt of the
-scroll at the spots (`spots.huntScrolls`) and a sell row for a crafted surplus intermediate are
-left open. The specs are `TestSpecArmorIntermediateScrollWanted` and
-`TestSpecArmorIntermediateLearnsAndCrafts`, the plans `TestPlanWorkshopWantsChain*`.
+the demand ledger, the buy store and the hunt ask for as any base lack and the keep hook keeps,
+and those with a recipe of their own (Cord 26, Leather 25, and Coarse Bone Powder 31 under the
+suede) are asked for as scrolls the same way. Two levels and no deeper: the Steel of the Cord and
+the like stay materials. Each level asks for one more recipe, a place on the book page and MP a
+craft, for a lack worth less than the one above (the boots' Crafted Leather 45,600, its Leather
+28,800, its Cord 10,400), and helps only under the two recipes over it.
+
+The workshop's own hunt wants these scrolls too (`spots.huntChainScrolls`): every usable one of
+every learned target, computed with the hunt's shortfall and cached with it, each at its value
+capped by `RecipeValueMax`, by `HuntWeight`, less those it carries or stores. Unlike the plan it
+asks nobody, so it is not held to one, and the chain scrolls are not in `spots.HuntScrolls`, whose
+every entry the market posts. The hunt picks only spots that fit the level band, and the shipped
+droppers of the Leather and Cord scrolls are level 6-20, so a C-grade workshop gets those from
+sellers and the board rather than from its own hunt. A sell row for a surplus crafted
+intermediate is left open (#1593).
+
+The specs are `TestSpecArmorIntermediateScrollWanted`,
+`TestSpecArmorIntermediateLearnsAndCrafts` and `TestSpecArmorChainDepthScrollWanted`, the plans
+`TestPlanWorkshopWantsChain*`, the hunt `TestHuntChain*`.

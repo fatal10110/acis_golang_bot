@@ -206,12 +206,14 @@ publish (template, the most they would pay). A target needs its recipe in the bo
   The craft follows at the next town spell. Each town spell logs one
   line a learned target of the C grade or better, `workshop waits` (`product`, `recipe`, `for`: the
   base materials its chain still lacks with their counts, `nothing` for a covered chain).
-- **Intermediates of a chain (new brain, #1580).** The lack of an intermediate (Crafted Leather,
-  High Grade Suede) that a recipe the workshop could learn makes is a scroll want: the market asks
+- **Intermediates of a chain (new brain, #1580, #1593).** The lack of an intermediate (Crafted
+  Leather, High Grade Suede, and under a learned one its Cord and Leather: two levels below the gear
+  recipe, no deeper) that a recipe the workshop could learn makes is a scroll want: the market asks
   for the one dearest such scroll at a time (`view.ChainScrolls`, `chainScroll`), at the
   intermediate's reference price times the units the craft lacks, up to `RecipeValueMax`, and posts
   it on the board while the book lacks the recipe; the sellers' sale route for the scroll of an
-  ungraded intermediate opens while that want stands (`refreshInterScrolls`). Its materials are base lacks once the recipe is known. See
+  ungraded intermediate opens while that want stands (`refreshInterScrolls`). Its materials are lacks once the recipe is known. The new
+  brain's own hunt wants every such scroll of its learned targets too (section 3). See
   `docs/new-brain/crafting.md`, "The intermediates of a chain".
 
 The **keep hook** (`Persona.Holds`) keeps every recipe scroll, every material in a target chain's
@@ -237,7 +239,10 @@ the bot neither carries nor stores, and the drop-only shortfall materials: the b
 merchant sells that a learned target's chain still lacks against the inventory plus the private
 warehouse (`craftplan.Shortfall`, one craft per target), so a material held in full adds no hunt
 value (#826). The shortfall is cached and planned again only when the book, a craft level or the
-crafting stock changes, never on each spot pick.
+crafting stock changes, never on each spot pick. The new brain wants the recipe scrolls of the
+intermediates those chains lack as well (#1593, `huntChainScrolls`; section 2, "Intermediates of a
+chain"): every usable one, at the lack's reference price capped by `RecipeValueMax`, less those
+carried or stored. They are not in `HuntScrolls`, so the board does not post them.
 
 A scroll is worth its target's value (`craftplan.Target.Value`, the product's reference price by
 its board demand), not the chain's margin (product less materials): at reference prices that

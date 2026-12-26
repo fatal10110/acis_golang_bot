@@ -10,8 +10,16 @@ import (
 )
 
 // The shipped Mithril Boots' intermediates (#1580): Crafted Leather (recipe 41, scroll 2148) and
-// High Grade Suede (recipe 33, scroll 2140), and the materials of their recipes.
+// High Grade Suede (recipe 33, scroll 2140), and the materials of their recipes; under them (#1593)
+// Cord (recipe 26, scroll 1817), Leather (25, 1814) and Coarse Bone Powder (31, 2138), and under
+// Cord the Steel (scroll 2137), a third level.
 const (
+	cordRcp, leatherMatRcp       int32 = 26, 25
+	boneRcp                      int32 = 31
+	cordScroll, leatherMatScroll int32 = 1817, 1814
+	boneScroll, steelScroll      int32 = 2138, 2137
+	cordWorth, leatherMatWorth   int64 = 10400, 28800 // 325 and 900, each times the 32 lacked
+
 	leatherRcp, suedeRcp         int32 = 41, 33
 	leatherScroll, suedeScroll   int32 = 2148, 2140
 	cord, plainLeather, coal     int32 = 1884, 1882, 1870
@@ -20,12 +28,13 @@ const (
 	cordLack, boneLack, hideLack int32 = 32, 1, 3
 )
 
-// intermediateScrolls are the plan's wants of the two intermediates' scrolls: the other wants are
+// intermediateScrolls are the plan's wants of the intermediates' scrolls: the other wants are
 // the gear targets' scrolls, which the shipped datapack has many of.
 func intermediateScrolls(c *workshopBuys) []needs.Want {
 	var out []needs.Want
 	for _, w := range c.scrolls {
-		if w.Item == leatherScroll || w.Item == suedeScroll {
+		switch w.Item {
+		case leatherScroll, suedeScroll, cordScroll, leatherMatScroll, boneScroll, steelScroll:
 			out = append(out, w)
 		}
 	}
@@ -40,8 +49,8 @@ func scrollRow(item int32, most int64) needs.Want {
 // that lacks the recipes of the Crafted Leather and the High Grade Suede: it asks for the one
 // scroll that unlocks the dearer lack (eight Crafted Leather), not both, and not one whose recipe
 // would not unlock the lack (a craft level over the workshop's). With the recipe known the lack is
-// the recipe's materials, the next intermediate's scroll is asked for, and with both known no
-// scroll is (#1580).
+// the recipe's materials, whose scrolls are asked for the same way (#1593), and no deeper than
+// those: with every recipe of two levels known the Steel of the Cord is a material (#1580).
 func TestPlanWorkshopWantsChainScroll(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -61,8 +70,14 @@ func TestPlanWorkshopWantsChainScroll(t *testing.T) {
 			edit:   func(r map[int32]datapack.Recipe) { rc := r[leatherRcp]; rc.Level = 5; r[leatherRcp] = rc },
 			scroll: []needs.Want{scrollRow(suedeScroll, suedeWorth)},
 		},
-		{name: "the Crafted Leather's known: the suede's", book: []int32{leatherRcp}, scroll: []needs.Want{scrollRow(suedeScroll, suedeWorth)}},
-		{name: "both known: none", book: []int32{leatherRcp, suedeRcp}},
+		{name: "the Crafted Leather's known: its Leather's", book: []int32{leatherRcp}, scroll: []needs.Want{scrollRow(leatherMatScroll, leatherMatWorth)}},
+		{
+			name:   "the Leather's scroll carried: the Cord's next",
+			book:   []int32{leatherRcp},
+			items:  []botclient.Item{{ObjectID: 31, TemplateID: leatherMatScroll, Count: 1}},
+			scroll: []needs.Want{scrollRow(cordScroll, cordWorth)},
+		},
+		{name: "two levels known: no Steel's", book: []int32{leatherRcp, suedeRcp, leatherMatRcp, cordRcp, boneRcp}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

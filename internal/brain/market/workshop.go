@@ -53,7 +53,8 @@ type workshopBuys struct {
 // no ore is bought for a crystal the workshop lacks and no crystal is bought for a shot; and
 // the scroll of each target not learned that it neither carries nor stores and whose
 // book page has room, at most at the target's capped value (recipeWorth), and the one scroll of
-// an intermediate those learned targets lack and the recipe would unlock (chainScroll, #1580). Nothing before
+// an intermediate those learned targets lack and the recipe would unlock, two levels under a
+// target's recipe at most (chainScroll, view.ChainScrolls, #1580, #1593). Nothing before
 // the private warehouse was looked at.
 func (m *Market) planWorkshopWants(now time.Time) {
 	c := &m.buys
