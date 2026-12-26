@@ -22,10 +22,10 @@ const (
 )
 
 // workshopBuys are a workshop's own buys (the workshop tier, D54), planned at
-// planWorkshopWants: lacks are its crafts' shortfall the market errand buys, ore its
-// shot crafts' shortfall a spawned merchant sells, which the shop errand buys
-// (WorkshopOre), and carriedAt what it carried of each then; scrolls its recipe targets'
-// scrolls. The market owns it where the present brain keeps it in the workshop's state
+// planWorkshopWants: lacks are its crafts' shortfall the market errand buys, ore its shot
+// crafts' shortfall a spawned merchant sells and that of a gear craft which lacks nothing else
+// (#1574), which the shop errand buys (WorkshopOre), and carriedAt what it carried of each then;
+// scrolls its recipe targets' scrolls. The market owns it where the present brain keeps it in the workshop's state
 // (b.ws.buys: the pairs table's "market | workshop workshopCycle.buys"), so the
 // workshop, above, reads it through the market's exports. The brain's goroutine owns it.
 type workshopBuys struct {
@@ -39,10 +39,11 @@ type workshopBuys struct {
 // planWorkshopWants plans a workshop's own market buys at now, once per workshopBuysGap
 // (docs/crafter-market.md section 4): the base materials the best workshopCrafts learned
 // targets (craftplan.Targets on the board's demand, the workshop's gear) lack from what
-// it carries and stores, each chain checked against the stock the ones before it leave;
-// beside those, one craft of each learned shot target (view.WorkshopShot) whose crystal
-// the stock holds, its ore a spawned merchant sells for the shop errand (ore), so no ore
-// is bought for a crystal the workshop lacks and no crystal is bought for a shot; and
+// it carries and stores, each chain checked against the stock the ones before it leave, the
+// chains that lack only what a spawned merchant sells first (readyFirst), those materials the
+// shop errand's (ore); beside those, one craft of each learned shot target (view.WorkshopShot)
+// whose crystal the stock holds, its ore a spawned merchant sells for the shop errand (ore), so
+// no ore is bought for a crystal the workshop lacks and no crystal is bought for a shot; and
 // the scroll of each target not learned that it neither carries nor stores and whose
 // book page has room, at most at the target's capped value (recipeWorth). Nothing before
 // the private warehouse was looked at.
@@ -172,8 +173,8 @@ func (m *Market) recipeWorth(t craftplan.Target) int64 {
 }
 
 // WorkshopOre are the shop errand's workshop tier rows (planWorkshopWants): the shot
-// crafts' ore a spawned merchant sells, each less what the bot carries of it over what it
-// carried then. The merchant's base price bounds what a row costs; the workshop's own
+// crafts' ore and the last materials of a gear craft that a spawned merchant sells, each less
+// what the bot carries of it over what it carried then. The merchant's base price bounds what a row costs; the workshop's own
 // adena above the tier's floor pays, never the clan's (D19). Off: none.
 func (m *Market) WorkshopOre() []needs.Row {
 	if !m.on() {

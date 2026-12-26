@@ -23,11 +23,15 @@ const (
 func newArmorRig(t *testing.T, items ...botclient.Item) *rig {
 	t.Helper()
 	dp := workshopDatapack()
-	dp.Recipes[wsBootsRcp] = datapack.Recipe{ID: wsBootsRcp, Level: 1, SuccessRate: 100, Dwarven: true,
-		Materials: []datapack.Ingredient{{ItemID: wsGem, Count: 1}, {ItemID: chainX, Count: 3}}, Product: datapack.Ingredient{ItemID: wsBoots, Count: 1}}
+	dp.Recipes[wsBootsRcp] = datapack.Recipe{
+		ID: wsBootsRcp, Level: 1, SuccessRate: 100, Dwarven: true,
+		Materials: []datapack.Ingredient{{ItemID: wsGem, Count: 1}, {ItemID: chainX, Count: 3}}, Product: datapack.Ingredient{ItemID: wsBoots, Count: 1},
+	}
 	for rcp, p := range map[int32]int32{wsDearRcpA: wsDearA, wsDearRcpB: wsDearB, wsDearRcpC: wsDearC} {
-		dp.Recipes[rcp] = datapack.Recipe{ID: rcp, Level: 1, SuccessRate: 100, Dwarven: true,
-			Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 50}}, Product: datapack.Ingredient{ItemID: p, Count: 1}}
+		dp.Recipes[rcp] = datapack.Recipe{
+			ID: rcp, Level: 1, SuccessRate: 100, Dwarven: true,
+			Materials: []datapack.Ingredient{{ItemID: wsOre, Count: 50}}, Product: datapack.Ingredient{ItemID: p, Count: 1},
+		}
 	}
 	for id, price := range map[int32]int32{wsBoots: 1000, wsDearA: 20000, wsDearB: 19000, wsDearC: 18000} {
 		dp.Prices[id] = price

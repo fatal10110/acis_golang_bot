@@ -32,8 +32,11 @@ func ArmorChainTravel() *TravelMap {
 	m.recipes = map[int32]datapack.Recipe{ArmorRecipe: {
 		ID: ArmorRecipe, ScrollID: ArmorScroll, Level: 4, MPCost: 138, SuccessRate: 100, Dwarven: true,
 		Materials: []datapack.Ingredient{
-			{ItemID: ArmorDesign, Count: 8}, {ItemID: ArmorLeather, Count: 8}, {ItemID: ArmorSuede, Count: 1},
-			{ItemID: crystalD, Count: 40}, {ItemID: ArmorGemstoneD, Count: 9},
+			{ItemID: ArmorDesign, Count: 8},
+			{ItemID: ArmorLeather, Count: 8},
+			{ItemID: ArmorSuede, Count: 1},
+			{ItemID: crystalD, Count: 40},
+			{ItemID: ArmorGemstoneD, Count: 9},
 		},
 		Product: datapack.Ingredient{ItemID: ArmorBoots, Count: 1},
 	}}

@@ -182,3 +182,18 @@ grammar and the indexes), plus `crystallize.go` 378, `crystal_c.go` 145 and `cry
 non-test, first lane: 1787 lines. This lane: `crystal.go` 250, `crystal_c.go` 152, `crystal_supply.go` 323,
 `errand.go` 34 (759, 0.9 times the ported part: the workshop's reads are a struct of funcs and `stampProducts`
 and `noteBought` are left to their owners), `feature_crafting.go` 128 and a 40-line growth of `surface_crafting.go`.
+
+## The armor chain (#1574)
+
+A workshop of the new brain with a C-grade armor recipe in its book (Mithril Boots, recipe 96) now
+buys the Gemstone D at a spawned merchant: `market.planWorkshopWants` sends a merchant-sold lack of a
+gear target to the shop errand's rows when nothing else of its chain lacks, `workshop.stockRequest`
+treats that chain as covered, and `readyFirst` puts it ahead of dearer chains the workshop cannot
+make. The spec is `TestSpecArmorChainCrafts` (the purchase, the craft at the next town spell and the
+listing), the live scenario `TestLiveArmorChainNewBrain`, the shipped datapack's plan
+`TestPlanWorkshopBuysShippedBoots`. The present brain's `workshopOre` is not changed.
+
+What stays open: Crystallize (skill 248) is in no persona's `LearnSkills`, so a workshop that was not
+given it never buys D-grade gear for its Crystal D; the intermediates' recipes (Crafted Leather, High
+Grade Suede) are no target and nobody wants their scrolls; the craft step runs once a town spell, so
+a purchase waits for the next one (#1579 to #1581), and the inspect has no per-recipe figure (#1582).

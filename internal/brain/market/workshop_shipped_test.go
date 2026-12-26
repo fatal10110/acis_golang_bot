@@ -67,8 +67,10 @@ func shippedBootsRig(t *testing.T, items ...botclient.Item) *rig {
 // Gemstone D are the shop errand's, as a spawned merchant sells them (#1574).
 func TestPlanWorkshopBuysShippedBoots(t *testing.T) {
 	parts := []botclient.Item{
-		{ObjectID: 11, TemplateID: design, Count: 8}, {ObjectID: 12, TemplateID: leather, Count: 8},
-		{ObjectID: 13, TemplateID: suede, Count: 1}, {ObjectID: 14, TemplateID: bootsCrysD, Count: 40},
+		{ObjectID: 11, TemplateID: design, Count: 8},
+		{ObjectID: 12, TemplateID: leather, Count: 8},
+		{ObjectID: 13, TemplateID: suede, Count: 1},
+		{ObjectID: 14, TemplateID: bootsCrysD, Count: 40},
 	}
 	tests := []struct {
 		name  string
@@ -157,9 +159,7 @@ func TestPlanWorkshopBuysBootsBehindDearerTargets(t *testing.T) {
 	r := shippedBootsRig(t,
 		botclient.Item{ObjectID: 11, TemplateID: design, Count: 8}, botclient.Item{ObjectID: 12, TemplateID: leather, Count: 8},
 		botclient.Item{ObjectID: 13, TemplateID: suede, Count: 1}, botclient.Item{ObjectID: 14, TemplateID: bootsCrysD, Count: 40})
-	for _, id := range []int32{97, 98, 99, 100, 92, 279} {
-		r.w.Recipes.Dwarven = append(r.w.Recipes.Dwarven, id)
-	}
+	r.w.Recipes.Dwarven = append(r.w.Recipes.Dwarven, 97, 98, 99, 100, 92, 279)
 	r.m.planWorkshopWants(t0)
 	want := []datapack.Ingredient{{ItemID: gemstoneD, Count: 9}}
 	if got := r.m.buys.ore; !slices.Equal(got, want) {

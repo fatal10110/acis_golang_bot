@@ -45,7 +45,8 @@ func armorWorkshop(t *testing.T, items ...botclient.Item) *spec {
 	s := newSpec(t, cfg)
 	s.skipsUndecoded = true
 	s.enter(self, botclient.SkillList{Skills: []botclient.KnownSkill{
-		{ID: botclient.CreateItemSkill, Level: 4}, {ID: botclient.CraftCrystallizeSkill, Level: 1},
+		{ID: botclient.CreateItemSkill, Level: 4},
+		{ID: botclient.CraftCrystallizeSkill, Level: 1},
 		{ID: botclient.MultisellExpertise, Level: 1, Passive: true},
 	}}, botclient.RecipeBookItemList{Dwarven: true, MaxMP: 400, Recipes: []int32{botclient.ArmorRecipe}}, botclient.RecipeBookItemList{MaxMP: 400},
 		botclient.ItemList{Items: append([]botclient.Item{adena(armorAdena)}, items...)},
