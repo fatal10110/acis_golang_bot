@@ -11,7 +11,7 @@ a `Send` can return.
 | --- | --- | --- |
 | A reuse gate (emote, chat, bypass and the siege lists, drop, craft, multisell) | a gap under 80 % of the pacer's | a gap under 50 % of the pacer's |
 | The frame bucket | the 13th frame of a burst at one instant (a bucket of `frameBurst+2`, refilled a frame in 160 ms) | the 25th |
-| A frame past it | counted (`send_limit_breaches_total`), logged once a limit, written | dropped; the guard stops |
+| A frame past it | counted (`send_limit_breaches_total`), logged once a limit, written | dropped; counted as a stop (`send_limit_stops_total`) and not as a breach, since it did not go out; the guard stops |
 
 | Limit | Pacer gap | Count line | Stop line | Server's gap |
 | --- | --- | --- | --- | --- |
@@ -52,7 +52,9 @@ a `Send` can return.
   one more frame.
 - Both brains wrap the error of a `Send` and end the session with it (`Brain.send`,
   `brain/run.go` `send`); `play` also returns the guard's error when the brain returned another
-  (a brain that did not pass it on, a lost connection that followed).
+  (a brain that did not pass it on, a lost connection that followed), and the stop wins over a
+  panic of the same session (the panic is logged and counted, the connection closed and the
+  reader joined, and the bot does not redial: `after` takes a `panicError` first).
 - `afterSession` stops the bot on it, as on `ErrCommandedLogout`, before any abort count and
   whatever the session's length: no redial, no abort, no reset of the abort count. `Run` returns
   the error, which is `Status.Err` of the stopped bot. A bot that is not persistent returns it
@@ -63,7 +65,7 @@ a `Send` can return.
 
 ## Proof
 
-`guard_stop_test.go` (each threshold to the nanosecond, the bucket, the final state, one bot),
-`session_guard_stop_test.go` (`Run`, no redial, no abort, status, counter),
+`guard_stop_test.go` (each threshold to the nanosecond, the bucket, the final state at one instant and an hour on, one bot),
+`session_guard_stop_test.go` (`Run`, no redial, no abort, status, counter, the stop against a panic),
 `spec_session_test.go` (`sessionEnds`: the row "the send guard's stop", on both brains) and
 `spec_guard_stop_test.go` (nothing written after the stop).
