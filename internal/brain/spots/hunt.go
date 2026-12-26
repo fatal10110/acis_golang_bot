@@ -99,7 +99,8 @@ func (s *Spots) stored() []botclient.WarehouseRow {
 // (craftplan.Target.Value) up to SpotPolicy.RecipeValueMax, and the base
 // materials its learned targets' chains still lack against its inventory and
 // private warehouse that no merchant sells (huntShortfall, #826) at their
-// reference price, all by HuntWeight; and for any preset the open recipe
+// reference price, and the recipe scrolls of the intermediates those chains
+// lack (huntChainScrolls, #1593) at their capped value, all by HuntWeight; and for any preset the open recipe
 // project's drop-only ingredients (Hooks.ProjectHunt) at their reference price
 // by ProjectHuntWeight; and for a bot with a scroll sale route the workshops'
 // scroll wants it may hunt (Hooks.DemandWants, DH1: its sale route, claims and
@@ -130,7 +131,7 @@ func (s *Spots) huntWants(now time.Time) map[int32]float64 {
 		want[id] = max(want[id], v)
 	}
 	if s.workshops() && p.HuntWeight > 0 {
-		for _, t := range s.huntScrolls() {
+		for _, t := range slices.Concat(s.huntScrolls(), s.huntChainScrolls()) {
 			add(t.Scroll, float64(view.RecipeWorth(s.p, t))*p.HuntWeight)
 		}
 		for id := range s.huntShortfall() {
@@ -158,21 +159,13 @@ func (s *Spots) huntWants(now time.Time) map[int32]float64 {
 // huntScrolls are a workshop's targets whose recipe scroll it hunts: not
 // learned, the scroll neither carried nor in its private warehouse.
 func (s *Spots) huntScrolls() []craftplan.Target {
-	held := make(map[int32]bool)
-	for _, r := range s.stored() {
-		held[r.TemplateID] = true
-	}
 	var out []craftplan.Target
 	for _, t := range craftplan.Targets(view.WorkshopInput(s.w, s.p, s.travel(), nil, nil), s.workshopGear()) {
-		if t.Learned || held[t.Scroll] {
-			continue
+		if !t.Learned {
+			out = append(out, t)
 		}
-		if _, ok := s.w.Inventory.ByTemplate(t.Scroll); ok {
-			continue
-		}
-		out = append(out, t)
 	}
-	return out
+	return s.unheld(out)
 }
 
 // huntTargetsEvery is how often the published hunt targets are computed again
@@ -233,13 +226,15 @@ type huntKey struct {
 	dwarvenLevel, commonLevel int32
 }
 
-// huntLacks is the hunt's shortfall cache (huntShortfall): lacks computed for
-// the book and craft levels key and the crafting stock carried and stored,
-// built once lacks is set.
+// huntLacks is the hunt's shortfall cache (huntShortfall): lacks and chain (the
+// intermediates' scroll targets, view.ChainScrolls, held scrolls included)
+// computed for the book and craft levels key and the crafting stock carried and
+// stored, built once lacks is set.
 type huntLacks struct {
 	key             huntKey
 	carried, stored map[int32]int64
 	lacks           map[int32]bool
+	chain           []craftplan.Target
 }
 
 // huntShortfall is the set of base materials (adena aside) the bot's learned
@@ -267,6 +262,7 @@ func (s *Spots) huntShortfall() map[int32]bool {
 		return c.lacks
 	}
 	lacks := make(map[int32]bool)
+	var chain []craftplan.Target
 	in := view.WorkshopInput(s.w, s.p, m, carried, stored)
 	for _, t := range craftplan.Targets(in, s.workshopGear()) {
 		if !t.Learned {
@@ -276,13 +272,14 @@ func (s *Spots) huntShortfall() map[int32]bool {
 		if !ok || view.ShotWithoutCrystal(m, t.Product, need.Lacks) {
 			continue
 		}
+		chain = append(chain, view.ChainScrolls(in, craftplan.DefaultConfig(), t.Recipe, need)...)
 		for _, g := range need.Lacks {
 			if g.ItemID != adenaID {
 				lacks[g.ItemID] = true
 			}
 		}
 	}
-	*c = huntLacks{key: key, carried: carried, stored: stored, lacks: lacks}
+	*c = huntLacks{key: key, carried: carried, stored: stored, lacks: lacks, chain: chain}
 	return lacks
 }
 

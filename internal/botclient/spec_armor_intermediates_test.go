@@ -18,8 +18,14 @@ import (
 // book, and the board it posts on.
 func intermediatesWorkshop(t *testing.T, book []int32, items ...botclient.Item) (*spec, *botclient.StoreRegistry) {
 	t.Helper()
+	return intermediatesWorkshopOver(t, botclient.ArmorIntermediatesTravel(), book, items...)
+}
+
+// intermediatesWorkshopOver is intermediatesWorkshop over the travel map m.
+func intermediatesWorkshopOver(t *testing.T, m *botclient.TravelMap, book []int32, items ...botclient.Item) (*spec, *botclient.StoreRegistry) {
+	t.Helper()
 	cfg := workshopConfig(nil)
-	cfg.Travel, cfg.Nav = botclient.ArmorIntermediatesTravel(), botclient.FixtureNav(t)
+	cfg.Travel, cfg.Nav = m, botclient.FixtureNav(t)
 	reg := botclient.NewStoreRegistry([]botclient.Point{{}}, nil, 5, 150)
 	cfg.Market, cfg.Stores = reg, reg
 	cfg.Persona.TrainerReach, cfg.Persona.LearnSkills = 0, nil
