@@ -49,16 +49,31 @@ func (l *Loot) Rule(now time.Time) (Action, bool) {
 	if a, ok := l.dropJunk(now); ok {
 		return a, true
 	}
-	id := l.nextLoot(now)
-	if id == 0 {
-		return Action{}, false
+	// A visit to a pile tries the next item at once for one there is no way to.
+	for try := 1; ; try++ {
+		id := l.nextLoot(now)
+		if id == 0 {
+			return Action{}, false
+		}
+		a, ok, gaveUp := l.fetch(id, now)
+		if !gaveUp || !l.visit.on {
+			return a, ok
+		}
+		if l.visit.givenUp++; try >= pileTries {
+			return a, ok
+		}
 	}
+}
+
+// fetch is the step towards queued item id at now: the click, the walk or the
+// stand up. gaveUp reports that the item left the queue for want of a way.
+func (l *Loot) fetch(id int32, now time.Time) (act Action, ok, gaveUp bool) {
 	s, q := &l.w.Self, &l.q
 	if s.Sitting {
-		return l.stand.Action(now), true
+		return l.stand.Action(now), true, false
 	}
 	if !q.clicked.IsZero() && (s.Moving(now) || now.Sub(q.clicked) < lootRetry) {
-		return Action{}, true
+		return Action{}, true, false
 	}
 	from, at := s.Position(now), l.w.Ground[id].Pos
 	open := l.walker.PickUpOpen(from, at)
@@ -69,29 +84,27 @@ func (l *Loot) Rule(now time.Time) (Action, bool) {
 	if (!open || !within3(from, at, pickupStand)) && !l.walkClear(from, at, now) {
 		l.log.Debug("loot: an item left, an aggressive monster above the bot stands on the way", "item", l.w.Ground[id].TemplateID)
 		l.holdBack(id)
-		return Action{}, false
+		return Action{}, false, true
 	}
 	if open {
-		return pickupAction(id, from), true
+		return pickupAction(id, from), true, false
 	}
 	// Walk to a stand point the pick-up holds from first; an item with none
 	// the bot reaches is given up.
 	if q.standFor != id {
-		st, ok := l.walker.StandPoint(from, at, pickupStand, nav.StandPickUp, 0)
-		if !ok {
-			q.skip()
-			return Action{}, false
+		if st, ok := l.walker.StandPoint(from, at, pickupStand, nav.StandPickUp, 0); ok {
+			q.stand, q.standFor = st, id
 		}
-		q.stand, q.standFor = st, id
 	}
-	a, st := l.walker.GoTo(q.stand, walk.Slop, walk.Pickup, now)
-	if st != walk.Walking {
-		// Unreachable, or there and the pick-up still closed (the item lies
-		// off the stand point's floor): give it up.
-		q.skip()
-		return Action{}, false
+	if q.standFor == id {
+		if a, st := l.walker.GoTo(q.stand, walk.Slop, walk.Pickup, now); st == walk.Walking {
+			return a, true, false
+		}
 	}
-	return a, true
+	// Unreachable, or there and the pick-up still closed (the item lies off
+	// the stand point's floor): give it up.
+	q.skip()
+	return Action{}, false, true
 }
 
 // dropJunk drops the junk stack with the lowest object id the bot carries,
