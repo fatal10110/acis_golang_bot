@@ -69,6 +69,32 @@ and tested (`errand/trainer.go`, `trainer_test.go`):
 reply wait of its own and clear `Opened`); a bypass on the trainer sets the errand's own `waitUntil`.
 Training starts no goroutine; the brain's goroutine owns the value.
 
+## Crystallize
+
+A visit of the new brain learns one skill the present brain's does not (#1579): with
+`Persona.LearnCrystallize`, on for the workshop, `nextSkill` asks Crystallize (248) after every
+skill of the kit. The skill stays out of `Kit.Skills` and `LearnSkills`, which the present brain
+reads. It is passive and takes no spellbook. SP (`classes/dwarfFighter.xml`):
+
+| Skill | Class tree | Level | SP |
+| --- | --- | --- | --- |
+| Crystallize 1 (Crystal D) | Artisan | 20 | 3,700 |
+| Create Item 4 | Artisan | 36 | 34,000 |
+| Crystallize 2 (Crystal C) | Warsmith | 40 | 33,000 |
+| Create Item 5 | Warsmith | 43 | 46,000 |
+| Create Item 6 | Warsmith | 49 | 98,000 |
+
+- Level 1 is taken as soon as it can be paid, even while a dearer Create Item level is short.
+- Level 2 is taken only once the bot has Create Item 5. The server offers it from 40 and Create
+  Item 5 from 43, so the order of the list alone would spend that level's SP in between. A
+  Warsmith of level 40 to 42 therefore waits for level 2; Crystal D needs level 1 only. Level 2
+  can come before Create Item 6, which it does not wait for.
+- Levels 3 to 5 are never asked and make no visit due: nothing above C is crafted.
+- A bot already past the levels is offered level 1, then level 2, in one visit. A Maestro visits
+  no trainer (the crafter line names none for it).
+
+Specs: `spec_learn_crystallize_test.go`.
+
 ## Tests
 
 The package's tests are the visit, the due test, the spellbook, the unanswered link, the no-skills

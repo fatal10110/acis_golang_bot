@@ -53,6 +53,18 @@ const skillListCommand = "SkillList"
 // (serverpackets/acquireskill.go).
 const spellbookRequirement int32 = 99
 
+// Skill ids of the crafts (data/xml/classes/dwarfFighter.xml): Create Item,
+// which a kit learns, and Crystallize, which the visit adds (crystallizeTop).
+const (
+	skillCreateItem  int32 = 172
+	skillCrystallize int32 = 248
+)
+
+// crystallizeCAfter is the Create Item level the visit learns before Crystallize
+// 2: the C-grade armor recipes take Create Item 4 to 6 (data/xml/recipes.xml),
+// and 5 is the one a Warsmith still waits for when level 2 is first offered.
+const crystallizeCAfter int32 = 5
+
 // trainStep is where a trainer visit stands.
 type trainStep uint8
 
@@ -608,25 +620,56 @@ func dist2(a, b Point) int64 {
 // and the bot has the SP for; skills it cannot afford are skipped. A combat toggle
 // no level of its class's row covers (ToggleNeverCovered) is not wanted: the bot
 // never turns it on (#1325). It stays in Kit.Skills, which the MP budget and the
-// cover table's generator read.
+// cover table's generator read. Crystallize (Persona.LearnCrystallize) comes
+// after every skill of the kit.
 func (t *Training) nextSkill() (botclient.AcquirableSkill, bool) {
-	sp, class := t.d.World.Self.SP, t.d.World.Self.ClassID
+	class := t.d.World.Self.ClassID
 	for _, id := range t.build().Kit.Skills {
 		if botclient.ToggleNeverCovered(class, id) {
 			continue
 		}
-		for _, s := range t.offer {
-			if s.ID != id || t.skipped[id] {
-				continue
-			}
-			if s.Cost > sp {
-				t.skip(s, s.Cost, sp)
-				continue
-			}
+		if s, ok := t.affordable(id, math.MaxInt32); ok {
 			return s, true
 		}
 	}
+	if top := t.crystallizeTop(); top > 0 {
+		return t.affordable(skillCrystallize, top)
+	}
 	return botclient.AcquirableSkill{}, false
+}
+
+// affordable is the offer of skill id, at level top at most, the bot has the SP
+// for; one that costs more than it has is skipped, and one above top is passed
+// over, so no visit comes due for it.
+func (t *Training) affordable(id, top int32) (botclient.AcquirableSkill, bool) {
+	sp := t.d.World.Self.SP
+	for _, s := range t.offer {
+		if s.ID != id || s.Level > top || t.skipped[id] {
+			continue
+		}
+		if s.Cost > sp {
+			t.skip(s, s.Cost, sp)
+			continue
+		}
+		return s, true
+	}
+	return botclient.AcquirableSkill{}, false
+}
+
+// crystallizeTop is the highest level of Crystallize the visit learns now
+// (#1579), 0 for none: a persona with Persona.LearnCrystallize takes level 1 (3,700 SP, Crystal D) as soon as it can pay it, and
+// level 2 (33,000 SP, Crystal C) once it has Create Item crystallizeCAfter. The
+// server offers level 2 from level 40 and that Create Item level from 43
+// (46,000 SP): in between, list order alone would spend its SP. Higher levels
+// open grades no bot crafts.
+func (t *Training) crystallizeTop() int32 {
+	if !t.d.Persona.LearnCrystallize {
+		return 0
+	}
+	if t.d.World.Skills[skillCreateItem].Level < crystallizeCAfter {
+		return 1
+	}
+	return 2
 }
 
 // Event moves the visit on with the server's answer ev (the handler train): the

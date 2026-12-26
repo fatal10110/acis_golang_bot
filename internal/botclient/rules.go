@@ -171,6 +171,11 @@ type Persona struct {
 	// hunt take the spots nearest the bot's level first (#1501). The present
 	// brain does not read them.
 	DemandWornGrade, DemandNearLevel bool
+	// LearnCrystallize is a persona switch of the new brain's trainer visit, on
+	// for its workshops (#1579, WorkshopPersona): after its LearnSkills, the
+	// visit learns Crystallize up to level 2, level 2 only once the bot has
+	// Create Item 5. The present brain does not read it.
+	LearnCrystallize bool
 	// IdleChance is the chance per decision (0 to 1) of an idle drift (rule
 	// 10): a move within IdleRadius of where the bot arrived, a turn, an
 	// emote from Emotes (the server plays ids 2-13) or a sit.
