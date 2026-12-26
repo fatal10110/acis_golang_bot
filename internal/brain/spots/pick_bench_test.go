@@ -23,14 +23,22 @@ import (
 // straight-line reach. It skips without BOT_DATAPACK_XML; CI prints the
 // numbers and nothing fails on a time. The new brain's pick must not be slower
 // than the present one's (about 13 ms).
-func BenchmarkPickSpot(bm *testing.B) { benchPick(bm, false) }
+func BenchmarkPickSpot(bm *testing.B) { benchPick(bm, benchSolo) }
 
-// BenchmarkPickSpotLeader is BenchmarkPickSpot for the leader of a bot party of one bot member
-// of its own level (asLeader): what a leader's pick costs on top of a solo bot's (#1590): the
-// crew's fights (claimHunt, PartyExpRates for a wide band) and the route question of each claim.
-func BenchmarkPickSpotLeader(bm *testing.B) { benchPick(bm, true) }
+// BenchmarkPickSpotLeader is BenchmarkPickSpot for the leader of a bot party of one bot member of
+// its own level (asLeader), at the lowest level from 20 where it claims a spot over the folded
+// map: the pick path of a leader (the party's weight, the route question of each claim) without
+// the kernel's hooks (PartyExpRates, ClaimHunt), which the rig has none of (#1590).
+func BenchmarkPickSpotLeader(bm *testing.B) { benchPick(bm, benchLeader) }
 
-func benchPick(bm *testing.B, leader bool) {
+type benchMode int
+
+const (
+	benchSolo benchMode = iota
+	benchLeader
+)
+
+func benchPick(bm *testing.B, mode benchMode) {
 	dir := os.Getenv("BOT_DATAPACK_XML")
 	if dir == "" {
 		bm.Skip("BOT_DATAPACK_XML not set")
@@ -69,9 +77,6 @@ func benchPick(bm *testing.B, leader bool) {
 		World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: wk, Clock: fakeClock{}, Hooks: Hooks{Profile: profile},
 		Build: func() facts.Build { return build.Get(self.ClassID, self.Level, &cfg.Persona, cfg) },
 	})
-	if leader {
-		asLeader(s, 30)
-	}
 	now := at(1e9)
 	here, ok := wk.Locate(wk.Standing(now))
 	if !ok {
@@ -84,11 +89,29 @@ func benchPick(bm *testing.B, leader bool) {
 			near++
 		}
 	}
-	// One pick, opened by hand, to count the fights it runs.
-	opened := s.openFights(now)
-	s.pickSpot(now)
-	fights := s.visit.fights.computed
-	s.closeFights(opened)
+	// One pick, opened by hand, to count the fights it runs. A leader looks for the lowest level
+	// that claims a spot: most levels have none of the band in reach of the folded map.
+	var fights int
+	for level := int32(20); ; level++ {
+		if mode == benchSolo {
+			level = self.Level
+		} else {
+			self.Level = level
+			asLeader(s, level)
+		}
+		s.Leave()
+		s.visit.retryAt = now.Add(-1)
+		opened := s.openFights(now)
+		s.pickSpot(now)
+		fights = s.visit.fights.computed
+		s.closeFights(opened)
+		if s.Farm().Held {
+			break
+		}
+		if mode == benchSolo || level > 70 {
+			bm.Fatal("the pick claimed no spot: the benchmark measures nothing")
+		}
+	}
 	if fights == 0 {
 		bm.Fatal("the pick fought no spot: the benchmark measures nothing")
 	}
@@ -96,9 +119,11 @@ func benchPick(bm *testing.B, leader bool) {
 	for range bm.N {
 		s.Leave()
 		s.visit.retryAt = now.Add(-1)
+		s.visit.far = nil
 		s.pickSpot(now)
 	}
 	bm.ReportMetric(float64(fights), "fights/op")
+	bm.ReportMetric(float64(self.Level), "level")
 	bm.ReportMetric(float64(len(moved)), "spots")
 	bm.ReportMetric(float64(near), "near-spots")
 }

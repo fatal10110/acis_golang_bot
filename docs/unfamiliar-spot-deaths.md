@@ -664,11 +664,13 @@ question of every claim) nor #1573 (the pay): its route check was the far walk's
   24 present (0.38 an hour against 0.09): the walk passes through, or stands in, the reach of another spot's pack. The
   killers are all aggressive, none the held spot's own, 27 of 42 within 15 levels under the leader (median gap 7.5 new,
   8.5 present); rune floor monsters (npc 21445 to 21597) killed 14 of 42 new and 7 of 24 present.
-- The previous death of the same account (the one before the restart) was off its spot in 16 of the 23 new walks
-  (3 of 8 present), and its killer was never the same monster as the next one's (0 of 23, 0 of 8): the next death is to
-  another monster of the same region (rune06 and rune07 spots, the Blazing Swamp, Schuttgart). `learnRoute` (#1578)
-  reads the spots of the route that spawn the one monster that killed the bot, so the lesson of the first death did
-  not touch the second walk.
+- The previous death of the same account (the one before the restart) was off its spot (`npc_of_spot=false`) in 16 of
+  the 23 new walks (3 of 8 present), and its killer was never the same monster as the next one's (0 of 23, 0 of 8): the
+  next death is to another monster of the same region (rune06 and rune07 spots, the Blazing Swamp, Schuttgart).
+  `learnRoute` (#1578) reads the spots of the route that spawn the one monster that killed the bot, so the lesson of
+  the first death did not touch the second walk. Of the 16, 2 had no spot noted (`Died` teaches nothing without a
+  spot), and in 11 of the other 14 the account held no `lead` order when it died (its last order was `unparty`, or none
+  yet): it led 34 to 917 s later. The 7 pairs that died close together (67 to 7,241 units) are all among those 11.
 - The packs do not tell them apart (`spotPack` of the killer's makers): the rune06 makers read 2.3 to 8.3 (one or
   two monsters), the Blazing Swamp ones 5 to 13, the dion13 ones 14 to 17, against a median of 12 and a lower quartile
   of 8.0 for the 2,713 aggressive spots of level 55 to 85. A refusal over a pack threshold low enough to catch these
@@ -680,21 +682,33 @@ question of every claim) nor #1573 (the pay): its route check was the far walk's
 
 What the log cannot say: the route (the distance is a straight line to the maker's centre, and the restart line
 carries the corpse's position, not the town's); the party trip after a gatekeeper jump (the leader's jump writes no
-line, and `party trip: leaving the party` is a member's); whether a death was on the way or at the spot (`arrived`); the
-share of the excess main already removes, since the run had no route question for a leader's own walk: tonight's run
-(the `spots: route` lines, `answer=`, `near=`, `pack=`) is the first measure of it.
+line, and `party trip: leaving the party` is a member's); whether a death was on the way or at the spot (`arrived`:
+`npc_of_spot=false` stands for "on the way" here); the share of the excess main already removes, since the run had no
+route question for a leader's own walk. Tonight's run is not that measure either: its build (main 7c2d30d4) has #1573
+and not #1578, so it writes no `spots: route` line (`answer=`, `near=`, `pack=`); it is the baseline of the leaders'
+deaths with #1573 alone. The first run with route lines is the one after it.
 
-The rule: a leader of bot members that dies on the way to its spot reads every aggressive spot of that route within
-`routeReadBelow` levels under its party's lowest as risky for `DeathAvoid`, whatever monster killed it (`learnRoute`,
-`TestLeaderDeathOnTheWayTeachesTheNearPacks`). A solo bot keeps the lesson of the killer's spots; a death at the spot
-or by a player teaches no route. It acts on the 16 of 23 walks that follow a death off the spot, and not on the first
-life's 11 or the re-killed 8; the 7 that follow a death at the spot are the pack bound's (`learnPack`), which reads the
-spot the bot held, not the way. A refusal costs picks, never the bot's spot: `routeRefuseMax` per pick, and the
-yield when it would leave the bot no spot (`pickRouted`).
+The rule: a bot that dies on the way to its spot (it never arrived) notes every aggressive spot of that route, whatever
+monster killed it (`visit.wide`, `learnRoute`, for `DeathAvoid`), and a bot that leads bot members reads them risky
+(`routeRisk`) when their monsters are within `routeReadBelow` levels under its party's lowest member (the level of
+the read, not of the death) and the route neither starts nor ends within their reach (`routeHit.end`: no route
+avoids such a spot, and the pick judges the pack at the destination). The lesson is taught at any bot's death, as the
+leaders mostly led no party when the death before their restart happened. A solo bot keeps the lesson of the killer's
+spots (`visit.hazard`); a death at the spot or by a player teaches no route
+(`TestLeaderDeathOnTheWayTeachesTheNearPacks`). It acts on the walks that follow a death on the way, 14 of the 23 walks
+after a restart that taught a lesson, of which the 11 whose death came before the bot led a party; the 7 that follow a
+death at the spot are the pack bound's (`learnPack`), which reads the spot the bot held, not the way. A refusal costs
+picks, never the bot's spot: `routeRefuseMax` per pick, and the yield when it would leave the bot no spot
+(`pickRouted`).
 
-CPU of a leader's pick (`BenchmarkPickSpotLeader`, a level 30 leader with a level 30 member over the whole datapack,
-the rig of `BenchmarkPickSpot`): 0.46 ms and 84 pack fights an operation before and after, against the solo bot's
-1.9 ms and 477 fights. The rule adds nothing to a pick that holds no lesson; after a death it adds at most
-`routeRefuseMax` extra `pickOnce` runs to the picks of the `DeathAvoid` window (each about the pick's own cost, one per
-`spotRetry`) and one `leadsBotMembers` and one `routeLevel` to the death itself. #1591 points 1 and 2 are left: the
-replay (`TestReplayThinSpots`) is solo only and `outcomes.jsonl` has no leader flag or member levels.
+CPU of a leader's pick (`BenchmarkPickSpot`, `BenchmarkPickSpotLeader`, the whole datapack folded into the test
+navigation, the routes planned again every pick; a level 24 leader, the lowest level that claims a spot there, with a
+member of its level, no `PartyExpRates` or `ClaimHunt` hook): 3.24 to 3.30 ms and 87 pack fights an operation after the
+rule, 3.28 to 3.36 ms before it, against the solo bot's level 30 pick at 4.65 to 4.70 ms and 477 fights (4.65 to 4.67
+ms before). The rule adds nothing to a pick that holds no lesson (`routeRisk` reads `visit.wide` only while it is
+not empty). After a death on the way it adds the reads of the held spots per route question, and refusals: at most
+`routeRefuseMax`+1 more `pickOnce` runs, and one more for the yield, so up to five runs of about the pick's own cost
+(3.3 ms for the leader here, 16 ms in all) in a pick of the `DeathAvoid` window, one pick per `spotRetry`. The
+folded map has no route that passes a spot (the territories keep the Z of their own floors, and the spots are
+sparse), so a refusing pick cannot be measured on it; the bound is read from the code. #1591 points 1 and 2 are left:
+the replay (`TestReplayThinSpots`) is solo only and `outcomes.jsonl` has no leader flag or member levels.

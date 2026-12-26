@@ -52,11 +52,14 @@ type visit struct {
 	pack packBound
 	// route is the route question's state across a pick run (pickRouted); way are the
 	// aggressive spots the route to the spot held passes (routeAsk) and hazard the spots a
-	// death on the way taught the bot to read risky, until a time (learnRoute); killer is
-	// the monster of the death NoteDeath noted last.
+	// death on the way taught the bot to read risky, until a time (learnRoute); wide the
+	// spots of the route of any death on the way, which a leader of bot members reads
+	// risky when they are near its level (routeRisk); killer is the monster of the death
+	// NoteDeath noted last.
 	route  routePass
 	way    []int
 	hazard kit.Holds[int]
+	wide   kit.Holds[int]
 	killer killer
 
 	// retryAt is when the bot may look for a spot again after finding none.
