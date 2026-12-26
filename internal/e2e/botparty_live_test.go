@@ -268,8 +268,8 @@ func liveBotPartyForms(t *testing.T, arm supplyArm) {
 }
 
 // TestLiveBotPartyLeaderDeath has the GM kill the leader of a farming bot
-// party: unraised (its three characters set to bpDeathLevel), the leader restarts in the
-// village, and the same party farms together again, each member gaining
+// party: unraised (its three characters set to one level, on the spots of their island,
+// bpDeathStart), the leader restarts in the village, and the same party farms together again, each member gaining
 // exp in the leader's party.
 func TestLiveBotPartyLeaderDeath(t *testing.T) {
 	t.Parallel()
@@ -277,14 +277,15 @@ func TestLiveBotPartyLeaderDeath(t *testing.T) {
 }
 
 // TestLiveBotPartyLeaderDeathHunterParty is TestLiveBotPartyLeaderDeath for the hunter in a party
-// on the present brain (#1162). It fails on main on the present brain's last step (#1375) and
-// gates nothing.
+// on the present brain (#1162). It gates nothing.
 func TestLiveBotPartyLeaderDeathHunterParty(t *testing.T) {
 	t.Parallel()
 	liveBotPartyLeaderDeath(t, armPartyPresent)
 }
 
 // TestLiveBotPartyLeaderDeathNewBrain is TestLiveBotPartyLeaderDeathHunterParty on the new brain.
+// It fails now and then, when the restarted leader dies again at a spot its crew cannot hold
+// (#1585).
 func TestLiveBotPartyLeaderDeathNewBrain(t *testing.T) {
 	t.Parallel()
 	liveBotPartyLeaderDeath(t, armPartyNewBrain)
