@@ -121,12 +121,7 @@ func seedBatch(t *testing.T, ctx context.Context, tg *Target, gm *GMClient, acco
 		t.Fatalf("seed %s: its ItemList: %v", c.Self.Name, err)
 	}
 	applyInventory(inv, list)
-	if err := gm.Command(ctx, "teleportto "+c.Self.Name); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(c.Self.ObjectID)); err != nil {
-		t.Fatalf("GM next to %s: %v", c.Self.Name, err)
-	}
+	gmNextTo(t, ctx, gm, c.Self.Name, c.Self.ObjectID)
 	if err := gm.Select(ctx, c.Self.ObjectID); err != nil {
 		t.Fatal(err)
 	}

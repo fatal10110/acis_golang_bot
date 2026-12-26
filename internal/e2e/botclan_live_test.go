@@ -117,13 +117,7 @@ func onBot(t *testing.T, ctx context.Context, gm *GMClient, botID int32, cmds ..
 // walked out of its sight since it was selected: the server then clears the
 // GM's target, and a click on an object out of sight is not answered.
 func gmJoin(ctx context.Context, gm *GMClient, botID int32, name string) error {
-	if err := gm.Command(ctx, "teleportto "+name); err != nil {
-		return err
-	}
-	if _, err := gm.Await(ctx, EntryTimeout, charInfoOf(botID)); err != nil {
-		return fmt.Errorf("GM next to %s: %w", name, err)
-	}
-	return nil
+	return gmToChar(ctx, gm, name, botID)
 }
 
 // onBotJoined runs cmds on the bot as onBot does once the GM joined it
