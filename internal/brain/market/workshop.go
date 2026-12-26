@@ -69,7 +69,7 @@ func (m *Market) planWorkshopWants(now time.Time) {
 	lacks, ore := make(map[int32]int32), make(map[int32]int32)
 	planned := make(map[bool]int) // scrolls planned per book page, by dwarven
 	crafts := 0
-	for _, tg := range craftplan.Targets(in, m.workshopGear()) {
+	for _, tg := range m.readyFirst(in, craftplan.Targets(in, m.workshopGear())) {
 		if !tg.Learned {
 			if sw := m.scrollWant(tg, stock, planned); sw.Count > 0 && !slices.ContainsFunc(c.scrolls, func(o needs.Want) bool { return o.Item == sw.Item }) {
 				c.scrolls = append(c.scrolls, sw)
@@ -94,10 +94,14 @@ func (m *Market) planWorkshopWants(now time.Time) {
 			left.Inventory[id] -= from
 			left.Stock[id] = max(0, left.Stock[id]-(n-from))
 		}
+		// A shot's merchant-sold ore is the shop errand's at once; a gear target's only when
+		// nothing else of its chain lacks (view.OnlySoldLacks), so no Gemstone is bought for a
+		// piece whose parts the workshop does not hold.
+		toShop := shot || view.OnlySoldLacks(t, need.Lacks)
 		for _, g := range need.Lacks {
 			switch {
 			case g.ItemID == adenaID:
-			case shot && t.SpawnedSold()[g.ItemID]:
+			case toShop && t.SpawnedSold()[g.ItemID]:
 				ore[g.ItemID] += g.Count
 			default:
 				lacks[g.ItemID] += g.Count
@@ -113,6 +117,32 @@ func (m *Market) planWorkshopWants(now time.Time) {
 		c.ore = append(c.ore, datapack.Ingredient{ItemID: id, Count: ore[id]})
 		c.carriedAt[id] = m.carried(id)
 	}
+}
+
+// readyFirst is targets with the learned gear targets whose chain only a spawned merchant's
+// materials lack (view.OnlySoldLacks, nothing at all included) from the stock in, ahead of the
+// rest, each group in its order: the best workshopCrafts learned targets plan buys, and a chain
+// that waits for nothing but a purchase must not stand behind dearer ones whose parts the
+// workshop does not hold (Mithril Boots at the ninth of the C-grade armor, #1574). A shot's
+// target stays where it is: its ore is bought past the count.
+func (m *Market) readyFirst(in craftplan.Input, targets []craftplan.Target) []craftplan.Target {
+	t := m.travel()
+	ready := func(tg craftplan.Target) bool {
+		if !tg.Learned || view.WorkshopShot(t, tg.Product) {
+			return false
+		}
+		need, ok := craftplan.Shortfall(in, craftConfig(), tg.Recipe, 1)
+		return ok && !need.Exhausted && view.OnlySoldLacks(t, need.Lacks)
+	}
+	var first, rest []craftplan.Target
+	for _, tg := range targets {
+		if ready(tg) {
+			first = append(first, tg)
+		} else {
+			rest = append(rest, tg)
+		}
+	}
+	return append(first, rest...)
 }
 
 // scrollWant is the market want of recipe target t's scroll, its count 0 when the

@@ -31,6 +31,15 @@ func WorkshopShot(m *botclient.TravelMap, id int32) bool {
 	return ok && !s.Beginner() && !m.SpawnedSold()[id]
 }
 
+// OnlySoldLacks reports whether every lack of a chain but adena is an item a spawned merchant
+// sells (#1574): the shop errand buys them, so the chain is whole once it has, and the
+// workshop treats it as covered. A chain that lacks nothing is covered as well.
+func OnlySoldLacks(m *botclient.TravelMap, lacks []datapack.Ingredient) bool {
+	return !slices.ContainsFunc(lacks, func(g datapack.Ingredient) bool {
+		return g.ItemID != adenaID && !m.SpawnedSold()[g.ItemID]
+	})
+}
+
 // crystalOf is the crystal of grade g (1 D to 5 S), 0 for another.
 func crystalOf(g int) int32 {
 	if g < 1 || g > 5 {

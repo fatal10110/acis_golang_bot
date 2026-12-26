@@ -69,6 +69,10 @@ func (w *Workshop) Rule(now time.Time) (Action, bool) {
 		}
 	}
 	if w.step == stepCraft {
+		if !w.waitsLogged {
+			w.waitsLogged = true
+			w.logWaits()
+		}
 		if a, ok := w.craftStep(now); ok || w.step == stepCraft {
 			return a, ok
 		}
@@ -180,7 +184,10 @@ func (w *Workshop) stockRequest(now time.Time) Request {
 			continue
 		}
 		need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
-		if !ok || need.Exhausted || slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return g.ItemID != adenaID }) {
+		// A chain that lacks only what a spawned merchant sells is covered for a gear target: the
+		// market's plan has the shop errand buy it (#1574), so the chain's parts stay carried.
+		sold := !shot && view.OnlySoldLacks(m, need.Lacks)
+		if !ok || need.Exhausted || !sold && slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return g.ItemID != adenaID }) {
 			continue
 		}
 		for _, g := range need.Takes {
