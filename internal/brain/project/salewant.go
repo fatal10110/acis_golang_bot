@@ -18,6 +18,10 @@ const (
 	// window (HandoverPostTTL, SaleRosterTTL) unclaimed and holds the customer in town, so a visit's
 	// posts are bounded the way its one was. It is also the most scrolls the visit withdraws.
 	saleVisitPosts = 3
+	// saleVisitWait is the most one town visit waits on its sale posts, from the first: one post's
+	// longest window. A later post waits what is left of it, and none is made with less than
+	// HandoverPostTTL left (#1610).
+	saleVisitWait = botclient.SaleRosterTTL
 	// wantedEvery is how often the wanted scrolls are read off the board.
 	wantedEvery = time.Second
 )
@@ -36,6 +40,7 @@ func (p *Project) saleTick(now time.Time) {
 	if h := p.d.Trade.Hand(); h.Failed && h.ID != 0 && h.Sale != 0 && !h.Sells && h.Rows == nil && !p.d.World.Trade.Open() {
 		p.d.Trade.DropHandover("refused")
 	}
+	p.watchPost(now)
 	p.refreshWanted(now)
 }
 

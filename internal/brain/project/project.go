@@ -157,6 +157,12 @@ type Project struct {
 	saleReq  bool
 	wanted   map[int32]bool
 	wantedAt time.Time
+	// The posts no workshop claimed (#1610, salememory.go), which outlive the visit: visitEnd ends the
+	// visit's wait for its posts, pending is the post the board holds unclaimed, unsold what it said of
+	// the workshops of the posts that expired.
+	visitEnd time.Time
+	pending  salePost
+	unsold   map[saleAsk]saleAsked
 }
 
 // New is the project of the bot d describes.
