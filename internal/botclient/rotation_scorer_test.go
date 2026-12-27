@@ -401,7 +401,7 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 			}
 			monsters.add(r.name+v.shots, mix, rowPlays, greedyPlays, budget)
 			if OrderedRow(r.class) {
-				ordered, _ := OrderMoves(r.build.Kit.Rotation, weapon.Kind, shield, func(id int32) (datapack.Skill, bool) {
+				ordered, _ := OrderMoves(r.build.Kit.Rotation, weapon.Kind, shield, false, func(id int32) (datapack.Skill, bool) {
 					return scoreSkill(dp, r.class, id, r.end)
 				})
 				leads.add(r.name+v.shots, f, mix, ordered, charges, budget, func(id int32) string { return skillLabel(dp, id) })

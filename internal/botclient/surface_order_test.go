@@ -25,7 +25,7 @@ func TestOrderMoves(t *testing.T) {
 		{Skill: 7, Target: TargetSelf},
 		{Skill: 8, Filler: true},
 	}
-	moves, at := OrderMoves(rot, "BOW", false, skill)
+	moves, at := OrderMoves(rot, "BOW", false, false, skill)
 	if want := []int{2, 3, 5, 1, 8}; !slices.Equal(at, want) {
 		t.Fatalf("at %v, want %v", at, want)
 	}
@@ -37,7 +37,7 @@ func TestOrderMoves(t *testing.T) {
 			t.Errorf("move %d = %+v of step %+v", i, m, s)
 		}
 	}
-	if _, at := OrderMoves(rot, "DAGGER", true, skill); !slices.Equal(at, []int{2, 4, 5, 1, 8}) {
+	if _, at := OrderMoves(rot, "DAGGER", true, false, skill); !slices.Equal(at, []int{2, 4, 5, 1, 8}) {
 		t.Errorf("with a dagger and a shield at %v, want [2 4 5 1 8]", at)
 	}
 	// Every gate the model does not play leaves its step out.
@@ -50,7 +50,7 @@ func TestOrderMoves(t *testing.T) {
 		"leader's target": {Target: TargetLeaderTarget},
 	} {
 		s.Skill = 1
-		if moves, _ := OrderMoves([]Step{s}, "BOW", true, skill); len(moves) != 0 {
+		if moves, _ := OrderMoves([]Step{s}, "BOW", true, false, skill); len(moves) != 0 {
 			t.Errorf("%s: a move of the step", name)
 		}
 	}

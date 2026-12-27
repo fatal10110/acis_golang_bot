@@ -33,6 +33,9 @@ type Move struct {
 	// Opener casts only as the fight's first attack, and even when it deals
 	// no damage.
 	Opener bool
+	// Unshot casts the move without the fighter's shot: a spell of a
+	// fighter with no spiritshot charged.
+	Unshot bool
 	// Leads marks the moves Lead may put before each other.
 	Leads bool
 }
@@ -117,7 +120,7 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 			continue
 		}
 		m := s.moves[i]
-		a := skillAttack(m.Skill, f.Shot)
+		a := skillAttack(m.Skill, s.shot(m))
 		period, take := castPeriod(f.Profile, a), castTime(f.Profile, a)
 		if period <= 0 {
 			period, take = swing, swing
@@ -127,7 +130,7 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 		out.MP += cost
 		out.Casts = append(out.Casts, m.ID)
 		s.ready[m.ID] = s.now + period
-		damage, over := s.hit(m.Skill)
+		damage, over := s.hit(m)
 		s.opened = s.opened || m.Opener || damage > 0 || len(over) > 0
 		s.advance(take, damage, true)
 		if s.hp > 0 {
@@ -185,7 +188,7 @@ func (s *stepFight) pick(order Order) int {
 		if !s.may(i) {
 			continue
 		}
-		direct, over := s.damage(m.Skill, s.chargesAfter(m.Skill))
+		direct, over := s.damage(m, s.chargesAfter(m.Skill))
 		deals, charges := direct > 0 || len(over) > 0, s.addsCharge(m.Skill)
 		switch {
 		case m.Opener:
@@ -206,7 +209,7 @@ func (s *stepFight) pick(order Order) int {
 					worth -= on.perSec * (on.until - s.now).Seconds()
 				}
 			}
-			take := castTime(s.f.Profile, skillAttack(m.Skill, s.f.Shot))
+			take := castTime(s.f.Profile, skillAttack(m.Skill, s.shot(m)))
 			if rate := worth / max(take, time.Millisecond).Seconds(); rate > bestRate {
 				best, bestRate = i, rate
 			}
@@ -264,19 +267,28 @@ type overTime struct {
 	lasts  time.Duration
 }
 
-// damage is the expected damage of one cast of sk, charges held after its
+// shot is what move m is cast with.
+func (s *stepFight) shot(m Move) Shot {
+	if m.Unshot {
+		return NoShot
+	}
+	return s.f.Shot
+}
+
+// damage is the expected damage of one cast of move m, charges held after its
 // hit: the direct hit of a damage skill, and its DamOverTime effects
 // weighed by their land rate. A CHARGEDAM hit is scaled by .8 + .2 x
 // (charges + NumCharges) with the charges left at the hit
 // (handler/skill damage.go chargeDamHandler). A skill on the caster deals
 // none.
-func (s *stepFight) damage(sk datapack.Skill, charges int) (float64, []overTime) {
+func (s *stepFight) damage(m Move, charges int) (float64, []overTime) {
+	sk := m.Skill
 	if sk.Target == "SELF" {
 		return 0, nil
 	}
 	direct := 0.0
 	if damageTypes[typeKey(sk.Type)] && sk.Power > 0 {
-		direct = hitDamage(s.f.Profile, skillAttack(sk, s.f.Shot), s.target.Profile)
+		direct = hitDamage(s.f.Profile, skillAttack(sk, s.shot(m)), s.target.Profile)
 		if typeKey(sk.Type) == "CHARGEDAM" {
 			direct *= .8 + .2*float64(charges+sk.NumCharges)
 		}
@@ -295,10 +307,10 @@ func (s *stepFight) damage(sk datapack.Skill, charges int) (float64, []overTime)
 	return direct, over
 }
 
-// hit is the damage of a cast of sk now, its charges moved.
-func (s *stepFight) hit(sk datapack.Skill) (float64, []overTime) {
-	s.charges = s.chargesAfter(sk)
-	return s.damage(sk, s.charges)
+// hit is the damage of a cast of move m now, its charges moved.
+func (s *stepFight) hit(m Move) (float64, []overTime) {
+	s.charges = s.chargesAfter(m.Skill)
+	return s.damage(m, s.charges)
 }
 
 // advance moves the fight d on, with direct and the running damage over time

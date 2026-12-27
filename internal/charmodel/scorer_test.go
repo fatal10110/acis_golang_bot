@@ -273,3 +273,24 @@ func TestLead(t *testing.T) {
 		t.Errorf("LeadWith = %v", list)
 	}
 }
+
+// TestStepFightUnshot checks an Unshot move is played with no shot, its
+// damage and its cast time, under either order.
+func TestStepFightUnshot(t *testing.T) {
+	shot := scorerFighter
+	shot.Shot = Soulshot
+	move := Move{ID: 1, Skill: spell(40, 0, 0)}
+	unshot := move
+	unshot.Unshot = true
+	target := scorerTarget(3 * MagicDamage(100, 100, 40, NoShot))
+	for _, order := range []Order{InOrder, Greedy} {
+		want := StepFight(scorerFighter, target, []Move{move}, 0, order)
+		got := StepFight(shot, target, []Move{unshot}, 0, order)
+		if got.Time != want.Time || len(got.Casts) != len(want.Casts) {
+			t.Errorf("order %d: unshot %v in %d casts, want %v in %d", order, got.Time, len(got.Casts), want.Time, len(want.Casts))
+		}
+		if charged := StepFight(shot, target, []Move{move}, 0, order); charged.Time >= want.Time {
+			t.Errorf("order %d: charged %v, want under %v", order, charged.Time, want.Time)
+		}
+	}
+}

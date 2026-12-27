@@ -103,11 +103,11 @@ the monsters the full template chooses otherwise. Gains are of the full template
 | RO (7) bow | 61 | 5 | 6 % | Power Shot 5 | 50.0 % to 50.0 % | 0 |
 | RO (7) bow with shots | 61 | 11 | 12 % | Power Shot 11 | 17.6 % to 50.0 % | 0 |
 | ES (22) dagger | 61 | 0 | 0 % | - | - | 0 |
-| ES (22) dagger with shots | 61 | 2 | 2 % | Mortal Blow 2 | 14.1 % to 15.6 % | 1 |
+| ES (22) dagger with shots | 61 | 2 | 2 % | Mortal Blow 2 | 11.9 % to 13.1 % | 0 |
 | ES (22) bow | 61 | 5 | 6 % | Power Shot 5 | 11.0 % to 33.2 % | 0 |
-| ES (22) bow with shots | 61 | 14 | 19 % | Power Shot 14 | 12.6 % to 36.9 % | 0 |
+| ES (22) bow with shots | 61 | 14 | 19 % | Power Shot 14 | 12.1 % to 33.2 % | 0 |
 | AS (35) dagger | 61 | 7 | 9 % | Mortal Blow 4, Sting 3 | 9.7 % to 17.7 % | 1 |
-| AS (35) dagger with shots | 61 | 8 | 8 % | Mortal Blow 8 | 18.0 % to 22.0 % | 0 |
+| AS (35) dagger with shots | 61 | 14 | 16 % | Mortal Blow 12, Sting 2 | 11.1 % to 17.7 % | 0 |
 | AS (35) bow | 61 | 5 | 6 % | Power Shot 5 | 50.0 % to 50.0 % | 0 |
 | AS (35) bow with shots | 61 | 14 | 17 % | Power Shot 14 | 11.3 % to 50.0 % | 0 |
 | TY (48) | 124 | 0 | 0 % | - | - | 0 |

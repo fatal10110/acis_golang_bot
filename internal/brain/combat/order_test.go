@@ -16,6 +16,7 @@ const (
 	soulshotNG = int32(1835)
 	openShot   = int32(9000)
 	spiritshot = int32(2509)
+	openSpell  = int32(9001)
 )
 
 // orderMap is a travel map whose template 20001 has maxHP HP and physical
@@ -34,11 +35,12 @@ func orderDatapack(hp float64) *botclient.TravelMap {
 	}
 	return botclient.NewTravelMap(&datapack.Datapack{
 		Restarts: &restart.Table{}, Spawnlist: &datapack.Spawnlist{},
-		NPCs: map[int32]datapack.NPC{20001: {Type: "Monster", Level: 30, Combat: datapack.Combat{HP: hp, PDef: 100}}},
+		NPCs: map[int32]datapack.NPC{20001: {Type: "Monster", Level: 30, Combat: datapack.Combat{HP: hp, PDef: 100, MDef: 100}}},
 		Skills: map[datapack.SkillRef]datapack.Skill{
 			{ID: weakShot, Level: 1}:   shot(weakShot, 100),
 			{ID: strongShot, Level: 1}: shot(strongShot, 400),
 			{ID: openShot, Level: 1}:   shot(openShot, 100),
+			{ID: openSpell, Level: 1}:  {ID: openSpell, Type: "MDAM", Magic: true, Power: 18, HitTime: time.Second, ReuseDelay: 13 * time.Second, CastRange: 600},
 		},
 		EtcItems: map[int32]datapack.EtcItem{
 			soulshotNG: {ID: soulshotNG, Kind: datapack.EtcSoulshot},
@@ -54,9 +56,10 @@ func orderRig(t testing.TB, hp float64) *rig {
 	r := newRig(t, nil, Point{}, p, orderMap(hp), Hooks{})
 	r.w.Self.ClassID, r.w.Self.Level = 7, 30
 	r.w.Self.PAtk, r.w.Self.PAtkSpd = 200, 333
+	r.w.Self.MAtk, r.w.Self.CastSpd = 100, 333
 	r.mob(mobID, Point{X: 100})
 	r.w.Target = mobID
-	r.know(weakShot, strongShot, openShot)
+	r.know(weakShot, strongShot, openShot, openSpell)
 	return r
 }
 
@@ -66,6 +69,17 @@ func skillsOf(rot []botclient.Step) []int32 {
 		out[i] = s.Skill
 	}
 	return out
+}
+
+// charged turns auto use on for a stack of each of the shots ids.
+func charged(ids ...int32) func(r *rig) {
+	return func(r *rig) {
+		r.w.Inventory.Items, r.w.Inventory.AutoShots = map[int32]botclient.Item{}, map[int32]bool{}
+		for i, id := range ids {
+			r.w.Inventory.Items[int32(i+1)] = botclient.Item{ObjectID: int32(i + 1), TemplateID: id, Count: 10}
+			r.w.Inventory.AutoShots[id] = true
+		}
+	}
 }
 
 // TestOrderAgainst checks the attack order chosen per monster (#1605): the
@@ -91,14 +105,8 @@ func TestOrderAgainst(t *testing.T) {
 		{"no travel map", 300, row, func(r *rig) { r.c.travel = nil }, []int32{weakShot, strongShot}},
 		{"over the MP reserve", 300, row, func(r *rig) { r.build.Thresholds.MPReserve = 95 }, []int32{weakShot, strongShot}},
 		{"no soulshot, both are needed", 450, row, nil, []int32{weakShot, strongShot}},
-		{"a charged soulshot, the strong one kills at once", 450, row, func(r *rig) {
-			r.w.Inventory.Items = map[int32]botclient.Item{1: {ObjectID: 1, TemplateID: soulshotNG, Count: 10}}
-			r.w.Inventory.AutoShots = map[int32]bool{soulshotNG: true}
-		}, []int32{strongShot, weakShot}},
-		{"a spiritshot is no soulshot", 450, row, func(r *rig) {
-			r.w.Inventory.Items = map[int32]botclient.Item{1: {ObjectID: 1, TemplateID: spiritshot, Count: 10}}
-			r.w.Inventory.AutoShots = map[int32]bool{spiritshot: true}
-		}, []int32{weakShot, strongShot}},
+		{"a charged soulshot, the strong one kills at once", 450, row, charged(soulshotNG), []int32{strongShot, weakShot}},
+		{"a spiritshot is no soulshot", 450, row, charged(spiritshot), []int32{weakShot, strongShot}},
 		{"charges held", 300, []botclient.Step{{Skill: weakShot}, {Skill: strongShot, Charges: 2}}, func(r *rig) { r.w.Self.Charges = 2 }, []int32{strongShot, weakShot}},
 		{"charges short", 300, []botclient.Step{{Skill: weakShot}, {Skill: strongShot, Charges: 2}}, nil, []int32{weakShot, strongShot}},
 		{
@@ -106,6 +114,21 @@ func TestOrderAgainst(t *testing.T) {
 			[]botclient.Step{{Skill: 7, Target: botclient.TargetSelf}, {Skill: openShot, Opener: true}, {Skill: weakShot}, {Skill: strongShot}},
 			nil,
 			[]int32{7, openShot, strongShot, weakShot},
+		},
+		{"the persona's own attack skills", 300, row, func(r *rig) { r.p.AttackSkills = []int32{weakShot, strongShot} }, []int32{weakShot, strongShot}},
+		// The spell opens: without a spiritshot it leaves the target HP only
+		// the strong one takes at once, with a shot on it the weak one would.
+		{
+			"a soulshot does not charge a spell", 500,
+			[]botclient.Step{{Skill: openSpell, Opener: true}, {Skill: weakShot}, {Skill: strongShot}},
+			charged(soulshotNG),
+			[]int32{openSpell, strongShot, weakShot},
+		},
+		{
+			"a spiritshot charges a spell", 500,
+			[]botclient.Step{{Skill: openSpell, Opener: true}, {Skill: weakShot}, {Skill: strongShot}},
+			charged(soulshotNG, spiritshot),
+			[]int32{openSpell, weakShot, strongShot},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

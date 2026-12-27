@@ -12,9 +12,10 @@ import (
 // list): rot's attack steps on the bot's target and its filler charge-up
 // whose gates the model plays (weapon, MP, charges, the target's HP, a fresh
 // target), for a bot wielding a weapon of datapack kind worn, with a shield
-// or not, each skill as skill returns it. An attack step that is no opener
+// or not, each skill as skill returns it. Without a spiritshot charged a
+// spell is played with no shot. An attack step that is no opener
 // may lead. at[i] is the index in rot of move i.
-func OrderMoves(rot []Step, worn string, shield bool, skill func(id int32) (datapack.Skill, bool)) (moves []charmodel.Move, at []int) {
+func OrderMoves(rot []Step, worn string, shield, spiritshot bool, skill func(id int32) (datapack.Skill, bool)) (moves []charmodel.Move, at []int) {
 	// The attack pass goes before the filler pass.
 	for _, filler := range []bool{false, true} {
 		for i, s := range rot {
@@ -38,6 +39,7 @@ func OrderMoves(rot []Step, worn string, shield bool, skill func(id int32) (data
 				MinTargetHP: s.MinTargetHP, MPAbove: s.MPAbove, MPBelow: s.MPBelow,
 				Charges: s.Charges, ChargeToMax: s.ChargeToMax,
 				Opener: s.Opener, Leads: !filler && !s.Opener,
+				Unshot: sk.Magic && !spiritshot,
 			})
 			at = append(at, i)
 		}

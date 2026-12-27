@@ -16,7 +16,8 @@ import (
 // does not play keep their places, every gate still holds (tryStep), and a
 // player is fought as ever. The choice is made once a target, from the
 // monster's template at full HP, the bot's reported stats, the charges it
-// holds and the shot it has charged. The template is the finisher's plus its
+// holds and the shots it has charged (a spell takes a spiritshot, which a
+// soulshot is not). The template is the finisher's plus its
 // level: without its CON, MEN and vulnerabilities a bleed lands in the model
 // no less often than on the monster, which favors the row's order.
 
@@ -34,12 +35,13 @@ type attackOrder struct {
 }
 
 // orderAgainst is rot in the order the attack pass tries it against id: rot
-// itself with the switch off, on a player, on a class without an ordered row
+// itself with the switch off, with the persona's own AttackSkills (they are
+// not the row's steps, and are built anew each decision), on a player, on a class without an ordered row
 // (botclient.OrderedRow), without the model's data and wherever no step
 // first is worth orderMargin. It computes once a target and rotation, and
 // then allocates nothing.
 func (c *Combat) orderAgainst(id int32, rot []botclient.Step) []botclient.Step {
-	if !c.p.AttackOrder || len(rot) == 0 {
+	if !c.p.AttackOrder || c.p.AttackSkills != nil || len(rot) == 0 {
 		return rot
 	}
 	o := c.w.Objects[id]
@@ -67,7 +69,7 @@ func (c *Combat) leadFirst(npcID int32, rot []botclient.Step) []botclient.Step {
 		f.Shot = charmodel.Soulshot
 	}
 	worn, shield := c.wornKind()
-	moves, at := botclient.OrderMoves(rot, worn, shield, func(skill int32) (datapack.Skill, bool) {
+	moves, at := botclient.OrderMoves(rot, worn, shield, c.spiritshotCharged(), func(skill int32) (datapack.Skill, bool) {
 		return view.SkillData(c.w, c.travel, skill)
 	})
 	target := charmodel.Fighter{Profile: mob, Level: c.travel.LevelOf(npcID)}
