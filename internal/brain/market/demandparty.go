@@ -210,6 +210,8 @@ const (
 	huntFar    = "out of reach"
 	huntNoWalk = "no walk there"
 	huntFull   = "spot full"
+	// huntRisky is the route question refusing the walk there (spots' TakeHunt).
+	huntRisky = "the walk there is too risky"
 	// huntMovedOff is the leader leaving the hunt spot it holds.
 	huntMovedOff = "moved off it: over its stats, or past its limit"
 )
@@ -219,7 +221,9 @@ const (
 // here, that the bot may farm (SpotOpen: a Seven Signs spot only for a member), whose likely
 // pack its party lasts (PackFits with its crew) and that its deaths do not bar (DeathBars).
 // The level window (LowerFits) and the taught packs judge the leader alone and are not asked:
-// the spot may be below the band. The whole party is claimed, past the spot's cap but within
+// the spot may be below the band. The walk there is asked as any claim's is (spots'
+// TakeHunt), and a risky or crowded one is refused, the pick falling to the leader's band.
+// The whole party is claimed, past the spot's cap but within
 // its limit (ClaimOverN, SpotPolicy.Overflow): many spots' caps are smaller than a demand
 // party, which has no other spot to go to (the spots' overClaimed keeps it there). Its want
 // claims go with it (ClaimWantsAt). False with no hunt, or the spot not claimed: the bot says
@@ -290,7 +294,6 @@ func (m *Market) ClaimHuntSpot(here *walk.NavPoint, now time.Time) bool {
 		m.refuseHunt(h, huntFull)
 		return false
 	}
-	d.refused, d.refusedWhy = nil, ""
 	var at botclient.Point
 	for _, c := range cands {
 		if c.I == i {
@@ -298,7 +301,11 @@ func (m *Market) ClaimHuntSpot(here *walk.NavPoint, now time.Time) bool {
 			break
 		}
 	}
-	sp.TakeHunt(i, at, w)
+	if !sp.TakeHunt(i, at, w) {
+		m.refuseHunt(h, huntRisky)
+		return false
+	}
+	d.refused, d.refusedWhy = nil, ""
 	if m.registry() != nil {
 		m.ClaimWantsAt(i, false, now)
 	}
@@ -310,7 +317,9 @@ func (m *Market) ClaimHuntSpot(here *walk.NavPoint, now time.Time) bool {
 // a spotRetry while the reasons alternate.
 func (m *Market) refuseHunt(h *botclient.PartyHunt, why string) {
 	d := &m.hunt
-	if d.refused == h && d.refusedWhy == why {
+	// A spot refused for its walk is avoided for a while, which the looks of that while read as
+	// no spot: nothing new to say.
+	if d.refused == h && (d.refusedWhy == why || d.refusedWhy == huntRisky && why == huntNoSpot) {
 		return
 	}
 	d.refused, d.refusedWhy = h, why

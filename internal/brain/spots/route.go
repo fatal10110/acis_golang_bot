@@ -22,27 +22,34 @@ import (
 //   - a death on the way taught it to avoid (learnRoute).
 //
 // The line also carries the packs of the walk (routeRead: the sum of spotPack over the
-// passes within routeReadBelow levels of the bot, and their number), which refuse nothing:
-// what kills on the Raiders' floor on the way to Rune's azit spots (570 deaths of run
-// 54a3822) is a string of 16 small makers of the bot's own level, one to three aggressive
-// monsters each, that no single pack of them reads as a risk. A threshold wants the lines of
-// a home run (#1577).
+// passes within routeReadBelow levels of the bot, and their number). No single pack of them
+// need read as a risk: what kills on the Raiders' floor on the way to Rune's azit spots is a
+// string of small makers of the bot's own level, one to three aggressive monsters each. So
+// their number refuses too: a walk past routeCrowd of them or more is crowded (the line's
+// crowded field), calibrated on run 00e21c3 (docs/unfamiliar-spot-deaths.md, "The crowded
+// walk"). A crowded walk is the softer refusal: it has a budget of its own, so it never
+// takes a refusal from a risky walk, and it is the first to yield.
 //
-// A claim whose route is read risky is refused before it is committed, as the fleet bar
-// refuses (fleet.go): only the new claim is given back, so a spot the bot holds stays held
-// with its stay open, and the pick runs again with that spot avoided. When it leaves the
-// bot no spot and no trip the refusal yields: the spot is taken, as it was before. The spot
-// a bot already holds is never asked again; a demand hunt (TakeHunt) and a go order (GoTo)
-// are asked and noted, never refused: the first is the market's claim, the second the
-// owner's order.
+// A claim whose route is read risky or crowded is refused before it is committed, as the
+// fleet bar refuses (fleet.go): only the new claim is given back, so a spot the bot holds
+// stays held with its stay open, and the pick runs again with that spot avoided. When it
+// leaves the bot no spot and no trip the refusals yield, the crowded ones first and then all:
+// the spot is taken, as it was before. The spot a bot already holds is never asked again. A
+// demand party's hunt spot (TakeHunt) is refused like any other claim; a go order (GoTo) is
+// asked and noted, never refused: it is the owner's order.
 
 const (
 	// routeReadBelow is how many levels under the bot a passed spot still counts in the
 	// line's reading of the walk's packs.
 	routeReadBelow = 15
-	// routeRefuseMax is how many claims one pick run refuses at most; the next one is
-	// kept: a refusal costs another pick, and the pick stays bounded.
+	// routeRefuseMax is how many claims one pick run refuses at most for a risky walk, and
+	// as many again for a crowded one; the next one is kept: a refusal costs another pick,
+	// and the pick stays bounded.
 	routeRefuseMax = 3
+	// routeCrowd is how many aggressive spots of the bot's level (routeRead's near) make a
+	// walk crowded. On run 00e21c3 the walks past six or more ended in a death 23 times in
+	// 100 against 3, and were 3 in 100 of the claims read riskless.
+	routeCrowd = 6
 	// routeAvoid is how long a refused spot is avoided: five picks, so a bot that picks
 	// every spotRetry does not ask about, and log, the same refused spot each minute.
 	routeAvoid = 5 * spotRetry
@@ -68,16 +75,18 @@ type routeHit struct {
 type routePass struct {
 	// now is the pick's time.
 	now time.Time
-	// off is set on the yield run: the question is asked and noted, nothing is refused.
-	off bool
-	// refused are the spots the run refused; again is set by a refusal, which leaves the
-	// pick to run again.
-	refused []int
-	again   bool
+	// off is set on the yield run: the question is asked and noted, nothing is refused. lax
+	// is set on the run before it, which refuses no crowded walk.
+	off, lax bool
+	// refused and crowded count the claims the run refused for a risky walk and for a
+	// crowded one; again is set by a refusal, which leaves the pick to run again.
+	refused, crowded int
+	again            bool
 	// avoided are the spots the route question avoided, each until the time it set: kept
 	// across picks, as the avoid is, so a pick that finds the bot no spot yields on them
-	// while they last (routeRunsAgain).
-	avoided kit.Holds[int]
+	// while they last (routeRunsAgain). crowds are those of them avoided for the crowd
+	// alone, which yield first.
+	avoided, crowds kit.Holds[int]
 }
 
 // killer is the monster of the death NoteDeath noted last.
@@ -206,6 +215,13 @@ func (s *Spots) routeRead(c *farRoute, level int) (pack float64, near int) {
 	return math.Round(pack*10) / 10, near
 }
 
+// routeCrowded reports whether a walk is crowded for a bot of level: it passes routeCrowd or
+// more of the spots routeRead counts.
+func (s *Spots) routeCrowded(c *farRoute, level int) bool {
+	_, near := s.routeRead(c, level)
+	return near >= routeCrowd
+}
+
 // routeLevel is the level a route is read for: the bot's fit band's lowest (lo), and its
 // bot members' lowest.
 func (s *Spots) routeLevel(lo int) int32 {
@@ -255,8 +271,9 @@ func (s *Spots) setWay(c *farRoute, asked bool) {
 }
 
 // logRoute writes the claim's line: what the walk to spot i is, and what was done about it
-// (answer: kept, refused, yielded, noted).
-func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, risk int, hard bool) {
+// (answer: kept, refused, yielded, noted). crowded is set for a walk no spot of which reads
+// risky that passes too many of them.
+func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, risk int, hard, crowded bool) {
 	sp := s.spotAt(i)
 	line := math.Sqrt(float64(horizontal2(c.from, c.at)))
 	risky := ""
@@ -266,16 +283,17 @@ func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, ri
 	pack, near := s.routeRead(&c, int(level))
 	s.logger().Info("spots: route", "maker", sp.Maker, "kind", kind, "line", int(line), "char_level", s.w.Self.Level,
 		"safe_level", level, "routed", c.routed, "passes", len(c.passed), "near", near, "pack", pack,
-		"risk", risky, "hard", hard, "answer", answer)
+		"risk", risky, "hard", hard, "crowded", crowded, "answer", answer)
 }
 
 // routeKeeps asks the route question of spot i, which a claim path took (weight w, farmed
 // beside when beside) and has not committed yet, and reports whether the bot keeps it. A
-// risky route is refused unless the pass is the yield run (routePass.off) or the pick
-// already refused routeRefuseMax: only the new claim is released (the spot the bot holds is
-// not touched), the spot avoided for routeAvoid, and the pick left to run again. The line is
-// written either way. kind names the path. The spot the bot holds is not asked again: the pick
-// leaves it out of its candidates (spotCands).
+// risky or crowded walk is refused unless the pass is the yield run (routePass.off, or
+// routePass.lax for a crowded one) or the pick already refused routeRefuseMax of its sort:
+// only the new claim is released (the spot the bot holds is not touched), the spot avoided
+// for routeAvoid, and the pick left to run again. The line is written either way. kind names
+// the path. The spot the bot holds is not asked again: the pick leaves it out of its
+// candidates (spotCands).
 func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 	v, f := &s.visit, &s.visit.route
 	c, level, risk, hard, ok := s.routeAsk(i, f.now)
@@ -283,17 +301,22 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 		s.setWay(&c, false)
 		return true
 	}
+	crowded := risk < 0 && s.routeCrowded(&c, int(level))
+	spent := f.refused
+	if crowded {
+		spent = f.crowded
+	}
 	answer := "kept"
 	switch {
-	case risk < 0:
-	case f.off:
+	case risk < 0 && !crowded:
+	case f.off || f.lax && crowded:
 		answer = "yielded"
-	case len(f.refused) >= routeRefuseMax:
+	case spent >= routeRefuseMax:
 		answer = "kept: out of refusals"
 	default:
 		answer = "refused"
 	}
-	s.logRoute(i, kind, answer, c, level, risk, hard)
+	s.logRoute(i, kind, answer, c, level, risk, hard, crowded)
 	if answer != "refused" {
 		s.setWay(&c, true)
 		return true
@@ -303,35 +326,62 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 	} else {
 		s.registry().ReleaseN(i, w)
 	}
-	f.refused, f.again = append(f.refused, i), true
 	until := f.now.Add(routeAvoid)
 	v.avoid.Prune(f.now)
 	v.avoid.Set(i, until)
 	f.avoided.Set(i, until)
+	if crowded {
+		f.crowded++
+		f.crowds.Set(i, until)
+	} else {
+		f.refused++
+	}
+	f.again = true
 	return false
 }
 
-// routeNote asks the route question of a claim that is not refused (a demand hunt, a go
-// order), made as the bot gave back its spot, and writes its line.
+// routeNote asks the route question of a claim that is not refused (a go order), made as the
+// bot gave back its spot, and writes its line.
 func (s *Spots) routeNote(i int, kind string, now time.Time) {
 	c, level, risk, hard, ok := s.routeAsk(i, now)
 	s.setWay(&c, ok)
 	if ok {
-		s.logRoute(i, kind, "noted", c, level, risk, hard)
+		s.logRoute(i, kind, "noted", c, level, risk, hard, risk < 0 && s.routeCrowded(&c, int(level)))
 	}
 }
 
 // pickRouted is pickOnce with the route question asked of every claim it makes (routeKeeps):
-// a claim refused leaves the pick to run again (at most routeRefuseMax times) with that spot
-// avoided. When the bot is left with no spot and no trip (as fleetRunsAgain says) the
-// refusals yield: the spots are not avoided any more and the pick runs once more with the
-// question noted only, so a bot that has a spot today has it.
+// a claim refused leaves the pick to run again with that spot avoided. When the bot is left
+// with no spot and no trip (as fleetRunsAgain says) the refusals yield, so a bot that has a
+// spot today has it: first those for a crowded walk, whose spots are not avoided any more
+// while the pick runs again refusing only risky ones, and then all of them, with the
+// question noted only.
 func (s *Spots) pickRouted(now time.Time) {
-	v := &s.visit
-	f := &v.route
-	f.now, f.off, f.refused = now, false, f.refused[:0]
+	f := &s.visit.route
+	f.now, f.off, f.refused, f.crowded = now, false, 0, 0
 	f.avoided.Prune(now)
-	for range routeRefuseMax + 1 {
+	f.crowds.Prune(now)
+	s.pickRefusing(now)
+	if len(f.crowds) > 0 && s.routeRunsAgain() {
+		s.liftRoute(f.crowds)
+		f.lax = true
+		s.pickRefusing(now)
+		f.lax = false
+	}
+	if !s.routeRunsAgain() {
+		return
+	}
+	s.liftRoute(f.avoided)
+	f.off = true
+	s.pickOnce(now)
+	f.off = false
+}
+
+// pickRefusing runs pickOnce until no claim of it is refused: at most routeRefuseMax times
+// more for the risky walks and as many for the crowded ones.
+func (s *Spots) pickRefusing(now time.Time) {
+	f := &s.visit.route
+	for range 2*routeRefuseMax + 1 {
 		f.again = false
 		s.pickOnce(now)
 		if !f.again {
@@ -339,20 +389,19 @@ func (s *Spots) pickRouted(now time.Time) {
 		}
 	}
 	f.again = false
-	if !s.routeRunsAgain() {
-		return
-	}
-	// Only the avoid the route set is lifted: a spot avoided for a death, or a walk that
-	// failed, since keeps its own (the later time).
-	for i, until := range f.avoided {
+}
+
+// liftRoute lifts the avoid the route set for the spots of held: a spot avoided for a death,
+// or a walk that failed, since keeps its own (the later time).
+func (s *Spots) liftRoute(held kit.Holds[int]) {
+	v, f := &s.visit, &s.visit.route
+	for i, until := range held {
 		if v.avoid[i].Equal(until) {
 			delete(v.avoid, i)
 		}
 		delete(f.avoided, i)
+		delete(f.crowds, i)
 	}
-	f.off = true
-	s.pickOnce(now)
-	f.off = false
 }
 
 // routeRunsAgain reports whether the pick that is running leaves the bot no spot and no

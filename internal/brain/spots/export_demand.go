@@ -47,17 +47,19 @@ func (s *Spots) DeathBars(sp *datapack.Spot, now time.Time) bool {
 }
 
 // TakeHunt makes spot i, which the caller claimed in the registry for weight places, the
-// spot the bot holds, walking to at: the path a trip was on ends, the spot held before goes
-// back with its want claims, and the new one is held (claimHuntSpot's tail). Off: nothing.
-func (s *Spots) TakeHunt(i int, at Point, weight int) {
-	if !s.active() {
-		return
+// spot the bot holds, walking to at, and reports whether it did. The walk there is asked as
+// any claim's is (routeKeeps): refused, the claim is given back, the spot the bot holds stays
+// and the spot is avoided. Else the path a trip was on ends, the spot held before goes back
+// with its want claims, and the new one is held (claimHuntSpot's tail). Off: false.
+func (s *Spots) TakeHunt(i int, at Point, weight int) bool {
+	if !s.active() || !s.routeKeeps(i, weight, "hunt", false) {
+		return false
 	}
 	s.endOnward()
 	s.leaveSpot()
 	v := &s.visit
 	v.idx, v.held, v.at, v.weight = i, true, at, weight
-	s.routeNote(i, "hunt", s.now())
+	return true
 }
 
 // minDemandShare is the least share of a monster's drops a lower demand spot may give the

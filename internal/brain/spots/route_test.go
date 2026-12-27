@@ -61,8 +61,9 @@ func (r *routeRig) count(sub string) int { return strings.Count(r.buf.String(), 
 
 // TestRouteQuestionReadsThePacksOnTheWay holds the reading: the walk to the nearer spot
 // is refused for the pack it passes when that outlevels the bot or a death taught the bot
-// to pass it over, and the bot claims the other; a pack of its level is read in the line and
-// refused for nothing (#1577 sets the threshold). Each row changes the pack or the walk.
+// to pass it over, and the bot claims the other; one pack of its level is read in the line and
+// refused for nothing (a crowd of them is: TestRouteCrowdedWalk). Each row changes the pack or
+// the walk.
 func TestRouteQuestionReadsThePacksOnTheWay(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -285,8 +286,8 @@ func TestRouteLearnsFromADeathOnTheWay(t *testing.T) {
 	}
 }
 
-// TestRouteNotesHuntAndGoOrder holds that a demand hunt and a go order ask the question and
-// write the line, and are never refused.
+// TestRouteNotesHuntAndGoOrder holds that a go order asks the question, writes the line and
+// is never refused, and that a demand hunt with a clear walk is taken, its line written.
 func TestRouteNotesHuntAndGoOrder(t *testing.T) {
 	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) })
 	s := rig.s
@@ -297,7 +298,9 @@ func TestRouteNotesHuntAndGoOrder(t *testing.T) {
 		t.Fatalf("farms %+v after the go order", f)
 	}
 	i, _ := s.registry().ClaimN([]int{1}, 1)
-	s.TakeHunt(i, Point{X: 1000, Y: 6500}, 1)
+	if !s.TakeHunt(i, Point{X: 1000, Y: 6500}, 1) {
+		t.Fatalf("the hunt was refused:\n%s", rig.buf)
+	}
 	if f := s.Farm(); !f.Held || f.Spot != 1 {
 		t.Fatalf("farms %+v after the hunt", f)
 	}
@@ -306,19 +309,21 @@ func TestRouteNotesHuntAndGoOrder(t *testing.T) {
 			t.Errorf("no line %q:\n%s", line, rig.buf)
 		}
 	}
-	if rig.count("answer=noted") != 2 || rig.count("risk=pack") != 1 {
-		t.Errorf("want two noted lines, the go order's naming the pack:\n%s", rig.buf)
+	if rig.count("answer=noted") != 1 || rig.count("answer=kept") != 1 || rig.count("risk=pack") != 1 {
+		t.Errorf("want the go order's noted line naming the pack and the hunt's kept one:\n%s", rig.buf)
 	}
 }
 
 // TestRouteHeldSpotIsNotAskedAgain holds that the spot a demand hunt took (TakeHunt) is not
-// asked again, nor refused, by the pick that follows it.
+// asked again, nor refused, by the pick that follows it, though its walk has since become
+// one to refuse.
 func TestRouteHeldSpotIsNotAskedAgain(t *testing.T) {
-	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 40, z) })
+	rig := newRouteRig(t, func(z int32) datapack.Spot { return packSpot("pack", 2750, 2000, 10, 20, z) })
 	s := rig.s
 	s.visit.avoid.Set(1, at(time.Hour))
 	i, _ := s.registry().ClaimN([]int{0}, 1)
 	s.TakeHunt(i, Point{X: 4500, Y: 2000}, 1)
+	s.visit.hazard.Set(2, at(time.Hour))
 	s.pickSpot(at(0))
 	if f := s.Farm(); !f.Held || f.Spot != 0 || rig.count("answer=refused") != 0 || rig.count("maker=near") != 1 {
 		t.Errorf("farms %+v, the hunt spot was asked again or refused:\n%s", f, rig.buf)
