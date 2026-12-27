@@ -78,6 +78,7 @@ func TestOrderAgainst(t *testing.T) {
 	}{
 		{"the strong one kills at once", 300, row, nil, []int32{strongShot, weakShot}},
 		{"both are needed either way", 500, row, nil, []int32{weakShot, strongShot}},
+		{"no steps", 300, nil, nil, []int32{}},
 		{"switch off", 300, row, func(r *rig) { r.p.AttackOrder = false }, []int32{weakShot, strongShot}},
 		{"a player", 300, row, func(r *rig) { r.w.Objects[mobID].Kind = botclient.KindPlayer }, []int32{weakShot, strongShot}},
 		{"no object", 300, row, func(r *rig) { delete(r.w.Objects, mobID) }, []int32{weakShot, strongShot}},

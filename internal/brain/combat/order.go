@@ -59,7 +59,7 @@ func (c *Combat) orderAgainst(id int32, rot []botclient.Step) []botclient.Step {
 // order's buffer; rot itself when there is none.
 func (c *Combat) leadFirst(npcID int32, rot []botclient.Step) []botclient.Step {
 	mob, ok := c.travel.MonsterOf(npcID)
-	if !ok || mob.MaxHP <= 0 || !botclient.OrderedRow(c.w.Self.ClassID) {
+	if !ok || !botclient.OrderedRow(c.w.Self.ClassID) {
 		return rot
 	}
 	f := charmodel.Fighter{Profile: c.reported.Of(c.w, c.travel), Level: int(c.w.Self.Level)}
