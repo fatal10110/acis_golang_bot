@@ -7,6 +7,12 @@ import (
 	"time"
 )
 
+// BoardRosterIn puts workshop owner's roster entry on r in board town town, at
+// Create Item level, its book holding book: BoardRoster's is of the first town.
+func BoardRosterIn(r *StoreRegistry, town int, owner, createItem int32, book ...int32) {
+	r.SetRoster(owner, &RosterEntry{town: town, createItem: createItem, book: book})
+}
+
 // TestMarketRoster checks the board's roster (#1005): an entry moves the
 // version only when it changes, a snapshot copies it, and it goes when its
 // workshop withdraws it or stops (leave).

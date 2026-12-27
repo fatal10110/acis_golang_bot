@@ -767,8 +767,9 @@ names the town's workshops whose Create Item level is at most one below the reci
 listings that list no row of it (every workshop listing carries its Create Item level for this),
 and the board's roster entries of the town (section 6, #1005) whose book has none of them, so a
 workshop with no store open, out hunting or on the farm path, is named too. A workshop whose
-roster entry skips the scroll (it carries one or had it refused) is named neither by its entry nor
-by its listing.
+roster entry's book has one of the recipes, or whose entry skips the scroll (it carries one or had
+it refused), is named neither by its entry nor by its listing (#1611): a listing carries no book,
+so one with a sell or buy store open is left out by its roster entry.
 
 A post that names a workshop with no listing in the town waits `saleRosterTTL` (20 min) instead of
 `HandoverPost`: long enough for a workshop out hunting to come and claim it. Such a workshop, seeing
