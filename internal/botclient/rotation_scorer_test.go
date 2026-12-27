@@ -448,7 +448,8 @@ after a row, a skill or the fight model changes (PR CI fails when this file is s
 - Both model the weapon, MP, charges and the target's HP. A step with any other gate is in neither
   and is listed. Both land plain hits while no step may go; neither has the finisher pass.
 - A cast keeps its caster for its hit time and, after a hit over 410 ms, its cool time, as the
-  server does; no other play goes on meanwhile.
+  server does; no other play goes on meanwhile. The fight ends no sooner than the cast under way
+  (a killing cast counts whole, #1605); plain hits count by the share of them the HP needed.
 - Not modeled: MP regeneration and MP consume stats, item reagents (assumed carried), movement, the
   monster's own attacks, debuffs, stuns.
 - A difference is a row the greedy play beats by more than %d %% on kill time while spending no more

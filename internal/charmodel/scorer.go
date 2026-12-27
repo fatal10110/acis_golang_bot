@@ -79,9 +79,11 @@ type stepFight struct {
 // charges force charges, casting moves in order, until the target's HP is
 // gone.
 // Whenever it is free it casts; while no move may go it lands plain hits.
-// Damage is the expected one, so the last action counts by the share of it
-// the target's HP needed (as TimeToKill counts fractional actions). A cast
-// takes its MP when it starts and its reuse runs from then (server
+// Damage is the expected one. A cast is whole (#1605): the fight ends no
+// sooner than the cast under way, which holds its caster, and its damage
+// lands at once. Plain hits count by the share of them the target's HP
+// needed (as TimeToKill counts fractional actions). A cast takes its MP
+// when it starts and its reuse runs from then (server
 // cast/controller.go); MP does not regenerate and no item reagent runs out.
 func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played {
 	s := stepFight{
@@ -102,7 +104,7 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 					step = min(step, at-s.now)
 				}
 			}
-			s.advance(step, plain*float64(step)/float64(swing))
+			s.advance(step, plain*float64(step)/float64(swing), false)
 			continue
 		}
 		m := s.moves[i]
@@ -117,7 +119,7 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 		out.Casts = append(out.Casts, m.ID)
 		s.ready[m.ID] = s.now + period
 		damage, over := s.hit(m.Skill)
-		s.advance(take, damage)
+		s.advance(take, damage, true)
 		if s.hp > 0 {
 			for _, d := range over {
 				s.dots[m.ID] = dot{perSec: d.perSec, until: s.now + d.lasts}
@@ -254,9 +256,10 @@ func (s *stepFight) hit(sk datapack.Skill) (float64, []overTime) {
 	return s.damage(sk, s.charges)
 }
 
-// advance moves the fight d on, direct and the running damage over time
-// landing evenly across it, and stops at the moment the target dies.
-func (s *stepFight) advance(d time.Duration, direct float64) {
+// advance moves the fight d on, with direct and the running damage over time
+// in it. Where they take the target's HP the fight ends: after all of d with
+// a cast under way (cast), else at the share of d the HP needed.
+func (s *stepFight) advance(d time.Duration, direct float64, cast bool) {
 	total := direct
 	for _, on := range s.dots {
 		if on.until > s.now {
@@ -264,7 +267,10 @@ func (s *stepFight) advance(d time.Duration, direct float64) {
 		}
 	}
 	if total >= s.hp {
-		s.now += time.Duration(float64(d) * s.hp / total)
+		if !cast {
+			d = time.Duration(float64(d) * s.hp / total)
+		}
+		s.now += d
 		s.hp = 0
 		return
 	}

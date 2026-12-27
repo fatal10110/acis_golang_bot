@@ -123,8 +123,9 @@ The same two plays of each row compared one monster at a time (#1605, stage A): 
 when against some monster of its mix the greedy play kills more than %d %% faster than the row's
 order, whatever MP it spends; "within budget" counts those it also kills within the row's MP budget.
 "share" is their part of the mix's spawn weight. The worst monsters are named: the row's kill time
-and MP to the greedy play's, and the gap. As everywhere in this table, the killing action counts by
-the share of it the monster's HP needed, so a gap against a monster of a few casts leans on that.
+and MP to the greedy play's, and the gap. As everywhere in this table, a cast counts whole and the
+greedy play picks by damage a cast second whatever HP is left, so against a monster of a few casts it
+may spend a long cast where a short one kills.
 
 Compared: %d row plays, %d monsters counted once a row play. Largest gap of one monster: %s.
 

@@ -30,6 +30,9 @@ func TestStepFight(t *testing.T) {
 	bigNuke, smallNuke := spell(100, 30*time.Second, 0), spell(40, 0, 0)
 	dBig := MagicDamage(100, 100, 100, NoShot)
 	dSmall := MagicDamage(100, 100, 40, NoShot)
+	// The plain hit and its interval.
+	swing := swingInterval(scorerFighter.Profile)
+	dPlain := hitDamage(scorerFighter.Profile, Attack{}, scorerTarget(1).Profile)
 
 	// The charge skills: a charger up to 3, and a blast that needs and
 	// spends 2 charges, so its hit is scaled by .8 + .2*2.
@@ -75,12 +78,17 @@ func TestStepFight(t *testing.T) {
 			time:  2 * time.Second,
 		},
 		{
-			name:  "the last action counts by the share of it needed",
+			name:  "the killing cast lands whole",
 			hp:    1.5 * dSmall,
 			moves: []Move{{ID: small, Skill: smallNuke}},
 			order: InOrder,
 			casts: []int32{small, small},
-			time:  1500 * time.Millisecond,
+			time:  2 * time.Second,
+		},
+		{
+			name: "plain hits count by the share of them needed",
+			hp:   1.5 * dPlain,
+			time: swing + swing/2,
 		},
 		{
 			name:  "no cast without its MP, plain hits after",
@@ -184,7 +192,7 @@ func TestStepFightOverTime(t *testing.T) {
 		casts []int32
 		time  time.Duration
 	}{
-		{Greedy, []int32{poison, other, other}, 2500 * time.Millisecond},
+		{Greedy, []int32{poison, other, other}, 3 * time.Second},
 		{InOrder, []int32{poison, poison, poison, poison, poison, poison, poison}, 7 * time.Second},
 	} {
 		got := StepFight(scorerFighter, scorerTarget(6*perSec), moves, 0, tt.order)
