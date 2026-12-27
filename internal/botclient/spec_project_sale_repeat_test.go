@@ -107,18 +107,13 @@ func TestSpecScrollSaleVisitBound(t *testing.T) {
 // Features: market, supplytrip, project.
 //
 // A workshop with a store open whose roster book holds the recipe claims no such sale: no post names it.
-// The present brain reads the listing alone and names it.
 func TestSpecScrollSaleKnowerNotNamed(t *testing.T) {
 	l, _ := scrollSaleBot(t, func(_ *botclient.BrainConfig, r *botclient.StoreRegistry) {
 		botclient.BoardRoster(r, scrollSaleWorkshop, botclient.SaleRecipeLvl, nil, botclient.ProjectArtisanRcp)
 	}, botclient.ProjectBoardWorkshop(scrollSaleWorkshop, botclient.SaleRecipeLvl))
 	l.framesFor(time.Minute)
-	want := 0
-	if !onNewBrain(t) {
-		want = 1
-	}
-	if got := posted(l); len(got) != want {
-		t.Fatalf("posts %v, want %d", got, want)
+	if got := posted(l); len(got) != 0 {
+		t.Fatalf("posts %v, want none", got)
 	}
 }
 
