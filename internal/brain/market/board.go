@@ -1,6 +1,7 @@
 package market
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -59,20 +60,24 @@ func (m *Market) Board(now time.Time) *botclient.MarketView {
 // (docs/crafter-market.md 7.1). Each owner's rows at or under their price cap
 // (marketCap) replace its listing; an owner the board no longer lists loses its board
 // listing (endListing, the price held for ListingTTL). The bot's own store is left out.
-// readBoard calls it when the board's version moved.
+// readBoard calls it when the board's version moved, which on a live board is mostly
+// for something else than a sell store: an owner whose rows are the cached ones keeps
+// them, their prices held anew as endListing holds them, and the market prices are
+// rebuilt only when some owner's rows changed, came or went (#1613).
 func (m *Market) boardListings(now time.Time) {
 	p, k := m.policy(), &m.book
 	if p.ListingTTL <= 0 || p.MaxOverReference <= 0 || m.travel() == nil {
 		return
 	}
 	listed := make(map[int32]bool)
+	changed := false
+	var rows []listingRow
 	for _, l := range m.board.Listings() {
 		if l.Kind() != botclient.StoreKindSell || l.Owner() == m.d.World.Self.ObjectID {
 			continue
 		}
 		listed[l.Owner()] = true
-		m.endListing(l.Owner(), now)
-		var rows []listingRow
+		rows = rows[:0]
 		for _, r := range l.Sell() {
 			if r.Count() < 1 || r.Price() <= 0 {
 				continue
@@ -81,19 +86,31 @@ func (m *Market) boardListings(now time.Time) {
 				rows = append(rows, listingRow{item: r.Item(), enchant: int32(r.Enchant()), count: r.Count(), price: int64(r.Price())})
 			}
 		}
+		cached, had := k.byOwner[l.Owner()]
+		if had && slices.Equal(cached.rows, rows) {
+			// Every item whose held price this writes is listed, so no market price moves.
+			m.holdPrices(cached.rows, now)
+			k.byOwner[l.Owner()] = storeListing{rows: cached.rows, read: now, board: true}
+			continue
+		}
+		m.endListing(l.Owner(), now)
 		if len(rows) > 0 {
 			if k.byOwner == nil {
 				k.byOwner = make(map[int32]storeListing)
 			}
-			k.byOwner[l.Owner()] = storeListing{rows: rows, read: now, board: true}
+			k.byOwner[l.Owner()] = storeListing{rows: slices.Clone(rows), read: now, board: true}
 		}
+		changed = changed || had || len(rows) > 0
 	}
 	for owner, l := range k.byOwner {
 		if l.board && !listed[owner] {
 			m.endListing(owner, now)
+			changed = true
 		}
 	}
-	m.priceListings()
+	if changed {
+		m.priceListings()
+	}
 }
 
 // townListings are the market board's listings of kind (the brain's copy, readBoard) in

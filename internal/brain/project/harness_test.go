@@ -111,7 +111,7 @@ func datapackOf() *datapack.Datapack {
 // real ones; the clan, the trip, the supply trip, the spots, the valuables, the party and the shots are
 // off (nil) unless a test builds them.
 type rig struct {
-	t    *testing.T
+	t    testing.TB
 	w    *botclient.World
 	p    *botclient.Persona
 	cfg  *botclient.BrainConfig
@@ -137,12 +137,12 @@ type rig struct {
 
 // newRig is a rig carrying items, its persona the default one with the project on, its book holding
 // kept (nil for none).
-func newRig(t *testing.T, kept *botclient.Project, mod func(*botclient.Persona), items ...botclient.Item) *rig {
+func newRig(t testing.TB, kept *botclient.Project, mod func(*botclient.Persona), items ...botclient.Item) *rig {
 	t.Helper()
 	return newRigDP(t, datapackOf(), kept, mod, items...)
 }
 
-func newRigDP(t *testing.T, dp *datapack.Datapack, kept *botclient.Project, mod func(*botclient.Persona), items ...botclient.Item) *rig {
+func newRigDP(t testing.TB, dp *datapack.Datapack, kept *botclient.Project, mod func(*botclient.Persona), items ...botclient.Item) *rig {
 	t.Helper()
 	p := botclient.DefaultPersona()
 	p.IdleChance, p.AutoShots = 0, false

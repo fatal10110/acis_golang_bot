@@ -44,11 +44,24 @@ func (p *Project) saleTick(now time.Time) {
 	p.refreshWanted(now)
 }
 
+// wantedRead is what a reading of the wanted scrolls is made of, beside what never changes (the travel
+// map): the version of the board's view, which covers every want, listing and roster entry, the held
+// scrolls the bot may sell (by template, sorted), which cover the bag, the private warehouse and what
+// SaleScroll and CraftAside read, and the bot's object id, which saleOwners leaves out. The same three
+// make the same set.
+type wantedRead struct {
+	version uint64
+	self    int32
+	sale    []int32
+}
+
 // refreshWanted reads, at most each wantedEvery, which of the recipe scrolls the bot holds, carried or
 // stored in its private warehouse, a workshop that does not know them wants on the board and the bot may
 // sell: a sale scroll (the market's SaleScroll) some workshop of some town of the board may buy
 // (saleOwners) wants. It looks at the scrolls held only, so a bot holding none reads nothing off the
-// board; the valuables ask about no other. None with the sale off.
+// board; the valuables ask about no other. None with the sale off. A reading made of what the last one
+// was made of (wantedRead) is not worked out again (#1613); the board is read all the same, as that takes
+// its sell listings into the market's cache.
 func (p *Project) refreshWanted(now time.Time) {
 	if !p.scrollSaleOn() {
 		p.wanted = nil
@@ -65,12 +78,37 @@ func (p *Project) refreshWanted(now time.Time) {
 		return
 	}
 	p.wantedAt = now
-	out := make(map[int32]bool)
 	board := p.d.Market.Board(now)
-	var towns []int
+	var sale []int32
+	for s := range held {
+		if p.d.Market.SaleScroll(s) && !p.d.Party.CraftAside(s) {
+			sale = append(sale, s)
+		}
+	}
+	slices.Sort(sale)
+	// board is the market's copy, which a later read overwrites: its version is taken here.
+	read := wantedRead{version: board.Version(), self: p.d.World.Self.ObjectID, sale: sale}
+	if p.wanted != nil && read.version == p.wantedRead.version && read.self == p.wantedRead.self &&
+		slices.Equal(read.sale, p.wantedRead.sale) {
+		return
+	}
+	p.wantedRead = read
+	p.wanted = p.wantedOf(board, sale, now)
+}
+
+// wantedOf are the scrolls of sale that a workshop of board wants and that may buy them in some town of
+// it (saleOwners). The wants are read once, whatever the number of scrolls and of wants.
+func (p *Project) wantedOf(board *botclient.MarketView, sale []int32, now time.Time) map[int32]bool {
+	out := make(map[int32]bool)
+	askers := make([][]int32, len(sale))
 	for _, w := range board.Wants() {
-		s := w.Item()
-		if !held[s] || out[s] || !p.d.Market.SaleScroll(s) || p.d.Party.CraftAside(s) {
+		if i := slices.Index(sale, w.Item()); i >= 0 {
+			askers[i] = append(askers[i], w.Owner())
+		}
+	}
+	var towns []int
+	for i, s := range sale {
+		if len(askers[i]) == 0 {
 			continue
 		}
 		if towns == nil {
@@ -78,13 +116,13 @@ func (p *Project) refreshWanted(now time.Time) {
 		}
 		for _, town := range towns {
 			owners, _ := p.saleOwners(s, town, now)
-			if len(p.wants(s, owners, now)) > 0 {
+			if slices.ContainsFunc(owners, func(o int32) bool { return slices.Contains(askers[i], o) }) {
 				out[s] = true
 				break
 			}
 		}
 	}
-	p.wanted = out
+	return out
 }
 
 // heldScrolls are the templates of the recipe scrolls the bot carries or stores in its private warehouse
