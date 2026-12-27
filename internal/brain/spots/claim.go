@@ -28,7 +28,9 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	w, party := s.spotWeight(), s.leadsBotMembers()
 	// A demand party's leader claims its hunt's spot first (DH5); with that not
 	// to be had, a re-pick for it alone keeps the spot the bot holds.
-	if party && s.partyHunt() != nil && (s.claimHuntSpot(here, now) || !s.bandRepicks(now)) {
+	// A hunt spot just refused for its walk ends the run too: the next one reads its
+	// candidates again, without it.
+	if party && s.partyHunt() != nil && (s.claimHuntSpot(here, now) || !v.toBand || v.route.again) {
 		return
 	}
 	// A solo bot ranks the lower spots holding a want's source with those of its

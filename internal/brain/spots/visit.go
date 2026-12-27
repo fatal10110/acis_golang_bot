@@ -62,6 +62,10 @@ type visit struct {
 	wide   kit.Holds[int]
 	killer killer
 
+	// toBand is whether the pick that is running may claim a spot of the band for a
+	// demand party's leader, or is one for its hunt spot alone (pickSpot).
+	toBand bool
+
 	// retryAt is when the bot may look for a spot again after finding none.
 	retryAt time.Time
 	// avoid are the spots the bot moved on from, until a time.

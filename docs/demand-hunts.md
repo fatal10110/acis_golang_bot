@@ -479,7 +479,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
 - **The leader** (`claimHuntSpot`). With a hunt on its lead it claims the hunt's spot first, in
   reach (`candsWhere`), by `spotOpen`, `packFits` (its crew) and `deathBars`; the level window
   (`lowerFits`) and the taught packs (`pack.covers`) are not asked, so the spot may be below the
-  band. Its want claims go with it (`claimWantsAt`): the party's claim is the leader's. While it
+  band. On the new brain the walk there is asked as any claim's is (`TakeHunt`,
+  docs/unfamiliar-spot-deaths.md, "The route risk of the walk to a spot"): refused, the leader
+  takes a spot of its band or keeps its own. Its want claims go with it (`claimWantsAt`): the party's claim is the leader's. While it
   holds the hunt's spot, the `spotRetry` re-pick passes over `outleveled` and `misfit`
   (`huntHolds`); `overRisk` still moves it. It claims the whole party past the spot's cap but
   within its limit (`claimOverN`, with `SpotPolicy.Overflow`): many spots' caps are smaller than a

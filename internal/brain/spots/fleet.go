@@ -106,6 +106,9 @@ func (s *Spots) pickSpot(now time.Time) {
 	// One fight memo around both runs: the second does not work out the pack
 	// fights again.
 	defer s.closeFights(s.openFights(now))
+	// Read once, before the first run: a run that claims nothing sets retryAt, which
+	// would keep the leader of a demand party from its band in the runs after it.
+	s.visit.toBand = s.bandRepicks(now)
 	s.pickRouted(now)
 	if len(f.refused) == 0 {
 		return

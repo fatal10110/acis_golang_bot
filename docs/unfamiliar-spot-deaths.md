@@ -454,8 +454,8 @@ stand) once, keeps the verdict per spot (valid for the same level and while the 
 units of where it was planned, `farKnown`; the far walk's own plan is the same verdict, so a claim never
 plans twice), and writes one line, `spots: route`: the spot, the straight line, the path kind (`pick`,
 `demand`, `lower`, `starter`, `earn`, `own`, `far`, `beside`, `hunt`, `go`), how many aggressive spots the
-route passes, the packs among them (`near`, `pack`), the spot that makes it risky and the answer (`kept`,
-`refused`, `yielded`, `noted`, `kept: out of refusals`). The line replaces the far walk's `spot: far
+route passes, the packs among them (`near`, `pack`), the spot that makes it risky, `crowded` (below) and the
+answer (`kept`, `refused`, `yielded`, `noted`, `kept: out of refusals`, `refused: crowd first`). The line replaces the far walk's `spot: far
 walk`. The spot a bot holds is not asked again.
 
 **The reading.** A pass is an aggressive spot within its aggro range of a leg of the route, in 3D:
@@ -470,25 +470,33 @@ neighbors are in the fit's pack). A route is refused when it passes
 - a pack a death taught it to pass over (`learnPack`, `packBound.covers`);
 - a spot its own death on the way taught it to avoid (below).
 
-The packs of the walk are read into the line and refuse nothing: `pack` is the sum of `spotPack` (the
-aggressive monsters and minions within aggro plus clan range, the neighbors) over the passes whose
-monsters are within 15 levels under the bot or above (`routeReadBelow`), `near` their number. A
-threshold on a single pack refused two of the 16 makers and, over the shipped table, two thirds of all
-aggressive spots (4,348 of 6,373 at 8 or more), so the walk to the azit spots was nearly free and an
-ordinary walk through a hunting ground was not: the reading waits for the lines of a home run (#1577).
-The model that fits the spots is not asked for the walk: it passes the azit spots. The numbers are in the
-code, not the persona (PQ11: no persona default changes here). The azit spots themselves are barred by
-the fleet bar and the walk to them by nothing else: they earn nothing.
+`pack` is the sum of `spotPack` (the aggressive monsters and minions within aggro plus clan range, the
+neighbors) over the passes whose monsters are within 15 levels under the bot or above (`routeReadBelow`),
+`near` their number. A threshold on a single pack refused two of the 16 makers and, over the shipped table,
+two thirds of all aggressive spots (4,348 of 6,373 at 8 or more), so it is not asked. The number of them is:
+a walk whose `near` is 6 or more (`routeCrowd`) and that reads no risk is crowded and refused too ("The
+crowded walk" below). The model that fits the spots is not asked for the walk: it passes the azit spots. The
+numbers are in the code, not the persona (PQ11: no persona default changes here).
 
 **What a refusal does.** A refused claim is given back before it is committed, and only that claim: a
 spot the bot holds stays held with its stay open (no `Left`, no new stay record). The refused spot is
-avoided for five minutes and the pick runs again (at most 3 refusals a pick run; the next claim is
-kept). As the fleet bar does, a pick left with no spot and no trip yields: the refused spots are taken
-again with the question only noted, and the line says `yielded`; the bot is never left with no spot where
-it has one today. The yield outlasts the pick that refused: the spots the route avoided are remembered
-until their avoid ends, a later pick that finds the bot no spot (the one it kept was lost) yields on them
-too, and lifts only the avoid the route set, not the one of a death or a failed walk. A demand hunt and a go order are asked and noted, never refused: the first is the
-market's claim (a refusal needs a change of `market`), the second the owner's order.
+avoided for five minutes and the pick runs again. A pick run refuses at most 3 claims for a risky walk
+and, on a count of its own, 3 for a crowded one, so a crowd never takes a refusal from a risky walk; the
+next claim of the sort is kept. A risky claim past its count is not kept while a crowded refusal is in
+force (this pick's or an earlier one's avoid): it is given back without an avoid (`refused: crowd first`)
+and the run ends, so the crowd yields first and the rule never leaves a bot a riskier walk. A bot that
+keeps the spot it holds looks again after `spotRetry`. As the fleet bar does, a pick left with no spot and no trip yields, the
+crowd first: the crowded spots are not avoided any more and the pick runs again refusing only risky walks,
+which is the pick as it was before the crowd rule. Still with none, the refused spots are taken with the
+question only noted. A yielded line says `yielded`; the bot is never left with no spot where it has one
+today. The yield outlasts the pick that refused: the spots the route avoided are remembered until their
+avoid ends, a later pick that finds the bot no spot (the one it kept was lost) yields on them too, and
+lifts only the avoid the route set, not the one of a death or a failed walk. A refused walk can leave the
+pick to a trip, a lower spot or a spot beside instead, as before. A demand party's hunt spot is refused
+like any other claim (`TakeHunt`): the leader falls to a spot of its band, or keeps the one it holds, and
+looks for the hunt spot again every `spotRetry`; refused for the whole of `NoSpotFor` (15 minutes) the
+organizer breaks the party as `no spot`, with its cooldown (docs/demand-hunts.md). A go order is asked and
+noted, never refused: it is the owner's order.
 
 **Learning from a death on the way.** `NoteDeath` keeps the monster that killed the bot; when it gives
 its spot back (`Died`) before it arrived, the spots of its route that spawn that monster (as masters,
@@ -502,14 +510,76 @@ of a spot it asked already), plus a sweep of the spots: the path's box widened b
 rejects most, the polygon test runs on the few left. `BenchmarkRoutePasses` (5,000 aggressive spots, 60
 legs over 20,000 units): about 60 microseconds and 5 allocations a sweep. A claim is once a spotRetry
 at most, and the walker plans its own route at the walk again (the same plan, counted twice). A refused
-pick runs `pickOnce` up to 5 times (3 refusals, the next claim, the yield), once a spotRetry, in one
-fight memo. The verdicts a bot keeps are dropped, once past 64, only when they no longer hold (another
+pick runs `pickOnce` up to 9 times at the very worst (3 refusals of each sort, the claim after them, the
+crowd's yield, the full one), once a spotRetry, in one fight memo. The verdicts a bot keeps are dropped, once past 64, only when they no longer hold (another
 level, or planned more than 2,000 units from where it stands), so the far walk moves on down a long list
 of spots instead of starting over from the nearest.
 
-**Left open.** The present brain's far walk (`spots_farwalk.go`) keeps its rule (point 4; PQ11), the
-demand hunt and the go order are not refused, the threshold on the packs of a walk waits for the home
-run's lines, and the learning is per bot (#1577).
+**Left open.** The present brain's far walk (`spots_farwalk.go`) keeps its rule (point 4; PQ11), the go
+order is not refused (the owner's), and the learning is per bot (#1577).
+
+## The crowded walk (#1577 points 1 and 5, #1590; new brain only)
+
+Measured on the runs of 2026-12-27: run 00e21c3 (08:47 to 13:26, 476 new bots; the numbers below unless
+said) and, as the check on a run the threshold was not chosen on, the night of e99e52e (21:00 to 22:43,
+read while it ran).
+
+### Where the leaders die
+
+The 95 deaths of party leaders to a monster not of their spot, with a spot noted (of 118; 23 had none),
+by where the death is against the held maker's territory. A leader is the account between a `party order`
+`lead` and its next order.
+
+| where | day | night (26 of 33) |
+| --- | --- | --- |
+| beside the spot (inside its territory or within 1,000) | 37 (39 %) | 6 |
+| after a landing (within 2,000 of a gatekeeper destination or a restart place) | 2 (2 %) | 1 |
+| on the way (away from the spot, no landing) | 56 (59 %) | 19 |
+
+- The median death of "beside" is inside the territory: monsters that are not the spot's own, which the
+  crowd count does not read (the destination's own reach is left out of `near`).
+- No restart lies between a death and the route line of its spot: a bot that restarts claims again, so
+  the walk back from a restart is that claim's walk.
+- The log has no start of a walk and no path. For the leaders' deaths away from the spot the start was
+  searched for on the circle of the line's length about the spot, keeping the points whose route has the
+  line's `passes`, `near` and `pack` (every 6 degrees; the death not used). A start was found for 15; 12
+  of those deaths lie within 1,500 of its route (11 of them by every start found). So, where it can be
+  checked, a death away from the spot is a death on the walk; the trip (a jump with a gatekeeper) is not
+  the cause.
+- What the claim's line said of those 58 walks (the 2 landings included): read riskless with `near` under
+  6, 18; riskless with 6 or more, 8; **`kept: out of refusals`, 20**; `yielded`, 6; a demand hunt (`noted`),
+  6. A third walked a route the question had read risky and kept because the pick had used its 3
+  refusals: those claims end in a death on the walk in 15.2 % (89 of 586; night 18.2 %) against 3.5 %
+  (night 4.6 %) of the riskless ones (#1577 point 4).
+
+### The threshold
+
+A walk ends in a death here when the account dies to a monster not of the claim's spot, with that spot
+noted, before its next route line and within the line's length at 100 units a second plus a minute. Riskless
+claims with a route (5,363; `risk` empty, what a new rule would newly refuse):
+
+| `near` at least | refused | die at or over it / under it | deaths caught | night: refused | night: die over / under |
+| --- | --- | --- | --- | --- | --- |
+| 4 | 5.4 % | 18.5 % / 2.7 % | 53 of 188 | 7.0 % | 23.3 % / 3.2 % |
+| **6** | **2.9 %** | **22.8 % / 2.9 %** | **36 of 188** | **4.8 %** | **29.1 % / 3.3 %** |
+| 8 | 1.5 % | 25.0 % / 3.2 % | 20 of 188 | 2.2 % | 29.8 % / 4.0 % |
+
+- **It marks the walks that are likely to end so, not each one:** three in four of the walks over it end
+  without a death, and four in five of the deaths are under it. It is a share of the deaths bought with a
+  small share of the claims.
+- Over all riskless claims, route or not, 6 or more is 1.9 % (the 2,892 claims with no route pass nothing,
+  and one of them ended in a death).
+- The count, not the sum: `pack` is not monotone (16 to 32 reads 14.4 %, 32 to 48 10.1 %).
+- It holds within every band of the walk's length (20.0, 28.8 and 18.6 % against 2.4, 3.0 and 4.6 % for
+  walks under 15,000, to 30,000 and over), and for the leaders alone (4 of 20 against 16 of 626).
+- Without the azit and `rune06_2115` destinations it holds (19.0 % against 2.9 %; night 17.0 % against
+  3.4 %). Outside the Rune, Oren and Aden destinations it does not show: 0 of 14 (night 2 of 26).
+- Of the same account's other claims within half an hour of one over it, 84 % are under it: a refused bot
+  has other walks.
+- A demand hunt's spot was over it in 1 of 88 claims (night 1 of 32), and read risky in 2 (night 5): the
+  refusal there reaches little.
+- The 3 refusals of a risky walk a pick run and the five minutes of avoid are unchanged. The next run's
+  `crowded=true` lines say what was refused and what was kept.
 
 ## Thin spots: the worth pays for its deaths (#1572)
 
