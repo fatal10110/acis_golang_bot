@@ -112,6 +112,12 @@ func TestRouteCrowdedWalk(t *testing.T) {
 			"near": {"refused crowded"}, "near2": {"refused crowded"}, "near3": {"refused crowded"},
 			"near4": {"kept: out of refusals crowded"},
 		}},
+		{"a risky walk past its refusals waits for the crowd to yield", func(z int32) []datapack.Spot {
+			return append(append([]datapack.Spot{near, packSpot("over", 1000, 5000, 3, 40, z)}, hardSpots()...), crowd(z, routeCrowd, 20)...)
+		}, "near", map[string][]string{
+			"near":  {"refused crowded", "yielded crowded"},
+			"hard0": {"refused"}, "hard1": {"refused"}, "hard2": {"refused"}, "hard3": {"refused: crowd first"},
+		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, buf := crowdRig(t, tt.spots)
@@ -166,6 +172,50 @@ func TestRouteCrowdAvoidAndYield(t *testing.T) {
 	s.pickSpot(at(2 * time.Hour))
 	if _, kept := s.visit.route.crowds[1]; kept {
 		t.Errorf("a crowded avoid is kept past its time: %v", s.visit.route.crowds)
+	}
+}
+
+// hardSpots are one more spot than a pick refuses for a risky walk, north of a pack that
+// outlevels the bot.
+func hardSpots() []datapack.Spot {
+	var spots []datapack.Spot
+	for k := range routeRefuseMax + 1 {
+		spots = append(spots, spotXY(fmt.Sprintf("hard%d", k), 1000, 7400+int32(k)*100))
+	}
+	return spots
+}
+
+// TestRouteCrowdAvoidYieldsBeforeARisk holds the later pick: while a crowded refusal's avoid
+// lasts, a pick with nothing but risky walks besides takes the crowded spot, not the risky
+// one past the pick's refusals.
+func TestRouteCrowdAvoidYieldsBeforeARisk(t *testing.T) {
+	s, buf := crowdRig(t, func(z int32) []datapack.Spot {
+		spots := []datapack.Spot{spotXY("near", 4500, 2000), spotXY("far", 5000, 7000), packSpot("over", 1000, 5000, 3, 40, z)}
+		return append(append(spots, hardSpots()...), crowd(z, routeCrowd, 20)...)
+	})
+	maker := func() string { return s.spotAt(s.Farm().Spot).Maker }
+	for i := range s.registry().Spots() {
+		if strings.HasPrefix(s.spotAt(i).Maker, "hard") {
+			s.visit.avoid.Set(i, at(30*time.Second))
+		}
+	}
+	s.pickSpot(at(0))
+	if !s.Farm().Held || maker() != "far" {
+		t.Fatalf("farms %+v, want far:\n%s", s.Farm(), buf)
+	}
+	s.visit.avoid.Set(s.Farm().Spot, at(time.Hour))
+	s.leaveSpot()
+	s.pickSpot(at(time.Minute))
+	if !s.Farm().Held || maker() != "near" {
+		t.Fatalf("farms %+v, want near:\n%s", s.Farm(), buf)
+	}
+	if got := lineOf(buf, "hard3"); strings.Join(got, ", ") != "refused: crowd first" {
+		t.Errorf("lines of hard3 = %q:\n%s", got, buf)
+	}
+	for i := range s.registry().Spots() {
+		if s.spotAt(i).Maker == "hard3" && s.visit.avoid.Held(i, at(time.Minute)) {
+			t.Errorf("the risky spot given back for the crowd is avoided:\n%s", buf)
+		}
 	}
 }
 

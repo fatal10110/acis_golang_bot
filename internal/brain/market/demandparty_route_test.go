@@ -89,42 +89,62 @@ func TestHuntSpotRefusedForItsWalk(t *testing.T) {
 }
 
 // TestHuntSpotRefusedPickFallsToTheBand: in the leader's pick, a hunt spot refused for its
-// walk leaves the leader at a spot of its band, and the later looks, which read the avoided
-// spot as none, log nothing more.
+// walk leaves the leader at a spot of its band on a clear walk, in the same pick, and the
+// later looks, which read the avoided spot as none, log nothing more. Each spot's cap is
+// under the party of two, so the band claim is the one past a cap.
 func TestHuntSpotRefusedPickFallsToTheBand(t *testing.T) {
-	low := spotOf("low", 4500, 22, 24, 9)
-	low.Center.Y = 2000
-	band := spotOf("band", 1000, 32, 35, 9)
-	band.Center.Y = 6500
-	probe, _, _ := leaderRig(t, "low", band, low)
-	z := stand(t, probe).At.Z
-	list := []datapack.Spot{band, low}
-	for k := range 6 {
-		list = append(list, crowdSpot(k, 2400+int32(k)*120, z))
+	// at4500 is a spot of levels lo to hi past the crowd.
+	at4500 := func(name string, y int32, lo, hi int) datapack.Spot {
+		sp := spotOf(name, 4500, lo, hi, 3)
+		sp.Center.Y = y
+		return sp
 	}
-	r, _, _ := leaderRig(t, "low", list...)
-	stand(t, r)
-	var logged strings.Builder
-	r.m.d.Log = newLogger(&logged)
-	s := spots.New(spots.Deps{
-		World: r.w, Persona: r.p, Cfg: r.cfg, Walker: r.m.d.Walker, Log: newLogger(&logged),
-		Build: func() facts.Build { return facts.Build{} },
-		Hooks: spots.Hooks{ClaimHuntSpot: r.m.ClaimHuntSpot, HuntMoves: r.m.HuntMoves},
-	})
-	r.m.d.Spots = s
-	for _, now := range []time.Time{at(time.Second), at(2 * spotRetry), at(4 * spotRetry)} {
-		s.Rule(now)
-		if f := s.Farm(); !f.Held || f.Spot != 0 {
-			t.Fatalf("farms %+v at %v, want the band's spot:\n%s", f, now, logged.String())
-		}
-	}
-	if got := r.cfg.Spots.Held(1); got != 0 {
-		t.Errorf("%d places held at the refused spot", got)
-	}
-	if got := strings.Count(logged.String(), "hunt spot refused"); got != 1 {
-		t.Errorf("logged %d refusals, want 1:\n%s", got, logged.String())
-	}
-	if got := strings.Count(logged.String(), "kind=hunt"); got != 1 {
-		t.Errorf("asked the walk %d times while the spot is avoided, want 1:\n%s", got, logged.String())
+	for _, tt := range []struct {
+		name string
+		// low is the hunt spot; more are the spots past the crowd besides it.
+		low  datapack.Spot
+		more []datapack.Spot
+	}{
+		{name: "the hunt spot is out of the band", low: at4500("low", 2000, 22, 24)},
+		{name: "the hunt spot is in the band", low: at4500("low", 2000, 32, 35)},
+		{name: "a spot of the band past the crowd too", low: at4500("low", 2000, 22, 24), more: []datapack.Spot{at4500("near2", 2300, 32, 35)}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			band := spotOf("band", 1000, 32, 35, 3)
+			band.Center.Y = 6500
+			probe, _, _ := leaderRig(t, "low", band, tt.low)
+			z := stand(t, probe).At.Z
+			list := append([]datapack.Spot{band, tt.low}, tt.more...)
+			for k := range 6 {
+				list = append(list, crowdSpot(k, 2400+int32(k)*120, z))
+			}
+			r, _, _ := leaderRig(t, "low", list...)
+			stand(t, r)
+			var logged strings.Builder
+			r.m.d.Log = newLogger(&logged)
+			s := spots.New(spots.Deps{
+				World: r.w, Persona: r.p, Cfg: r.cfg, Walker: r.m.d.Walker, Log: newLogger(&logged),
+				Build: func() facts.Build { return facts.Build{} },
+				Hooks: spots.Hooks{ClaimHuntSpot: r.m.ClaimHuntSpot, HuntMoves: r.m.HuntMoves},
+			})
+			r.m.d.Spots = s
+			for _, now := range []time.Time{at(time.Second), at(2 * spotRetry), at(4 * spotRetry)} {
+				s.Rule(now)
+				if f := s.Farm(); !f.Held || f.Spot != 0 {
+					t.Fatalf("farms %+v at %v, want the band's clear spot:\n%s", f, now, logged.String())
+				}
+			}
+			for i := 1; i < len(list); i++ {
+				if got := r.cfg.Spots.Held(i); got != 0 {
+					t.Errorf("%d places held at %s", got, list[i].Maker)
+				}
+			}
+			if got := strings.Count(logged.String(), "hunt spot refused"); got != 1 {
+				t.Errorf("logged %d refusals, want 1:\n%s", got, logged.String())
+			}
+			if got := strings.Count(logged.String(), "maker=low "); got != 1 {
+				t.Errorf("asked the walk to the hunt spot %d times while it is avoided, want 1:\n%s", got, logged.String())
+			}
+		})
 	}
 }
