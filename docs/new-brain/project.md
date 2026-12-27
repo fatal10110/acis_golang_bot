@@ -115,8 +115,7 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       `again` until the visit's posts end: each scroll is offered once a visit, and the next goes once the post before is
       gone (sold, expired, or refused). At most `saleVisitPosts` (3) a visit, since a post waits its window
       (`HandoverPostTTL`, `SaleRosterTTL`) with the customer in town; the cap is the project's own and no limit of the
-      server's, and up to three unclaimed posts hold a hunter in town 15 min (60 min when each names a roster workshop),
-      where one held it 5 or 20. `Arrived` starts a visit over; a bot out of a board town loses `again`. The trade's own
+      server's. The visit's posts also share one wait (#1610, below). `Arrived` starts a visit over; a bot out of a board town loses `again`. The trade's own
       `Run.Post` is not re-armed, so the craft, project and item-sale posts are as before. Pacing is the hand-over's: one
       trade request a claim.
     - *The workshop's one claim (`busyOwners`, the trade's `endSale`).* A workshop holds one claim, and the board keeps the
@@ -130,6 +129,31 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       expiry does) so the next scroll posts. Only a scroll sale of the customer's (`Sale != 0`, not `Sells`, no `Rows`) is
       dropped; the entry is left to expire, and a failed one is claimed already, so no other workshop takes it. The
       registry has no cancel and gets none (the pause).
+    - *One wait a visit (#1610, `visitEnd`).* The visit waits on its sale posts one roster window (`saleVisitWait`,
+      `SaleRosterTTL`, 20 min) from the first: a later post waits its own window or what is left, whichever is shorter,
+      and none is made with less than `HandoverPostTTL` left. So an unclaimed first post that names a roster workshop ends
+      the visit's posts, where three held a hunter in town up to 60 min. A scroll not posted is not remembered: a next
+      visit offers it. The craft, project and item-sale posts are one a visit and unchanged.
+    - *The unclaimed post is remembered (#1610, `salememory.go`).* A sale post gone from the board with no claim, its
+      scroll still carried, is remembered for each workshop it named, past the visit, for `saleRemember` (1 h, a
+      workshop's longest hunting spell): the post's town, the workshop's want of the scroll and whether it was listed
+      there. `offer` names that workshop for the scroll in that town again only once its want is new or higher, it has a
+      listing where it had none, or the hour passed. A workshop with no listing named on a window the visit's wait cut
+      under `SaleRosterTTL` is not remembered: it may not have had the time to come. A workshop the post did not name is
+      not withheld, so the next post may name it alone, and once every workshop that wants the scroll is withheld, the
+      ones that do not want it are named at the reference price. `offers`, `saleRows` (no withdrawal of a withheld scroll) and `SaleTown` read `offer`, so a
+      supply trip already due may take a scroll withheld at home to another town's workshops. `refreshWanted` does not:
+      a withheld wanted scroll stays `Wanted`, so it is no valuable. A post that was claimed is not remembered, whatever
+      became of the claim. The memory is the session's (`Project`), so a reconnect forgets it.
+    - *A workshop that cannot come (#1610).* A listing carries no book, so `saleOwners` named a workshop with a sell or buy
+      store open for a recipe it knows; its roster entry's book now keeps it off every post, listed or not. A post still
+      unclaimed whose named workshops all carry the scroll, had it refused or know its recipe by now is dropped
+      (`DropHandover("no buyer")`), so the next scroll posts at once; the board keeps the entry to its end, which none of
+      them claims. Until then no sale of that recipe is offered (`entryHeld`): the registry would give the new post the
+      old entry's id, with its price, town and window.
+      A party or the supply trip's gap is no reason not to wait: the `workshop` rule runs ahead of the follow
+      rows, so a party member's hunting spell is cut as any other's and the town call then releases it, and the gap
+      (10 min) is half the roster window. The present brain has none of the three rules; it has the listing fault too (#1611).
     - *No valuable (`Wanted`, valuables' `Hooks.SaleWanted`).* A scroll a workshop of any town of the board wants, that the
       bot sells (`Market.SaleScroll`), is no valuable, carried or stored (`row`). Carried, the market's `Keeps` held it
       already (a sale scroll is kept for its sale); the stored row had no such test, so a wanted scroll in the private
@@ -158,7 +182,8 @@ trade request per claim, one add and one confirm per side), the supply trip's an
 ## Specs registered
 
 `TestSpecProjectAbandoned`, `Deposits`, `MaxAge`, `Outgrown`, `Played`, `Replace`, `Restored`, `ScrollLost`, `Start`,
-`Withdraws`; `TestSpecScrollSalePostWaits`, `Posts`, `Trade`, `TradeCancels`, `Want`; `TestSpecShopKeepsForRecipes`; and the
+`Withdraws`; `TestSpecScrollSalePostWaits`, `Posts`, `Trade`, `TradeCancels`, `Want`; `TestSpecScrollSaleRepeatWithheld`,
+`VisitBound`, `KnowerNotNamed`, `NoBuyerLeft` (#1610, `spec_project_sale_repeat_test.go`); `TestSpecShopKeepsForRecipes`; and the
 scroll sale of the wanted's (decision 10; each branches on `onNewBrain` where the present brain differs):
 `TestSpecScrollSalesWantedFirst`, `Next`, `Refused`, `StoredWanted`, `StoredNoValuable`. They
 pass unchanged. `projectLogged` (a builder of `spec_project_test.go`) takes the new brain's `newLogged` shape under

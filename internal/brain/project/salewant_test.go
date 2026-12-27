@@ -94,7 +94,8 @@ func TestPostScrollSaleSeveral(t *testing.T) {
 		}
 		r.armPost()
 		r.pj.Arrived()
-		if got := r.posts(now, 1); !slices.Equal(got, []int32{scShot}) {
+		// The entries of the first visit's posts have ended: none is claimed here, as a sold one would be.
+		if got := r.posts(now.Add(botclient.HandoverPostTTL+time.Second), 1); !slices.Equal(got, []int32{scShot}) {
 			t.Fatalf("a new visit posted %v, want it to start over", got)
 		}
 	})
