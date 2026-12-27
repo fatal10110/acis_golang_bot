@@ -117,14 +117,88 @@ func (t *monsterTable) section() string {
 		cmp.Or(t.lines.String(), "| none | - | - | - | - | - |\n"))
 }
 
+// leadTable gathers the section of the order the new brain plays per monster
+// (-attack-order-share): charmodel.Lead's choice over every row play of an
+// ordered row, from the monster as the brain knows it.
+type leadTable struct{ lines strings.Builder }
+
+// add writes one row play's line: f against each monster of mix, choosing
+// among moves. Gains are of the monster's full template.
+func (t *leadTable) add(play string, f charmodel.Fighter, mix []scoreMonster, moves []charmodel.Move, charges int, budget float64, skill func(int32) string) {
+	first := slices.IndexFunc(moves, func(m charmodel.Move) bool { return m.Leads })
+	var led, differ, fights int
+	var all, share, least, most float64
+	count := make(map[int32]int)
+	for _, m := range mix {
+		all += m.n
+		fights++
+		i := charmodel.Lead(f, brainMonster(m.f), moves, charges, scoreMargin, budget)
+		if i != charmodel.Lead(f, m.f, moves, charges, scoreMargin, budget) {
+			differ++
+		}
+		if i < 0 {
+			continue
+		}
+		order := slices.Clone(moves)
+		charmodel.LeadWith(order, first, i)
+		given := charmodel.StepFight(f, m.f, moves, charges, charmodel.InOrder)
+		gain := 1 - charmodel.StepFight(f, m.f, order, charges, charmodel.InOrder).Time.Seconds()/given.Time.Seconds()
+		if led == 0 || gain < least {
+			least = gain
+		}
+		most = max(most, gain)
+		led++
+		share += m.n
+		count[moves[i].ID]++
+	}
+	var names []string
+	for _, mv := range moves {
+		if n := count[mv.ID]; n > 0 {
+			names = append(names, fmt.Sprintf("%s %d", skill(mv.ID), n))
+			delete(count, mv.ID)
+		}
+	}
+	gains := "-"
+	if led > 0 {
+		gains = fmt.Sprintf("%.1f %% to %.1f %%", 100*least, 100*most)
+	}
+	fmt.Fprintf(&t.lines, "| %s | %d | %d | %.0f %% | %s | %s | %d |\n",
+		play, fights, led, 100*share/all, cmp.Or(strings.Join(names, ", "), "-"), gains, differ)
+}
+
+// brainMonster is what the new brain knows of monster f: its final stats and
+// its level.
+func brainMonster(f charmodel.Fighter) charmodel.Fighter {
+	return charmodel.Fighter{Profile: f.Profile, Level: f.Level}
+}
+
+func (t *leadTable) section() string {
+	return fmt.Sprintf(leadSection, int(100*scoreMargin), cmp.Or(t.lines.String(), "| none | - | - | - | - | - | - |\n"))
+}
+
+const leadSection = `
+## Order per monster
+
+What the new brain plays with attack-order on (#1605, stage C, -attack-order-share; off by default):
+for the bow and dagger rows and the Tyrant's, the attack step that goes first against a monster where
+that kills it more than %d %% sooner than the row's order, within the MP budget (charmodel.Lead);
+everywhere else the row's order. Unlike the sections above the openers are played. The choice is made
+from the monster's final stats and level, without its CON, MEN and vulnerabilities; "differ" counts
+the monsters the full template chooses otherwise. Gains are of the full template.
+
+| row | monsters | led | share | first step (monsters) | gain | differ |
+|---|---|---|---|---|---|---|
+%s`
+
 const monsterSection = `## Per monster
 
 The same two plays of each row compared one monster at a time (#1605, stage A): a row play is listed
 when against some monster of its mix the greedy play kills more than %d %% faster than the row's
 order, whatever MP it spends; "within budget" counts those it also kills within the row's MP budget.
 "share" is their part of the mix's spawn weight. The worst monsters are named: the row's kill time
-and MP to the greedy play's, and the gap. As everywhere in this table, the killing action counts by
-the share of it the monster's HP needed, so a gap against a monster of a few casts leans on that.
+and MP to the greedy play's, and the gap. As everywhere in this table, a cast counts whole and the
+greedy play picks by damage a cast second whatever HP is left, so against a monster of a few casts it
+may spend a long cast where a short one kills.
 
 Compared: %d row plays, %d monsters counted once a row play. Largest gap of one monster: %s.
 

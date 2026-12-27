@@ -307,9 +307,9 @@ brain costs). Judge one change per run: before a split run, every other switch i
   `-spot-table-death-hours` stays `0.25`, unused). `-rest-with-party-share` stays at its default
   of 1, on for every bot of both halves, and any share you give stays the same through the runs you
   compare. A switch a run changes beside the brain cannot be told from it afterwards.
-  The two `demand-*` switches ([`cli.md`](cli.md), Rest switches) are the exception: they are given
-  only to bots on the new brain, so with `-demand-worn-grade-share` or `-demand-near-level-share` above
-  0 the halves differ by more than the brain. Judge such a change among the new half, bots with
+  The two `demand-*` switches and `attack-order` ([`cli.md`](cli.md), Rest switches) are the
+  exception: they are given only to bots on the new brain, so with `-demand-worn-grade-share`,
+  `-demand-near-level-share` or `-attack-order-share` above 0 the halves differ by more than the brain. Judge such a change among the new half, bots with
   `switches=` naming it against bots without (the `session meter` line); the present half never has
   them.
 - **Brain by preset.** The panel may also put single presets on the new brain, by `-preset-brains`

@@ -233,6 +233,8 @@ type Combat struct {
 	// the last attacker one went to.
 	side  sideCast
 	sided int32
+	// order is the attack order chosen against the bot's monster (order.go).
+	order attackOrder
 	// toggled is when a cast of each toggle skill last went out.
 	toggled kit.SkillToggles
 	// progressAt is the last sign an attack is getting somewhere: an attempt

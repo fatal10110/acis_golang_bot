@@ -1,6 +1,7 @@
 package charmodel
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -29,6 +30,14 @@ type Move struct {
 	// casts only below the skill's MaxCharges.
 	Charges     int
 	ChargeToMax bool
+	// Opener casts only as the fight's first attack, and even when it deals
+	// no damage.
+	Opener bool
+	// Unshot casts the move without the fighter's shot: a spell of a
+	// fighter with no spiritshot charged.
+	Unshot bool
+	// Leads marks the moves Lead may put before each other.
+	Leads bool
 }
 
 // Order is how a stepped fight picks its next cast.
@@ -69,6 +78,9 @@ type stepFight struct {
 	now       time.Duration
 	hp, mp    float64
 	charges   int
+	// opened is set by the first cast of an Opener or of a move that deals
+	// damage.
+	opened bool
 	// ready is when each move is off reuse, by move ID.
 	ready map[int32]time.Duration
 	// dots are the damage over time running, by skill ID.
@@ -79,9 +91,11 @@ type stepFight struct {
 // charges force charges, casting moves in order, until the target's HP is
 // gone.
 // Whenever it is free it casts; while no move may go it lands plain hits.
-// Damage is the expected one, so the last action counts by the share of it
-// the target's HP needed (as TimeToKill counts fractional actions). A cast
-// takes its MP when it starts and its reuse runs from then (server
+// Damage is the expected one. A cast is whole (#1605): the fight ends no
+// sooner than the cast under way, which holds its caster, and its damage
+// lands at once. Plain hits count by the share of them the target's HP
+// needed (as TimeToKill counts fractional actions). A cast takes its MP
+// when it starts and its reuse runs from then (server
 // cast/controller.go); MP does not regenerate and no item reagent runs out.
 func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played {
 	s := stepFight{
@@ -102,11 +116,11 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 					step = min(step, at-s.now)
 				}
 			}
-			s.advance(step, plain*float64(step)/float64(swing))
+			s.advance(step, plain*float64(step)/float64(swing), false)
 			continue
 		}
 		m := s.moves[i]
-		a := skillAttack(m.Skill, f.Shot)
+		a := skillAttack(m.Skill, s.shot(m))
 		period, take := castPeriod(f.Profile, a), castTime(f.Profile, a)
 		if period <= 0 {
 			period, take = swing, swing
@@ -116,8 +130,9 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 		out.MP += cost
 		out.Casts = append(out.Casts, m.ID)
 		s.ready[m.ID] = s.now + period
-		damage, over := s.hit(m.Skill)
-		s.advance(take, damage)
+		damage, over := s.hit(m)
+		s.opened = s.opened || m.Opener || damage > 0 || len(over) > 0
+		s.advance(take, damage, true)
 		if s.hp > 0 {
 			for _, d := range over {
 				s.dots[m.ID] = dot{perSec: d.perSec, until: s.now + d.lasts}
@@ -126,6 +141,38 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 	}
 	out.Killed, out.Time = s.hp <= 0, s.now
 	return out
+}
+
+// Lead is the move a per-monster order casts first (#1605): of the moves
+// with Leads after the first of them, the one that, moved before it
+// (LeadWith), kills target in more than margin less time than the order of
+// moves does, spending no more than budget MP; the fastest, the earlier one
+// on a tie. -1 when none does.
+func Lead(f, target Fighter, moves []Move, charges int, margin, budget float64) int {
+	// first is -1 with no such move, and then no move passes the loop's test.
+	first := slices.IndexFunc(moves, func(m Move) bool { return m.Leads })
+	given := StepFight(f, target, moves, charges, InOrder)
+	best, under := -1, time.Duration(float64(given.Time)*(1-margin))
+	order := make([]Move, len(moves))
+	for i := first + 1; i < len(moves); i++ {
+		if !moves[i].Leads {
+			continue
+		}
+		copy(order, moves)
+		LeadWith(order, first, i)
+		if p := StepFight(f, target, order, charges, InOrder); p.Killed && p.MP <= budget && p.Time < under {
+			best, under = i, p.Time
+		}
+	}
+	return best
+}
+
+// LeadWith moves list[i] to list[first], at or before it, those between
+// each one place on.
+func LeadWith[T any](list []T, first, i int) {
+	lead := list[i]
+	copy(list[first+1:i+1], list[first:i])
+	list[first] = lead
 }
 
 // mpCost is the MP one cast of sk takes, up front and at the hit.
@@ -141,9 +188,11 @@ func (s *stepFight) pick(order Order) int {
 		if !s.may(i) {
 			continue
 		}
-		direct, over := s.damage(m.Skill, s.chargesAfter(m.Skill))
+		direct, over := s.damage(m, s.chargesAfter(m.Skill))
 		deals, charges := direct > 0 || len(over) > 0, s.addsCharge(m.Skill)
 		switch {
+		case m.Opener:
+			return i
 		case !deals && !charges:
 		case order == InOrder:
 			return i
@@ -160,7 +209,7 @@ func (s *stepFight) pick(order Order) int {
 					worth -= on.perSec * (on.until - s.now).Seconds()
 				}
 			}
-			take := castTime(s.f.Profile, skillAttack(m.Skill, s.f.Shot))
+			take := castTime(s.f.Profile, skillAttack(m.Skill, s.shot(m)))
 			if rate := worth / max(take, time.Millisecond).Seconds(); rate > bestRate {
 				best, bestRate = i, rate
 			}
@@ -189,6 +238,7 @@ func (s *stepFight) may(i int) bool {
 		m.MPBelow > 0 && mp >= float64(m.MPBelow),
 		s.charges < m.Charges,
 		m.ChargeToMax && s.charges >= m.Skill.MaxCharges,
+		m.Opener && s.opened,
 		m.Skill.Charges.Min > 0 && (s.charges >= m.Skill.Charges.Min) == m.Skill.Charges.Not:
 		return false
 	}
@@ -217,19 +267,28 @@ type overTime struct {
 	lasts  time.Duration
 }
 
-// damage is the expected damage of one cast of sk, charges held after its
+// shot is what move m is cast with.
+func (s *stepFight) shot(m Move) Shot {
+	if m.Unshot {
+		return NoShot
+	}
+	return s.f.Shot
+}
+
+// damage is the expected damage of one cast of move m, charges held after its
 // hit: the direct hit of a damage skill, and its DamOverTime effects
 // weighed by their land rate. A CHARGEDAM hit is scaled by .8 + .2 x
 // (charges + NumCharges) with the charges left at the hit
 // (handler/skill damage.go chargeDamHandler). A skill on the caster deals
 // none.
-func (s *stepFight) damage(sk datapack.Skill, charges int) (float64, []overTime) {
+func (s *stepFight) damage(m Move, charges int) (float64, []overTime) {
+	sk := m.Skill
 	if sk.Target == "SELF" {
 		return 0, nil
 	}
 	direct := 0.0
 	if damageTypes[typeKey(sk.Type)] && sk.Power > 0 {
-		direct = hitDamage(s.f.Profile, skillAttack(sk, s.f.Shot), s.target.Profile)
+		direct = hitDamage(s.f.Profile, skillAttack(sk, s.shot(m)), s.target.Profile)
 		if typeKey(sk.Type) == "CHARGEDAM" {
 			direct *= .8 + .2*float64(charges+sk.NumCharges)
 		}
@@ -248,15 +307,16 @@ func (s *stepFight) damage(sk datapack.Skill, charges int) (float64, []overTime)
 	return direct, over
 }
 
-// hit is the damage of a cast of sk now, its charges moved.
-func (s *stepFight) hit(sk datapack.Skill) (float64, []overTime) {
-	s.charges = s.chargesAfter(sk)
-	return s.damage(sk, s.charges)
+// hit is the damage of a cast of move m now, its charges moved.
+func (s *stepFight) hit(m Move) (float64, []overTime) {
+	s.charges = s.chargesAfter(m.Skill)
+	return s.damage(m, s.charges)
 }
 
-// advance moves the fight d on, direct and the running damage over time
-// landing evenly across it, and stops at the moment the target dies.
-func (s *stepFight) advance(d time.Duration, direct float64) {
+// advance moves the fight d on, with direct and the running damage over time
+// in it. Where they take the target's HP the fight ends: after all of d with
+// a cast under way (cast), else at the share of d the HP needed.
+func (s *stepFight) advance(d time.Duration, direct float64, cast bool) {
 	total := direct
 	for _, on := range s.dots {
 		if on.until > s.now {
@@ -264,7 +324,10 @@ func (s *stepFight) advance(d time.Duration, direct float64) {
 		}
 	}
 	if total >= s.hp {
-		s.now += time.Duration(float64(d) * s.hp / total)
+		if !cast {
+			d = time.Duration(float64(d) * s.hp / total)
+		}
+		s.now += d
 		s.hp = 0
 		return
 	}

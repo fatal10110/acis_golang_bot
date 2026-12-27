@@ -150,3 +150,32 @@ func TestRestShareBrains(t *testing.T) {
 		t.Errorf("shared brain after newBots: switches %v, want none", got)
 	}
 }
+
+// TestAttackOrderSwitch checks -attack-order-share (#1605): off by default,
+// refused at start when no bot plays the new brain, given to a bot of the new
+// brain only, and drawn under the demand salt by its own name, so it moves no
+// account between the demand groups.
+func TestAttackOrderSwitch(t *testing.T) {
+	swarm := []string{"-secret-file", "s", "-prefix", "hz", "-bots", "3"}
+	o, err := parseSwarmFlags(swarm, io.Discard)
+	if err != nil || o.rest.attackOrder != 0 {
+		t.Fatalf("share with no flag = %v, %v; want 0", o.rest.attackOrder, err)
+	}
+	o, err = parseSwarmFlags(append(swarm, "-attack-order-share", "0.5", "-brain", "new"), io.Discard)
+	if want := (restShares{withParty: 1, attackOrder: 0.5}); err != nil || o.rest != want {
+		t.Fatalf("shares = %+v, %v; want %+v", o.rest, err, want)
+	}
+	_, err = parseSwarmFlags(append(swarm, "-attack-order-share", "0.5"), io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "-attack-order-share above 0 needs bots on the new brain") {
+		t.Errorf("no bot on the new brain: err = %v", err)
+	}
+	half := restShares{attackOrder: 0.5}
+	for account, want := range map[string]bool{"hz1": false, "hz2": true, "hz3": true, "hz4": false} {
+		var p, q botclient.Persona
+		half.applyNewBrain(&p, account)
+		half.apply(&q, account)
+		if p.AttackOrder != want || q.AttackOrder || p.DemandWornGrade || p.DemandNearLevel {
+			t.Errorf("%s: new brain %+v, present %v; want attack order %v on the new brain only", account, p.AttackOrder, q.AttackOrder, want)
+		}
+	}
+}

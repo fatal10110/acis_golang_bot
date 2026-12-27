@@ -176,6 +176,12 @@ type Persona struct {
 	// visit learns Crystallize up to level 2, level 2 only once the bot has
 	// Create Item 5. The present brain does not read it.
 	LearnCrystallize bool
+	// AttackOrder is a persona switch of the new brain's combat, off unless
+	// set (cmd/bots -attack-order-share, drawn by account and given only to a
+	// bot of the new brain): a bow or dagger row and the Tyrant's lead with
+	// the attack step the model says kills the monster faster (#1605,
+	// OrderedRow, charmodel.Lead). The present brain does not read it.
+	AttackOrder bool
 	// IdleChance is the chance per decision (0 to 1) of an idle drift (rule
 	// 10): a move within IdleRadius of where the bot arrived, a turn, an
 	// emote from Emotes (the server plays ids 2-13) or a sit.

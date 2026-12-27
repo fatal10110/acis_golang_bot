@@ -3,7 +3,7 @@ package main
 import "fmt"
 
 // checkBrains refuses a share above 0 for a switch only the new brain reads
-// (-demand-worn-grade-share, -demand-near-level-share) when no bot of the run
+// (-demand-worn-grade-share, -demand-near-level-share, -attack-order-share) when no bot of the run
 // can play the new brain: it would be a switch that changes nothing, in a run
 // whose `switches=` names it (brainChoice.anyNew). Both commands call it at
 // start, where the preset of a panel bot is not known; the panel after its

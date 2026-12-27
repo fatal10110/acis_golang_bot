@@ -1028,6 +1028,15 @@ ship its own ("Second professions (levels 40+)").
   openers and debuffs (Wind Shackle, Curse: Poison, Surrender To Fire) go only on a monster at
   `Persona.DebuffFloor` (50) HP percent or more. Both are persona defaults (D6), not limits
   (`finisher.go`).
+- **Attack order per monster (#1605, new brain only, `-attack-order-share`, off by default):** on
+  the bow and dagger rows (RO, ES, AS) and the Tyrant's, once a target: where the stepped model
+  (`charmodel.Lead`, from the bot's reported stats, held charges and charged shots, a spell taking
+  only a spiritshot, at full MP, against the monster's template at full HP) says one of the row's attack steps kills more than 10 % sooner
+  when it goes before the others, within the MP above the reserve, the attack pass tries it first.
+  Openers, self and sustain steps and every step with another gate keep their places, and every
+  gate still holds; a player is fought as before, and a persona's own `AttackSkills` keep their
+  order. The scorer's table lists the choices
+  (`internal/botclient/testdata/rotation_scores.md`, "Order per monster").
 - **Self-buffs:** Attack Aura and Defense Aura as self buffs out of combat (rule 7).
 - **Range:** casters and archers fight from their cast or bow range (M7 stand points); melee kits
   walk in.

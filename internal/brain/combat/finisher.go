@@ -79,13 +79,19 @@ func (c *Combat) finisherCast(id int32, rot []botclient.Step, st kit.StepState, 
 // server reported auto-use on for a spiritshot or blessed spiritshot
 // (ExAutoSoulShot) and the bot carries a stack of it.
 func (c *Combat) spiritshotCharged() bool {
+	return c.shotCharged(datapack.EtcSpiritshot, datapack.EtcBlessedSpiritshot)
+}
+
+// shotCharged reports whether a shot of one of kinds is expected charged:
+// auto use reported on for one the bot carries a stack of.
+func (c *Combat) shotCharged(kinds ...datapack.EtcKind) bool {
 	inv := &c.w.Inventory
 	table := botclient.BuiltinShots
 	if c.travel != nil && len(c.travel.Shots()) > 0 {
 		table = c.travel.Shots()
 	}
 	for id, on := range inv.AutoShots {
-		if k := table[id].Kind(); !on || k != datapack.EtcSpiritshot && k != datapack.EtcBlessedSpiritshot {
+		if !on || !slices.Contains(kinds, table[id].Kind()) {
 			continue
 		}
 		if it, ok := inv.ByTemplate(id); ok && it.Count > 0 {

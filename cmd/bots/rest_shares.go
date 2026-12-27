@@ -12,11 +12,12 @@ import (
 // restShares are the shares of the bots, 0 to 1, that play with each FE2 rest
 // switch on (docs/composition.md FE2; -rest-on-need-share and the rest) and
 // with each demand switch on (-demand-worn-grade-share and
-// -demand-near-level-share, which only the new brain reads). The zero value
+// -demand-near-level-share and -attack-order-share, which only the new brain
+// reads). The zero value
 // turns no switch on; the flags' defaults are in switches.
 type restShares struct {
 	onNeed, plainHit, withParty, forRebuff float64
-	wornGrade, nearLevel                   float64
+	wornGrade, nearLevel, attackOrder      float64
 }
 
 // restSwitch is one switch of s: its name (botclient's, so the flag and the
@@ -67,6 +68,11 @@ func (s *restShares) switches() []restSwitch {
 		{
 			botclient.SwitchDemandNearLevel, &s.nearLevel, 0, func(p *botclient.Persona) *bool { return &p.DemandNearLevel },
 			"new brain only (refused at start when no bot plays it): a bot's demand hunt takes the spots nearest its own level first (#1501)", restSaltDemand, true,
+		},
+		{
+			// Drawn under the demand salt: its name keeps its group apart.
+			botclient.SwitchAttackOrder, &s.attackOrder, 0, func(p *botclient.Persona) *bool { return &p.AttackOrder },
+			"new brain only (refused at start when no bot plays it): a bow or dagger bot and a Tyrant lead with the attack the model says kills the monster faster (#1605)", restSaltDemand, true,
 		},
 	}
 }

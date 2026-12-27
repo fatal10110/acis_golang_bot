@@ -6,9 +6,9 @@ import (
 )
 
 // The names of the persona switches the session meter line lists: the FE2
-// rest switches (Persona.RestOnNeed and the three like it) and the demand
-// switches only the new brain reads (Persona.DemandWornGrade and
-// DemandNearLevel); cmd/bots names its share flags after them.
+// rest switches (Persona.RestOnNeed and the three like it) and the switches
+// only the new brain reads (Persona.DemandWornGrade, DemandNearLevel and
+// AttackOrder); cmd/bots names its share flags after them.
 const (
 	SwitchRestOnNeed    = "rest-on-need"
 	SwitchRestPlainHit  = "rest-plain-hit"
@@ -17,6 +17,7 @@ const (
 
 	SwitchDemandWornGrade = "demand-worn-grade"
 	SwitchDemandNearLevel = "demand-near-level"
+	SwitchAttackOrder     = "attack-order"
 )
 
 // The meter counts what a session's numbers are compared by when one brain is
@@ -168,6 +169,7 @@ func restSwitchesOn(p *Persona) string {
 		{p.RestForRebuff, SwitchRestForRebuff},
 		{p.DemandWornGrade, SwitchDemandWornGrade},
 		{p.DemandNearLevel, SwitchDemandNearLevel},
+		{p.AttackOrder, SwitchAttackOrder},
 	} {
 		if s.on {
 			on = append(on, s.name)

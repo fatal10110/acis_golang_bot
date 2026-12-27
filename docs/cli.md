@@ -154,6 +154,7 @@ by default; the other rules are off:
 | `-rest-for-rebuff-share S` | `0` | `rest-for-rebuff`: a rest stands at the MP the next rebuff takes. | Support bots that buff others |
 | `-demand-worn-grade-share S` | `0` | `demand-worn-grade`: a demand publishes the pieces of the best grade the bot can wear now (#1500). | Bots on the new brain only |
 | `-demand-near-level-share S` | `0` | `demand-near-level`: a demand hunt takes the spots nearest the bot's own level first (#1501). | Bots on the new brain only |
+| `-attack-order-share S` | `0` | `attack-order`: against a monster where the model says one of the row's attack steps kills more than 10 % sooner when it goes first, that step goes first (#1605, [`strategy.md`](strategy.md), "Combat behavior per kit"). | Rogue, Elven Scout, Assassin and Tyrant rows on the new brain only |
 
 - A bot's group is drawn from its account name, so it keeps it across sessions and restarts, under
   `swarm` and `ui` alike, whatever `-bots` or its preset is. A share is what each account's chance
@@ -164,14 +165,14 @@ by default; the other rules are off:
   with none, as under `-rest-with-party-share 0` and no other share), so a run's deaths, exp, adena and bot-hours can be grouped by switch
   ([`home.md`](home.md), section 4). A switch is given to a bot of any preset; compare on and off
   within the bots it changes.
-- The two `demand-*` switches are for the new brain: the present brain does not read them, so a
+- The two `demand-*` switches and `attack-order` are for the new brain: the present brain does not read them, so a
   bot on the present brain never has them on (the share is drawn for the bots that play the new
   brain: `-brain new`, the `-brain-new-share` half or a preset named `new` by `-preset-brains` or
   `preset_brains` (`bots ui`), so with `-brain-new-share 0.5` and `-demand-worn-grade-share 0.5`
   about a quarter of the fleet has it). A share above `0` is refused at start when no bot can play
   the new brain (none of those three); clearing the naming on the Settings page while such a share
   is on the command line therefore makes the next `bots ui` start refuse. Their draw has a salt of
-  its own, apart from the other four.
+  its own, apart from the other four (each switch still draws its own group, by its name).
 - None of them changes a bot that hunts players, force-attacks or fights in arenas or sieges. They
   are not panel settings: `bots ui` takes them from its command line at every start.
 
