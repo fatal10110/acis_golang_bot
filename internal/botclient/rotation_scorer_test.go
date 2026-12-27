@@ -236,8 +236,9 @@ func unlisted(dp *datapack.Datapack, r scoreRow) []string {
 // scoreMonster is a monster of the mix a level is played against, weighted
 // by how many of it the spots that fit the level declare.
 type scoreMonster struct {
-	f charmodel.Fighter
-	n float64
+	id int32
+	f  charmodel.Fighter
+	n  float64
 }
 
 // bossHP times the mix's median max HP is above any farm monster: the
@@ -270,7 +271,7 @@ func scoreMonsters(spots []datapack.Spot, level int) []scoreMonster {
 	out := make([]scoreMonster, 0, len(ids))
 	for _, id := range ids {
 		m := mobs[id]
-		out = append(out, scoreMonster{n: count[id], f: charmodel.MonsterFighter(datapack.NPC{Level: m.Level, Combat: m.Combat})})
+		out = append(out, scoreMonster{id: id, n: count[id], f: charmodel.MonsterFighter(datapack.NPC{Level: m.Level, Combat: m.Combat})})
 	}
 	hp := make([]float64, len(out))
 	for i, m := range out {
@@ -313,11 +314,21 @@ type score struct {
 	unkilled    float64
 }
 
-func scorePlay(f charmodel.Fighter, mix []scoreMonster, moves []charmodel.Move, charges int, order charmodel.Order) score {
+// playMix is order's play against each monster of mix, in its order.
+func playMix(f charmodel.Fighter, mix []scoreMonster, moves []charmodel.Move, charges int, order charmodel.Order) []charmodel.Played {
+	out := make([]charmodel.Played, len(mix))
+	for i, m := range mix {
+		out[i] = charmodel.StepFight(f, m.f, moves, charges, order)
+	}
+	return out
+}
+
+// meanScore is the score of plays, the play against each monster of mix.
+func meanScore(mix []scoreMonster, plays []charmodel.Played) score {
 	var s score
 	var n float64
-	for _, m := range mix {
-		p := charmodel.StepFight(f, m.f, moves, charges, order)
+	for i, m := range mix {
+		p := plays[i]
 		if !p.Killed {
 			s.unkilled += m.n
 			continue
@@ -338,6 +349,7 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 	spots := dp.Spots()
 	var rows, diffs, unscored strings.Builder
 	var differ []string
+	monsters := monsterTable{name: func(id int32) string { return dp.NPCs[id].Name }}
 	for _, r := range scoreRows(dp.Classes) {
 		f, ok := m.RefFighter(r.class, r.bow, int(r.end))
 		if !ok {
@@ -380,11 +392,13 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 				continue
 			}
 			f.Shot = v.shot
-			row := scorePlay(f, mix, moves, charges, charmodel.InOrder)
-			greedy := scorePlay(f, mix, moves, charges, charmodel.Greedy)
+			rowPlays := playMix(f, mix, moves, charges, charmodel.InOrder)
+			greedyPlays := playMix(f, mix, moves, charges, charmodel.Greedy)
+			row, greedy := meanScore(mix, rowPlays), meanScore(mix, greedyPlays)
 			if row.unkilled > 0 || greedy.unkilled > 0 {
 				return "", nil, fmt.Errorf("%s%s: monsters not killed: row %v, greedy %v", r.name, v.shots, row.unkilled, greedy.unkilled)
 			}
+			monsters.add(r.name+v.shots, mix, rowPlays, greedyPlays, budget)
 			faster := 1 - greedy.seconds/row.seconds
 			plays = append(plays,
 				fmt.Sprintf("%.1f", row.seconds), fmt.Sprintf("%.0f", row.mp),
@@ -408,7 +422,7 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 		)
 		fmt.Fprintf(&rows, "| %s |\n", strings.Join(cells, " | "))
 	}
-	return fmt.Sprintf(scoreHeader, int(100*scoreMargin), cmp.Or(diffs.String(), "| none | - | - | - | - | - | - |\n"), rows.String(), unscored.String()), differ, nil
+	return fmt.Sprintf(scoreHeader, int(100*scoreMargin), cmp.Or(diffs.String(), "| none | - | - | - | - | - | - |\n"), monsters.section(), rows.String(), unscored.String()), differ, nil
 }
 
 const scoreHeader = `# Rotation scores (RS1, #1117)
@@ -445,6 +459,7 @@ after a row, a skill or the fight model changes (PR CI fails when this file is s
 
 | row | levels | row order | greedy | greedy faster | verdict | why |
 |---|---|---|---|---|---|---|
+%s
 %s
 ## Rows
 
