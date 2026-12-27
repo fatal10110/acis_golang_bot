@@ -76,10 +76,11 @@ func (c *Combat) ForgetOpened(id int32) {
 }
 
 // ForgetOnce is the handler "forgetOnce": id died or left, so its Once record
-// goes.
+// and the attack order chosen against it go.
 func (c *Combat) ForgetOnce(id int32) {
 	if c != nil {
 		c.forgetOnce(id)
+		c.forgetOrder(id)
 	}
 }
 

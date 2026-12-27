@@ -350,6 +350,7 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 	var rows, diffs, unscored strings.Builder
 	var differ []string
 	monsters := monsterTable{name: func(id int32) string { return dp.NPCs[id].Name }}
+	var leads leadTable
 	for _, r := range scoreRows(dp.Classes) {
 		f, ok := m.RefFighter(r.class, r.bow, int(r.end))
 		if !ok {
@@ -399,6 +400,12 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 				return "", nil, fmt.Errorf("%s%s: monsters not killed: row %v, greedy %v", r.name, v.shots, row.unkilled, greedy.unkilled)
 			}
 			monsters.add(r.name+v.shots, mix, rowPlays, greedyPlays, budget)
+			if OrderedRow(r.class) {
+				ordered, _ := OrderMoves(r.build.Kit.Rotation, weapon.Kind, shield, func(id int32) (datapack.Skill, bool) {
+					return scoreSkill(dp, r.class, id, r.end)
+				})
+				leads.add(r.name+v.shots, f, mix, ordered, charges, budget, func(id int32) string { return skillLabel(dp, id) })
+			}
 			faster := 1 - greedy.seconds/row.seconds
 			plays = append(plays,
 				fmt.Sprintf("%.1f", row.seconds), fmt.Sprintf("%.0f", row.mp),
@@ -422,7 +429,7 @@ func scoreTable(dp *datapack.Datapack, m *TravelMap) (string, []string, error) {
 		)
 		fmt.Fprintf(&rows, "| %s |\n", strings.Join(cells, " | "))
 	}
-	return fmt.Sprintf(scoreHeader, int(100*scoreMargin), cmp.Or(diffs.String(), "| none | - | - | - | - | - | - |\n"), monsters.section(), rows.String(), unscored.String()), differ, nil
+	return fmt.Sprintf(scoreHeader, int(100*scoreMargin), cmp.Or(diffs.String(), "| none | - | - | - | - | - | - |\n"), monsters.section()+leads.section(), rows.String(), unscored.String()), differ, nil
 }
 
 const scoreHeader = `# Rotation scores (RS1, #1117)

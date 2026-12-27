@@ -87,6 +87,32 @@ Compared: 112 row plays, 10990 monsters counted once a row play. Largest gap of 
 | WC (52) | 124 | 10 | 10 | 5 % | Dark Omen Invader Elite Soldier (21767): 31.9 s, 482 MP to 25.3 s, 442 MP, 20.6 %; Corpse of Deadman (18119): 58.2 s, 850 MP to 49.6 s, 810 MP, 14.8 %; Atrox (21573): 58.2 s, 850 MP to 49.6 s, 810 MP, 14.8 % |
 | WC (52) with shots | 124 | 4 | 4 | 1 % | Corpse of Deadman (18119): 40.8 s, 666 MP to 36.2 s, 626 MP, 11.2 %; Atrox (21573): 40.8 s, 666 MP to 36.2 s, 626 MP, 11.2 %; Vampire Soldier (21582): 40.8 s, 666 MP to 36.2 s, 626 MP, 11.2 % |
 
+## Order per monster
+
+What the new brain plays with attack-order on (#1605, stage C, -attack-order-share; off by default):
+for the bow and dagger rows and the Tyrant's, the attack step that goes first against a monster where
+that kills it more than 10 % sooner than the row's order, within the MP budget (charmodel.Lead);
+everywhere else the row's order. Unlike the sections above the openers are played. The choice is made
+from the monster's final stats and level, without its CON, MEN and vulnerabilities; "differ" counts
+the monsters the full template chooses otherwise. Gains are of the full template.
+
+| row | monsters | led | share | first step (monsters) | gain | differ |
+|---|---|---|---|---|---|---|
+| RO (7) dagger | 61 | 3 | 4 % | Mortal Blow 3 | 12.3 % to 12.3 % | 2 |
+| RO (7) dagger with shots | 61 | 4 | 5 % | Mortal Blow 4 | 11.5 % to 28.2 % | 2 |
+| RO (7) bow | 61 | 5 | 6 % | Power Shot 5 | 50.0 % to 50.0 % | 0 |
+| RO (7) bow with shots | 61 | 11 | 12 % | Power Shot 11 | 17.6 % to 50.0 % | 0 |
+| ES (22) dagger | 61 | 0 | 0 % | - | - | 0 |
+| ES (22) dagger with shots | 61 | 2 | 2 % | Mortal Blow 2 | 14.1 % to 15.6 % | 1 |
+| ES (22) bow | 61 | 5 | 6 % | Power Shot 5 | 11.0 % to 33.2 % | 0 |
+| ES (22) bow with shots | 61 | 14 | 19 % | Power Shot 14 | 12.6 % to 36.9 % | 0 |
+| AS (35) dagger | 61 | 7 | 9 % | Mortal Blow 4, Sting 3 | 9.7 % to 17.7 % | 1 |
+| AS (35) dagger with shots | 61 | 8 | 8 % | Mortal Blow 8 | 18.0 % to 22.0 % | 0 |
+| AS (35) bow | 61 | 5 | 6 % | Power Shot 5 | 50.0 % to 50.0 % | 0 |
+| AS (35) bow with shots | 61 | 14 | 17 % | Power Shot 14 | 11.3 % to 50.0 % | 0 |
+| TY (48) | 124 | 0 | 0 % | - | - | 0 |
+| TY (48) with shots | 124 | 3 | 3 % | Iron Punch 3 | 17.0 % to 17.0 % | 0 |
+
 ## Rows
 
 | row | levels | weapon | start charges | MP budget | row s | row MP | greedy s | greedy MP | faster | shots: row s | shots: row MP | shots: greedy s | shots: greedy MP | shots: faster | scored steps, in row order | left out | learned attacks with no step |

@@ -211,3 +211,64 @@ func TestStepFightNoDamage(t *testing.T) {
 		t.Errorf("StepFight = %+v, want no kill at %v", got, stepLimit)
 	}
 }
+
+// TestStepFightOpener checks an Opener move is the fight's first cast only,
+// is cast when it deals no damage, and never follows a cast that dealt some.
+func TestStepFightOpener(t *testing.T) {
+	const open, small = 1, 2
+	nuke := spell(40, 0, 0)
+	d := MagicDamage(100, 100, 40, NoShot)
+	debuff := datapack.Skill{Type: "DEBUFF", HitTime: time.Second}
+	for _, tt := range []struct {
+		name  string
+		moves []Move
+		casts []int32
+		time  time.Duration
+	}{
+		{"once, then the others", []Move{{ID: open, Skill: nuke, Opener: true}, {ID: small, Skill: nuke}}, []int32{open, small}, 2 * time.Second},
+		{"cast with no damage", []Move{{ID: open, Skill: debuff, Opener: true}, {ID: small, Skill: nuke}}, []int32{open, small, small}, 3 * time.Second},
+		{"one opener alone", []Move{{ID: open, Skill: debuff, Opener: true}, {ID: 3, Skill: debuff, Opener: true}, {ID: small, Skill: nuke}}, []int32{open, small, small}, 3 * time.Second},
+		{"not after a damage cast", []Move{{ID: small, Skill: nuke}, {ID: open, Skill: nuke, Opener: true}}, []int32{small, small}, 2 * time.Second},
+	} {
+		got := StepFight(scorerFighter, scorerTarget(2*d), tt.moves, 0, InOrder)
+		if !slices.Equal(got.Casts, tt.casts) || got.Time != tt.time {
+			t.Errorf("%s: casts %v in %v, want %v in %v", tt.name, got.Casts, got.Time, tt.casts, tt.time)
+		}
+	}
+}
+
+// TestLead checks the move a per-monster order casts first: the fastest of
+// those that may lead, only where it is margin faster than the given order
+// and within the MP budget.
+func TestLead(t *testing.T) {
+	small := Move{ID: 1, Skill: spell(40, 0, 0), Leads: true}
+	mid := Move{ID: 2, Skill: spell(70, 30*time.Second, 0), Leads: true}
+	big := Move{ID: 3, Skill: spell(100, 30*time.Second, 40), Leads: true}
+	fixed := big
+	fixed.Leads = false
+	dSmall, dBig := MagicDamage(100, 100, 40, NoShot), MagicDamage(100, 100, 100, NoShot)
+	for _, tt := range []struct {
+		name   string
+		hp     float64
+		moves  []Move
+		budget float64
+		want   int
+	}{
+		{"the step that kills at once", dBig, []Move{small, big}, 100, 1},
+		{"the fastest of two", dBig, []Move{small, mid, big}, 100, 2},
+		{"a gain under the margin", 20 * dSmall, []Move{small, big}, 100, -1},
+		{"over the MP budget", dBig, []Move{small, big}, 39, -1},
+		{"at the MP budget", dBig, []Move{small, big}, 40, 1},
+		{"a move that may not lead", dBig, []Move{small, fixed}, 100, -1},
+		{"nothing may lead", dBig, []Move{fixed}, 100, -1},
+		{"the first leads already", dBig, []Move{big, small}, 100, -1},
+	} {
+		if got := Lead(scorerFighter, scorerTarget(tt.hp), tt.moves, 0, .1, tt.budget); got != tt.want {
+			t.Errorf("%s: lead %d, want %d", tt.name, got, tt.want)
+		}
+	}
+	list := []string{"a", "b", "c", "d", "e"}
+	if LeadWith(list, 1, 3); !slices.Equal(list, []string{"a", "d", "b", "c", "e"}) {
+		t.Errorf("LeadWith = %v", list)
+	}
+}

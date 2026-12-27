@@ -165,7 +165,8 @@ func (c *Combat) fight(id int32, now time.Time) Action {
 		cast = c.hooks.PvPCast
 	}
 	if !withheld || len(c.Attackers(now)) > 0 {
-		if a, ok := cast(id, kt.Rotation, underReserve, now); ok {
+		// orderAgainst leaves a player's row as it is.
+		if a, ok := cast(id, c.orderAgainst(id, kt.Rotation), underReserve, now); ok {
 			return a
 		}
 	}

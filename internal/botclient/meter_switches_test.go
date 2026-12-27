@@ -30,6 +30,7 @@ func TestMeterSwitches(t *testing.T) {
 		},
 		{"demand", Persona{DemandWornGrade: true, DemandNearLevel: true}, stubSession, figures + " brain=new switches=demand-worn-grade,demand-near-level"},
 		{"one demand with a rest switch", Persona{RestWithParty: true, DemandNearLevel: true}, stubSession, figures + " brain=new switches=rest-with-party,demand-near-level"},
+		{"attack order", Persona{DemandNearLevel: true, AttackOrder: true}, stubSession, figures + " brain=new switches=demand-near-level,attack-order"},
 		{"new brain", Persona{}, stubSession, figures + " brain=new"},
 		{"new brain with a switch", Persona{RestPlainHit: true}, stubSession, figures + " brain=new switches=rest-plain-hit"},
 	} {

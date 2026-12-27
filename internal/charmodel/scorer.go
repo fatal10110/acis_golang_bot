@@ -1,6 +1,7 @@
 package charmodel
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -29,6 +30,11 @@ type Move struct {
 	// casts only below the skill's MaxCharges.
 	Charges     int
 	ChargeToMax bool
+	// Opener casts only as the fight's first attack, and even when it deals
+	// no damage.
+	Opener bool
+	// Leads marks the moves Lead may put before each other.
+	Leads bool
 }
 
 // Order is how a stepped fight picks its next cast.
@@ -69,6 +75,9 @@ type stepFight struct {
 	now       time.Duration
 	hp, mp    float64
 	charges   int
+	// opened is set by the first cast of an Opener or of a move that deals
+	// damage.
+	opened bool
 	// ready is when each move is off reuse, by move ID.
 	ready map[int32]time.Duration
 	// dots are the damage over time running, by skill ID.
@@ -119,6 +128,7 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 		out.Casts = append(out.Casts, m.ID)
 		s.ready[m.ID] = s.now + period
 		damage, over := s.hit(m.Skill)
+		s.opened = s.opened || m.Opener || damage > 0 || len(over) > 0
 		s.advance(take, damage, true)
 		if s.hp > 0 {
 			for _, d := range over {
@@ -128,6 +138,40 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 	}
 	out.Killed, out.Time = s.hp <= 0, s.now
 	return out
+}
+
+// Lead is the move a per-monster order casts first (#1605): of the moves
+// with Leads after the first of them, the one that, moved before it
+// (LeadWith), kills target in more than margin less time than the order of
+// moves does, spending no more than budget MP; the fastest, the earlier one
+// on a tie. -1 when none does.
+func Lead(f, target Fighter, moves []Move, charges int, margin, budget float64) int {
+	first := slices.IndexFunc(moves, func(m Move) bool { return m.Leads })
+	if first < 0 {
+		return -1
+	}
+	given := StepFight(f, target, moves, charges, InOrder)
+	best, under := -1, time.Duration(float64(given.Time)*(1-margin))
+	order := make([]Move, len(moves))
+	for i := first + 1; i < len(moves); i++ {
+		if !moves[i].Leads {
+			continue
+		}
+		copy(order, moves)
+		LeadWith(order, first, i)
+		if p := StepFight(f, target, order, charges, InOrder); p.Killed && p.MP <= budget && p.Time < under {
+			best, under = i, p.Time
+		}
+	}
+	return best
+}
+
+// LeadWith moves list[i] to list[first], at or before it, those between
+// each one place on.
+func LeadWith[T any](list []T, first, i int) {
+	lead := list[i]
+	copy(list[first+1:i+1], list[first:i])
+	list[first] = lead
 }
 
 // mpCost is the MP one cast of sk takes, up front and at the hit.
@@ -146,6 +190,8 @@ func (s *stepFight) pick(order Order) int {
 		direct, over := s.damage(m.Skill, s.chargesAfter(m.Skill))
 		deals, charges := direct > 0 || len(over) > 0, s.addsCharge(m.Skill)
 		switch {
+		case m.Opener:
+			return i
 		case !deals && !charges:
 		case order == InOrder:
 			return i
@@ -191,6 +237,7 @@ func (s *stepFight) may(i int) bool {
 		m.MPBelow > 0 && mp >= float64(m.MPBelow),
 		s.charges < m.Charges,
 		m.ChargeToMax && s.charges >= m.Skill.MaxCharges,
+		m.Opener && s.opened,
 		m.Skill.Charges.Min > 0 && (s.charges >= m.Skill.Charges.Min) == m.Skill.Charges.Not:
 		return false
 	}
