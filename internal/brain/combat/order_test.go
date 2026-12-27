@@ -15,6 +15,7 @@ const (
 	strongShot = int32(56)
 	soulshotNG = int32(1835)
 	openShot   = int32(9000)
+	spiritshot = int32(2509)
 )
 
 // orderMap is a travel map whose template 20001 has maxHP HP and physical
@@ -39,7 +40,10 @@ func orderDatapack(hp float64) *botclient.TravelMap {
 			{ID: strongShot, Level: 1}: shot(strongShot, 400),
 			{ID: openShot, Level: 1}:   shot(openShot, 100),
 		},
-		EtcItems: map[int32]datapack.EtcItem{soulshotNG: {ID: soulshotNG, Kind: datapack.EtcSoulshot}},
+		EtcItems: map[int32]datapack.EtcItem{
+			soulshotNG: {ID: soulshotNG, Kind: datapack.EtcSoulshot},
+			spiritshot: {ID: spiritshot, Kind: datapack.EtcSpiritshot},
+		},
 	}, botclient.SupplyConfig{})
 }
 
@@ -91,6 +95,10 @@ func TestOrderAgainst(t *testing.T) {
 			r.w.Inventory.Items = map[int32]botclient.Item{1: {ObjectID: 1, TemplateID: soulshotNG, Count: 10}}
 			r.w.Inventory.AutoShots = map[int32]bool{soulshotNG: true}
 		}, []int32{strongShot, weakShot}},
+		{"a spiritshot is no soulshot", 450, row, func(r *rig) {
+			r.w.Inventory.Items = map[int32]botclient.Item{1: {ObjectID: 1, TemplateID: spiritshot, Count: 10}}
+			r.w.Inventory.AutoShots = map[int32]bool{spiritshot: true}
+		}, []int32{weakShot, strongShot}},
 		{"charges held", 300, []botclient.Step{{Skill: weakShot}, {Skill: strongShot, Charges: 2}}, func(r *rig) { r.w.Self.Charges = 2 }, []int32{strongShot, weakShot}},
 		{"charges short", 300, []botclient.Step{{Skill: weakShot}, {Skill: strongShot, Charges: 2}}, nil, []int32{weakShot, strongShot}},
 		{

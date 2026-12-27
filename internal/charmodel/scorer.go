@@ -146,10 +146,8 @@ func StepFight(f, target Fighter, moves []Move, charges int, order Order) Played
 // moves does, spending no more than budget MP; the fastest, the earlier one
 // on a tie. -1 when none does.
 func Lead(f, target Fighter, moves []Move, charges int, margin, budget float64) int {
+	// first is -1 with no such move, and then no move passes the loop's test.
 	first := slices.IndexFunc(moves, func(m Move) bool { return m.Leads })
-	if first < 0 {
-		return -1
-	}
 	given := StepFight(f, target, moves, charges, InOrder)
 	best, under := -1, time.Duration(float64(given.Time)*(1-margin))
 	order := make([]Move, len(moves))
