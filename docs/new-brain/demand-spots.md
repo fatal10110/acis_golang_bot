@@ -58,7 +58,36 @@ as any lower spot it cannot leave.
 
 ## What the home run compares
 
-Bots with `switches=demand-near-level` against those without, by grade: the picks of the want spots, the recipes found,
+Bots with `switches=demand-near-level` against those without (deaths, exp and adena an hour:
+`scripts/brain-margin -switch demand-near-level`, `docs/brain-margin.md`), by grade: the picks of the want spots, the recipes found,
 and the deaths at want spots (run 54a3822: 2,734 of 2,914 deaths 15 or more levels under the bot were at a spot taken
 for a want). Expect fewer want spots, none of the D scrolls' for a bot of level 61 or more: the window of a monster for
 a want is 4 levels wide.
+
+## The replay under today's rules (2026-12-27)
+
+`TestReplayThinSpots` (`spots/replay_test.go`) with the switch on and off, under the death price of
+#1572 and #1573, over 150 bots of each half of two runs: the day run `00e21c3-recipe-run3` (4.6 h)
+and the first 2.3 h of the night run `e99e52e-night4` (with the day run's wants). Neither run had
+the switch on.
+
+| new half's bots, day / night | off | on |
+| --- | --- | --- |
+| picks of a demand spot, of 150 | 143 / 149 | 2 / 4 |
+| predicted deaths a bot-hour | 1.36 / 0.77 | 1.17 / 0.88 |
+| predicted exp a bot-hour, net of deaths | 1.5 M / 1.4 M | 1.7 M / 1.6 M |
+| measured deaths an hour of the runs' stays at the spots picked | 1.19 / 1.37 | 1.20 / 2.02 |
+
+- **The switch mostly turns the demand hunt off.** Of 300 bots, a lower spot with a source of a want
+  is in reach for all but 2; with a monster that gives at least half its drops (#1365) for 71 (day)
+  and 51 (night); also passing the pack reading for 34 and 24. The window is narrow: a spot 4 or
+  more levels under the bot, a monster at most 7.
+- **Far lower spots are not where an hour is dangerous.** Deaths an hour at the spot, solo stays of
+  the new half, by the gap of the spot's highest monster under the bot, day / night: own level 13.3 /
+  13.3 (7 h and 4 h only), 4-7 levels 5.8 / 5.3, 8-14 levels 2.0 / 2.1, 15 or more 1.24 / 0.85 (395
+  and 253 h). The many deaths on far trips are the many hours spent there.
+- **The model.** Buckets of one run predict another run's solo deaths an hour within -19 % to
+  +39 %; the replay's stand-in stats last 1.5 times longer than the recorded bots'. The differences
+  in predicted deaths above are inside that.
+
+The verdict for a trial is on #1501.

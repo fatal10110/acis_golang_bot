@@ -20,13 +20,17 @@ import (
 )
 
 // TestReplayThinSpots is the replay of #1572: the new brain's spot pick over bots of a run, one
-// setting changed at a time (item rate 1 or 100, currency rate 1 or 1000, near-level on or off) and
+// setting changed at a time (item rate 1 or 100, currency rate 1 or 1000, near-level on or off; the
+// home runs play item 100, currency 1) and
 // the rules of the pick (payPrice: the price of a death, 0, 5, 10 and 15 minutes, and of the time
 // between kills, 0 and 40 s). For each
 // it logs the shares of the paths of the pick (own level, demand lower, claimLower), the model's
 // die/kill of the chosen spot (median and quartiles), the level gap to its highest monster, the
 // deaths an hour the recipe night's stays put at that ratio (predicted) and the adena an hour its
-// kills are worth, before the deaths and after. It logs aggregates only, no name and no account.
+// kills are worth, before the deaths and after, and the same for exp (at the server's rate, with no
+// falloff for the level gap, as the server is set). It logs the predicted deaths by path, the demand
+// spots and the bots they can hold, and the run's measured deaths, exp and adena by how far the
+// spot's monsters are below the bot (logBands). It logs aggregates only, no name and no account.
 //
 // What it stands in for, and what it leaves out:
 //   - The bots are the run's solo stays (outcomes.jsonl, party 1, not beside, not earning, with the
@@ -46,7 +50,9 @@ import (
 //     (claimOrderWants), else claimLower's order; no trip, starter or earning mode.
 //
 // Predicted deaths an hour are the measured deaths an hour of the run's solo stays by die/kill
-// bucket (ratioBuckets), both halves. It skips without BOT_DATAPACK_XML (the server's
+// bucket (ratioBuckets), both halves; so they agree with the run's own stays taken together by
+// construction, and only another run's stays (BOT_THIN_CHECK, comma-separated run directories) test
+// them. It skips without BOT_DATAPACK_XML (the server's
 // aCis_datapack/data/xml) and BOT_THIN_RUN (the run's directory).
 //
 //	BOT_DATAPACK_XML=... BOT_THIN_RUN=/mnt/e/acis-bots/logs/run-59b103b-recipe-night go test ./internal/brain/spots -run TestReplayThinSpots -v
@@ -68,6 +74,12 @@ func TestReplayThinSpots(t *testing.T) {
 	spotList := dp.Spots()
 	for _, b := range []string{"present", "new"} {
 		t.Logf("recorded %-7s %s", b, summary(recorded(stays, b), buckets, spotList))
+	}
+	logBands(t, run, buckets, spotList)
+	for _, other := range strings.Split(os.Getenv("BOT_THIN_CHECK"), ",") {
+		if other != "" {
+			logCheck(t, other, buckets, spotList)
+		}
 	}
 	wants := readWants(t, filepath.Join(run, "demand-final.json"))
 
@@ -92,6 +104,7 @@ func TestReplayThinSpots(t *testing.T) {
 		{"demand: near-level off", run1, false, true},
 		{"demand: item 1, near-level on", botclient.DropRates{Item: 1, Spoil: 1, Currency: 1000}, true, true},
 		{"demand: currency 1, near-level on", botclient.DropRates{Item: 100, Spoil: 1, Currency: 1}, true, true},
+		{"demand: currency 1, near-level off", botclient.DropRates{Item: 100, Spoil: 1, Currency: 1}, false, true},
 	}
 	// The rule the pick runs by: the price of a death and of the time between kills (payPrice) and
 	// whether claimLower ranks by worth. "as was" is the pick before #1572; "by worth, no price" is the
@@ -119,6 +132,7 @@ func TestReplayThinSpots(t *testing.T) {
 	}
 	res := make(map[key]*tally)
 	var calib []calibration
+	var funnels [][funnelSteps]float64
 	for _, b := range bots {
 		s, cfg, w, held := replayBot(b, tm, reg)
 		now := t0
@@ -126,6 +140,8 @@ func TestReplayThinSpots(t *testing.T) {
 		if c, ok := calibrate(s, b, spots, now); ok {
 			calib = append(calib, c)
 		}
+		held.wants = wants
+		funnels = append(funnels, nearFunnel(s, cfg, spots, b, now))
 		for si, st := range settings {
 			reg.SetDropRates(st.rate)
 			cfg.Persona.DemandNearLevel = st.near
@@ -138,12 +154,13 @@ func TestReplayThinSpots(t *testing.T) {
 					continue
 				}
 				s.price = rl.price
-				pickAt, path := replayPick(s, spots, b, now, !rl.byWorth)
+				pickAt, path, low := replayPick(s, spots, b, now, !rl.byWorth)
 				k := key{si, ri, b.Brain}
 				if res[k] == nil {
 					res[k] = &tally{}
 				}
 				res[k].add(s, spots, pickAt, path, b, st.rate, buckets, real, now)
+				res[k].addPool(pickAt, path, low)
 			}
 		}
 		s.price = defaultPrice
@@ -152,6 +169,7 @@ func TestReplayThinSpots(t *testing.T) {
 	}
 	reg.SetDropRates(botclient.DefaultDropRates())
 	logCalibration(t, calib)
+	logFunnel(t, funnels)
 	for si, st := range settings {
 		for ri, rl := range rules {
 			if si > 0 && !rl.everySett {
@@ -160,6 +178,9 @@ func TestReplayThinSpots(t *testing.T) {
 			for _, half := range []string{"present", "new"} {
 				if r := res[key{si, ri, half}]; r != nil {
 					t.Logf("%-44s %-42s %-7s: %s", st.name, rl.name, half, r.String())
+					if rl.everySett {
+						t.Logf("%-44s %-42s %-7s: %s", st.name, rl.name, half, r.more(reg))
+					}
 				}
 			}
 		}
@@ -181,6 +202,7 @@ type stay struct {
 	Party     int     `json:"party"`
 	Minutes   float64 `json:"minutes"`
 	Deaths    int     `json:"deaths"`
+	Kills     int     `json:"kills"`
 	Adena     float64 `json:"adena"`
 	Exp       float64 `json:"exp"`
 	Beside    bool    `json:"beside"`
@@ -195,6 +217,22 @@ func (s stay) ratio() float64 { return s.ModelDie / s.ModelKill }
 
 func readStays(t *testing.T, path string) []stay {
 	t.Helper()
+	out := slices.DeleteFunc(readAllStays(t, path), func(r stay) bool {
+		return !(r.Party <= 1 && !r.Beside && !r.Earning && r.modelled() && r.Margin > 0)
+	})
+	if len(out) == 0 {
+		t.Fatalf("no solo stay with the model's terms in %s", path)
+	}
+	return out
+}
+
+// modelled reports whether the stay has time at its spot and the model's terms.
+func (s stay) modelled() bool { return s.ModelKill > 0 && s.ModelDie > 0 && s.Minutes > 0 }
+
+// readAllStays are the lines of outcomes.jsonl; a line that does not parse (the last of a copy taken
+// while the run writes it) is left out.
+func readAllStays(t *testing.T, path string) []stay {
+	t.Helper()
 	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -208,12 +246,10 @@ func readStays(t *testing.T, path string) []stay {
 		if json.Unmarshal(sc.Bytes(), &r) != nil {
 			continue
 		}
-		if r.Party <= 1 && !r.Beside && !r.Earning && r.ModelKill > 0 && r.ModelDie > 0 && r.Minutes > 0 && r.Margin > 0 {
-			out = append(out, r)
-		}
+		out = append(out, r)
 	}
-	if len(out) == 0 {
-		t.Fatalf("no solo stay with the model's terms in %s", path)
+	if err := sc.Err(); err != nil {
+		t.Fatal(err)
 	}
 	return out
 }
@@ -419,8 +455,8 @@ func logCalibration(t *testing.T, cs []calibration) {
 
 // replayPick is claimSpot's choice of a solo bot standing where the stay was: the spots of its level
 // and the demand spots ranked together, else claimLower's order. It returns the spot and the path,
-// "own", "demand", "lower" or "none".
-func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bool) (int, string) {
+// "own", "demand", "lower" or "none", and the demand spots it ranked (none for a bot with no want).
+func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bool) (int, string, []Cand) {
 	level := int(b.Level)
 	far := float64(max(s.p.Spots.MaxTravel, s.p.Spots.Wander))
 	var own, low, lower []Cand
@@ -447,19 +483,19 @@ func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bo
 		if hunt := s.lowerWorth(lower, now); slices.ContainsFunc(lower, func(c Cand) bool { return hunt[c.I] > 0 }) {
 			lower = slices.DeleteFunc(lower, func(c Cand) bool { return hunt[c.I] <= 0 })
 			s.sortLower(lower, func(int) int { return 0 }, hunt)
-			return lower[0].I, "lower"
+			return lower[0].I, "lower", low
 		}
 	}
 	if len(all) > 0 {
 		order, _ := s.claimOrderWants(all, s.wantSpots(low), now)
 		i := order[0]
 		if slices.ContainsFunc(low, func(c Cand) bool { return c.I == i }) {
-			return i, "demand"
+			return i, "demand", low
 		}
-		return i, "own"
+		return i, "own", low
 	}
 	if len(lower) == 0 {
-		return 0, "none"
+		return 0, "none", low
 	}
 	// As it was (no price on a death): the highest monsters first, which a pick that ranks by worth
 	// (lowerWorth) does at no price only when nothing has any.
@@ -468,7 +504,7 @@ func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bo
 		hunt = s.lowerWorth(lower, now)
 	}
 	s.sortLower(lower, func(int) int { return 0 }, hunt)
-	return lower[0].I, "lower"
+	return lower[0].I, "lower", low
 }
 
 // demandSource is market's wantSources for the replay's wants (ProjectHunt): sp has a monster that drops
@@ -499,6 +535,13 @@ type tally struct {
 	// seen are the picks the run's stays tell the yield of (realized), their hours, adena, exp and deaths.
 	seen                      int
 	hours, adena, exp, deaths float64
+	// expModel and expNet are before and net for exp.
+	expModel, expNet []float64
+	// byPath are predicted by path.
+	byPath map[string][]float64
+	// pool are the demand spots each pick ranked, cands every one of them, picked those a pick took.
+	pool          []float64
+	cands, picked map[int]bool
 }
 
 func (r *tally) add(s *Spots, spots []datapack.Spot, i int, path string, b stay, rates botclient.DropRates, buckets *ratioBuckets, real realized, now time.Time) {
@@ -525,6 +568,13 @@ func (r *tally) add(s *Spots, spots []datapack.Spot, i int, path string, b stay,
 	r.ratio = append(r.ratio, die/kill)
 	r.gap = append(r.gap, float64(b.Level)-float64(sp.MaxLevel))
 	r.predicted = append(r.predicted, buckets.perHour(die/kill))
+	if r.byPath == nil {
+		r.byPath = make(map[string][]float64)
+	}
+	r.byPath[path] = append(r.byPath[path], buckets.perHour(die/kill))
+	perHour := killExp(sp) * replayRateXP * killsAnHour(kill, defaultKillGap)
+	r.expModel = append(r.expModel, perHour)
+	r.expNet = append(r.expNet, perHour*defaultPrice.share(kill, die))
 	// The yardstick is the one rule whatever the pick ran by: the worth at the default time between
 	// kills, and net of the deaths at the default price.
 	if _, worth, ok := s.earnRate(sp, rates, defaultKillGap); ok {

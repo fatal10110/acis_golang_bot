@@ -166,7 +166,7 @@ func TestReading(t *testing.T) {
 		{adena, 1, math.NaN(), 8, "n/a"},
 	}
 	for _, tt := range tests {
-		if got := reading(tt.f, tt.d, tt.bot, tt.party); got != tt.expect {
+		if got := reading(tt.f, tt.d, tt.bot, tt.party, "new"); got != tt.expect {
 			t.Errorf("reading(%s, %v, %v, %v) = %q, want %q", figureNames[tt.f], tt.d, tt.bot, tt.party, got, tt.expect)
 		}
 	}

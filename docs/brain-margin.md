@@ -12,7 +12,7 @@ CI tests it). This page holds its result and its limits. The script prints aggre
 account, no character name, no log line and no address leaves it.
 
 ```
-go run ./scripts/brain-margin [-seed 1] [-n 2000] [-effects 4,8,13,40] [-profile cpu.pprof] ui.log
+go run ./scripts/brain-margin [-seed 1] [-n 2000] [-effects 4,8,13,40] [-profile cpu.pprof] [-switch name] ui.log
 ```
 
 The tables below are `-n 10000 -seed 1` on the log of the next section. The verdict of a split
@@ -226,6 +226,27 @@ read a deaths difference beyond the margin 51 % of the time at a share of 0.05, 
 at 0.25 and 3 % at 0.50, where a P90 is meant to give 10 %. The difference and the margin are both
 in percent of the present half's rate (of the preset's, in the per-preset table), so they are read
 against the same figure. Every verdict also prints the limit below: the halves are not independent.
+
+## The switches of a run
+
+A meter line lists the switches the bot had on (`switches=`, comma separated; a line without the key
+names none). After the verdict the tool compares, **inside one brain**, the bots with a switch on
+against those with it off (`docs/home.md`, the switches drawn by account). `-switch name` compares
+that one; without it, every switch a bot of the brain has.
+
+- Per switch and brain it prints both sides' bots, bot-hours and rates, then the verdict and the
+  per-preset table as above with the **off** bots in the place of the present half: the margin is
+  taken from them alone, by bot and by party group, scaled to the two sides' bot-hours, and the
+  reading says "on worse" or "on better".
+- A switch every bot of the brain has, or none has, gives one line saying so: there is nothing to
+  compare. An account with the switch in some of its sessions only (a log of two runs with
+  different shares) is left out and counted. With fewer than four bots off there is no margin.
+- Without `-switch` a log with no present account is refused, as before; with it, the switch is
+  compared in the brains the log has.
+
+The off bots and the on bots share a world as the halves of a split run do (Limits, below), and a
+small share has a wide margin: a tenth of a brain against the other nine tenths has 1.67 times the
+margin of two even halves.
 
 ## Limits
 
