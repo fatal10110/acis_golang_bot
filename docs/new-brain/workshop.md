@@ -63,6 +63,32 @@ Every exported method is nil-safe and called on nil in `TestNilReceivers`; every
 (`TestOffReceivers`). The entry reads its packages with `peek` and the workshop's own value with `valueOf`;
 `TestWorkshopEntry` holds each hook to set with the feature on and unset with it off.
 
+## A full book and a known recipe (#1614)
+
+New here, not in the present brain. `view.Shelf` (`view/recipebook.go`) is a workshop's book against
+the board's roster: it takes the scroll of a recipe while the recipe's page has a place and fewer than
+two other workshops know it (the recipe drive's count, `botparty.DriveKnowers`). Past two it still
+takes two kinds: a shot recipe while the book holds none (every workshop starts its Crystal D chain
+with one, `Project.HandoverOrder`), and a 100 % recipe of an intermediate a recipe of its book needs and
+none of its recipes makes (the craft plans intermediates from the own book only, `craftplan.Shortfall`).
+A full page takes neither.
+
+| Who reads it | What follows |
+| --- | --- |
+| `Workshop.BuysScroll` | no claim of a scroll sale |
+| `Workshop.passedScrolls` (`rosterSkips`) | the roster entry lists every scroll with no recipe taken (every scroll for a full book), so the sellers of **both** brains name it for none; read again every `demandGap`, at once when the book's pages or their room changed |
+| `Market.wantPieces`, `planWorkshopWants` | no want of the scroll (hunted, assigned by the drive, the chain's) and no errand buy |
+| `Spots.unheld` (`Hooks.Shelf`) | the scroll is not hunted and not among the published hunt targets, so no drive party hands it the find |
+| `Market.driveAsk` | a workshop whose dwarven page is full is left out of `DriveBoard.Assign`: the ask goes to one with a place |
+| `Project.saleOwners`, `dead` | a roster entry whose book has no place is named by no post, whichever brain plays it (`view.PageFull` over the entry's book) |
+
+The room is the server's (`ExStorageMaxCount`, `view.BookRoom`). A seller applies its own to another
+workshop's book: the server sends every character the configured limit, and only Expand Dwarven Craft
+(a fishing reward, which no bot learns) moves one character's. `Learn` (a scroll already owned) and
+`Learnable` (a project hand-over, no purchase) are not capped. Still open on #1614: removing a recipe
+(owner decision), the wants of the present brain's workshops, and a project's hand-over post
+(`Market.WorkshopCovers`), which may still name a full workshop.
+
 ## Decisions
 
 1. **The store is above the workshop.** The workshop cannot import `store`, so `workshop.Kind` (Sell, Buy,
