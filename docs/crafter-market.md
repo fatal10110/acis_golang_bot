@@ -769,7 +769,10 @@ and the board's roster entries of the town (section 6, #1005) whose book has non
 workshop with no store open, out hunting or on the farm path, is named too. A workshop whose
 roster entry's book has one of the recipes, or whose entry skips the scroll (it carries one or had
 it refused), is named neither by its entry nor by its listing (#1611): a listing carries no book,
-so one with a sell or buy store open is left out by its roster entry.
+so one with a sell or buy store open is left out by its roster entry. A seller of the new brain also
+leaves out a roster entry whose book has no place for the recipe, and a workshop of the new brain
+names in its skip every scroll it takes no recipe of (#1614, `new-brain/workshop.md`, "A full book
+and a known recipe").
 
 A post that names a workshop with no listing in the town waits `saleRosterTTL` (20 min) instead of
 `HandoverPost`: long enough for a workshop out hunting to come and claim it. Such a workshop, seeing

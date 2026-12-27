@@ -108,14 +108,15 @@ func (p *Project) entryHeld(scroll int32, now time.Time) bool {
 }
 
 // dead reports whether no workshop of owners can buy scroll any more: each one's roster entry holds its
-// recipe in the book or skips it (carried, or its registration refused). A workshop off the roster may
+// recipe in the book, has no place for it (bookFull) or skips it (carried, its registration refused, or
+// not taken by its shelf). A workshop off the roster may
 // still buy.
 func (p *Project) dead(board *botclient.MarketView, scroll int32, owners []int32) bool {
 	recipes := p.recipeScrolls()[scroll]
 	taught := func(id int32) bool { return slices.Contains(recipes, id) }
 	return !slices.ContainsFunc(owners, func(w int32) bool {
 		return !slices.ContainsFunc(board.Roster(), func(e botclient.RosterEntry) bool {
-			return e.Owner() == w && (slices.ContainsFunc(e.Book(), taught) || slices.Contains(e.Skip(), scroll))
+			return e.Owner() == w && (slices.ContainsFunc(e.Book(), taught) || p.bookFull(e.Book(), recipes) || slices.Contains(e.Skip(), scroll))
 		})
 	})
 }

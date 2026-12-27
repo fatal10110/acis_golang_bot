@@ -199,11 +199,16 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 			price[id] = max(price[id], v)
 		}
 	}
+	// A scroll is wanted only for a recipe the book still takes (#1614): none for a full page.
+	shelf := m.shelf(m.now())
 	// With the recipe drive on, the workshops ask for different recipes (docs/recipe-drive.md): a
 	// scroll the drive manages is posted only by the workshops it assigned it to.
 	board, mine := m.driveAsk(m.now())
 	if f := m.d.Hooks.HuntScrolls; f != nil {
 		for _, tg := range f() {
+			if !shelf.Takes(tg.Recipe) {
+				continue
+			}
 			if board.Managed(tg.Scroll) && (mine == nil || mine.Scroll != tg.Scroll) {
 				continue
 			}
@@ -213,13 +218,13 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 			}
 		}
 	}
-	if mine != nil && m.carried(mine.Scroll) == 0 {
+	if mine != nil && m.carried(mine.Scroll) == 0 && shelf.Takes(mine.Recipe) {
 		add(mine.Scroll, min(mine.Worth, m.d.Persona.Spots.RecipeValueMax))
 	}
 	// The one intermediate recipe the plan asks for (#1580): the chain's scroll is no drive recipe,
 	// so every workshop that lacks the intermediate of a gear recipe it knows may post it.
 	// Not once the recipe is in the book: the plan that asked for it is a plan old (#1580).
-	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 && !m.d.World.Recipes.Has(m.buys.chainRecipe) {
+	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 && !m.d.World.Recipes.Has(m.buys.chainRecipe) && shelf.Takes(m.buys.chainRecipe) {
 		add(w.Item, w.Most)
 	}
 	// units are the parts' units, by item: the rest is one unit.

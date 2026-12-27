@@ -64,7 +64,7 @@ func wireWorkshop(b *Brain) {
 		h.Workshop = w.Reads()
 	}
 	if h := sp.Hooks(); h != nil {
-		h.WorkshopGear, h.WorkshopRotate = w.Gear, w.Rotate
+		h.WorkshopGear, h.WorkshopRotate, h.Shelf = w.Gear, w.Rotate, w.Shelf
 	}
 	if h := peek[*party.Party](b, "party").Hooks(); h != nil {
 		h.WorkshopCall = w.Call

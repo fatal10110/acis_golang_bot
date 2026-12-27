@@ -72,8 +72,8 @@ func TestWorkshopEntry(t *testing.T) {
 	if cr.WorkshopLearn == nil || cr.OwnReplan == nil || cr.OwnTrip == nil || cr.OwnEnd == nil || cr.Workshop.Unwanted == nil {
 		t.Errorf("crafting's hooks %+v, want the workshop's learn, own cycle and reads", cr)
 	}
-	if h := peek[*spots.Spots](on.b, "spots").Hooks(); h == nil || h.WorkshopGear == nil || h.WorkshopRotate == nil {
-		t.Error("the spots lack the workshop's gear and rotation")
+	if h := peek[*spots.Spots](on.b, "spots").Hooks(); h == nil || h.WorkshopGear == nil || h.WorkshopRotate == nil || h.Shelf == nil {
+		t.Error("the spots lack the workshop's gear, rotation and shelf")
 	}
 	if h := peek[*party.Party](on.b, "party").Hooks(); h == nil || h.WorkshopCall == nil {
 		t.Error("the party lacks the workshop's call")

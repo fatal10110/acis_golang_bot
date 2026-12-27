@@ -265,7 +265,8 @@ func (p *Project) wants(scroll int32, owners []int32, now time.Time) map[int32]i
 // Item level at most one below the lowest level of the recipes scroll teaches (a workshop's buys-scroll
 // level) and hold none of them: another bot's workshop listings in town that list no workshop row of
 // them, and the board's roster entries of town (#1005), so a workshop with no store open, out hunting
-// among them, is named too. A roster entry whose book has one of them, or that skips the scroll, keeps
+// among them, is named too. A roster entry whose book has one of them or has no place for any
+// (bookFull, #1614), or that skips the scroll, keeps
 // its owner off the post, listed or not: it claims no such sale (#1610). away is set when one named has
 // no listing in town. The post names them; each claims only a scroll it buys (the workshop's BuysScroll),
 // so a post no one can take never holds the customer in town past its window (the handover rule holds
@@ -292,7 +293,7 @@ func (p *Project) saleOwners(scroll int32, town int, now time.Time, skip ...int3
 	for _, e := range board.Roster() {
 		// One that knows the recipe, carries the scroll or had it refused buys it on no sale: its listing
 		// names it neither. A listing carries no book, so the roster's says what a sell or buy store knows.
-		if slices.ContainsFunc(e.Book(), taught) || e.Town() == town && slices.Contains(e.Skip(), scroll) {
+		if slices.ContainsFunc(e.Book(), taught) || p.bookFull(e.Book(), recipes) || e.Town() == town && slices.Contains(e.Skip(), scroll) {
 			holds = append(holds, e.Owner())
 		}
 	}
@@ -312,6 +313,14 @@ func (p *Project) saleOwners(scroll int32, town int, now time.Time, skip ...int3
 	}
 	slices.Sort(owners)
 	return owners, away
+}
+
+// bookFull reports whether the book of a roster entry has a place on the page of none of recipes
+// (view.PageFull): its workshop registers no scroll that teaches them, whichever brain plays it
+// (#1614).
+func (p *Project) bookFull(book, recipes []int32) bool {
+	all := p.travel().Recipes()
+	return !slices.ContainsFunc(recipes, func(id int32) bool { return !view.PageFull(p.d.World, all, book, all[id].Dwarven) })
 }
 
 // HandoverOrder is the order in which the workshop tries the board's hand-overs hs: the board's, oldest

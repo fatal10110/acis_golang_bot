@@ -191,6 +191,7 @@ func (c *Crafting) CraftMade(m botclient.RecipeItemMakeInfo, now time.Time) {
 	y.pending, y.timeouts = false, 0
 	switch {
 	case m.Status == botclient.RecipeMadeSuccess, y.failure == botclient.CraftMixingFailed:
+		c.logOwnMade(step, m.Status == botclient.RecipeMadeSuccess)
 		// A failed roll spent the materials as a success does.
 		if m.Status == botclient.RecipeMadeSuccess {
 			c.noteClanMade(step)
@@ -212,6 +213,26 @@ func (c *Crafting) CraftMade(m botclient.RecipeItemMakeInfo, now time.Time) {
 	default:
 		c.failed(now)
 	}
+}
+
+// logOwnMade logs the result of a craft of the workshop's own cycle that makes a graded piece
+// (#1614): one line a success and one a failed roll, so a run's log counts the finished gear. A
+// refusal (MP, a missing material, combat) is no craft, an ungraded product no gear, and a clan
+// craft not the workshop's own.
+func (c *Crafting) logOwnMade(step craftplan.Step, made bool) {
+	t := c.d.Cfg.Travel
+	r, ok := t.Recipes()[step.Recipe]
+	if !c.c.own || !ok || c.d.Log == nil {
+		return
+	}
+	if g, ok := t.Gear()[r.Product.ItemID]; !ok || g.Grade() <= 0 {
+		return
+	}
+	result := "failed"
+	if made {
+		result = "made"
+	}
+	c.d.Log.Info("workshop craft", "product", r.Product.ItemID, "recipe", r.ID, "result", result)
 }
 
 // noteClanMade counts what a successful craft of step made for the clan: the product of a

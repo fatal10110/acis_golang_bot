@@ -36,7 +36,7 @@ func (w *Workshop) publishRoster(now time.Time) {
 	book := &w.d.World.Recipes
 	if ok {
 		e.SetTown(town)
-		e.SetSkip(w.rosterSkips())
+		e.SetSkip(w.rosterSkips(now))
 	}
 	if ok == w.rostered && (!ok || w.roster.SameHead(&e) && w.roster.BookIs(book.Dwarven, book.Common)) {
 		return
@@ -94,11 +94,12 @@ func (w *Workshop) stockCounts() []botclient.StockCount {
 }
 
 // rosterSkips are the recipe scroll templates, sorted, the workshop buys on no sale whatever it
-// teaches: one it carries (kept for its next Create Item level, or not yet registered) and one
-// whose registration was refused this session. Nil for none.
-func (w *Workshop) rosterSkips() []int32 {
+// teaches: one it carries (kept for its next Create Item level, or not yet registered), one
+// whose registration was refused this session and one its shelf takes no recipe of
+// (passedScrolls), so that no seller of either brain names it for one. Nil for none.
+func (w *Workshop) rosterSkips(now time.Time) []int32 {
 	scrolls := w.scrollsOf()
-	var skip []int32
+	skip := slices.Clone(w.passedScrolls(now))
 	for t, refused := range w.refused {
 		if refused {
 			skip = append(skip, t)
@@ -111,6 +112,36 @@ func (w *Workshop) rosterSkips() []int32 {
 	}
 	slices.Sort(skip)
 	return slices.Compact(skip)
+}
+
+// passedScrolls are the recipe scroll templates, sorted, that teach no recipe the workshop's shelf
+// takes (view.Shelf.Takes): every scroll for a full book (#1614). The roster walk is bounded: they
+// are computed again once demandGap passed, or at once when the book's pages or their room changed.
+func (w *Workshop) passedScrolls(now time.Time) []int32 {
+	c := &w.passed
+	book := &w.d.World.Recipes
+	dwarven, common := view.BookRoom(w.d.World)
+	key := [4]int{len(book.Dwarven), len(book.Common), int(dwarven), int(common)}
+	if key == c.key && now.Before(c.next) {
+		return c.scrolls
+	}
+	c.key, c.next, c.scrolls = key, now.Add(demandGap), nil
+	shelf := w.Shelf()
+	for t, recipes := range w.scrollsOf() {
+		if !slices.ContainsFunc(recipes, shelf.Takes) {
+			c.scrolls = append(c.scrolls, t)
+		}
+	}
+	slices.Sort(c.scrolls)
+	return c.scrolls
+}
+
+// passedCache is passedScrolls' last reading: the book's pages and room it was read at (key), when
+// it is read again (next), and the scrolls.
+type passedCache struct {
+	key     [4]int
+	next    time.Time
+	scrolls []int32
 }
 
 // Finds notes the tracked scrolls the workshop looted itself, every demand tick (market's
