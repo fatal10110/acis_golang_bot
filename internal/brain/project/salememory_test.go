@@ -66,6 +66,7 @@ func TestUnclaimedScrollNotReposted(t *testing.T) {
 		want   []int32 // the workshops the second visit's post names, nil for no post
 	}{
 		{name: "nothing changed", setup: []func(*rig){listedShop}},
+		{name: "nothing changed, a workshop out hunting", setup: []func(*rig){awayShop}},
 		{name: "nothing changed, still wanted at the same price", setup: []func(*rig){listedShop, wanting(100)}},
 		{name: "nothing changed, a lower want", setup: []func(*rig){listedShop, wanting(100)}, change: wanting(90)},
 		{name: "a new want", setup: []func(*rig){listedShop}, change: wanting(100), want: []int32{shopA}},

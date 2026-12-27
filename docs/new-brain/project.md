@@ -138,8 +138,10 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       scroll still carried, is remembered for each workshop it named, past the visit, for `saleRemember` (1 h, a
       workshop's longest hunting spell): the post's town, the workshop's want of the scroll and whether it was listed
       there. `offer` names that workshop for the scroll in that town again only once its want is new or higher, it has a
-      listing where it had none, or the hour passed; a workshop the post did not name is offered to as before, so the next
-      post may name it alone. `offers`, `saleRows` (no withdrawal of a withheld scroll) and `SaleTown` read `offer`, so a
+      listing where it had none, or the hour passed. A workshop with no listing named on a window the visit's wait cut
+      under `SaleRosterTTL` is not remembered: it may not have had the time to come. A workshop the post did not name is
+      not withheld, so the next post may name it alone, and once every workshop that wants the scroll is withheld, the
+      ones that do not want it are named at the reference price. `offers`, `saleRows` (no withdrawal of a withheld scroll) and `SaleTown` read `offer`, so a
       supply trip already due may take a scroll withheld at home to another town's workshops. `refreshWanted` does not:
       a withheld wanted scroll stays `Wanted`, so it is no valuable. A post that was claimed is not remembered, whatever
       became of the claim. The memory is the session's (`Project`), so a reconnect forgets it.
@@ -147,7 +149,9 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       store open for a recipe it knows; its roster entry's book now keeps it off every post, listed or not. A post still
       unclaimed whose named workshops all carry the scroll, had it refused or know its recipe by now is dropped
       (`DropHandover("no buyer")`), so the next scroll posts at once; the board keeps the entry to its end, which none of
-      them claims. A party or the supply trip's gap is no reason not to wait: the `workshop` rule runs ahead of the follow
+      them claims. Until then no sale of that recipe is offered (`entryHeld`): the registry would give the new post the
+      old entry's id, with its price, town and window.
+      A party or the supply trip's gap is no reason not to wait: the `workshop` rule runs ahead of the follow
       rows, so a party member's hunting spell is cut as any other's and the town call then releases it, and the gap
       (10 min) is half the roster window. The present brain has none of the three rules; it has the listing fault too (#1611).
     - *No valuable (`Wanted`, valuables' `Hooks.SaleWanted`).* A scroll a workshop of any town of the board wants, that the

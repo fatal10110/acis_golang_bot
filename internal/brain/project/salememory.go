@@ -12,7 +12,8 @@ import (
 // the workshops it named until the board changes for one of them (a want new or higher than the one it
 // had, a listing in the town where it had none) or saleRemember passed. A post every one of whose
 // workshops can no longer buy the scroll is not waited for. Neither sends a frame: the first only
-// names fewer workshops (offer), the second drops the customer's slot (the trade's DropHandover).
+// names fewer workshops (offer), the second drops the customer's slot (the trade's DropHandover). The
+// board keeps a dropped post to its end, so no sale of its recipe is offered until then (entryHeld).
 
 // saleRemember is how long an unclaimed post keeps its workshops from the scroll's next post: a
 // workshop's longest hunting spell (WorkshopPolicy.HuntMax's default), so one that was out has been
@@ -44,13 +45,17 @@ func listed(board *botclient.MarketView, town int, owner int32) bool {
 	return slices.ContainsFunc(board.Listings(), func(l botclient.MarketListing) bool { return l.Town() == town && l.Owner() == owner })
 }
 
-// notePost keeps the post id of offer o in town as the pending one (watchPost).
-func (p *Project) notePost(id int, o saleOffer, town int, now time.Time) {
+// notePost keeps the post id of offer o in town, waiting ttl, as the pending one (watchPost). A workshop
+// with no listing in town named on a window the visit's wait cut under SaleRosterTTL is left out of the
+// memory: it may not have had the time to come, so its silence says nothing.
+func (p *Project) notePost(id int, o saleOffer, town int, ttl time.Duration, now time.Time) {
 	board := p.d.Market.Board(now)
 	wants := p.wants(o.scroll, o.owners, now)
 	asked := make(map[int32]saleAsked, len(o.owners))
 	for _, w := range o.owners {
-		asked[w] = saleAsked{town: town, want: wants[w], listed: listed(board, town, w)}
+		if in := listed(board, town, w); in || ttl >= botclient.SaleRosterTTL {
+			asked[w] = saleAsked{town: town, want: wants[w], listed: in}
+		}
 	}
 	p.pending = salePost{id: id, scroll: o.scroll, asked: asked}
 }
@@ -59,7 +64,7 @@ func (p *Project) notePost(id int, o saleOffer, town int, now time.Time) {
 // unclaimed with the scroll still carried, it expired: its workshops are remembered for saleRemember.
 // Still unclaimed with none of its workshops able to buy the scroll (dead), the customer's slot is
 // dropped at once ("no buyer"), so the next scroll may post; the board keeps the entry to its end, which
-// no workshop claims.
+// no workshop claims, and no sale of its recipe is offered until then (entryHeld).
 func (p *Project) watchPost(now time.Time) {
 	post := p.pending
 	if post.id == 0 {
@@ -90,6 +95,16 @@ func (p *Project) watchPost(now time.Time) {
 		p.pending = salePost{}
 		p.d.Trade.DropHandover("no buyer")
 	}
+}
+
+// entryHeld reports whether the board holds a hand-over of the bot's own for the recipe a sale of scroll
+// posts. A post of it would get that entry's id back, with its price, town and window (the registry's
+// PostHandoverFor), so none is offered until the entry ends.
+func (p *Project) entryHeld(scroll int32, now time.Time) bool {
+	recipes, self := p.recipeScrolls()[scroll], p.d.World.Self.ObjectID
+	return len(recipes) > 0 && slices.ContainsFunc(p.d.Market.Board(now).Handovers(), func(h Handover) bool {
+		return h.Customer() == self && h.Recipe() == recipes[0]
+	})
 }
 
 // dead reports whether no workshop of owners can buy scroll any more: each one's roster entry holds its
