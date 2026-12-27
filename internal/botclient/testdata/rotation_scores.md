@@ -34,6 +34,47 @@ after a row, a skill or the fight model changes (PR CI fails when this file is s
 |---|---|---|---|---|---|---|
 | none | - | - | - | - | - | - |
 
+## Per monster
+
+The same two plays of each row compared one monster at a time (#1605, stage A): a row play is listed
+when against some monster of its mix the greedy play kills more than 10 % faster than the row's
+order, whatever MP it spends; "within budget" counts those it also kills within the row's MP budget.
+"share" is their part of the mix's spawn weight. The worst monsters are named: the row's kill time
+and MP to the greedy play's, and the gap. As everywhere in this table, the killing action counts by
+the share of it the monster's HP needed, so a gap against a monster of a few casts leans on that.
+
+Compared: 112 row plays, 10990 monsters counted once a row play. Largest gap of one monster: 40.6 % (ES (22) bow with shots, Tasaba Lizardman Shaman (21640)).
+
+| row | monsters | over | within budget | share | worst |
+|---|---|---|---|---|---|
+| WA (1) with shots | 61 | 2 | 2 | 2 % | Tasaba Lizardman Shaman (21640): 2.4 s, 71 MP to 2.0 s, 71 MP, 19.8 %; Dread Wolf (20783): 2.7 s, 71 MP to 2.4 s, 71 MP, 12.3 % |
+| RO (7) dagger | 61 | 2 | 2 | 2 % | Tasaba Lizardman Shaman (21640): 5.1 s, 75 MP to 4.6 s, 34 MP, 10.6 %; Tasaba Lizardman Sniper (21642): 9.1 s, 109 MP to 8.2 s, 109 MP, 10.2 % |
+| RO (7) dagger with shots | 61 | 5 | 5 | 6 % | Tasaba Lizardman Shaman (21640): 3.7 s, 75 MP to 2.6 s, 34 MP, 28.2 %; Dread Wolf (20783): 3.9 s, 75 MP to 2.9 s, 34 MP, 26.2 %; Hatu Weird Bee (20928): 4.2 s, 75 MP to 3.3 s, 34 MP, 21.2 % |
+| RO (7) bow | 61 | 13 | 13 | 15 % | Tasaba Lizardman Shaman (21640): 4.7 s, 127 MP to 2.8 s, 74 MP, 40.5 %; Hatu Weird Bee (20928): 5.1 s, 127 MP to 3.2 s, 74 MP, 37.6 %; Dread Wolf (20783): 5.1 s, 127 MP to 3.2 s, 74 MP, 37.2 % |
+| RO (7) bow with shots | 61 | 13 | 13 | 15 % | Tasaba Lizardman Shaman (21640): 4.0 s, 53 MP to 2.4 s, 74 MP, 39.7 %; Hatu Weird Bee (20928): 4.4 s, 127 MP to 2.7 s, 74 MP, 37.6 %; Dread Wolf (20783): 4.4 s, 127 MP to 2.8 s, 74 MP, 37.2 % |
+| TH (8) | 124 | 1 | 1 | 0 % | Dark Omen Invader Elite Soldier (21767): 9.6 s, 359 MP to 8.6 s, 359 MP, 11.1 % |
+| ES (22) dagger | 61 | 5 | 5 | 4 % | Tasaba Lizardman Sniper (21643): 8.6 s, 75 MP to 7.6 s, 109 MP, 10.7 %; Tasaba Lizardman Sniper (21642): 8.8 s, 109 MP to 7.9 s, 109 MP, 10.5 %; Tasaba Lizardman Shaman (21640): 4.9 s, 75 MP to 4.4 s, 34 MP, 10.4 % |
+| ES (22) dagger with shots | 61 | 6 | 6 | 7 % | Tasaba Lizardman Shaman (21640): 3.5 s, 75 MP to 2.5 s, 34 MP, 28.0 %; Dread Wolf (20783): 3.9 s, 75 MP to 2.9 s, 34 MP, 24.3 %; Hatu Weird Bee (20928): 4.2 s, 75 MP to 3.4 s, 34 MP, 18.8 % |
+| ES (22) bow | 61 | 14 | 13 | 20 % | Tasaba Lizardman Shaman (21640): 4.6 s, 127 MP to 2.7 s, 74 MP, 40.6 %; Hatu Weird Bee (20928): 5.0 s, 127 MP to 3.1 s, 74 MP, 37.6 %; Dread Wolf (20783): 5.0 s, 127 MP to 3.2 s, 74 MP, 37.3 % |
+| ES (22) bow with shots | 61 | 13 | 13 | 15 % | Tasaba Lizardman Shaman (21640): 4.0 s, 127 MP to 2.4 s, 74 MP, 40.6 %; Hatu Weird Bee (20928): 4.4 s, 127 MP to 2.7 s, 74 MP, 37.6 %; Dread Wolf (20783): 4.4 s, 127 MP to 2.8 s, 74 MP, 37.3 % |
+| PW (23) | 124 | 1 | 1 | 0 % | Dark Omen Invader Elite Soldier (21767): 9.1 s, 359 MP to 8.2 s, 359 MP, 10.5 % |
+| EW (26) | 61 | 14 | 12 | 20 % | Tasaba Lizardman Sniper (21643): 10.6 s, 88 MP to 9.0 s, 98 MP, 14.9 %; Wasp Leader (20935): 10.7 s, 118 MP to 9.1 s, 98 MP, 14.8 %; Tasaba Lizardman Shaman (21640): 10.7 s, 118 MP to 9.1 s, 98 MP, 14.8 % |
+| EW (26) with shots | 61 | 23 | 23 | 29 % | Granite Golem (20083): 8.7 s, 118 MP to 6.9 s, 98 MP, 20.9 %; Wyrm (20176): 8.6 s, 118 MP to 6.9 s, 98 MP, 20.5 %; Tyrant (20192): 8.6 s, 118 MP to 6.9 s, 98 MP, 20.5 % |
+| PK (32) | 61 | 2 | 2 | 2 % | Wasp Leader (20935): 17.0 s, 157 MP to 15.1 s, 176 MP, 11.4 %; Tasaba Lizardman Sniper (21642): 14.9 s, 157 MP to 13.3 s, 144 MP, 10.9 % |
+| SK (33) | 124 | 2 | 2 | 0 % | Dark Omen Invader Elite Soldier (21767): 16.1 s, 496 MP to 13.5 s, 426 MP, 16.5 %; Dark Omen Invader Elite Soldier (21766): 16.6 s, 496 MP to 13.9 s, 426 MP, 16.5 % |
+| SK (33) with shots | 124 | 2 | 2 | 0 % | Ghost of Guillotine (21576): 14.2 s, 515 MP to 12.1 s, 509 MP, 14.8 %; Dark Omen Invader Elite Soldier (21767): 8.4 s, 351 MP to 7.6 s, 331 MP, 10.0 % |
+| AS (35) dagger | 61 | 2 | 2 | 2 % | Tasaba Lizardman Shaman (21640): 3.5 s, 112 MP to 2.6 s, 71 MP, 26.9 %; Dread Wolf (20783): 4.3 s, 112 MP to 3.6 s, 71 MP, 16.4 % |
+| AS (35) dagger with shots | 61 | 7 | 7 | 9 % | Tasaba Lizardman Shaman (21640): 3.0 s, 112 MP to 1.9 s, 71 MP, 36.7 %; Dread Wolf (20783): 3.4 s, 112 MP to 2.4 s, 71 MP, 31.0 %; Hatu Weird Bee (20928): 3.7 s, 112 MP to 2.7 s, 71 MP, 25.3 % |
+| AS (35) bow | 61 | 13 | 13 | 15 % | Tasaba Lizardman Shaman (21640): 4.5 s, 127 MP to 2.7 s, 74 MP, 40.6 %; Hatu Weird Bee (20928): 4.9 s, 127 MP to 3.0 s, 74 MP, 37.6 %; Dread Wolf (20783): 4.9 s, 127 MP to 3.1 s, 74 MP, 37.3 % |
+| AS (35) bow with shots | 61 | 13 | 13 | 15 % | Tasaba Lizardman Shaman (21640): 3.8 s, 53 MP to 2.3 s, 74 MP, 39.4 %; Hatu Weird Bee (20928): 4.2 s, 127 MP to 2.6 s, 74 MP, 37.6 %; Dread Wolf (20783): 4.2 s, 127 MP to 2.6 s, 74 MP, 37.3 % |
+| AW (36) | 124 | 1 | 1 | 0 % | Dark Omen Invader Elite Soldier (21767): 8.8 s, 442 MP to 7.9 s, 442 MP, 10.5 % |
+| MO (47) | 61 | 8 | 8 | 9 % | Tasaba Lizardman (20784): 3.6 s, 130 MP to 2.8 s, 96 MP, 22.1 %; Hatu Brown Bear (20930): 3.7 s, 130 MP to 2.9 s, 96 MP, 21.7 %; Wasp Leader (20935): 3.3 s, 86 MP to 2.6 s, 96 MP, 20.6 % |
+| MO (47) with shots | 61 | 1 | 1 | 1 % | Tasaba Lizardman (21639): 4.5 s, 130 MP to 4.0 s, 130 MP, 11.0 % |
+| TY (48) | 124 | 17 | 17 | 12 % | Vampire Wizard (21588): 5.2 s, 357 MP to 3.4 s, 184 MP, 35.1 %; Splinter Stakato (21508): 4.8 s, 289 MP to 3.2 s, 184 MP, 34.6 %; Needle Stakato Walker (21514): 4.8 s, 289 MP to 3.2 s, 184 MP, 34.6 % |
+| TY (48) with shots | 124 | 21 | 21 | 15 % | Needle Stakato Soldier (21515): 5.0 s, 289 MP to 3.2 s, 184 MP, 34.9 %; Vampire Magician (21585): 5.0 s, 289 MP to 3.2 s, 184 MP, 34.9 %; Vampire Adept (21586): 5.0 s, 289 MP to 3.2 s, 184 MP, 34.9 % |
+| WC (52) | 124 | 10 | 10 | 4 % | Dark Omen Invader Elite Soldier (21767): 30.6 s, 482 MP to 24.8 s, 442 MP, 19.1 %; Dark Omen Invader Elite Soldier (21766): 31.4 s, 482 MP to 27.0 s, 482 MP, 14.1 %; Atrox (21573): 56.9 s, 850 MP to 49.2 s, 810 MP, 13.5 % |
+| WC (52) with shots | 124 | 1 | 1 | 0 % | Atrox (21573): 39.5 s, 666 MP to 35.5 s, 626 MP, 10.0 % |
+
 ## Rows
 
 | row | levels | weapon | start charges | MP budget | row s | row MP | greedy s | greedy MP | faster | shots: row s | shots: row MP | shots: greedy s | shots: greedy MP | shots: faster | scored steps, in row order | left out | learned attacks with no step |
