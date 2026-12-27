@@ -157,6 +157,8 @@ type Project struct {
 	saleReq  bool
 	wanted   map[int32]bool
 	wantedAt time.Time
+	// wantedRead is what wanted was made of; it holds only while wanted is non-nil.
+	wantedRead wantedRead
 	// The posts no workshop claimed (#1610, salememory.go), which outlive the visit: visitEnd ends the
 	// visit's wait for its posts, pending is the post the board holds unclaimed, unsold what it said of
 	// the workshops of the posts that expired.

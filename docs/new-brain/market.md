@@ -93,6 +93,12 @@ The package builds `Action`s only; the kernel's one writer sends them.
    a new file, as trade-handover owns `errand/player.go`) and `warehouse/queued.go` (`Warehouse.Queued`, which
    `Ahead` cannot answer for the chain's own source), and the `botclient/surface_market.go` constants.
 6. **A fix over the present code:** `StepShares` copes with a nil inventory map.
+7. **What did not change is not taken again (#1613).** A board's version moves about seven times a second on a live
+   fleet, mostly for wants, demand and claims. `boardListings` keeps an owner's cached rows when the list shows the
+   same ones, holds their prices anew as before (`holdPrices`, so a held price ends when it did) and rebuilds the
+   market prices only when some owner's rows changed, came or went. The demand tick works out the board's hunt totals
+   once for a view's version and the bot's object id (`huntTotals`) and counts the bag once a pass (`bag`); what a
+   bot hunts, finds and takes first is as before.
 
 ## Specs the demand lane must register with its entry
 

@@ -75,6 +75,53 @@ type demandHunt struct {
 	huntAt     time.Time
 	refused    *botclient.PartyHunt
 	refusedWhy string
+	// totals are the board's hunt totals as last worked out and totalsOf what of
+	// (huntTotals); both zero for an empty board.
+	totals   []huntTotal
+	totalsOf totalsKey
+}
+
+// huntTotal is one wanted item of the board's hunt totals (MarketView.HuntTotals) as the
+// bot reads it: the highest price a buyer posted, and whether it is open to the bot, one it
+// has not found and whose claims leave room for it.
+type huntTotal struct {
+	item  int32
+	price int64
+	open  bool
+}
+
+// totalsKey is what the hunt totals are made of: the version of the board's view and the
+// bot's object id, whose own claims count.
+type totalsKey struct {
+	version uint64
+	self    int32
+}
+
+// huntTotals are the board's hunt totals at now, worked out once for a version of the
+// board: the demand tick asks for them twice, for its finds (wantChecks) and for the loot's
+// set (DemandWants), and they cost a pass over every want, demand piece and claim of the
+// board (#1613). A new slice each time they are worked out, so a caller keeps its own.
+func (m *Market) huntTotals(now time.Time) []huntTotal {
+	v, self := m.readBoard(now), m.d.World.Self.ObjectID
+	d := &m.hunt
+	if key := (totalsKey{version: v.Version(), self: self}); key != d.totalsOf {
+		d.totals, d.totalsOf = nil, key
+		for item, t := range v.HuntTotals() {
+			d.totals = append(d.totals, huntTotal{item: item, price: t.Price(), open: !slices.Contains(t.Found(), self) && t.Room(self)})
+		}
+	}
+	return d.totals
+}
+
+// bag is how many of each item template the bot carries, every stack counted (carried of
+// every template at once, for a pass over the board's items).
+func (m *Market) bag() map[int32]int32 {
+	items := m.d.World.Inventory.Items
+	out := make(map[int32]int32, len(items))
+	for _, it := range items {
+		out[it.TemplateID] += it.Count
+	}
+	return out
 }
 
 // demandClaim is a want claim the bot holds: since when, whether it holds a lower spot
@@ -222,16 +269,17 @@ func (m *Market) DemandWants(now time.Time) map[int32]int64 {
 	if m.registry() == nil || !m.scrollSaleOn() && !m.itemSaleOn() || m.demandSettings().Weight <= 0 {
 		return nil
 	}
-	d, self := &m.hunt, m.d.World.Self.ObjectID
+	d := &m.hunt
+	totals, bag := m.huntTotals(now), m.bag()
 	var out map[int32]int64
-	for item, t := range m.readBoard(now).HuntTotals() {
-		if t.Price() <= 0 || slices.Contains(t.Found(), self) || !t.Room(self) || now.Before(d.cool[item]) || m.carried(item) > 0 || !m.demandRoute(item) || m.demands(item) {
+	for _, t := range totals {
+		if t.price <= 0 || !t.open || now.Before(d.cool[t.item]) || bag[t.item] > 0 || !m.demandRoute(t.item) || m.demands(t.item) {
 			continue
 		}
 		if out == nil {
 			out = make(map[int32]int64)
 		}
-		out[item] = t.Price()
+		out[t.item] = t.price
 	}
 	return out
 }
@@ -408,11 +456,13 @@ func (m *Market) wantChecks(now time.Time) {
 	d, r, self := &m.hunt, m.registry(), m.d.World.Self.ObjectID
 	set := m.demandSettings()
 	held := make(map[int32]int32)
-	for item := range m.readBoard(now).HuntTotals() {
+	totals, bag := m.huntTotals(now), m.bag()
+	for _, t := range totals {
+		item := t.item
 		if !m.demandRoute(item) || m.demands(item) {
 			continue
 		}
-		n := m.carried(item)
+		n := bag[item]
 		held[item] = n
 		if prev, seen := d.held[item]; !seen || n <= prev {
 			continue

@@ -121,11 +121,18 @@ func (m *Market) endListing(owner int32, now time.Time) {
 		return
 	}
 	delete(k.byOwner, owner)
+	m.holdPrices(l.rows, now)
+}
+
+// holdPrices holds the price of each template rows list for ListingTTL from now (the
+// cheaper one where a hold runs already): what a listing that goes leaves behind.
+func (m *Market) holdPrices(rows []listingRow, now time.Time) {
+	k := &m.book
 	if k.faded == nil {
 		k.faded = make(map[int32]fadedPrice)
 	}
 	until := now.Add(m.policy().ListingTTL)
-	for _, r := range l.rows {
+	for _, r := range rows {
 		p := r.price
 		if f, ok := k.faded[r.item]; ok && now.Before(f.until) {
 			p = min(p, f.price)

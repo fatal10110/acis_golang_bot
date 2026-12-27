@@ -102,7 +102,7 @@ func datapackOf() *datapack.Datapack {
 // it are the real ones; the gear, the multisell, the warehouse, the spots and the
 // supply trip are off (nil) unless a test builds them.
 type rig struct {
-	t       *testing.T
+	t       testing.TB
 	w       *botclient.World
 	p       *botclient.Persona
 	cfg     *botclient.BrainConfig
@@ -119,13 +119,13 @@ type rig struct {
 }
 
 // newRig is a rig carrying items. mod edits the persona.
-func newRig(t *testing.T, mod func(*botclient.Persona), items ...botclient.Item) *rig {
+func newRig(t testing.TB, mod func(*botclient.Persona), items ...botclient.Item) *rig {
 	t.Helper()
 	return newRigDP(t, datapackOf(), mod, items...)
 }
 
 // newRigDP is newRig over datapack dp, which a test edits from datapackOf's.
-func newRigDP(t *testing.T, dp *datapack.Datapack, mod func(*botclient.Persona), items ...botclient.Item) *rig {
+func newRigDP(t testing.TB, dp *datapack.Datapack, mod func(*botclient.Persona), items ...botclient.Item) *rig {
 	t.Helper()
 	p := botclient.DefaultPersona()
 	p.IdleChance, p.AutoShots = 0, false
