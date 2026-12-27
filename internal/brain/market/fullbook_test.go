@@ -33,10 +33,12 @@ func TestFullBookPostsNoScroll(t *testing.T) {
 	}{
 		{name: "a place left", room: 2, others: []int32{selfID + 1}, want: []int32{driveA, driveB, driveC}},
 		{name: "a full book", room: 1},
-		{name: "two others know the hunted recipe", room: 2, others: []int32{selfID + 1, selfID + 2}, want: []int32{driveB, driveC}},
+		// The drive's board is a pass old: it still asks for the recipe two now know. The chain's is an
+		// intermediate the top needs.
+		{name: "two others know the recipe", room: 2, others: []int32{selfID + 1, selfID + 2}, want: []int32{driveC}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			r := driveRig(t, map[int32][]int32{selfID: {chainTop}}, &botclient.DriveBoard{Asks: []botclient.DriveAsk{{Scroll: driveB, Recipe: chainMid, Level: 4, Workshops: 1, Worth: 1000}}})
+			r := driveRig(t, map[int32][]int32{selfID: {chainTop}}, &botclient.DriveBoard{Asks: []botclient.DriveAsk{{Scroll: driveB, Recipe: chainLow, Level: 4, Workshops: 1, Worth: 1000}}})
 			r.w.Self.StorageLimits.DwarfRecipe = tt.room
 			r.w.Recipes.Dwarven = []int32{chainTop}
 			knownBy(r.cfg.Market, chainLow, tt.others...)

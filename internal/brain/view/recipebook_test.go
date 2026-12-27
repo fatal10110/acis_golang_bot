@@ -13,7 +13,7 @@ const (
 	shelfGear, shelfOther       int32 = 1, 2
 	shelfPart, shelfPartChance  int32 = 3, 4
 	shelfShot, shelfShot2       int32 = 5, 6
-	shelfCommon                 int32 = 7
+	shelfCommon, shelfPart2     int32 = 7, 8
 	shelfPartItem, shelfOreItem int32 = 1884, 1864
 )
 
@@ -43,6 +43,7 @@ func shelfTravel(t *testing.T) (*botclient.TravelMap, map[int32]datapack.Recipe)
 		shelfShot:       rcp(shelfShot, shots[0], 100, true, shelfOreItem),
 		shelfShot2:      rcp(shelfShot2, shots[1], 100, true, shelfOreItem),
 		shelfCommon:     rcp(shelfCommon, 102, 100, false, shelfOreItem),
+		shelfPart2:      rcp(shelfPart2, shelfPartItem, 100, true, shelfOreItem),
 	}
 	return botclient.NewTravelMap(&datapack.Datapack{Recipes: recipes, Spawnlist: &datapack.Spawnlist{}}, botclient.SupplyConfig{}), recipes
 }
@@ -115,7 +116,7 @@ func TestShelfTakes(t *testing.T) {
 		{name: "a second shot", book: []int32{shelfShot}, roster: two(shelfShot2), recipe: shelfShot2},
 		{name: "an intermediate the book needs", book: []int32{shelfGear}, roster: two(shelfPart), recipe: shelfPart, want: true},
 		{name: "an intermediate nothing of the book takes", book: []int32{shelfOther}, roster: two(shelfPart), recipe: shelfPart},
-		{name: "an intermediate the book makes", book: []int32{shelfGear, shelfPart}, roster: two(shelfPartChance), recipe: shelfPartChance},
+		{name: "an intermediate the book makes", book: []int32{shelfGear, shelfPart}, roster: two(shelfPart2), recipe: shelfPart2},
 		{name: "a chance recipe of it is never crafted", book: []int32{shelfGear}, roster: two(shelfPartChance), recipe: shelfPartChance},
 		{name: "a chance recipe in the book makes it not", book: []int32{shelfGear, shelfPartChance}, roster: two(shelfPart), recipe: shelfPart, want: true},
 	} {

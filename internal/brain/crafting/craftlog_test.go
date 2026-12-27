@@ -48,8 +48,10 @@ func TestOwnCraftLogged(t *testing.T) {
 			r.c.startMake(t0)
 			var out bytes.Buffer
 			r.c.d.Log = slog.New(slog.NewTextHandler(&out, nil))
-			r.c.d.Persona.Crafter.CheckEvery = 0
-			r.c.c.own = !tt.clan
+			// The workshop's persona keeps the clan cycle off; a clan's craft is a crafter's.
+			if !tt.clan {
+				r.c.d.Persona.Crafter.CheckEvery, r.c.c.own = 0, true
+			}
 			ownCraft(r, at(time.Second))
 			r.feed(at(time.Second+100*time.Millisecond), tt.events...)
 			var lines []string
