@@ -22,12 +22,24 @@ func TestDemandWantsSeeEveryChange(t *testing.T) {
 	reg.SetWants(workshop, []botclient.WantPiece{benchWant(scrollTop)})
 	wants("a want made", 1000)
 	wants("nothing changed", 1000)
+	if a, b := r.m.huntTotals(at(time.Second)), r.m.huntTotals(at(time.Second)); &a[0] != &b[0] {
+		t.Error("the totals of a board that did not move are worked out again")
+	}
 	reg.ClaimWant(selfID, scrollTop, true, time.Hour, t0)
 	wants("the bot found it", 0)
 	r.w.Self.ObjectID = selfID + 1
 	wants("another bot's find", 1000)
 	reg.SetWants(workshop, nil)
 	wants("the want gone", 0)
+	reg.ReleaseWant(selfID, scrollTop)
+	one := benchWant(scrollTop)
+	one.SetUnits(1)
+	reg.SetWants(workshop, []botclient.WantPiece{one})
+	wants("a want of one unit", 1000)
+	// A unit takes two hunters.
+	reg.ClaimWant(selfID+2, scrollTop, false, time.Hour, t0)
+	reg.ClaimWant(selfID+3, scrollTop, false, time.Hour, t0)
+	wants("two other bots hunting the unit", 0)
 }
 
 // TestDemandFindCountsEveryStack is that the demand tick's find reads what the bot carries over every

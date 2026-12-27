@@ -144,14 +144,14 @@ func TestWantedSeesEveryInput(t *testing.T) {
 // TestWantedKeptWhileNothingChanged is that a reading made of what the last one was made of is not
 // worked out again (#1613): the set stands as it was made, at any later decision.
 func TestWantedKeptWhileNothingChanged(t *testing.T) {
-	r := newRig(t, nil, nil, adena(5000), scrollOf(10, scMid))
+	// Four scrolls, held in no order of their own: the reading is the same all the same.
+	r := newRig(t, nil, nil, adena(5000), scrollOf(10, scMid), scrollOf(11, scShirt), scrollOf(12, scProd), scrollOf(13, scShot))
 	r.workshop(shopA, 100, 5)
 	r.board().SetWants(shopA, []botclient.WantPiece{want(scMid, 55000)})
 	r.pj.saleTick(at(time.Minute))
-	made := r.pj.wanted
 	// A mark a working out would drop.
-	made[0] = true
-	for i := range 3 {
+	r.pj.wanted[0] = true
+	for i := range 20 {
 		r.pj.saleTick(at(time.Minute + time.Duration(i+1)*wantedEvery))
 	}
 	if !r.pj.Wanted(0) || !r.pj.Wanted(scMid) {

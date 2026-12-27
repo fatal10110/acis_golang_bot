@@ -100,9 +100,6 @@ func (p *Project) refreshWanted(now time.Time) {
 // it (saleOwners). The wants are read once, whatever the number of scrolls and of wants.
 func (p *Project) wantedOf(board *botclient.MarketView, sale []int32, now time.Time) map[int32]bool {
 	out := make(map[int32]bool)
-	if len(sale) == 0 {
-		return out
-	}
 	askers := make([][]int32, len(sale))
 	for _, w := range board.Wants() {
 		if i := slices.Index(sale, w.Item()); i >= 0 {
