@@ -41,6 +41,9 @@ type runLog struct {
 	// PresetChanges counts the `bot starts` lines that name another preset
 	// than the account's first one; the first one stays.
 	PresetChanges int
+	// Switches counts, per account and switch name, the session meter lines
+	// whose switches= names it; a line without the key names none.
+	Switches map[string]map[string]int
 }
 
 // The two values of the meter's brain=, as botclient writes them.
@@ -64,6 +67,7 @@ func parseLog(r io.Reader) (*runLog, error) {
 		Preset:    map[string]string{},
 
 		AccountSessions: map[string]int{},
+		Switches:        map[string]map[string]int{},
 	}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 1<<20), maxLine)
@@ -120,6 +124,7 @@ func (l *runLog) addMeter(f map[string]string) error {
 	}
 	l.Brain[name] = brain
 	l.AccountSessions[name]++
+	l.addSwitches(name, f["switches"])
 	a := l.Accounts[name]
 	if a == nil {
 		a = &account{}

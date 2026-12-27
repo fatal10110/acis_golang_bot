@@ -8,6 +8,9 @@
 // prints the verdict too: each half, each preset, and the new half's
 // difference from the present half beside the margin of the present half.
 //
+// Inside one brain it prints the same comparison of the bots with a switch on
+// (`switches=` on the meter lines) against those with it off.
+//
 // It prints aggregates only: no account or character name leaves memory.
 package main
 
@@ -27,6 +30,7 @@ type config struct {
 	Reps    int
 	Effects []float64
 	Profile string // a CPU profile to split by brain label, or empty
+	Switch  string // the one switch to compare, or empty for every switch the log names
 }
 
 func main() {
@@ -36,6 +40,7 @@ func main() {
 	flag.IntVar(&cfg.Reps, "n", 2000, "random splits per sample size")
 	flag.StringVar(&effects, "effects", "4,8,13,40", "effects to catch, in percent, comma separated")
 	flag.StringVar(&cfg.Profile, "profile", "", "a CPU profile (pprof, gzipped or not) to split by its brain label")
+	flag.StringVar(&cfg.Switch, "switch", "", "compare the bots with this switch= on against those with it off (default: every switch the log names)")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "usage: brain-margin [flags] ui.log\n")
 		flag.PrintDefaults()
@@ -101,10 +106,16 @@ func readProfileFile(path string) (*cpuProfile, error) {
 
 // run prints the margin of the run (of its present half when it holds both
 // brains), the halves by brain with the verdict, and the CPU by brain when a
-// profile is given.
+// profile is given. Then it compares, inside each brain, the bots with a
+// switch on against those with it off (printSwitches).
 func run(w io.Writer, l *runLog, prof *cpuProfile, cfg config) error {
 	h := groupByBrain(l)
 	if h.Brain[brainPresent] == nil {
+		// A switch is compared inside one brain, so a named one needs no present half.
+		if cfg.Switch != "" && h.Brain[brainNew] != nil {
+			printSwitches(w, l, cfg)
+			return nil
+		}
 		return fmt.Errorf("no account on the present brain: the margin needs a run of it")
 	}
 	judged := l
@@ -118,6 +129,7 @@ func run(w io.Writer, l *runLog, prof *cpuProfile, cfg config) error {
 	if err := verdict(w, l, cfg); err != nil {
 		return err
 	}
+	printSwitches(w, l, cfg)
 	if prof != nil {
 		cpuReport(w, prof, h)
 	}
