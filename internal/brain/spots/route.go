@@ -337,6 +337,9 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 	}
 	if answer == routeHeldBack {
 		// Neither avoided nor counted, so it asks for no run of its own: the crowd yields.
+		// The pick ends here for a bot that keeps the spot it holds, which would else
+		// pick again on its next tick.
+		v.retryAt = f.now.Add(spotRetry)
 		return false
 	}
 	until := f.now.Add(routeAvoid)

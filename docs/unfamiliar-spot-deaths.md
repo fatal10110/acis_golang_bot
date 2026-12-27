@@ -484,7 +484,8 @@ avoided for five minutes and the pick runs again. A pick run refuses at most 3 c
 and, on a count of its own, 3 for a crowded one, so a crowd never takes a refusal from a risky walk; the
 next claim of the sort is kept. A risky claim past its count is not kept while a crowded refusal is in
 force (this pick's or an earlier one's avoid): it is given back without an avoid (`refused: crowd first`)
-and the run ends, so the crowd yields first and the rule never leaves a bot a riskier walk. As the fleet bar does, a pick left with no spot and no trip yields, the
+and the run ends, so the crowd yields first and the rule never leaves a bot a riskier walk. A bot that
+keeps the spot it holds looks again after `spotRetry`. As the fleet bar does, a pick left with no spot and no trip yields, the
 crowd first: the crowded spots are not avoided any more and the pick runs again refusing only risky walks,
 which is the pick as it was before the crowd rule. Still with none, the refused spots are taken with the
 question only noted. A yielded line says `yielded`; the bot is never left with no spot where it has one

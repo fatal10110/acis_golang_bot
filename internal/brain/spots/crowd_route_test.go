@@ -219,6 +219,32 @@ func TestRouteCrowdAvoidYieldsBeforeARisk(t *testing.T) {
 	}
 }
 
+// TestRouteHeldBackKeepsTheHeldSpot holds a pick that gives a risky claim back for the crowd
+// while the bot holds a spot it would leave (outlevelled): it keeps the spot, and looks again
+// a spotRetry later, not on its next tick.
+func TestRouteHeldBackKeepsTheHeldSpot(t *testing.T) {
+	s, buf := crowdRig(t, func(z int32) []datapack.Spot {
+		low := spotXY("low", 1000, 2300)
+		low.MinLevel, low.MaxLevel = 8, 10
+		spots := []datapack.Spot{low, spotXY("near", 4500, 2000), packSpot("over", 1000, 5000, 3, 40, z)}
+		return append(append(spots, hardSpots()...), crowd(z, routeCrowd, 20)...)
+	})
+	if _, ok := s.registry().ClaimN([]int{0}, 1); !ok {
+		t.Fatal("the low spot was not claimed")
+	}
+	s.visit.idx, s.visit.held, s.visit.weight = 0, true, 1
+	if !s.repicks(at(0)) {
+		t.Fatal("the bot does not pick off its outlevelled spot")
+	}
+	s.pickSpot(at(0))
+	if f := s.Farm(); !f.Held || f.Spot != 0 || len(lineOf(buf, "hard3")) != 1 {
+		t.Fatalf("farms %+v, want the held spot kept after the last risky claim was given back:\n%s", f, buf)
+	}
+	if s.repicks(at(spotRetry-time.Millisecond)) || !s.repicks(at(spotRetry)) {
+		t.Errorf("want the next pick a spotRetry later:\n%s", buf)
+	}
+}
+
 // TestRouteCrowdedGoOrderIsNoted holds that a go order past a crowd is taken, its line
 // saying so.
 func TestRouteCrowdedGoOrderIsNoted(t *testing.T) {
