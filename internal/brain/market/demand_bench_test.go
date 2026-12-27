@@ -49,3 +49,57 @@ func BenchmarkDemandTick(b *testing.B) {
 		r.m.DemandTick(now)
 	}
 }
+
+// BenchmarkBoardIntake is the market's read of a moved board whose sell listings did not change
+// (Market.Board, boardListings), as a wanted-scroll reading of the project pays it once a second on a
+// live board: 44 sell listings of 8 rows over 150 templates, a claim moving the version each time. The
+// view is built outside the timer, as every brain shares it.
+func BenchmarkBoardIntake(b *testing.B) {
+	dp := datapackOf()
+	for id := range int32(150) {
+		dp.Prices[25000+id] = 1000
+	}
+	r := newRigDP(b, dp, nil)
+	reg := botclient.NewStoreRegistry([]Point{{}, {X: 100000}}, r.tm, 500, 1)
+	r.cfg.Market = reg
+	for i := range int32(44) {
+		claim, ok := reg.Claim(Point{X: i % 2 * 100000, Y: i * 3}, false)
+		rows := make([]botclient.MarketSellRow, 8)
+		for j := range rows {
+			rows[j].SetItem(25000 + (i*8+int32(j))%150)
+			rows[j].SetCount(10)
+			rows[j].SetPrice(900 + i)
+		}
+		if !ok || !reg.Publish(claim, sellListing(0x30000+i, rows...), t0) {
+			b.Fatal("the board refused a listing")
+		}
+	}
+	reg.SetWants(0x20000, []botclient.WantPiece{benchWant(25000)})
+	now := t0
+	r.m.Board(now)
+	if r.m.Price(25000) == 0 {
+		b.Fatal("the intake priced nothing")
+	}
+	b.ReportAllocs()
+	for i := 0; b.Loop(); i++ {
+		now = now.Add(time.Second)
+		b.StopTimer()
+		if i%2 == 0 {
+			reg.ClaimWant(0x60000, 25000, true, 24*time.Hour, now)
+		} else {
+			reg.ReleaseWant(0x60000, 25000)
+		}
+		reg.Snapshot(0, now)
+		b.StartTimer()
+		r.m.Board(now)
+	}
+}
+
+// benchWant is a want of ten units of item.
+func benchWant(item int32) botclient.WantPiece {
+	var w botclient.WantPiece
+	w.SetItem(item)
+	w.SetUnits(10)
+	w.SetPrice(1000)
+	return w
+}
