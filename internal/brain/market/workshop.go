@@ -124,7 +124,12 @@ func (m *Market) planWorkshopWants(now time.Time) {
 		c.scrolls, c.chain, c.chainRecipe = append(c.scrolls, sw), sw, tg.Recipe
 		planned[t.Recipes()[tg.Recipe].Dwarven]++
 	}
+	shelf := m.shelf(now)
 	for _, tg := range unlearned {
+		// No errand buy of a scroll enough other workshops already know (#1614).
+		if !shelf.Takes(tg.Recipe) {
+			continue
+		}
 		if sw := m.scrollWant(tg, stock, planned); sw.Count > 0 && !slices.ContainsFunc(c.scrolls, func(o needs.Want) bool { return o.Item == sw.Item }) {
 			c.scrolls = append(c.scrolls, sw)
 			planned[t.Recipes()[tg.Recipe].Dwarven]++

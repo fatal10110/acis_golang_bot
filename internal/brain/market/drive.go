@@ -33,18 +33,34 @@ func (m *Market) drive() *botclient.DriveBoard {
 }
 
 // driveAsk is the recipe the drive assigns the workshop at now (DriveBoard.Assign over the roster of
-// the board): its ask, nil for none, and the board, nil with no drive.
+// the board, those with a place on their dwarven page: a full book takes no one's ask, #1614): its
+// ask, nil for none, and the board, nil with no drive.
 func (m *Market) driveAsk(now time.Time) (*botclient.DriveBoard, *botclient.DriveAsk) {
 	b := m.drive()
 	if b == nil {
 		return nil, nil
 	}
-	scroll := b.Assign(m.readBoard(now).Roster())[m.d.World.Self.ObjectID]
+	roster := m.readBoard(now).Roster()
+	if t := m.travel(); t != nil {
+		roster = slices.DeleteFunc(slices.Clone(roster), func(e botclient.RosterEntry) bool {
+			return view.PageFull(m.d.World, t.Recipes(), e.Book(), true)
+		})
+	}
+	scroll := b.Assign(roster)[m.d.World.Self.ObjectID]
 	i := slices.IndexFunc(b.Asks, func(a botclient.DriveAsk) bool { return a.Scroll == scroll })
 	if scroll == 0 || i < 0 {
 		return b, nil
 	}
 	return b, &b.Asks[i]
+}
+
+// shelf is the workshop's book against the board's roster at now (view.Shelf, #1614); it takes
+// every recipe without a board.
+func (m *Market) shelf(now time.Time) view.Shelf {
+	if m.registry() == nil {
+		return view.Shelf{}
+	}
+	return view.NewShelf(m.d.World, m.travel(), m.readBoard(now).Roster())
 }
 
 // driveHunt reports whether h is a hunt of the drive: an item of it a recipe of the board. It does

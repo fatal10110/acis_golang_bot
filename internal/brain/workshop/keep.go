@@ -205,7 +205,8 @@ func (w *Workshop) Learn(last botclient.LearnResult) int32 {
 
 // BuysScroll reports whether the workshop buys recipe scroll t on sale (trade's
 // Hooks.BuysScroll): it neither carries one nor had it refused, and one recipe it teaches is
-// learnable now or at the next craft level (view.LearnableBy), as its targets are; the sell
+// learnable now or at the next craft level (view.LearnableBy), as its targets are, and taken by
+// its shelf (Shelf: enough others do not know it, #1614); the sell
 // store keeps a scroll one level up until the craft reaches it. The present brain's buysScroll
 // sits in scrollsale.go beside the project's, but reads only the workshop's own state (the
 // refused scrolls and the recipes' scrolls), so it is the workshop's here. Off: false.
@@ -216,7 +217,18 @@ func (w *Workshop) BuysScroll(t int32) bool {
 	if view.Carried(w.d.World, t) > 0 || w.refused[t] {
 		return false
 	}
+	shelf := w.Shelf()
 	return slices.ContainsFunc(w.scrollsOf()[t], func(id int32) bool {
-		return view.LearnableBy(w.d.World, w.d.Cfg.Travel.Recipes(), id, 1)
+		return view.LearnableBy(w.d.World, w.d.Cfg.Travel.Recipes(), id, 1) && shelf.Takes(id)
 	})
+}
+
+// Shelf is the workshop's book against the board's roster (view.Shelf): the recipes whose scroll it
+// wants, hunts and buys (market's and spots' Hooks.Shelf). Off, and without a board, it takes every
+// recipe.
+func (w *Workshop) Shelf() view.Shelf {
+	if !w.workshops() || w.d.Cfg.Market == nil {
+		return view.Shelf{}
+	}
+	return view.NewShelf(w.d.World, w.d.Cfg.Travel, w.d.Market.Board(w.now()).Roster())
 }

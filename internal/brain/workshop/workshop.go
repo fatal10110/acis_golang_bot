@@ -243,6 +243,8 @@ type Workshop struct {
 	// holds it.
 	roster   botclient.RosterEntry
 	rostered bool
+	// passed is the scrolls the roster entry names as taken by no recipe of its shelf (#1614).
+	passed passedCache
 	// stock is the craft stock last published, next published at stockNext.
 	stock     []botclient.StockCount
 	stockNext time.Time

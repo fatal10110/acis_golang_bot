@@ -8,6 +8,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -57,6 +58,9 @@ type Hooks struct {
 	// WorkshopGear is the workshop's candidate products with their weights
 	// (workshop's workshopGear: the market board's demand is in it): none.
 	WorkshopGear func() map[int32]int64
+	// Shelf is the workshop's recipe book against the board's roster (workshop's Shelf, #1614):
+	// it takes every recipe.
+	Shelf func() view.Shelf
 	// ProjectHunt is the open recipe project's drop-only ingredients
 	// (project's projectSession.hunt): none.
 	ProjectHunt func() map[int32]bool
