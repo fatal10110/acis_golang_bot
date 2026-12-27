@@ -224,11 +224,12 @@ func (b *Brain) scrollSale(scroll int32, town int, now time.Time) (owners []int3
 // the bot that name a Create Item level at most one below the lowest level
 // of the recipes scroll teaches (a workshop's buysScroll level) and hold
 // none of them: another bot's workshop listings in town that list no
-// workshop row of them, and the board's roster entries of town (#1005)
-// whose book has none of them, so a workshop with no store open, out
-// hunting among them, is named too. A roster entry that skips the scroll
-// (rosterSkips) keeps its owner off the post. away is set when one named has no
-// listing in town. The post names them; each claims only a scroll it buys
+// workshop row of them, and the board's roster entries of town (#1005), so a
+// workshop with no store open, out hunting among them, is named too. A
+// roster entry whose book has one of them, or that skips the scroll
+// (rosterSkips), keeps its owner off the post, listed or not: it claims no
+// such sale (#1611). away is set when one named has no listing in town. The
+// post names them; each claims only a scroll it buys
 // (buysScroll), so a post no one can take never holds the customer in town
 // past its window (ruleHandover holds while it waits).
 func (b *Brain) saleOwners(scroll int32, town int, now time.Time) (owners []int32, away bool) {
@@ -251,9 +252,11 @@ func (b *Brain) saleOwners(scroll int32, town int, now time.Time) (owners []int3
 		}
 	}
 	for _, e := range board.roster {
-		// One that carries the scroll or had it refused buys it on no
-		// sale (buysScroll): its listing names it neither.
-		if e.town == town && slices.Contains(e.skip, scroll) {
+		// One that knows the recipe, carries the scroll or had it
+		// refused buys it on no sale (buysScroll): its listing names it
+		// neither. A listing carries no book, so the roster's says what
+		// a sell or buy store knows.
+		if slices.ContainsFunc(e.book, taught) || e.town == town && slices.Contains(e.skip, scroll) {
 			holds = append(holds, e.owner)
 		}
 	}
@@ -266,7 +269,7 @@ func (b *Brain) saleOwners(scroll int32, town int, now time.Time) (owners []int3
 		}
 	}
 	for _, e := range board.roster {
-		if e.town == town && e.owner != self && !slices.ContainsFunc(e.book, taught) && buys(e.owner, e.createItem) {
+		if e.town == town && e.owner != self && buys(e.owner, e.createItem) {
 			owners = append(owners, e.owner)
 			away = away || !slices.Contains(listed, e.owner)
 		}

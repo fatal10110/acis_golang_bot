@@ -153,7 +153,8 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       old entry's id, with its price, town and window.
       A party or the supply trip's gap is no reason not to wait: the `workshop` rule runs ahead of the follow
       rows, so a party member's hunting spell is cut as any other's and the town call then releases it, and the gap
-      (10 min) is half the roster window. The present brain has none of the three rules; it has the listing fault too (#1611).
+      (10 min) is half the roster window. The present brain has none of the three rules; the listing fault is fixed there
+      too (#1611).
     - *No valuable (`Wanted`, valuables' `Hooks.SaleWanted`).* A scroll a workshop of any town of the board wants, that the
       bot sells (`Market.SaleScroll`), is no valuable, carried or stored (`row`). Carried, the market's `Keeps` held it
       already (a sale scroll is kept for its sale); the stored row had no such test, so a wanted scroll in the private
