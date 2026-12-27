@@ -9,9 +9,16 @@ import (
 
 // BenchmarkDemandTick is the demand tick of a hunter with a sale route, once per demandCheck, on a
 // board of a real size (#1613): 577 wanted items, 100 workshops of 128 wants each, 963 customers'
-// demand and 1920 claims, the bot carrying 60 stacks. The board does not move between ticks; its
-// view is built before the timer, as every brain shares it.
+// demand and 1920 claims, the bot carrying 60 stacks. The board has not moved since the last tick, or
+// a claim moved it (a live board moves about seven times a second, so this is the usual tick). The
+// moved view is built outside the timer: every brain shares it.
 func BenchmarkDemandTick(b *testing.B) {
+	for _, name := range []string{"still", "moved"} {
+		b.Run(name, func(b *testing.B) { benchDemandTick(b, name == "moved") })
+	}
+}
+
+func benchDemandTick(b *testing.B, moved bool) {
 	var items []botclient.Item
 	for i := range int32(60) {
 		items = append(items, botclient.Item{ObjectID: 100 + i, TemplateID: 30000 + i, Count: 1})
@@ -44,8 +51,18 @@ func BenchmarkDemandTick(b *testing.B) {
 		b.Fatal("the bot wants nothing of the board")
 	}
 	b.ReportAllocs()
-	for b.Loop() {
+	for i := 0; b.Loop(); i++ {
 		now = now.Add(demandCheck)
+		if moved {
+			b.StopTimer()
+			if i%2 == 0 {
+				reg.ClaimWant(0x60000, 20000, true, 24*time.Hour, now)
+			} else {
+				reg.ReleaseWant(0x60000, 20000)
+			}
+			reg.Snapshot(0, now)
+			b.StartTimer()
+		}
 		r.m.DemandTick(now)
 	}
 }
