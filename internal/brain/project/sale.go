@@ -289,7 +289,7 @@ func (p *Project) ownersAmong(among []int32, scroll int32, town int, now time.Ti
 	board := p.d.Market.Board(now)
 	var shown, holds []int32
 	for _, l := range board.Listings() {
-		if l.Town() != town || l.Owner() == self {
+		if l.Town() != town || l.Owner() == self || !asked(l.Owner()) {
 			continue
 		}
 		shown = append(shown, l.Owner())
