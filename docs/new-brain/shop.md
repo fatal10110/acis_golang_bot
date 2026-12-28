@@ -82,6 +82,11 @@ state (`v`, `step`, `sale`, `armed`, `nextAt`, `shunned`, `rounds`) is the visit
 `armedBow`, `listWanted`'s caller, `ruleShop` and `startShop` are not here. `listWanted` is
 (`ListWanted`), as it only reads the wants.
 
+`Junk` reads the arrows of the bow worn next and the use meter's supplies once a pass over the
+bag (`reads`, keeps.go; #1613): no item changes them, and nothing of them is kept between calls,
+so the next pass sees every change. `Uses`, `Keeps` and `KeepsItem` read them for their one
+question.
+
 ## Differences from the present brain
 
 - A shot Restock row is skipped as unusable by `Shots.Usable`; with the shots feature off every
