@@ -72,20 +72,29 @@ func (c brainChoice) validate() error {
 	if !(c.share >= 0 && c.share <= 1) {
 		return fmt.Errorf("-brain-new-share %g: want 0 to 1", c.share)
 	}
-	if c.share > 0 && c.flag != "" {
+	if c.split() && c.flag != "" {
 		return fmt.Errorf("-brain-new-share %g applies without -brain (-brain %s sets the brain of every bot)", c.share, c.flag)
 	}
 	return nil
 }
 
-// checkShare refuses a split that splits nothing: every preset of the catalog
-// named new, so that no bot is left for the share to draw. The panel calls it
-// at start, after its saved settings, which may name the presets.
-func (c brainChoice) checkShare() error {
-	if !c.split() || c.flag != "" || slices.ContainsFunc(presets, func(p preset) bool { return c.presets[p.name] != brainNew }) {
+// checkShare refuses a split that splits nothing: every preset of the
+// catalog, or the preset of every one of bots, named new, so that no bot is
+// left for the share to draw. bots are the panel's registry, none for a new
+// one. The panel calls it at start, after its saved settings, which may name
+// the presets.
+func (c brainChoice) checkShare(bots []botregistry.Bot) error {
+	if !c.split() {
 		return nil
 	}
-	return fmt.Errorf("-brain-new-share %g does nothing: preset_brains names every preset new", c.share)
+	split := func(name string) bool { return c.presets[name] != brainNew }
+	if !slices.ContainsFunc(presets, func(p preset) bool { return split(p.name) }) {
+		return fmt.Errorf("-brain-new-share %g does nothing: preset_brains names every preset new", c.share)
+	}
+	if len(bots) > 0 && !slices.ContainsFunc(bots, func(b botregistry.Bot) bool { return split(b.Preset) }) {
+		return fmt.Errorf("-brain-new-share %g does nothing: preset_brains names the preset of every bot new", c.share)
+	}
+	return nil
 }
 
 // forAccount returns p playing the brain account plays: -brain's when given,

@@ -430,7 +430,7 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	effective := reg.StartSettings(flags, func(f string) bool { return o.explicit[f] }, log)
 	o.useSettings(effective)
 	// All three after the saved settings, which may name a preset's brain.
-	if err := o.brains().checkShare(); err != nil {
+	if err := o.brains().checkShare(reg.Bots()); err != nil {
 		return err
 	}
 	if err := o.rest.checkBrains(o.brains()); err != nil {

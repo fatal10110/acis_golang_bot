@@ -66,7 +66,6 @@ func TestEveryPresetPlaysTheNewBrain(t *testing.T) {
 		{"no brain flag", nil, func(c map[string]int) bool { return c[brainNew] == all }},
 		{"-brain present", []string{"-brain", "present"}, func(c map[string]int) bool { return c[brainPresent] == all }},
 		{"share 0", []string{"-brain-new-share", "0"}, func(c map[string]int) bool { return c[brainPresent] == all }},
-		{"-brain new beside share 0", []string{"-brain", "new", "-brain-new-share", "0"}, func(c map[string]int) bool { return c[brainNew] == all }},
 		{"share 0.5", []string{"-brain-new-share", "0.5"}, func(c map[string]int) bool { return c[brainPresent] > all/3 && c[brainNew] > all/3 }},
 		{"share 1", []string{"-brain-new-share", "1"}, func(c map[string]int) bool { return c[brainNew] == all }},
 	} {
@@ -182,27 +181,43 @@ func mustPresetBrains(t *testing.T, text string) botregistry.PresetBrains {
 }
 
 // TestPanelRefusesAShareThatSplitsNothing: `bots ui -brain-new-share` over a
-// setting that names every preset new is refused at start; one preset left out,
-// or -brain, which sets the brain of every bot, starts.
+// setting that names every preset new, or the preset of every bot of the
+// registry, is refused at start; a bot left to split, or -brain without a
+// share, starts.
 func TestPanelRefusesAShareThatSplitsNothing(t *testing.T) {
 	all := everyPreset(brainNew)
 	rest := strings.TrimPrefix(all, presets[0].name+"="+brainNew+" ")
+	// The presets of presetBrainsPanel's bots.
+	fleet := "hunter=new farmer=new"
+	const (
+		everyPresetNew = "does nothing: preset_brains names every preset new"
+		everyBotNew    = "does nothing: preset_brains names the preset of every bot new"
+	)
 	for _, tt := range []struct {
 		name, saved string
 		args        []string
-		refused     bool
+		empty       bool
+		refusal     string
 	}{
-		{name: "saved, every preset new", saved: all, args: []string{"-brain-new-share", "0.5"}, refused: true},
-		{name: "flag, every preset new, share 0", args: []string{"-preset-brains", all, "-brain-new-share", "0"}, refused: true},
-		{name: "one preset left to split", saved: rest, args: []string{"-brain-new-share", "0.5"}},
+		{name: "saved, every preset new", saved: all, args: []string{"-brain-new-share", "0.5"}, refusal: everyPresetNew},
+		{name: "flag, every preset new, share 0", args: []string{"-preset-brains", all, "-brain-new-share", "0"}, refusal: everyPresetNew},
+		{name: "saved, every bot's preset new", saved: fleet, args: []string{"-brain-new-share", "0.5"}, refusal: everyBotNew},
+		{name: "one bot's preset left to split", saved: rest, args: []string{"-brain-new-share", "0.5"}},
+		{name: "no bot yet, a preset left to split", args: []string{"-preset-brains", fleet, "-brain-new-share", "0.5"}, empty: true},
+		{name: "no bot yet, every preset new", args: []string{"-preset-brains", all, "-brain-new-share", "0.5"}, empty: true, refusal: everyPresetNew},
 		{name: "every preset new, no share", saved: all},
-		{name: "way back by -brain", saved: all, args: []string{"-brain", "present", "-brain-new-share", "0"}},
+		{name: "way back by -brain", saved: all, args: []string{"-brain", "present"}},
 	} {
 		secret, dir := presetBrainsPanel(t, tt.saved)
-		code, out := runPanelOnce(t, secret, dir, tt.args...)
-		if tt.refused {
-			if code != 1 || !strings.Contains(out, "does nothing: preset_brains names every preset new") {
-				t.Errorf("%s: exit %d, %q; want the refusal", tt.name, code, out)
+		args := tt.args
+		if tt.empty {
+			// A new registry, which takes its panel's prefix from the flag.
+			dir, args = t.TempDir(), append([]string{"-prefix", "hz"}, args...)
+		}
+		code, out := runPanelOnce(t, secret, dir, args...)
+		if tt.refusal != "" {
+			if code != 1 || !strings.Contains(out, tt.refusal) {
+				t.Errorf("%s: exit %d, %q; want %q", tt.name, code, out, tt.refusal)
 			}
 		} else if code != 0 {
 			t.Errorf("%s: exit %d: %s", tt.name, code, out)
@@ -210,8 +225,8 @@ func TestPanelRefusesAShareThatSplitsNothing(t *testing.T) {
 	}
 }
 
-// TestPanelStartsEveryPresetOnTheNewBrain: `bots ui` over a fleet with a bot
-// of every preset marked online accepts it with no brain flag and starts each
+// TestPanelStartsEveryPresetOnTheNewBrain: `bots ui` over a fleet marked
+// online (a hunter and a farmer) accepts it with no brain flag and starts each
 // on the new brain, and on the present one with -brain present.
 func TestPanelStartsEveryPresetOnTheNewBrain(t *testing.T) {
 	for _, tt := range []struct {

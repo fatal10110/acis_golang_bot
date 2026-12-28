@@ -62,6 +62,8 @@ func TestBrainShareFlag(t *testing.T) {
 		{"NaN", []string{"-persona", "hunter", "-brain-new-share", "NaN"}, 0, "-brain-new-share NaN: want 0 to 1", "-brain-new-share NaN: want 0 to 1", false},
 		{"with -brain new", []string{"-persona", "hunter", "-brain", "new", "-brain-new-share", "0.5"}, 0, "applies without -brain", "applies without -brain", false},
 		{"with -brain present", []string{"-persona", "hunter", "-brain", "present", "-brain-new-share", "0.5"}, 0, "applies without -brain", "applies without -brain", false},
+		{"with -brain new, share 0", []string{"-persona", "hunter", "-brain", "new", "-brain-new-share", "0"}, 0, "applies without -brain", "applies without -brain", false},
+		{"with -brain present, share 0", []string{"-persona", "hunter", "-brain", "present", "-brain-new-share", "0"}, 0, "applies without -brain", "applies without -brain", false},
 		{"on a farmer", []string{"-brain-new-share", "0.5"}, 0.5, "", "", false},
 		{"on a merchant", []string{"-persona", "merchant", "-brain-new-share", "0.5"}, 0.5, "", "", false},
 		{"on a preset the new brain lacks a feature of", []string{"-persona", presetLacking, "-brain-new-share", "0.5"}, 0.5, "-brain-new-share 0.5: preset lacking", "", true},
