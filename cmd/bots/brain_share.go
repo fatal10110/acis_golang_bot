@@ -13,12 +13,12 @@ import (
 )
 
 // brainChoice is the brain setting of a run: -brain, which overrides every
-// bot's brain, and -brain-new-share, the share of the bots that play the new
-// brain, drawn by account. The two do not combine (validate): -brain names
-// the brain of every bot for one run, the share splits a fleet. presets is
-// -preset-brains or the panel's preset_brains setting: the brain of single
-// presets in place of their own. The zero value is each preset's own brain
-// for every bot.
+// bot's brain, and -brain-new-share, which splits a fleet: the share of the
+// bots that play the new brain, drawn by account, the others playing the
+// present one. The two do not combine (validate): -brain names the brain of
+// every bot for one run. presets is -preset-brains or the panel's
+// preset_brains setting: the brain of single presets in place of their own.
+// The zero value is each preset's own brain for every bot.
 //
 // A bot's brain is a function of the setting, the preset and the account
 // alone (forAccount), so a restart, a restore and the next process draw the
@@ -30,14 +30,24 @@ type brainChoice struct {
 	flag string
 	// share is -brain-new-share, 0 to 1.
 	share float64
+	// shareGiven is set when -brain-new-share was given, so that a share of 0
+	// splits too (split): it puts the fleet on the present brain.
+	shareGiven bool
 	// presets names single presets' brains. It is replaced whole and never
 	// written to.
 	presets botregistry.PresetBrains
 }
 
-// named returns p playing the brain given for it, before the share: -brain's,
-// else presets', else p's own.
+// split reports whether -brain-new-share splits the run.
+func (c brainChoice) split() bool { return c.shareGiven || c.share > 0 }
+
+// named returns p playing the brain given for it, before the share's draw:
+// -brain's, else presets', else p's own, which in a split run is the present
+// brain whatever the preset names: the share says who plays the new one.
 func (c brainChoice) named(p preset) preset {
+	if c.split() {
+		p.brainName = brainPresent
+	}
 	p.brainName = cmp.Or(c.presets[p.name], p.brainName)
 	return p.withBrain(c.flag)
 }
@@ -50,7 +60,7 @@ func (c brainChoice) anyNew() bool {
 // addBrainShareFlag adds -brain-new-share, the share of the bots on the new
 // brain.
 func addBrainShareFlag(fs *flag.FlagSet, share *float64) {
-	fs.Float64Var(share, "brain-new-share", 0, "share of the bots, 0 to 1, chosen per account, that play the new brain; the others play the preset's own brain. Not with -brain. Every preset of the run must be one the new brain plays (see -brain), or the run is refused at start")
+	fs.Float64Var(share, "brain-new-share", 0, "splits the fleet: the share of the bots, 0 to 1, chosen per account, that play the new brain; the others play the present brain, and 0 puts every bot on it. A preset -preset-brains names new stays wholly on the new brain. Not given, there is no split: each preset plays its own brain, the new one. Not with -brain. Every preset of the run must be one the new brain plays (see -brain), or the run is refused at start")
 }
 
 // validate checks the flag and the share, and that they are not both given.
@@ -68,9 +78,20 @@ func (c brainChoice) validate() error {
 	return nil
 }
 
+// checkShare refuses a split that splits nothing: every preset of the catalog
+// named new, so that no bot is left for the share to draw. The panel calls it
+// at start, after its saved settings, which may name the presets.
+func (c brainChoice) checkShare() error {
+	if !c.split() || c.flag != "" || slices.ContainsFunc(presets, func(p preset) bool { return c.presets[p.name] != brainNew }) {
+		return nil
+	}
+	return fmt.Errorf("-brain-new-share %g does nothing: preset_brains names every preset new", c.share)
+}
+
 // forAccount returns p playing the brain account plays: -brain's when given,
-// else the one presets names, else the preset's own, with the bots in the share (brainDraw) moved onto
-// the new brain.
+// else the one presets names, else in a split run the new brain for the
+// accounts in the share (brainDraw) and the present one for the rest, else the
+// preset's own.
 func (c brainChoice) forAccount(p preset, account string) preset {
 	p = c.named(p)
 	if !p.newBrain() && brainDraw(account) < c.share {
@@ -92,6 +113,9 @@ func (c brainChoice) check(p preset) error {
 		}
 	}
 	if err := checkBrain(c.named(p)); err != nil {
+		if c.flag == brainNew {
+			return fmt.Errorf("-brain new: %w", err)
+		}
 		return err
 	}
 	if c.share > 0 {
@@ -114,12 +138,14 @@ func brainDraw(account string) float64 {
 }
 
 // brains is the brain setting of the swarm's flags.
-func (o swarmOptions) brains() brainChoice { return brainChoice{flag: o.brain, share: o.brainShare} }
+func (o swarmOptions) brains() brainChoice {
+	return brainChoice{flag: o.brain, share: o.brainShare, shareGiven: o.brainShareGiven}
+}
 
 // brains is the brain setting of the panel's flags.
 func (o uiOptions) brains() brainChoice {
 	// Parsed once already: the flag by parseUIFlags, a saved setting by the
 	// registry.
 	named, _ := botregistry.ParsePresetBrains(o.presetBrains)
-	return brainChoice{flag: o.brain, share: o.brainShare, presets: named}
+	return brainChoice{flag: o.brain, share: o.brainShare, shareGiven: o.brainShareGiven, presets: named}
 }

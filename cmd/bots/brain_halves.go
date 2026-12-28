@@ -61,9 +61,13 @@ func (c brainChoice) nameOf(preset, account string) string {
 
 // attrs are the run's brain setting as the start line of a swarm or a panel
 // logs it: the brain given for the run, or the presets' own, and the share on
-// the new brain.
+// the new brain, "none" in a run that is not split.
 func (c brainChoice) attrs() []any {
-	attrs := []any{"brain", cmp.Or(c.flag, "preset's own"), "brain_new_share", c.share}
+	var share any = "none"
+	if c.split() {
+		share = c.share
+	}
+	attrs := []any{"brain", cmp.Or(c.flag, "preset's own"), "brain_new_share", share}
 	if len(c.presets) > 0 {
 		attrs = append(attrs, "preset_brains", c.presets.String())
 	}

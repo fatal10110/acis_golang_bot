@@ -10,8 +10,8 @@ import (
 // TestHunterSuppliesPresetBrain: the hunter-supplies BrainConfig holds the
 // hunter's features, the shop and the supply trip, and no other (#1160); it
 // needs the datapack, farms the spots on the navigation, gets the travel map
-// the shop reads its merchants from, and names no brain of its own: the new
-// brain is reached by -brain new.
+// the shop reads its merchants from, and plays the new
+// brain (#1165).
 func TestHunterSuppliesPresetBrain(t *testing.T) {
 	want := botclient.HunterPersona().Features | 1<<botclient.FeatureShop | 1<<botclient.FeatureSupplyTrip
 	p, ok := findPreset(presetHunterSupplies)
@@ -32,8 +32,8 @@ func TestHunterSuppliesPresetBrain(t *testing.T) {
 		t.Fatalf("hunter-supplies brain: spots %p, travel %p, stores %p, member %v, project %v, healer %v; want the spot registry and the travel map alone",
 			cfg.Spots, cfg.Travel, cfg.Stores, cfg.Persona.ClanMember, cfg.Persona.Project.Enabled, *cfg.SeatsHealer)
 	}
-	if p.brainName != "" {
-		t.Errorf("hunter-supplies names the brain %q", p.brainName)
+	if p.brainName != brainNew {
+		t.Errorf("hunter-supplies names the brain %q, want %q", p.brainName, brainNew)
 	}
 	if err := validatePersona(presetHunterSupplies, ""); err == nil {
 		t.Fatal("hunter-supplies accepted without -datapack")

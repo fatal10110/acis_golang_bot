@@ -294,9 +294,11 @@ read against each other on the same server and hours (`docs/brain-margin.md` say
 difference a run of this size can tell from chance, `docs/brain-baseline.md` what the present
 brain costs). Judge one change per run: before a split run, every other switch is at its default.
 
-- **Flags.** Start `bots swarm` or `bots ui` as for any home run (section 4) and add
-  `-brain-new-share S`, `0 < S < 1`, the share of the bots on the new brain (`0.5` for halves). An
-  account's half is drawn from its name, so it keeps it across restarts. Do not give `-brain`: it
+- **Flags.** Every preset plays the new brain by default (#1165), so a split run is asked for:
+  start `bots swarm` or `bots ui` as for any home run (section 4) and add `-brain-new-share S`,
+  `0 < S < 1`, the share of the bots on the new brain (`0.5` for halves); the others play the
+  present brain. An account's half is drawn from its name, so it keeps it across restarts, and a
+  launch file written before the new brain was the default splits as it did. Do not give `-brain`: it
   sets the brain of every bot and is refused beside the share. Every preset of the run must be one
   the new brain plays, or the start is refused. Add `-outcome-log FILE` so the spot stays are
   recorded, `-metrics 127.0.0.1:6060` and `-pprof 127.0.0.1:6061` for the process figures, and keep
@@ -312,13 +314,13 @@ brain costs). Judge one change per run: before a split run, every other switch i
   `-demand-near-level-share` or `-attack-order-share` above 0 the halves differ by more than the brain. Judge such a change among the new half, bots with
   `switches=` naming it against bots without (the `session meter` line); the present half never has
   them.
-- **Brain by preset.** The panel may also put single presets on the new brain, by `-preset-brains`
-  or the Settings page's `preset_brains` (`hunter=new`; [`cli.md`](cli.md)). No preset is named by
-  default. For a split run leave it empty, or the halves differ by preset too. To undo it without a
-  build, clear the field (or set `preset=present`), then despawn and spawn the bots of the preset or
-  restart the panel.
+- **Brain by preset.** Every preset names the new brain. The panel may put single presets back on
+  the present brain, by `-preset-brains` or the Settings page's `preset_brains` (`hunter=present`;
+  [`cli.md`](cli.md)); a change takes effect for a bot when it next starts (despawn and spawn it,
+  or restart the panel). For a split run leave it empty, or the halves differ by preset too: a
+  preset named `new` is not split (one named `present` is split like the rest).
 - **What names the brain.** `panel starts` and `swarm starts` log `brain` (`preset's own` when
-  `-brain` is not given) and `brain_new_share`; `panel starts` adds `preset_brains` when a preset is
+  `-brain` is not given) and `brain_new_share` (`none` in a run that is not split); `panel starts` adds `preset_brains` when a preset is
   named. `bot starts` (the panel) names each bot's brain, the
   panel's bot list and a bot's page show it, each `session meter` line carries `brain=present` or
   `brain=new`, and each outcome record of `-outcome-log` has a `brain` field, so the stays can be
@@ -347,12 +349,17 @@ brain costs). Judge one change per run: before a split run, every other switch i
   start; `last_gc_pause` of seconds or `heap_inuse_bytes` near `GOMEMLIMIT`; `wake_stalls` rising
   or the WARN lines with `goroutines` or `heap_objects` growing (section 4); the process at its
   `-max-procs` cores for long.
-- **Roll back.** Restart with `-brain present` in place of `-brain-new-share` (the two are refused
-  together) and with no `demand-*` share (refused when no bot plays the new brain): every bot plays
-  the present brain again, whatever is saved, with no build or file change. Restarting with
-  `-brain-new-share 0` or without the flag does the same only while no preset is named new: a saved
-  `preset_brains` (`bots.json`) keeps its presets on the new brain until you clear it on the Settings
-  page. No bot's half is saved: an account that returns to a split run later has the half it had.
+- **Roll back to the present brain.** Restart with `-brain present`, in place of
+  `-brain-new-share` if the run had it (the two are refused together) and with no `demand-*` or
+  `attack-order` share (refused when no bot plays the new brain): every bot plays the present brain
+  again, whatever is saved, with no build or file change. For one preset, set `preset_brains` to
+  `preset=present` on the Settings page, or start with `-preset-brains preset=present` (a saved
+  value wins over the flag), and leave `-brain-new-share` out. Leaving the share out does not roll
+  back: without it every bot not named otherwise plays the new brain. `-brain-new-share 0` puts
+  every bot on the present brain except those of a preset named `new`.
+- **End a split run.** Restart without `-brain-new-share`: every bot plays its preset's own brain,
+  the new one. No bot's half is saved: an account that returns to a split run later has the half it
+  had.
 
 ## 5. Dead lines and reconnects
 

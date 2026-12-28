@@ -27,7 +27,7 @@ const about: Record<string, { label: string; help: string }> = {
   servitor_lines: { label: "Servitor lines", help: "every bot's servitor class lines (the persona switch ServitorLines)" },
   preset_brains: {
     label: "Preset brains",
-    help: "the brain of single presets, preset=present or preset=new entries (for example hunter=new); empty for none, a preset left out plays the present brain. A bot takes it when it next starts: despawn and spawn it, or restart the panel (a reconnect keeps its brain). -brain overrides it for a run, and -brain-new-share moves a share of the bots still on the present brain",
+    help: "the brain of single presets, preset=present or preset=new entries (for example hunter=new); empty for none, a preset left out plays the new brain and preset=present takes one back to the present brain; in a run split by -brain-new-share every preset not named new is split. A bot takes it when it next starts: despawn and spawn it, or restart the panel (a reconnect keeps its brain). -brain overrides it for a run, and -brain-new-share moves a share of the bots still on the present brain",
   },
   store_budget: { label: "Store budget", help: "adena each merchant's private store may sell for per session" },
   valuables_budget: {

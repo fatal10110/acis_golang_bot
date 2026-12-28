@@ -31,11 +31,10 @@ type preset struct {
 	line []int32
 	// parts are the features of the preset, in the order brain applies them.
 	parts []part
-	// brainName is the brain the preset's bots play, brainNew or empty for
-	// the present brain; -brain overrides it for one run (withBrain), and
-	// -brain-new-share moves a share of the bots to the new brain
-	// (brainChoice). No preset names one yet: the switch of the presets is
-	// #1165.
+	// brainName is the brain the preset's bots play: brainNew for every
+	// preset of the catalog (profile), empty or brainPresent for the present
+	// brain. A naming of -preset-brains, a split of the fleet
+	// (-brain-new-share) and -brain each stand over it (brainChoice).
 	brainName string
 }
 
@@ -108,9 +107,10 @@ var (
 	}}
 )
 
-// profile returns p made of parts, applied in the order listed.
+// profile returns p made of parts, applied in the order listed, on the new
+// brain, which every preset of the catalog plays.
 func profile(p preset, parts ...part) preset {
-	p.parts = parts
+	p.parts, p.brainName = parts, brainNew
 	return p
 }
 
