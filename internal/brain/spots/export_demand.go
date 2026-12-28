@@ -62,18 +62,6 @@ func (s *Spots) TakeHunt(i int, at Point, weight int) bool {
 	return true
 }
 
-// minDemandShare is the least share of a monster's drops a lower demand spot may give the
-// bot (#1365, owner decision): a monster more than 7 levels under the bot's share level
-// (dropShare under 50 %) is no source of a want.
-const minDemandShare = 0.5
-
-// DemandShareOK reports whether a monster of level mob gives the bot, at its share level
-// (a party's highest), at least half its drops (minDemandShare), as a source of a want.
-// Off: true.
-func (s *Spots) DemandShareOK(mob int) bool {
-	return !s.active() || dropShare(s.shareLevel(), mob) >= minDemandShare
-}
-
 // DemandFits reports whether lower demand spot sp fits the bot at now: it passes lowerFits,
 // which the fallback of #1425 keeps as it is, and the pack read as demandReading (readOdds):
 // the neighbors and their privates count. Off: false.

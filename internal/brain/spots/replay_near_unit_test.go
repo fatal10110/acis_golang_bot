@@ -96,7 +96,7 @@ func TestReplayKillExpAndRoom(t *testing.T) {
 }
 
 // TestReplayNearFunnel holds the steps from a level 14 squire's lower spots to those the demand near
-// its level takes: a source under half its drops (level 5), one that gives them (level 8), and one
+// its level takes: two sources of a want, far under its level (level 5) and nearer (level 8), and one
 // whose neighbors the reading refuses.
 func TestReplayNearFunnel(t *testing.T) {
 	const want, npc = valueOre, valueSpoilMob
@@ -115,15 +115,9 @@ func TestReplayNearFunnel(t *testing.T) {
 	dp := &datapack.Datapack{NPCs: map[int32]datapack.NPC{npc: dropsOf(datapack.DropKindDrop, 100, want, 100, 1, 1)}}
 	r := newRig(t, squire14, 3, dp, spots...)
 	r.hooks.ProjectHunt = func() map[int32]bool { return map[int32]bool{want: true} }
-	for _, near := range []bool{false, true} {
-		r.p.DemandNearLevel = near
-		got := nearFunnel(r.spots(), r.cfg, spots, stay{Level: 14}, at(0))
-		if want := [funnelSteps]float64{3, 2, 1}; got != want {
-			t.Errorf("near %v: funnel %v, want %v", near, got, want)
-		}
-		if r.p.DemandNearLevel != near {
-			t.Errorf("near %v: the funnel left the switch %v", near, r.p.DemandNearLevel)
-		}
+	got := nearFunnel(r.spots(), spots, stay{Level: 14}, at(0))
+	if want := [funnelSteps]float64{3, 2}; got != want {
+		t.Errorf("funnel %v, want %v", got, want)
 	}
 }
 
