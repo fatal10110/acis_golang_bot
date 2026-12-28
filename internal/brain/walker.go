@@ -35,12 +35,13 @@ import (
 // (walk.Hooks).
 
 // walkLate are the walker's hooks that a feature above combat sets
-// (walk.Hooks: karma and siege areas, the store's stand-up time, the spot's
-// dry mark); nil is the feature off.
+// (walk.Hooks: karma and siege areas, the store's stand-up time, the siege
+// taken part in, the spot's dry mark); nil is the feature off.
 type walkLate struct {
 	KarmaArea func(pos, dest botclient.Point) func(x, y int) bool
 	SiegeArea func(pos, dest botclient.Point, now time.Time) func(x, y int) bool
 	StoodAt   func() time.Time
+	InSiege   func() bool
 	Dry       func()
 }
 
@@ -153,6 +154,7 @@ func (b *Brain) walker() *walk.Walker {
 			return late.SiegeArea(pos, dest, now)
 		},
 		StoodAt: b.stoodAt,
+		InSiege: func() bool { return late.InSiege != nil && late.InSiege() },
 		Dry: func() {
 			if late.Dry != nil {
 				late.Dry()

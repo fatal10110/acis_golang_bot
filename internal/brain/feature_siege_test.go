@@ -33,6 +33,7 @@ func TestSiegeEntry(t *testing.T) {
 			"pvp.SiegeAlly": ph.SiegeAlly != nil, "pvp.SiegeFoe": ph.SiegeFoe != nil, "pvp.CombatZone": ph.CombatZone != nil,
 			"pvp.SiegeDied": ph.SiegeDied != nil, "combat.SameField": ch.SameField != nil, "combat.SiegeAlly": ch.SiegeAlly != nil,
 			"spots.SiegeBlocks": sh.SiegeBlocks != nil, "walker.SiegeArea": r.b.walkHooks().SiegeArea != nil,
+			"walker.InSiege": r.b.walkHooks().InSiege != nil,
 		} {
 			if ok {
 				set = append(set, name)

@@ -64,7 +64,7 @@ func alwaysSiege(b *Brain) {
 	if h := peek[*spots.Spots](b, "spots").Hooks(); h != nil {
 		h.SiegeBlocks = s.Blocks
 	}
-	b.walkHooks().SiegeArea = s.Area
+	b.walkHooks().SiegeArea, b.walkHooks().InSiege = s.Area, s.InSiege
 }
 
 func wireSiege(b *Brain) {

@@ -443,6 +443,9 @@ func (g *Siege) SameField(id int32, now time.Time) bool {
 	return g.fieldZone(f).Contains(p.X, p.Y, p.Z)
 }
 
+// InSiege is siegeOn for the walker (walk.Hooks.InSiege).
+func (g *Siege) InSiege() bool { return g.siegeOn() }
+
 // siegeOn reports whether the bot takes part in its clan's siege, wherever it stands:
 // Siege mode on, a siege state of its own, and not quit.
 func (g *Siege) siegeOn() bool {
