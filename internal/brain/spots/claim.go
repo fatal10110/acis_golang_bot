@@ -50,9 +50,14 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	}
 	isLow := func(i int) bool { return slices.ContainsFunc(low, func(c Cand) bool { return c.I == i }) }
 	order, n := s.claimOrderWants(all, s.wantSpots(low), now)
-	i, ok := r.ClaimN(order[:n], w)
-	if !ok {
-		i, ok = r.ClaimN(order[n:], w)
+	parts := s.riskyLast(order, n, here, now)
+	order = slices.Concat(parts[:]...)
+	var i int
+	var ok bool
+	for _, part := range parts {
+		if i, ok = r.ClaimN(part, w); ok {
+			break
+		}
 	}
 	if !ok {
 		order = slices.DeleteFunc(order, isLow)

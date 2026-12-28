@@ -504,7 +504,8 @@ pick to a trip, a lower spot or a spot beside instead, as before. A demand party
 like any other claim (`TakeHunt`): the leader falls to a spot of its band, or keeps the one it holds, and
 looks for the hunt spot again every `spotRetry`; refused for the whole of `NoSpotFor` (15 minutes) the
 organizer breaks the party as `no spot`, with its cooldown (docs/demand-hunts.md). A go order is asked and
-noted, never refused: it is the owner's order.
+noted, never refused: it is the owner's order. A spot whose kept verdict already reads risky is asked
+after the other candidates of the pick ("A walk known risky is asked last" below).
 
 **Learning from a death on the way.** `NoteDeath` keeps the monster that killed the bot; when it gives
 its spot back (`Died`) before it arrived, the spots of its route that spawn that monster (as masters,
@@ -588,6 +589,57 @@ claims with a route (5,363; `risk` empty, what a new rule would newly refuse):
   refusal there reaches little.
 - The 3 refusals of a risky walk a pick run and the five minutes of avoid are unchanged. The next run's
   `crowded=true` lines say what was refused and what was kept.
+
+## A walk known risky is asked last (#1577 point 4; new brain only)
+
+A pick refuses at most 3 risky walks and keeps the next one, risky or not (`kept: out of refusals`).
+Measured on the whole night of build e99e52e (2026-12-27 21:00 to 07:30, 25,700 route lines of 475
+accounts). That build has no crowded rule (#1620), so what its refusals change in these numbers is not
+known.
+
+**By kind.** A death on the walk as in "The threshold" above, the riskless claims with a route beside:
+
+| kind | `kept: out of refusals` | die | riskless kept | die |
+| --- | --- | --- | --- | --- |
+| `demand` | 544 | 17.8 % | 8,384 | 3.4 % |
+| `pick` | 224 | 18.8 % | 2,009 | 4.4 % |
+| `lower` | 104 | 1.9 % | 1,400 | 1.2 % |
+| `own` | 17 | 3 deaths | 19 | 2 deaths |
+| all, the other kinds among them | 901 | 16.3 % | 11,962 | 3.3 % |
+
+- A run with such a claim is three refusals and the kept one, nothing after (895 of 900), and in 410 of
+  the 900 all four name the same spot as the risk: the candidates lie past one spot.
+- Of the `pick` and `demand` asks, the share that read riskless is 91 in 100 for a run's first, 24 for the
+  second, 16 for the third and 8 for the fourth.
+
+**The three choices.** A planned route here is a verdict the bot does not keep (5,323 of the 25,700 asks
+used a kept one, so about 20,400 were planned).
+
+| choice | planned routes | a bot's spot | what it reaches |
+| --- | --- | --- | --- |
+| a higher limit | up to one more ask for each run that runs out, each step: about 860 more a night (+4 %), a `pickOnce` each, and the far walk's own new routes where a run falls to it; the gap between two asks of a run is 0.18 s on average (p90 0.45 s) of that bot's tick | none lost (the yield), one more spot avoided five minutes a step | the 4th ask finds a riskless walk 8 times in 100; the 5th is not in the log, and the trend is down |
+| a refusal that outlasts the run (a longer avoid) | none | none lost (the yield), but the spots are out of the candidates whatever the bot's place, so more picks end in a yield or a fallback | the account had read the kept spot risky in the 30 minutes before for 61 of the 901 claims, at any time that night for 116 |
+| known risky asked last | none for the spot known; where a slot is freed, up to one for the spot asked in its place (at most 189 a night, +1 %), and up to 483 refused asks fewer | none lost: no candidate is taken out | 483 of the 3,778 `pick` and `demand` refusals used a kept verdict that had read risky; 106 of the 768 runs that ran out spent 189 slots on such a spot |
+
+The fifth ask's share is not measured: the next pick run after one that ran out, for a bot found at the
+same place (its position fitted from the run's four lines), read riskless at its first ask 8 of 38 times,
+but it is another pick with other candidates, and too few to decide on.
+
+**What is built: known risky asked last** (`riskyLast`). The claim's candidates are taken in four parts:
+within `MaxTravel`, beyond it, then those of each whose kept verdict still holds (`farKnown`: the level,
+and within 2,000 units of where it was planned) and reads risky now (`routeRisk`: a lesson that is over no
+longer counts). It plans no route and takes no candidate away: with nothing else to claim, the spot is
+asked, refused and yielded as before. The claim past a cap and the farming beside a spot see the same
+order. Crowded walks are not moved, keep their own count and still yield first. It orders the `pick` and
+`demand` claims (768 of the night's 901 out-of-refusals claims); `lower` keeps its order, as its
+out-of-refusals walks die about as often as its riskless ones.
+
+**What it buys is small.** At the 4th ask's 8 in 100 the 189 freed slots are about 15 riskless claims a
+night, some 2 deaths; it is a saving of refusals more than of deaths. The day run of build 00e21c3 reads
+alike: 292 of 2,410 `pick` and `demand` refusals were of a spot known risky, and 56 of 489 runs that ran
+out spent 85 slots so. The limit of 3 is unchanged: each step costs routes for walks that are risky again
+nine times in ten or more (#1613 is the CPU to save). In a later run's log a `refused` line with the
+`line` of an earlier risky one of the same account and maker is a spot asked for want of another.
 
 ## Thin spots: the worth pays for its deaths (#1572)
 
