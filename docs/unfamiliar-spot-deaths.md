@@ -525,7 +525,8 @@ level, or planned more than 2,000 units from where it stands), so the far walk m
 of spots instead of starting over from the nearest.
 
 **Left open.** The present brain's far walk (`spots_farwalk.go`) keeps its rule (point 4; PQ11), the go
-order is not refused (the owner's), and the learning is per bot (#1577).
+order is not refused (the owner's), and the learning is per bot: a fleet record of it was measured and not built
+("A fleet lesson of the walk" below, #1577).
 
 ## The crowded walk (#1577 points 1 and 5, #1590; new brain only)
 
@@ -640,6 +641,79 @@ alike: 292 of 2,410 `pick` and `demand` refusals were of a spot known risky, and
 out spent 85 slots so. The limit of 3 is unchanged: each step costs routes for walks that are risky again
 nine times in ten or more (#1613 is the CPU to save). In a later run's log a `refused` line with the
 `line` of an earlier risky one of the same account and maker is a spot asked for want of another.
+
+## A fleet lesson of the walk (#1577 point 3): measured, nothing built
+
+The lesson of a death on the way is per bot (`visit.hazard`): every other bot learns it by dying there. The
+question was whether a record of the fleet's deaths on the way, by maker, would tell the walks that are about to
+end so from the others. Measured on the night of build e99e52e (2026-12-27 21:00 to 12-28 07:30,
+`run-e99e52e-night4`), then on a run no rule was chosen on, the day run of build 00e21c3 (`run-00e21c3-recipe-run3`,
+4.6 hours of claims). Neither build has the crowded-walk rule.
+
+**Method.** The log names neither the makers a walk passed nor the killer's maker: a route line carries counts
+and the destination, a death line the killer's template and the position. So the walks were planned again, with
+the night's datapack, geodata and nav cache, by `Hierarchy.Route` from a start fitted to the line's `line` (the
+spot the account held before, its last death, a town or a gatekeeper destination at that distance), and the
+passes read as `routePasses` reads them. A walk is used when the difference in `passes` plus twice the
+difference in `near` from the line's figures is 2 or less: 9,992 of the night's 11,465 with a start candidate
+(8,745 exact), 4,625 of the day's 5,277 (4,013). A death on the walk is as in "The threshold" above, less those to
+the destination's own minions. Another bot's death counts
+for a walk when it came within the window before the claim, at a level within 5 of the walk's (`FleetBand`), and
+a maker the walk passes (its first and last points' own left out) spawns the killer as its monster or minion. The
+new brain's deaths are placed by the passed spots of their own planned walk, as the record would place them; the
+present brain plans no such route, so its deaths are placed by position (a maker of the killer within its aggro
+range plus 1,500). The walks judged are the riskless ones with `near` under 6, what main keeps today. The
+expected rate is that of all judged walks of the same length (by 10,000), passes (under 3, 8, 15, or more) and
+level (by 10): what the walk's own shape says without any record.
+
+**All bots' deaths.** `past` is the judged walks past a maker that killed at least that many other bots in the
+window; `died` of them ended in a death on the walk (to any monster), `well` did not. Night: 8,795 judged walks,
+200 deaths (2.3 %). Day: 3,959, 90 (2.3 %).
+
+| window, bots | night: past | died / well | die / expected | day: past | died / well | die / expected |
+| --- | --- | --- | --- | --- | --- | --- |
+| 15 min, 1 | 7.6 % | 65 / 601 | 9.8 % / 4.5 % | 9.3 % | 22 / 346 | 6.0 % / 3.8 % |
+| 30 min, 1 | 11.1 % | 83 / 896 | 8.5 % / 4.3 % | 13.4 % | 30 / 500 | 5.7 % / 3.8 % |
+| 1 h, 1 | 15.0 % | 106 / 1,217 | 8.0 % / 4.2 % | 18.2 % | 39 / 682 | 5.4 % / 3.6 % |
+| 2 h, 1 | 18.2 % | 122 / 1,481 | 7.6 % / 4.1 % | 22.7 % | 44 / 856 | 4.9 % / 3.4 % |
+| 30 min, 2 | 4.3 % | 45 / 337 | 11.8 % / 4.5 % | 5.1 % | 8 / 195 | 3.9 % / 4.0 % |
+| 1 h, 2 | 8.4 % | 67 / 670 | 9.1 % / 4.4 % | 9.6 % | 15 / 364 | 4.0 % / 4.0 % |
+| 2 h, 2 | 12.7 % | 85 / 1,028 | 7.6 % / 4.4 % | 14.2 % | 21 / 542 | 3.7 % / 3.7 % |
+| 30 min, 3 | 1.5 % | 19 / 115 | 14.2 % / 5.1 % | 1.6 % | 4 / 59 | 6.3 % / 4.3 % |
+| 1 h, 3 | 4.9 % | 36 / 393 | 8.4 % / 4.5 % | 4.9 % | 9 / 186 | 4.6 % / 4.3 % |
+
+So, the question as asked: at night 106 of the 200 deaths on the way followed within an hour another bot's death
+to a maker on the walk (122 within two), 83 of them (91) to that maker's own monsters, and 1,217 walks (1,481)
+past such a maker went well; by day 39 of 90 (44), 26 (29) to its monsters, and 682 (856).
+
+**Only the new brain's deaths** (what a record would hold beside the present brain):
+
+| window, bots | night: past | died / well | die / expected | day: past | died / well | die / expected |
+| --- | --- | --- | --- | --- | --- | --- |
+| 30 min, 2 | 1.4 % | 18 / 106 | 14.5 % / 4.6 % | 1.5 % | 2 / 58 | 3.3 % / 4.5 % |
+| 1 h, 2 | 3.9 % | 32 / 307 | 9.4 % / 4.6 % | 3.3 % | 8 / 121 | 6.2 % / 4.6 % |
+| 30 min, 3 | 0.4 % | 7 / 31 | 18.4 % / 4.9 % | 0.2 % | 0 / 6 | 0 % / 4.5 % |
+| 1 h, 3 | 1.3 % | 14 / 103 | 12.0 % / 4.9 % | 1.5 % | 2 / 57 | 3.4 % / 4.6 % |
+
+**The figures do not separate, so nothing is built.**
+
+- The night alone looks like a rule: past a maker that killed two or three other bots lately, a walk dies 1.7 to
+  3.8 times as often as its shape says. The day run does not repeat it: with two bots or more the walks past such
+  a maker die about as often as any walk of their shape (1.0 to 1.5 times; with the new brain's deaths alone, 0
+  to 1.4). Its counts are small, but not too small to see a doubling: at 30 minutes and 2 bots that would be 16
+  deaths among the 203 walks past such a maker, and there are 8.
+- One other bot's death is the only mark that holds on both (1.4 to 2.2 times the expected rate), and it is what
+  a record was to leave out: it marks 8 to 23 walks in 100, and 18 or 19 of 20 of them end well. The record that
+  asks for several different bots is the one that does not repeat.
+- The night's mark is mostly one place. At 30 minutes and 2 bots with the new brain's deaths, 100 of the 124 walks
+  past a hot maker pass one at the `oren2x_2219` and `_2220` makers (16 deaths against 4.8 expected; elsewhere 2
+  of 24 against 1.0).
+
+**The limits of the reading.** The starts are fitted, not logged; an eighth of the walks with a start candidate
+are left out, as are those with no candidate (1,499 of the night's 12,964 routed kept claims, 730 of the day's
+6,007). A death placed by position names every maker of the killer near it,
+looser than a record would. A refused walk would have changed what followed, which a replay cannot show. To read
+the question again without planning every walk, the `spots: route` line would need the walk's start.
 
 ## Thin spots: the worth pays for its deaths (#1572)
 
