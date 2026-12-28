@@ -71,10 +71,11 @@ const (
 	// routeKillerFresh is how old the killer NoteDeath noted may be for the death the bot
 	// gives its spot back on (Died) to be its.
 	routeKillerFresh = 10 * time.Second
-	// walkHorizon is how far ahead of a reading a walk may still be under way: the longest
-	// far walk (SpotPolicy.FarWalk, 120000) takes 17 minutes at a run speed of 120. A half
-	// that comes on within it is read as there.
-	walkHorizon = 20 * time.Minute
+	// walkHorizon is how far ahead of a reading a walk may still be under way. A half that
+	// comes on within it is read as there. SpotPolicy.FarWalk (120000) bounds the straight
+	// line to a far spot, 17 minutes at a run speed of 120; the horizon covers a route up to
+	// 1.8 times that line, fights on it included in the time.
+	walkHorizon = 30 * time.Minute
 )
 
 // routeHit is an aggressive spot a route passes: i its index, end set when the route's

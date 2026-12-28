@@ -27,9 +27,10 @@ The new brain only (`internal/brain/spots`, `daynight.go`); the present brain pi
 ## The walk (#1642)
 
 A walk's reading (`route.go`: the far walk, every claim's route question) leaves out the spots whose monsters are not
-there: the half off for a minute at least (the maker's check deletes them) and off still `walkHorizon` (20 minutes, the
-longest far walk) ahead, so a walk does not run into a half that comes on. Of the shipped spots 25 are day only and 62
-night only, all aggressive. The kept verdict holds the walk, which does not turn on the time, so a change of day or
+there: the half off for a minute at least (the maker's check deletes them) and off still `walkHorizon` (30 minutes)
+ahead, so a walk does not run into a half that comes on. `SpotPolicy.FarWalk` bounds the straight line to a far spot
+(17 minutes at a run speed of 120), not the walk: a walk longer than the horizon (a route over 1.8 times that line, or
+long fights on it) may still meet the new half. Of the shipped spots 25 are day only and 62 night only, all aggressive. The kept verdict holds the walk, which does not turn on the time, so a change of day or
 night reads it again and plans no route.
 
 ## Not read by the half

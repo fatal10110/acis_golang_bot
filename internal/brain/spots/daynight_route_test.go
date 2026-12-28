@@ -21,7 +21,7 @@ func passed(name string, level int, half datapack.Half) datapack.Spot {
 
 // TestRouteReadsTheHalfThatStands holds which day and night spots a walk reads (#1642): a
 // spot counts until its half has been off for switchLag (six game minutes), and again when
-// its half comes on within walkHorizon (120 game minutes). A game day is 1440 minutes, night
+// its half comes on within walkHorizon (180 game minutes). A game day is 1440 minutes, night
 // the first 360.
 func TestRouteReadsTheHalfThatStands(t *testing.T) {
 	for _, tt := range []struct {
@@ -35,12 +35,13 @@ func TestRouteReadsTheHalfThatStands(t *testing.T) {
 		{"night spot by night", gameTime(100), datapack.NightOnly, false},
 		{"night spot, the day just begun", gameTime(365), datapack.NightOnly, false},
 		{"night spot, the old half deleted", gameTime(366), datapack.NightOnly, true},
-		{"night spot, night past the horizon", gameTime(1319), datapack.NightOnly, true},
-		{"night spot, night within the horizon", gameTime(1320), datapack.NightOnly, false},
+		{"night spot, night past the horizon", gameTime(1259), datapack.NightOnly, true},
+		{"night spot, night within the horizon", gameTime(1260), datapack.NightOnly, false},
 		{"day spot by night", gameTime(100), datapack.DayOnly, true},
 		{"day spot by day", gameTime(720), datapack.DayOnly, false},
 		{"day spot, the night just begun", gameTime(5), datapack.DayOnly, false},
-		{"day spot, day within the horizon", gameTime(240), datapack.DayOnly, false},
+		{"day spot, day past the horizon", gameTime(179), datapack.DayOnly, true},
+		{"day spot, day within the horizon", gameTime(180), datapack.DayOnly, false},
 		{"day spot, its night within the horizon", gameTime(1380), datapack.DayOnly, false},
 		{"night spot, no game time", botclient.Self{ObjectID: selfID}, datapack.NightOnly, false},
 		{"day spot, no game time", botclient.Self{ObjectID: selfID}, datapack.DayOnly, false},
