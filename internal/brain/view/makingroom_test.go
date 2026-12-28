@@ -23,7 +23,7 @@ func TestShelfMakingRoom(t *testing.T) {
 	shelf := func(knowers map[int32]int) Shelf {
 		return Shelf{
 			recipes: recipes, knowers: knowers, needs: map[int32]bool{},
-			full: map[bool]bool{true: true}, held: []int32{old}, levels: map[bool]int32{true: 1, false: 1},
+			full: map[bool]bool{true: true}, held: []int32{old, other}, levels: map[bool]int32{true: 1, false: 1},
 			isShot: func(int32) bool { return false },
 		}
 	}
@@ -40,7 +40,7 @@ func TestShelfMakingRoom(t *testing.T) {
 		{name: "two others know the new one", knowers: map[int32]int{old: 2, rare: 2}, keep: none, id: rare},
 		{name: "only one other knows the book's", knowers: map[int32]int{old: 1}, keep: none, id: rare},
 		{name: "the book's is kept", knowers: map[int32]int{old: 2}, keep: func(id int32) bool { return id == old }, id: rare},
-		{name: "a recipe the book has", knowers: map[int32]int{old: 0}, keep: none, id: old},
+		{name: "a recipe the book has", knowers: map[int32]int{old: 2}, keep: none, id: other},
 		{name: "above the craft", knowers: map[int32]int{old: 2}, keep: none, id: hard},
 		{name: "the common page is not full", knowers: map[int32]int{old: 2}, keep: none, id: common},
 	} {

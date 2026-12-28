@@ -74,8 +74,11 @@ func TestSaleNamesBookThatMakesRoom(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRig(t, nil, noProject, adena(5000), scrollOf(10, scMid))
 			r.w.Self.StorageLimits.DwarfRecipe = 1
+			r.workshop(shopA, 100, 5)
 			r.workshop(shopB, 1500, 5)
+			// Its entry names another town: only the full book's own rule reads its skips.
 			var e botclient.RosterEntry
+			e.SetTown(1)
 			e.SetCreateItem(5)
 			e.SetBook([]int32{rShirt})
 			e.SetSkip(tt.skips)
