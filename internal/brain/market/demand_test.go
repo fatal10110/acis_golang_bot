@@ -123,8 +123,8 @@ func TestNoHunt(t *testing.T) {
 	}
 }
 
-// The near-level demand's cast (#1501, #1365): the monsters at a level the bot of 63 takes
-// half its drops from or not, each dropping the wanted scroll.
+// The near-level demand's cast (#1501, #1365): monsters ever further under the bot of 63,
+// each dropping the wanted scroll.
 const (
 	mobGap1   = int32(20701) // level 57: 82 % of the drops
 	mobGap2   = int32(20702) // level 56: 64 %
@@ -198,19 +198,19 @@ func nearRig(t *testing.T, near bool) (*rig, *spots.Spots, walk.NavPoint) {
 	return r, s, here
 }
 
-// TestDemandNearLevelSources holds the 50 % limit of #1365, where DemandCands and ClaimWantsAt
-// ask: with the demand near its level, a monster 8 or more levels under a solo bot (dropShare
-// under half) is no source of a want, so its spot is no demand candidate and a claim at it
-// takes no want. The crowded spot's monster is one at half its drops or more, so a source.
-// Off, every monster that drops it is a source, as today.
+// TestDemandNearLevelSources holds that every monster that drops a want is a source of it,
+// however far under a solo bot, with the demand near its level or not (owner decision on
+// #1501 and #1365, 2026-12-28): a claim at its spot takes the want, and the spot is a demand
+// candidate. With the switch on the crowded spot alone is none, for its pack reading.
 func TestDemandNearLevelSources(t *testing.T) {
+	cast := []int32{mobGap1, mobGap2, mobGap3, mobFarLow, mobCrowd}
 	for _, tt := range []struct {
-		name string
-		near bool
-		want map[int32]bool
+		name  string
+		near  bool
+		cands []int32
 	}{
-		{"off", false, map[int32]bool{mobGap1: true, mobGap2: true, mobGap3: true, mobFarLow: true, mobCrowd: true}},
-		{"on", true, map[int32]bool{mobGap1: true, mobGap2: true, mobCrowd: true}},
+		{"off", false, cast},
+		{"on", true, []int32{mobGap1, mobGap2, mobGap3, mobFarLow}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r, _, here := nearRig(t, tt.near)
@@ -221,77 +221,71 @@ func TestDemandNearLevelSources(t *testing.T) {
 			sp := r.cfg.Spots.Spots()
 			for i := range sp {
 				npc := sp[i].Monsters[0].NPCID
-				if got := len(r.m.wantSources(&sp[i], wants)) > 0; got != tt.want[npc] {
-					t.Errorf("spot of %d: sources %v, want %v", npc, got, tt.want[npc])
+				if len(r.m.wantSources(&sp[i], wants)) == 0 {
+					t.Errorf("spot of %d is no source of a want", npc)
 				}
 			}
 			var got []int32
 			for _, c := range r.m.DemandCands(here, at(time.Second)) {
 				got = append(got, sp[c.I].Monsters[0].NPCID)
 			}
-			// The crowded spot is a source, and no candidate with the reading on
-			// (TestDemandNearLevelReading).
-			var want []int32
-			for npc := range tt.want {
-				if !tt.near || npc != mobCrowd {
-					want = append(want, npc)
-				}
-			}
 			slices.Sort(got)
-			slices.Sort(want)
-			if !slices.Equal(got, want) {
-				t.Errorf("DemandCands = %v, want the spots of %v", got, want)
+			if !slices.Equal(got, tt.cands) {
+				t.Errorf("DemandCands = %v, want the spots of %v", got, tt.cands)
 			}
-			// ClaimWantsAt agrees: a claim at a far lower spot takes a want only when it
-			// is a source.
+			// ClaimWantsAt agrees: a claim at any of the spots takes the want.
 			for i := range sp {
 				npc := sp[i].Monsters[0].NPCID
 				took := r.m.ClaimWantsAt(i, true, at(2*time.Second))
 				r.m.ReleaseWants()
-				if took != tt.want[npc] {
-					t.Errorf("claim at the spot of %d took %v, want %v", npc, took, tt.want[npc])
+				if !took {
+					t.Errorf("claim at the spot of %d took no want", npc)
 				}
 			}
 		})
 	}
 }
 
-// TestDemandNearLevelParty holds that a bot of a bot party stays as it was: the gate is a
-// solo bot's, so a demand party's hunt claim (DH5, #1172) takes the want of a monster far
-// under its leader.
+// TestDemandNearLevelParty holds that a bot of a bot party stays as it was: the switch is a
+// solo bot's, so a demand party's hunt (DH5, #1172) is not held to the near-level reading.
 func TestDemandNearLevelParty(t *testing.T) {
 	r, _, _ := nearRig(t, true)
+	if !r.m.nearLevel() {
+		t.Fatal("the demand is not near its level for a solo bot with the switch on")
+	}
 	r.cfg.AttachLink()
 	r.cfg.Link().SetParty(botclient.Command{Kind: botclient.CommandLead, Arg: "Abel"})
 	r.w.Apply(botclient.PartySmallWindowAll{LeaderID: selfID, Members: []botclient.PartyMember{{ObjectID: partyMate, Name: "Abel", Level: 63}}}, t0)
 	if !r.m.leadsBotMembers() {
 		t.Fatal("the rig leads no bot member")
 	}
-	sp := r.cfg.Spots.Spots()
-	if got := r.m.wantSources(&sp[3], map[int32]int64{scrollTop: 1500}); !slices.Equal(got, []int32{scrollTop}) {
-		t.Errorf("sources %v at the spot of the monster 38 levels under a party's leader, want the scroll", got)
+	if r.m.nearLevel() {
+		t.Error("the demand is near its level for a party's leader")
 	}
 }
 
-// TestDemandNearLevelHolds holds the held lower spot to the same rule (DemandHolds, which asks
-// heldNear): the hold a want claim gives it ends when no monster of the spot is a source any
-// more, as when a level gained takes the monster under half its drops, and stays while one is.
-// With the switch off the hold is not asked: nearLevel is false, so DemandHolds is today's.
+// TestDemandNearLevelHolds holds the held lower spot to what took it (DemandHolds, which asks
+// heldNear): the hold a want claim gives it stays while a monster of the spot drops the claimed
+// item, however far under the bot, a level gained included, and the pack reading passes
+// (TestDemandNearLevelReading for one it refuses). With the switch off the hold is not asked:
+// nearLevel is false, so DemandHolds is today's.
 func TestDemandNearLevelHolds(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		level int32
 		spot  int
+		item  int32
 		want  bool
 	}{
-		{"a source", 63, 0, true},
-		{"far under", 63, 3, false},
-		{"a source until the level is gained", 66, 0, false},
+		{"a source", 63, 0, scrollTop, true},
+		{"far under", 63, 3, scrollTop, true},
+		{"a level gained", 66, 0, scrollTop, true},
+		{"no monster of it drops the claimed item", 63, 0, shirt, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r, _, _ := nearRig(t, true)
 			r.w.Self.Level = tt.level
-			r.m.hunt.claims = map[int32]demandClaim{scrollTop: {since: t0, lower: true}}
+			r.m.hunt.claims = map[int32]demandClaim{tt.item: {since: t0, lower: true}}
 			if got := r.m.heldNear(tt.spot); got != tt.want {
 				t.Errorf("the hold at spot %d = %v, want %v", tt.spot, got, tt.want)
 			}

@@ -290,26 +290,22 @@ func (m *Market) DemandWants(now time.Time) map[int32]int64 {
 }
 
 // nearLevel reports whether the bot takes its demand near its level (Persona.DemandNearLevel,
-// #1501, #1365): a solo bot's rule, as DemandCands is, so a demand party's hunt (DH5) stays as
+// #1501): a solo bot's rule, as DemandCands is, so a demand party's hunt (DH5) stays as
 // it is. Off: false.
 func (m *Market) nearLevel() bool {
 	return m.on() && m.d.Persona.DemandNearLevel && !m.inBotParty() && !m.leadsBotMembers()
 }
 
 // wantSources are the items of wants spot s's monsters give the bot, by template: a DROP
-// category's, a SPOIL one's for a bot that spoils. With the demand near the bot's level
-// (nearLevel) a monster that would give it under half its drops (dropShare, #1365) is no
-// source: DemandCands and ClaimWantsAt, which ask here, agree.
+// category's, a SPOIL one's for a bot that spoils. A monster is a source however far under the
+// bot's level it is (owner decision on #1501 and #1365, 2026-12-28).
 func (m *Market) wantSources(s *datapack.Spot, wants map[int32]int64) []int32 {
 	if len(wants) == 0 {
 		return nil
 	}
-	spoils, near := m.d.Spots.Spoils(), m.nearLevel()
+	spoils := m.d.Spots.Spoils()
 	var out []int32
 	for _, mob := range s.Monsters {
-		if near && !m.d.Spots.DemandShareOK(mob.Level) {
-			continue
-		}
 		for _, d := range m.travel().Drops()[mob.NPCID] {
 			if _, ok := wants[d.Item()]; ok && (!d.Spoil() || spoils) && !slices.Contains(out, d.Item()) {
 				out = append(out, d.Item())
@@ -402,9 +398,8 @@ func (m *Market) DemandHolds() bool {
 
 // heldNear reports whether the lower spot i the bot holds still passes what took it
 // there with the demand near its level: a monster of it that gives a hunting claim's item
-// at half its drops or more (a level gained can take it under, wantSources) and the
-// pack read as DemandCands read it (DemandReadFits). Else the re-pick, not the hold, moves
-// the bot, as it would have refused the spot from where it stands.
+// (wantSources) and the pack read as DemandCands read it (DemandReadFits). Else the re-pick,
+// not the hold, moves the bot, as it would have refused the spot from where it stands.
 func (m *Market) heldNear(i int) bool {
 	sp := m.d.Spots.Spot(i)
 	if sp == nil {

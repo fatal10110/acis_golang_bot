@@ -27,8 +27,7 @@ import (
 const replayRateXP = 10
 
 // The bands of the level gap, the bot's level less the spot's highest monster. A spot of the first is
-// of the bot's level (SpotPolicy.Above 3); the demand near the level (nearLevel) takes its lower spots
-// from the second.
+// of the bot's level (SpotPolicy.Above 3); lower spots are of the others.
 const (
 	bandOwn  = iota // 3 or less
 	bandNear        // 4 to 7
@@ -230,21 +229,18 @@ func logValue(line, key string) string {
 
 // The steps from the lower spots that fit a bot to those the demand near its level takes.
 const (
-	funnelSource = iota // hold a source of a want, whatever its level (near-level off)
-	funnelShare         // of them, with a source that gives at least half its drops
+	funnelSource = iota // hold a source of a want (near-level off)
 	funnelRead          // of them, passing the near-level reading of the pack: near-level on
 	funnelSteps
 )
 
 var funnelNames = [funnelSteps]string{
-	"with a source of a want (near-level off)", "of them giving half the drops", "of them passing the pack reading (near-level on)",
+	"with a source of a want (near-level off)", "of them passing the pack reading (near-level on)",
 }
 
 // nearFunnel counts the lower demand spots of a bot standing where stay b was, step by step. The
-// replay's wants must be set; it leaves the persona's near-level as it was.
-func nearFunnel(s *Spots, cfg *botclient.BrainConfig, spots []datapack.Spot, b stay, now time.Time) (out [funnelSteps]float64) {
-	was := cfg.Persona.DemandNearLevel
-	defer func() { cfg.Persona.DemandNearLevel = was }()
+// replay's wants must be set.
+func nearFunnel(s *Spots, spots []datapack.Spot, b stay, now time.Time) (out [funnelSteps]float64) {
 	level := int(b.Level)
 	far := float64(max(s.p.Spots.MaxTravel, s.p.Spots.Wander))
 	for i := range spots {
@@ -252,16 +248,10 @@ func nearFunnel(s *Spots, cfg *botclient.BrainConfig, spots []datapack.Spot, b s
 		if math.Hypot(float64(sp.Center.X-b.X), float64(sp.Center.Y-b.Y)) > far || sp.MaxLevel > level+s.p.Spots.Above || !s.lowerFits(sp, now) {
 			continue
 		}
-		cfg.Persona.DemandNearLevel = false
 		if !s.demandSource(sp) {
 			continue
 		}
 		out[funnelSource]++
-		cfg.Persona.DemandNearLevel = true
-		if !s.demandSource(sp) {
-			continue
-		}
-		out[funnelShare]++
 		if s.readFits(sp, now) {
 			out[funnelRead]++
 		}
