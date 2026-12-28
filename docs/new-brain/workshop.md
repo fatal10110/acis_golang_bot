@@ -66,28 +66,72 @@ Every exported method is nil-safe and called on nil in `TestNilReceivers`; every
 ## A full book and a known recipe (#1614)
 
 New here, not in the present brain. `view.Shelf` (`view/recipebook.go`) is a workshop's book against
-the board's roster: it takes the scroll of a recipe while the recipe's page has a place and fewer than
-two other workshops know it (the recipe drive's count, `botparty.DriveKnowers`). Past two it still
-takes two kinds: a shot recipe while the book holds none (every workshop starts its Crystal D chain
-with one, `Project.HandoverOrder`), and a 100 % recipe of an intermediate a recipe of its book needs and
-none of its recipes makes (the craft plans intermediates from the own book only, `craftplan.Shortfall`).
-A full page takes neither.
+the board's roster. With a place on the recipe's page it takes the scroll while fewer than two other
+workshops know the recipe (the recipe drive's count, `botparty.DriveKnowers`, `view.EnoughKnowers`).
+Past two it still takes two kinds: a shot recipe while the book holds none (every workshop starts its
+Crystal D chain with one, `Project.HandoverOrder`), and a 100 % recipe of an intermediate a recipe of
+its book needs and none of its recipes makes (the craft plans intermediates from the own book only,
+`craftplan.Shortfall`). A full page takes neither: it takes only what the workshop makes room for.
 
-| Who reads it | What follows |
+### Making room (owner decision 2026-12-28)
+
+A workshop with a full page deletes one recipe to learn one (`workshop/forget.go`). All of these hold:
+
+- the new recipe is one it lacks, its craft reaches it now, and fewer than two other workshops know it;
+- the recipe that goes is on the same page and two or more other workshops' roster books hold it
+  (bots online now), so two copies always stay; of several, the one the most know;
+- the scroll is in the bag before the deletion (`Workshop.Room` is asked by the recipe errand just
+  before the scroll's use), so nothing is lost to a sale that fails;
+- no craft step's make loop runs (its plan is of the book as it was).
+
+Never deleted (`Workshop.keptRecipes`): a shot the workshop sells from; an intermediate no other
+recipe of the book makes, of the whole chain (through every step, learned or not) of a recipe of the
+book, of the recipe being learned (`view.Shelf.VictimsFor`), of the bot's own project, of a
+hand-over or of the board's demand, so that no chain loses a step; the best three
+learned gear targets (the pieces the craft step makes first); a recipe one of whose own parts the
+workshop holds (a material the recipes of one product alone take, that nothing crafts and no spawned
+merchant sells); the bot's own project's recipe; the recipe of a project's hand-over on the board;
+and what the board's demand names.
+
+**One owner of the decision.** `StoreRegistry.HoldForget` (`botclient/surface_forget.go`) picks the
+recipe and holds it in one step under the registry's lock, and counts no other workshop that holds
+the deletion of the same recipe: two workshops never delete on the same count. The hold ends when the
+server refuses the deletion or its page still holds the recipe (`ReleaseForget`), when the holder's
+roster entry lacks the recipe (it is published the moment the page arrives), or after `HeldTTL`
+(15 m): a deletion with no answer keeps its hold, and is asked again for the same recipe. A page that
+comes after the errand's timeout and lacks the recipe still tells the workshop (the log line, the
+roster entry, the scroll learned first).
+
+**The frame.** `RequestRecipeBookDestroy` (0xad). The server refuses it while the manufacture store is
+open (system message 853), drops an unknown recipe without a word, and else answers with message 848
+and the recipe's page (`network/recipe.go` `destroyRecipe`); a subclass is told the same and keeps
+the recipe, so the errand acts on the page, not the request. It has no flood gate on the server: the
+bounds are the frame pacer (5 frames/s, burst 10), one frame per answer (5 s), `learnRetry` (10 s)
+after an attempt that added nothing, and the freed place, which asks for no other deletion. One log
+line a deletion: `workshop recipe deleted` with `recipe`, `known_by` (the other workshops counted),
+`learning` and `scroll`.
+
+Of several carried scrolls, the one a recipe was just deleted for is learned first, then one of a
+recipe whose product something the workshops wait for (a lack of a C-grade or better target, or a
+want on the board), then the lowest template.
+
+| Who reads the shelf | What follows |
 | --- | --- |
-| `Workshop.BuysScroll` | no claim of a scroll sale |
-| `Workshop.passedScrolls` (`rosterSkips`) | the roster entry lists every scroll with no recipe taken (every scroll for a full book), so the sellers of **both** brains name it for none; read again every `demandGap`, at once when the book's pages or their room changed |
-| `Market.wantPieces`, `planWorkshopWants` | no want of the scroll (hunted, assigned by the drive, the chain's) and no errand buy |
-| `Spots.unheld` (`Hooks.Shelf`) | the scroll is not hunted and not among the published hunt targets, so no drive party hands it the find |
-| `Market.driveAsk` | a workshop whose dwarven page is full is left out of `DriveBoard.Assign`: the ask goes to one with a place |
-| `Project.saleOwners`, `dead` | a roster entry whose book has no place is named by no post, whichever brain plays it (`view.PageFull` over the entry's book) |
+| `Workshop.BuysScroll` | a scroll sale is claimed for what it takes |
+| `Workshop.Learn`, `Learnable` | a carried scroll, and a project's hand-over, with a full page too when it makes room |
+| `Workshop.passedScrolls` (`rosterSkips`) | the roster entry lists every scroll with no recipe taken (a full page: all but those it makes room for), so the sellers of **both** brains name it for no other; read again every `demandGap`, at once when the book or its room changed |
+| `Market.wantPieces`, `planWorkshopWants` (`Hooks.Shelf`) | no want of a scroll it does not take; the errand buys one scroll a plan for a full page, the chain's intermediate first |
+| `Spots.unheld` (`Hooks.Shelf`) | a scroll it does not take is not hunted and not among the published hunt targets |
+| `Market.driveAsk` | a full dwarven page is left out of `DriveBoard.Assign` unless its entry is a new brain's that does not skip one of the asks |
+| `Project.saleOwners`, `dead` | a roster entry whose book has no place is named by no post, but a new brain's (`ReadsDrive`) whose skips lack the scroll |
 
 The room is the server's (`ExStorageMaxCount`, `view.BookRoom`). A seller applies its own to another
 workshop's book: the server sends every character the configured limit, and only Expand Dwarven Craft
-(a fishing reward, which no bot learns) moves one character's. `Learn` (a scroll already owned) and
-`Learnable` (a project hand-over, no purchase) are not capped. Still open on #1614: removing a recipe
-(owner decision), the wants of the present brain's workshops, and a project's hand-over post
-(`Market.WorkshopCovers`), which may still name a full workshop.
+(a fishing reward, which no bot learns) moves one character's. Caches of what is computed from the
+book are keyed by `view.BookSum`, not the book's size: a deletion and a learn leave the size as it
+was. Still open on #1614: the home run; the wants of the present brain's workshops, which also never
+delete; and a project's hand-over post (`Market.WorkshopCovers`), which may still name a full
+workshop.
 
 ## Decisions
 

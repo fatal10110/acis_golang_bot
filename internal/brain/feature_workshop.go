@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/project"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/store"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
@@ -48,6 +49,10 @@ func wireWorkshop(b *Brain) {
 	})
 	w.Wire()
 	wireWorkshopStore(b, w)
+	if h := w.Hooks(); h != nil {
+		// The project sits above the workshop: found when the call runs (Recipe is nil-safe).
+		h.ProjectRecipe = func() int32 { return peek[*project.Project](b, "project").Recipe() }
+	}
 	b.starts = append(b.starts, w.Start)
 	b.supplyRule(botclient.FeatureWorkshop, "workshop", rule{run: w.Rule})
 	// The answer to a buy of the crystal supply's gear (an ItemList or an InventoryUpdate): the
@@ -61,6 +66,7 @@ func wireWorkshop(b *Brain) {
 
 	if h := cr.Hooks(); h != nil {
 		h.WorkshopLearn, h.OwnReplan, h.OwnTrip, h.OwnEnd = w.Learn, w.Replan, w.Trip, w.End
+		h.WorkshopRoom, h.WorkshopForgot = w.Room, w.Forgot
 		h.Workshop = w.Reads()
 	}
 	if h := sp.Hooks(); h != nil {
@@ -74,6 +80,7 @@ func wireWorkshop(b *Brain) {
 	}
 	if h := mk.Hooks(); h != nil {
 		h.WorkshopGear, h.HuntScrolls, h.HuntShortfall, h.WorkshopFinds = w.Gear, sp.HuntScrolls, sp.HuntShortfall, w.Finds
+		h.Shelf = w.Shelf
 	}
 	if h := tr.Hooks(); h != nil {
 		h.WorkshopSessions, h.ScrollRefused, h.ForceWorkshop, h.Learnable = w.WorkshopSessions, w.ScrollRefused, w.ForceWorkshop, w.Learnable

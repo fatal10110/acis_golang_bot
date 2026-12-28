@@ -139,6 +139,10 @@ func TestPlanCache(t *testing.T) {
 			m := *r.cfg.Travel
 			r.cfg.Travel = &m
 		}},
+		{
+			name: "a book of the same size", replan: true, setup: func(r *rig) { r.w.Recipes.Dwarven = []int32{1} },
+			change: func(r *rig) { r.w.Recipes.Dwarven = []int32{2} },
+		},
 		{name: "level", replan: true, change: func(r *rig) { r.w.Self.Level++ }},
 		{name: "max load", replan: true, change: func(r *rig) { r.w.Self.MaxLoad += 10 }},
 		{name: "clan", replan: true, change: func(r *rig) { r.w.Clan.ID = 7 }},

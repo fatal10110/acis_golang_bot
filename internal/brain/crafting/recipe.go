@@ -60,21 +60,37 @@ func craftFailure(msg int32) botclient.CraftFailure {
 }
 
 // recipeLearn is the recipe learning errand (rule "recipe"). It is owned by the brain's
-// goroutine. An attempt opens each page of the book the bot does not know yet, then uses the
-// scroll once.
+// goroutine. An attempt opens each page of the book the bot does not know yet, deletes one recipe
+// when the scroll's page is full and the workshop makes room (Hooks.WorkshopRoom, #1614), then uses
+// the scroll once.
 type recipeLearn struct {
 	// scroll is the template the attempt under way uses, 0 for none.
 	scroll int32
 	// opening is set from a book open's send to its page; used from the scroll's use to the
 	// attempt's end; added once S1Added came.
 	opening, used, added bool
-	// waitUntil is when the open or the use under way times out.
+	// victim is the recipe being deleted for the scroll, on the dwarven (else common) page, 0
+	// for none; deleting is set from its frame's send to the page, roomed once the page lacked it,
+	// so that one attempt deletes one recipe at most.
+	victim                    int32
+	dwarven, deleting, roomed bool
+	// waitUntil is when the open, the deletion or the use under way times out.
 	waitUntil time.Time
 	// before is the book when the scroll went out.
 	before botclient.RecipeBook
 	last   botclient.LearnResult
 	// retryAt is when an attempt may start after one that added nothing.
 	retryAt time.Time
+	// late is a deletion whose answer did not come in time. It outlives its attempt: a later page
+	// of its kind without the recipe still tells the workshop.
+	late lateForget
+}
+
+// lateForget is a deletion of recipe victim, on the dwarven (else common) page, for scroll; victim
+// 0 for none.
+type lateForget struct {
+	victim, scroll int32
+	dwarven        bool
 }
 
 // end ends the attempt under way with outcome o.
@@ -83,7 +99,23 @@ func (e *recipeLearn) end(o botclient.LearnOutcome, msg, added int32, now time.T
 	if o != botclient.LearnDone {
 		e.retryAt = now.Add(learnRetry)
 	}
-	*e = recipeLearn{last: e.last, retryAt: e.retryAt}
+	*e = recipeLearn{last: e.last, retryAt: e.retryAt, late: e.late}
+}
+
+// endLearn ends the attempt under way with outcome o (recipeLearn.end) and tells the workshop of
+// a deletion that did not happen: the recipe stayed, or its frame never went. An unanswered one is
+// not told: the server may have done it, so the board keeps its hold and a later page tells
+// (recipeLearn.late).
+func (c *Crafting) endLearn(o botclient.LearnOutcome, msg, added int32, now time.Time) {
+	e := &c.learn
+	switch {
+	case e.victim == 0:
+	case e.deleting && o == botclient.LearnTimeout:
+		e.late = lateForget{victim: e.victim, scroll: e.scroll, dwarven: e.dwarven}
+	case c.hooks.WorkshopForgot != nil:
+		c.hooks.WorkshopForgot(e.victim, e.scroll, false)
+	}
+	e.end(o, msg, added, now)
 }
 
 // LearnSent records a packet of the attempt that went out at now (the kernel's send hook
@@ -95,6 +127,14 @@ func (c *Crafting) LearnSent(a Action, now time.Time) {
 	}
 	e := &c.learn
 	switch {
+	case a.Kind() == botclient.ActRecipeBook && a.Learn() && a.Item() != 0:
+		if a.Item() == e.victim {
+			e.deleting, e.waitUntil = true, now.Add(recipeReplyTimeout)
+			// Asked again: this request's answer tells.
+			if e.late.victim == e.victim {
+				e.late = lateForget{}
+			}
+		}
 	case a.Kind() == botclient.ActRecipeBook && a.Learn():
 		e.opening, e.waitUntil = true, now.Add(recipeReplyTimeout)
 	case a.Kind() == botclient.ActUseItem && a.Item() == e.scroll && !e.used:
@@ -106,10 +146,10 @@ func (c *Crafting) LearnSent(a Action, now time.Time) {
 
 // Recipe is rule "recipe": it learns the recipe scrolls the plan, the workshop
 // (Hooks.WorkshopLearn) or RecipePolicy.Learn names. One frame goes out per answer: a book
-// open waits for its page and the scroll's use for its refusal or page, each at most
-// recipeReplyTimeout, and an attempt that adds nothing holds the next for learnRetry.
-// RequestRecipeBookOpen and UseItem have no server reuse gate (network/client_dispatch.go):
-// the frame pacer bounds them on top.
+// open waits for its page, a deletion for the page without the recipe and the scroll's use for
+// its refusal or page, each at most recipeReplyTimeout, and an attempt that adds nothing holds
+// the next for learnRetry. RequestRecipeBookOpen, RequestRecipeBookDestroy and UseItem have no
+// server reuse gate (network/client_dispatch.go): the frame pacer bounds them on top.
 //
 // The server answers every open with the same page or refusal, so an answer tells not whose
 // open it was: the errand opens no page while the craft row's open waits for its answer
@@ -123,11 +163,11 @@ func (c *Crafting) Recipe(now time.Time) (Action, bool) {
 	if e.scroll == 0 && !c.startLearn(now) {
 		return Action{}, false
 	}
-	if e.opening || e.used {
+	if e.opening || e.deleting || e.used {
 		if now.Before(e.waitUntil) {
 			return Action{}, false
 		}
-		e.end(botclient.LearnTimeout, 0, 0, now)
+		c.endLearn(botclient.LearnTimeout, 0, 0, now)
 		return Action{}, false
 	}
 	// The scroll's answer is told by its page changing: know both pages first.
@@ -144,8 +184,20 @@ func (c *Crafting) Recipe(now time.Time) (Action, bool) {
 	}
 	it, ok := w.Inventory.ByTemplate(e.scroll)
 	if !ok {
-		e.end(botclient.LearnNoScroll, 0, 0, now)
+		c.endLearn(botclient.LearnNoScroll, 0, 0, now)
 		return Action{}, false
+	}
+	if e.victim == 0 && !e.roomed && c.hooks.WorkshopRoom != nil {
+		victim, dwarven, ok := c.hooks.WorkshopRoom(e.scroll)
+		if !ok {
+			// No message: not a lasting refusal, the scroll is tried again.
+			c.endLearn(botclient.LearnRefused, 0, 0, now)
+			return Action{}, false
+		}
+		e.victim, e.dwarven = victim, dwarven
+	}
+	if e.victim != 0 {
+		return forgetAction(e.victim), true
 	}
 	return useItemAction(it), true
 }
@@ -169,7 +221,7 @@ func (c *Crafting) startLearn(now time.Time) bool {
 	}
 	e.scroll = scroll
 	if _, ok := w.Inventory.ByTemplate(scroll); !ok {
-		e.end(botclient.LearnNoScroll, 0, 0, now)
+		c.endLearn(botclient.LearnNoScroll, 0, 0, now)
 		return false
 	}
 	return true
@@ -186,9 +238,11 @@ func (c *Crafting) RecipeMessage(m botclient.SystemMessage, now time.Time) {
 	case e.used && m.ID == msgS1Added:
 		e.added = true
 	case e.used && slices.Contains(learnRefusals, m.ID):
-		e.end(botclient.LearnRefused, m.ID, 0, now)
+		c.endLearn(botclient.LearnRefused, m.ID, 0, now)
 	case e.opening && m.ID == msgNoRecipeBookWhileCasting:
-		e.end(botclient.LearnRefused, m.ID, 0, now)
+		c.endLearn(botclient.LearnRefused, m.ID, 0, now)
+	case e.deleting && m.ID == msgCantAlterRecipeBook:
+		c.endLearn(botclient.LearnRefused, m.ID, 0, now)
 	}
 }
 
@@ -199,6 +253,12 @@ func (c *Crafting) RecipePage(m botclient.RecipeBookItemList, now time.Time) {
 		return
 	}
 	e := &c.learn
+	if l := e.late; l.victim != 0 && m.Dwarven == l.dwarven && !slices.Contains(m.Recipes, l.victim) {
+		e.late = lateForget{}
+		if c.hooks.WorkshopForgot != nil {
+			c.hooks.WorkshopForgot(l.victim, l.scroll, true)
+		}
+	}
 	switch {
 	case e.used && e.added:
 		var added int32
@@ -208,7 +268,18 @@ func (c *Crafting) RecipePage(m botclient.RecipeBookItemList, now time.Time) {
 				break
 			}
 		}
-		e.end(botclient.LearnDone, 0, added, now)
+		c.endLearn(botclient.LearnDone, 0, added, now)
+	case e.deleting && m.Dwarven == e.dwarven:
+		// The book as the server sends it says whether the recipe went: a bot on a subclass is
+		// told it did and keeps it (craft/craft.go Forget).
+		if slices.Contains(m.Recipes, e.victim) {
+			c.endLearn(botclient.LearnRefused, 0, 0, now)
+			return
+		}
+		if c.hooks.WorkshopForgot != nil {
+			c.hooks.WorkshopForgot(e.victim, e.scroll, true)
+		}
+		e.victim, e.deleting, e.roomed, e.waitUntil = 0, false, true, time.Time{}
 	case e.opening:
 		e.opening, e.waitUntil = false, time.Time{}
 	}

@@ -33,8 +33,8 @@ func (m *Market) drive() *botclient.DriveBoard {
 }
 
 // driveAsk is the recipe the drive assigns the workshop at now (DriveBoard.Assign over the roster of
-// the board, those with a place on their dwarven page: a full book takes no one's ask, #1614): its
-// ask, nil for none, and the board, nil with no drive.
+// the board, those with a place on their dwarven page and those with a full one that take one of the
+// asks, roomFor, #1614): its ask, nil for none, and the board, nil with no drive.
 func (m *Market) driveAsk(now time.Time) (*botclient.DriveBoard, *botclient.DriveAsk) {
 	b := m.drive()
 	if b == nil {
@@ -43,7 +43,7 @@ func (m *Market) driveAsk(now time.Time) (*botclient.DriveBoard, *botclient.Driv
 	roster := m.readBoard(now).Roster()
 	if t := m.travel(); t != nil {
 		roster = slices.DeleteFunc(slices.Clone(roster), func(e botclient.RosterEntry) bool {
-			return view.PageFull(m.d.World, t.Recipes(), e.Book(), true)
+			return view.PageFull(m.d.World, t.Recipes(), e.Book(), true) && !roomFor(e, b.Asks)
 		})
 	}
 	scroll := b.Assign(roster)[m.d.World.Self.ObjectID]
@@ -54,11 +54,23 @@ func (m *Market) driveAsk(now time.Time) (*botclient.DriveBoard, *botclient.Driv
 	return b, &b.Asks[i]
 }
 
-// shelf is the workshop's book against the board's roster at now (view.Shelf, #1614); it takes
-// every recipe without a board.
+// roomFor reports whether a workshop with a full dwarven page takes one of asks all the same: a
+// workshop of the new brain names in its roster entry's skips every scroll it takes none of, so it
+// takes one it does not skip by deleting a recipe (#1614). Assign passes over the others (no
+// ReadsDrive, the recipe in the book), and every workshop reads the same roster, so they assign alike.
+func roomFor(e botclient.RosterEntry, asks []botclient.DriveAsk) bool {
+	return slices.ContainsFunc(asks, func(a botclient.DriveAsk) bool { return !slices.Contains(e.Skip(), a.Scroll) })
+}
+
+// shelf is the workshop's book against the board's roster at now (view.Shelf, #1614): the
+// workshop's own (Hooks.Shelf) when it is set, else one that deletes nothing; it takes every recipe
+// without a board.
 func (m *Market) shelf(now time.Time) view.Shelf {
 	if m.registry() == nil {
 		return view.Shelf{}
+	}
+	if f := m.d.Hooks.Shelf; f != nil {
+		return f()
 	}
 	return view.NewShelf(m.d.World, m.travel(), m.readBoard(now).Roster())
 }

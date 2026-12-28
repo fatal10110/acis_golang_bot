@@ -222,7 +222,7 @@ func (s *Spots) SpotItems(i int) (drops, spoils []int32) {
 // huntKey is what the shortfall is computed from: the book's pages and the
 // craft levels (the workshop's workshopKey).
 type huntKey struct {
-	dwarven, common           int
+	book                      uint64
 	dwarvenLevel, commonLevel int32
 }
 
@@ -248,7 +248,7 @@ type huntLacks struct {
 func (s *Spots) huntShortfall() map[int32]bool {
 	c, m, book := &s.lacks, s.travel(), &s.w.Recipes
 	key := huntKey{
-		dwarven: len(book.Dwarven), common: len(book.Common),
+		book:         view.BookSum(book),
 		dwarvenLevel: view.CraftLevel(s.w, true), commonLevel: view.CraftLevel(s.w, false),
 	}
 	carried := view.CraftStock(s.w, s.p, m)

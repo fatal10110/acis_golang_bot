@@ -216,6 +216,10 @@ func (ClientRequestSiegeAttackerList) IsClientPacket() {}
 func (ClientRequestSiegeDefenderList) IsClientPacket() {}
 
 func (ClientRequestRecipeItemMakeSelf) IsClientPacket() {}
+func (ClientRequestRecipeBookDestroy) IsClientPacket()  {}
+
+// ClientRequestRecipeBookDestroy reads EncodeRequestRecipeBookDestroy.
+type ClientRequestRecipeBookDestroy struct{ RecipeID int32 }
 
 // ClientRequestRecipeItemMakeSelf reads EncodeRequestRecipeItemMakeSelf.
 type ClientRequestRecipeItemMakeSelf struct{ RecipeID int32 }
@@ -383,6 +387,10 @@ func readClientPacket(frame []byte) (ClientPacket, error) {
 	case opcode.GameClientRequestRecipeItemMakeSelf:
 		return exact(frame, gameclient.DecodeRequestRecipeItemMakeSelf, gameclient.EncodeRequestRecipeItemMakeSelf, func(r gameclient.RequestRecipeItemMakeSelf) ClientPacket {
 			return ClientRequestRecipeItemMakeSelf{RecipeID: r.RecipeID}
+		})
+	case opcode.GameClientRequestRecipeBookDestroy:
+		return exact(frame, gameclient.DecodeRequestRecipeBookDestroy, gameclient.EncodeRequestRecipeBookDestroy, func(r gameclient.RequestRecipeBookDestroy) ClientPacket {
+			return ClientRequestRecipeBookDestroy{RecipeID: r.RecipeID}
 		})
 	}
 	return nil, nil

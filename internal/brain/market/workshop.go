@@ -175,8 +175,8 @@ func (m *Market) readyFirst(in craftplan.Input, targets []craftplan.Target) []cr
 
 // scrollWant is the market want of recipe target t's scroll, its count 0 when the
 // workshop carries or stores it, its book page has no room left past the recipes on it
-// and the scrolls already planned for it (planned, by dwarven page), or the target's
-// capped value is none.
+// and the scrolls already planned for it (planned, by dwarven page) - but for one scroll a
+// full page makes room for (view.Shelf.MakesRoom) -, or the target's capped value is none.
 func (m *Market) scrollWant(t craftplan.Target, stock map[int32]int64, planned map[bool]int) needs.Want {
 	most := m.recipeWorth(t)
 	if most <= 0 || t.Scroll == 0 || stock[t.Scroll] > 0 {
@@ -187,7 +187,12 @@ func (m *Market) scrollWant(t craftplan.Target, stock map[int32]int64, planned m
 	}
 	dwarven, common := view.BookRoom(m.d.World)
 	book := &m.d.World.Recipes
-	if r := m.travel().Recipes()[t.Recipe]; r.Dwarven && len(book.Dwarven)+planned[true] >= int(dwarven) || !r.Dwarven && len(book.Common)+planned[false] >= int(common) {
+	r, page, room := m.travel().Recipes()[t.Recipe], len(book.Common), int(common)
+	if r.Dwarven {
+		page, room = len(book.Dwarven), int(dwarven)
+	}
+	// A full page takes one scroll a plan, of a recipe the workshop makes room for (#1614).
+	if page+planned[r.Dwarven] >= room && (page < room || planned[r.Dwarven] > 0 || !m.shelf(m.now()).MakesRoom(t.Recipe)) {
 		return needs.Want{}
 	}
 	return needs.Want{Row: needs.Row{Item: t.Scroll, Count: 1}, Tier: needs.TierWorkshop, Most: most}

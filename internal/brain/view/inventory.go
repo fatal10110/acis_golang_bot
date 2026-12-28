@@ -136,9 +136,9 @@ func Learnable(w *botclient.World, recipes map[int32]datapack.Recipe, id int32) 
 func LearnableBy(w *botclient.World, recipes map[int32]datapack.Recipe, id, ahead int32) bool {
 	r, book := recipes[id], &w.Recipes
 	dwarven, common := BookRoom(w)
-	lvl, page, room := w.Skills[skillCommonCraft].Level, len(book.Common), common
+	lvl, page, room := CraftLevel(w, r.Dwarven), len(book.Common), common
 	if r.Dwarven {
-		lvl, page, room = w.Skills[skillCreateItem].Level, len(book.Dwarven), dwarven
+		page, room = len(book.Dwarven), dwarven
 	}
 	return !book.Has(id) && lvl > 0 && r.Level <= lvl+ahead && int32(page) < room
 }

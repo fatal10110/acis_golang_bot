@@ -22,6 +22,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trade"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/warehouse"
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
@@ -76,6 +77,10 @@ const (
 // market (the shop, the warehouse, the gear, the multisell, the use meter, the pvp,
 // the spots, the supply trip) are Deps.
 type Hooks struct {
+	// Shelf is the workshop's book against the board's roster (workshop's Shelf), which knows what
+	// the workshop may delete from a full page (#1614): nil, the book's own (view.NewShelf), where a
+	// full page takes nothing.
+	Shelf func() view.Shelf
 	// ProjectOpen is the open recipe project's recipe and its product (the
 	// project's open record): 0 and 0, no project, so no chain is the project's and
 	// the visit's end leaves the project alone.

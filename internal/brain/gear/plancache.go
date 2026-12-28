@@ -65,14 +65,14 @@ type planInputs struct {
 // reads, and for the deeper reads the values standing in for them.
 type planKey struct {
 	// jump is the grade jump goal's price the plan weighs pieces against (worthBefore).
-	jump            int64
-	travel          *botclient.TravelMap
-	gear            gearPolicyKey
-	level, class    int32
-	load, maxLoad   int32
-	clan            int32
-	dwarven, common int
-	model           *gearModel
+	jump          int64
+	travel        *botclient.TravelMap
+	gear          gearPolicyKey
+	level, class  int32
+	load, maxLoad int32
+	clan          int32
+	book          uint64
+	model         *gearModel
 	// sets is the model the bot picks its armor by (setValuer).
 	sets                 *gearModel
 	pvp                  *pvpSide
@@ -93,7 +93,7 @@ func (g *Gear) planInputsOf(jump int64) planInputs {
 		key: planKey{
 			jump: jump, travel: g.travel(), gear: gearKeyOf(&g.d.Persona.Gear),
 			level: s.Level, class: s.ClassID, load: s.Load, maxLoad: s.MaxLoad,
-			clan: w.Clan.ID, dwarven: len(w.Recipes.Dwarven), common: len(w.Recipes.Common),
+			clan: w.Clan.ID, book: view.BookSum(&w.Recipes),
 			floor: g.d.Shop.Floor(needs.TierGear), fought: g.d.Meter.Fought(), meterMinutes: g.d.Meter.Minutes(),
 		},
 		grades: view.MemberShotGrades(w, g.d.Persona, g.d.Cfg),

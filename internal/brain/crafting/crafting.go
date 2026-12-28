@@ -113,6 +113,13 @@ type Hooks struct {
 	// WorkshopLearn is the workshop's recipe scroll for rule "recipe", asked after the
 	// plan's own (workshop's workshopLearn): 0, none.
 	WorkshopLearn func(last botclient.LearnResult) int32
+	// WorkshopRoom is asked before the recipe errand's scroll is used, the book's pages known
+	// (workshop's Room): the recipe to delete first, on the dwarven (else common) page, 0 for
+	// none needed; ok false: no place and none to make, so the scroll is not used. WorkshopForgot
+	// tells how that deletion went, gone once the server's page lacks the recipe (#1614). Nil:
+	// none needed, nothing told.
+	WorkshopRoom   func(scroll int32) (victim int32, dwarven, ok bool)
+	WorkshopForgot func(victim, scroll int32, gone bool)
 	// OwnReplan, OwnTrip and OwnEnd are the workshop's craft step's re-plan, breaker and
 	// end, which the make loop calls while the cycle is the workshop's own (workshop's
 	// workshopReplan, tripWorkshopCraft, endWorkshopCraft): nothing. The workshop starts the
@@ -257,6 +264,17 @@ func craftAction(recipeID int32) Action {
 	a.SetKind(botclient.ActCraft)
 	a.SetPayload(botwire.EncodeRequestRecipeItemMakeSelf(recipeID))
 	a.SetItem(recipeID)
+	return a
+}
+
+// forgetAction deletes recipeID from the book. It is a recipe book frame of the errand's (Learn),
+// told from its page opens by the recipe it names (LearnSent).
+func forgetAction(recipeID int32) Action {
+	var a Action
+	a.SetKind(botclient.ActRecipeBook)
+	a.SetPayload(botwire.EncodeRequestRecipeBookDestroy(recipeID))
+	a.SetItem(recipeID)
+	a.SetLearn(true)
 	return a
 }
 

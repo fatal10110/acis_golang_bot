@@ -121,7 +121,7 @@ func (w *Workshop) passedScrolls(now time.Time) []int32 {
 	c := &w.passed
 	book := &w.d.World.Recipes
 	dwarven, common := view.BookRoom(w.d.World)
-	key := [4]int{len(book.Dwarven), len(book.Common), int(dwarven), int(common)}
+	key := passedKey{book: view.BookSum(book), dwarven: dwarven, common: common}
 	if key == c.key && now.Before(c.next) {
 		return c.scrolls
 	}
@@ -139,9 +139,15 @@ func (w *Workshop) passedScrolls(now time.Time) []int32 {
 // passedCache is passedScrolls' last reading: the book's pages and room it was read at (key), when
 // it is read again (next), and the scrolls.
 type passedCache struct {
-	key     [4]int
+	key     passedKey
 	next    time.Time
 	scrolls []int32
+}
+
+// passedKey is the book (view.BookSum) and its pages' room passedScrolls was read at.
+type passedKey struct {
+	book            uint64
+	dwarven, common int32
 }
 
 // Finds notes the tracked scrolls the workshop looted itself, every demand tick (market's

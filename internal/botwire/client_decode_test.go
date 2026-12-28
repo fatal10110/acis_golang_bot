@@ -61,6 +61,7 @@ func TestDecodeClientPacket(t *testing.T) {
 		{"RequestSiegeAttackerList", EncodeRequestSiegeAttackerList(5), ClientRequestSiegeAttackerList{CastleID: 5}},
 		{"RequestSiegeDefenderList", EncodeRequestSiegeDefenderList(5), ClientRequestSiegeDefenderList{CastleID: 5}},
 		{"RequestRecipeItemMakeSelf", EncodeRequestRecipeItemMakeSelf(9001), ClientRequestRecipeItemMakeSelf{RecipeID: 9001}},
+		{"RequestRecipeBookDestroy", EncodeRequestRecipeBookDestroy(35), ClientRequestRecipeBookDestroy{RecipeID: 35}},
 	}
 	for _, tt := range tests {
 		got, err := DecodeClientPacket(tt.frame)
