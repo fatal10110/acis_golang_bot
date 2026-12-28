@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/brain/kit"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -29,6 +30,9 @@ import (
 // crowded field), calibrated on run 00e21c3 (docs/unfamiliar-spot-deaths.md, "The crowded
 // walk"). A crowded walk is the softer refusal: it has a budget of its own, so it never
 // takes a refusal from a risky walk, and it is the first to yield.
+//
+// A walk whose kept verdict already reads risky is asked last (riskyLast): the pick claims
+// among the other candidates first.
 //
 // A claim whose route is read risky or crowded is refused before it is committed, as the
 // fleet bar refuses (fleet.go): only the new claim is given back, so a spot the bot holds
@@ -354,6 +358,37 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 	}
 	f.again = true
 	return false
+}
+
+// riskyLast splits order, the candidates of a claim best first, the first n of them within
+// MaxTravel, into the parts claimSpot claims one after another: within reach and beyond, as the
+// order has them, and after both the ones of each whose walk from here is known risky (#1577
+// point 4): the verdict kept for the spot still holds (farKnown) and reads a spot that makes it
+// risky (routeRisk). Asking one of those spends a pickOnce, and a refusal of the pick's
+// routeRefuseMax, on an answer the bot has; asked last, the budget goes to spots it does not
+// know. No spot is taken out, so with no other to claim the pick asks them as before: no bot
+// loses a spot by it. It plans no route. A crowded walk is not moved: its refusal is the softer
+// one and yields first.
+func (s *Spots) riskyLast(order []int, n int, here *walk.NavPoint, now time.Time) (parts [4][]int) {
+	var level int32
+	if len(s.visit.far) > 0 {
+		lo, _, _ := s.fitBand()
+		level = s.routeLevel(lo)
+	}
+	for k, i := range order {
+		p := 0
+		if k >= n {
+			p = 1
+		}
+		// A claim has candidates only where the bot stands on the navigation: here is set.
+		if c, ok := s.farKnown(i, here.At, level); ok {
+			if risk, _ := s.routeRisk(&c, int(level), now); risk >= 0 {
+				p += 2
+			}
+		}
+		parts[p] = append(parts[p], i)
+	}
+	return parts
 }
 
 // routeNote asks the route question of a claim that is not refused (a go order), made as the
