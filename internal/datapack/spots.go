@@ -13,6 +13,8 @@ type Spot struct {
 	// Event is the Seven Signs event that switches the maker on
 	// (SevenSignsEvent), empty for a maker that no event switches.
 	Event string
+	// Half is the half of the in-game day the maker's monsters are spawned in.
+	Half Half
 	// Territory is the maker's first territory; Center is a point inside it
 	// near its middle and Z the middle of its height band.
 	Territory *Territory
@@ -115,7 +117,7 @@ func (d *Datapack) spot(m *Maker) (Spot, bool) {
 		return Spot{}, false
 	}
 	t := m.Territories[0]
-	s := Spot{Maker: m.Name, Event: m.Event, Territory: t, Center: t.inner(), Z: t.MinZ + (t.MaxZ-t.MinZ)/2, MaximumNPCs: m.MaximumNPCs, Area: t.area()}
+	s := Spot{Maker: m.Name, Event: m.Event, Half: m.half(), Territory: t, Center: t.inner(), Z: t.MinZ + (t.MaxZ-t.MinZ)/2, MaximumNPCs: m.MaximumNPCs, Area: t.area()}
 	monsters, minions := 0, 0
 	for _, sp := range m.Spawns {
 		npc, ok := d.NPCs[sp.NPCID]

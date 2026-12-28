@@ -63,6 +63,12 @@ func (s *Spots) Rule(now time.Time) (botclient.Action, bool) {
 		// (docs/pvp/siege.md "Not taking part").
 		s.leaveSpot()
 	}
+	if v.farming() && s.switchedOff(now) {
+		// Its maker's monsters are gone until the day or night turns again: given
+		// back, and spotOpen passes over that half.
+		s.logger().Info("spot switched off by day or night, given back", "spot", s.spotAt(v.idx).Maker)
+		s.leaveSpot()
+	}
 	if s.repicks(now) {
 		s.pickSpot(now)
 	}

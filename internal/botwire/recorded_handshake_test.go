@@ -53,7 +53,7 @@ func TestRecordedHandshake(t *testing.T) {
 	if got, err := gameserver.DecodeCharSelected(raw); err != nil || got != want {
 		t.Errorf("CharSelected = %+v, %v; want %+v", got, err, want)
 	}
-	if name, err := DecodeCharSelected(raw); err != nil || name != want.Name {
-		t.Errorf("name = %q, %v; want %q", name, err, want.Name)
+	if got, err := DecodeCharSelected(raw); err != nil || got != (Selected{Name: want.Name, GameMinute: want.GameTime}) {
+		t.Errorf("Selected = %+v, %v; want %q at minute %d", got, err, want.Name, want.GameTime)
 	}
 }

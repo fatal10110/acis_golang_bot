@@ -30,6 +30,10 @@ type Self struct {
 	// UserInfo is a copy of the burst's UserInfo frame. NewWorld replays
 	// it after Burst.
 	UserInfo []byte
+	// GameMinute is the server's minute of the in-game day, 0-1439, as
+	// CharSelected gave it; HasGameMinute reports that it did (0 is midnight).
+	GameMinute    int32
+	HasGameMinute bool
 }
 
 // DecodeVersionCheck returns the full cipher key (the dynamic half the
@@ -60,10 +64,19 @@ func DecodeCharCreateFail(raw []byte) (int32, error) {
 	return int32(p.Reason), err
 }
 
-// DecodeCharSelected returns the name of the character CharSelected echoes.
-func DecodeCharSelected(raw []byte) (string, error) {
+// Selected is what the bot reads of CharSelected.
+type Selected struct {
+	// Name is the name of the character the server echoes.
+	Name string
+	// GameMinute is the server's minute of the in-game day, 0-1439.
+	GameMinute int32
+}
+
+// DecodeCharSelected returns the name of the character CharSelected echoes and
+// the game time it carries.
+func DecodeCharSelected(raw []byte) (Selected, error) {
 	p, err := gameserver.DecodeCharSelected(raw)
-	return p.Name, err
+	return Selected{Name: p.Name, GameMinute: p.GameTime}, err
 }
 
 // DecodeUserInfo checks the whole UserInfo and returns the position, heading
