@@ -59,7 +59,7 @@ func (s *Spots) SpotOpen(sp *datapack.Spot, now time.Time) bool {
 }
 
 func (s *Spots) spotOpen(sp *datapack.Spot, now time.Time) bool {
-	if sp.Unfarmable() {
+	if sp.Gated != 0 {
 		return false
 	}
 	signs := sp.Event == "" || s.hooks.SignsFarms != nil && s.hooks.SignsFarms(sp.Event, now)

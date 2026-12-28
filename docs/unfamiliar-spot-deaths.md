@@ -1032,34 +1032,43 @@ second as plain spots. Why was not studied; the model reads monsters' melee only
 
 The next run says whether such spots still kill at the matched rate.
 
-## Spots the new brain leaves out (#1539, #1633, #1628)
+## Spots the new brain leaves out, and the Gravekeeper (#1539, #1633, #1628)
 
 Two places where the pick offered a spot no rule of the model could price. Read on the night run of
-build e99e52e (2026-12-27 21:00 to 12-28 07:30) and on the owner's geodata and datapack. The new
-brain alone leaves them out (`datapack.Spot.Unfarmable`); the present brain picks as before.
+build e99e52e (2026-12-27 21:00 to 12-28 07:30) and on the owner's geodata and datapack. Both changes
+are the new brain's alone; the present brain picks as before.
 
 | left out | spots (of 6,262) | monster levels | in the night run |
 | --- | --- | --- | --- |
 | behind the Wild Beast Reserve's siege gates (`rune07_azit2115_21`..`_25`) | 5 | 65-69 | 522 deaths holding one (220 bots), 480 stays with 142 kills and 189 deaths |
 | behind the Bandit Stronghold's gates (`banditsagit_2217`) | 25 | 60 | no claim |
 | behind the Fortress of the Dead's gates (`rune11_2117_11`..`_13`) | 3 | 70-73 | no claim |
-| within an Imperial Gravekeeper's reach (`aden09_2518_09m1`, `_10m1`, `_20m1`, `_21m1`) | 4 | 51-52 | 132 deaths holding one (103 bots), claimed by 115 bots, 32 stays with 128 kills and 25 deaths |
 
-No level loses its spots. Spots holding a monster of the level, before and after: 51: 240 to 238,
-52: 242 to 238, 60: 248 to 223, 65: 272 to 267, 66: 207 to 202, 67: 276 to 271, 68: 260 to 255,
-69: 265 to 260, 70: 355 to 353, 71: 295 to 293, 72: 408 to 406, 73: 380 to 377; the others are
-unchanged.
+The 25 Stronghold spots and the 3 Fortress spots spawn only during their hall's siege (`spawnTime`
+`agit_*`), so no monster stands there outside it either way. `datapack.Datapack.Spots` and the route
+risk still read such timed makers as standing ones (#1639): the present brain offers these spots, and
+the route risk prices their monsters.
+
+No level loses its spots. Spots holding a monster of the level, before and after: 60: 248 to 223, 65:
+272 to 267, 66: 207 to 202, 67: 276 to 271, 68: 260 to 255, 69: 265 to 260, 70: 355 to 353, 71: 295
+to 293, 72: 408 to 406, 73: 380 to 377; the others are unchanged.
 
 The Reserve: how a route leads in and none out is `docs/navigation.md`, "Spots behind siege gates".
 The 570 deaths on the way of #1539 end with the trips to these spots; the same route risk at other
 destinations past the `rune06_2115` makers is not changed.
 
-The Imperial Tomb: who starts the fight cannot be read from the log, which has no line for a target
-choice (of the 156 deaths to the Slaves, 134 logged a Slave as the last attacker and 20 the
-Gravekeeper). The server settles it: the Gravekeeper (27181) is an aggressive monster with an aggro
-range of 1,000 (`npc` `Hostile.Aggressive`), so it attacks a bot that hunts within reach on sight,
-the bot answers, and at 80 % of its HP it calls the Slaves. A rule on the target choice alone would
-not keep the fight away, so the four spots are left out: the ones within its aggro range of its
-territory (0, 0, 901 and 904 units; the next are 1,442 and more). The caller is a list of one
-template (`datapack` `helperCallers`), from the server's script; no list of spots.
+The Imperial Tomb: **the bots start the fight**. The log has no line for a target choice (of the 156
+deaths to the Slaves, 134 logged a Slave as the last attacker and 20 the Gravekeeper), so the server
+settles it. The Gravekeeper (27181) binds no see-creature hook (its script is `ATTACKED`,
+`CLAN_ATTACKED`, `CREATED`, `NO_DESIRE`, `OUT_OF_TERRITORY` and `PARTY_ATTACKED`), so it notices no
+player by sight, whatever its aggro range of 1,000 says, and its clan holds only itself and the
+Slaves. A bot that hunts over its ground takes it as the nearest monster (`brain/farming`, and a
+Damage member's pull), and the first hits to 80 % of its HP call the Slaves.
 
+So no spot is left out here. The new brain picks no fight with a monster that calls more when hit
+(`datapack.CallsHelpers`: a list of one template, from the server's script; no list of spots): it is
+no farm target and no pull, and one that already attacks the bot is answered like any attacker. The
+four spots around it (`aden09_2518_09m1`, `_10m1`, `_20m1`, `_21m1`, levels 51-52; in the night run
+claimed by 115 bots, 32 stays with 128 kills and 25 deaths, 132 deaths of 103 bots while holding one)
+keep their own monsters. Not covered: an area skill cast on another monster may still hit it, and a
+party's assist follows a leader of a player that chooses it.

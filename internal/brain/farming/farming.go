@@ -219,12 +219,15 @@ func (f *Farming) Target(now time.Time) int32 {
 // fight within the leash of spot sp's centre or inside sp's territory
 // (inTerritory), but one the repeated-death breaker shuns (Shuns, #773) or
 // restraint holds it off (Restrained, D59): a spot of only those idles out
-// (idleOut) instead of stalling a non-hitter leader. A monster another player
+// (idleOut) instead of stalling a non-hitter leader. Nor is one that calls more
+// monsters when hit (datapack.CallsHelpers, #1628): one that attacks the bot is
+// still Target's first answer, as an attacker. A monster another player
 // is fighting is a target all the same: kill stealing is allowed (owner
 // decision on #138, plan "Shared behavior").
 func (f *Farming) mayFarm(id int32, sp *datapack.Spot, centre Point, now time.Time) bool {
 	w := f.d.World
-	if !w.Monster(id) || !f.d.Combat.MayFight(id, now) || f.d.Death.Shuns(w.Objects[id].NPCID, now) || f.d.Combat.Restrained(id) {
+	if !w.Monster(id) || !f.d.Combat.MayFight(id, now) || f.d.Death.Shuns(w.Objects[id].NPCID, now) || f.d.Combat.Restrained(id) ||
+		datapack.CallsHelpers(w.Objects[id].NPCID) {
 		return false
 	}
 	leash := int64(f.d.Persona.Spots.Leash)

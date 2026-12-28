@@ -160,51 +160,40 @@ func TestMarkGatedNoNav(t *testing.T) {
 	}
 }
 
-// TestUnfarmableSpotIsNeverOffered: no claim path of the new brain takes a
-// spot that no bot is to farm (datapack.Spot.Unfarmable), beside a like spot
-// it takes.
-func TestUnfarmableSpotIsNeverOffered(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		spoil func(*datapack.Spot)
+// TestGatedSpotIsNeverOffered: no claim path of the new brain takes a spot
+// behind siege gates, beside a like spot it takes.
+func TestGatedSpotIsNeverOffered(t *testing.T) {
+	open, shut := yardSpot(420, 420), yardSpot(421, 421)
+	for _, sp := range []*datapack.Spot{&open, &shut} {
+		sp.MinLevel, sp.MaxLevel, sp.MaximumNPCs = 10, 10, 4
+	}
+	shut.Gated = yardHall
+	r := newRig(t, squire{level: 10, pAtk: 100, pDef: 200, accuracy: 40, evasion: 40, atkSpd: 400, maxHP: 1000}, 10, nil, open, shut)
+	s := r.spots()
+	all := r.cfg.Spots.Spots()
+	checks := []struct {
+		name string
+		of   func(*datapack.Spot) bool
 	}{
-		{"a caller of helpers within reach", func(sp *datapack.Spot) { sp.Caller = 27181 }},
-		{"behind siege gates", func(sp *datapack.Spot) { sp.Gated = yardHall }},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			open, shut := yardSpot(420, 420), yardSpot(421, 421)
-			for _, sp := range []*datapack.Spot{&open, &shut} {
-				sp.MinLevel, sp.MaxLevel, sp.MaximumNPCs = 10, 10, 4
-			}
-			tc.spoil(&shut)
-			r := newRig(t, squire{level: 10, pAtk: 100, pDef: 200, accuracy: 40, evasion: 40, atkSpd: 400, maxHP: 1000}, 10, nil, open, shut)
-			s := r.spots()
-			all := r.cfg.Spots.Spots()
-			checks := []struct {
-				name string
-				of   func(*datapack.Spot) bool
-			}{
-				{"SpotOpen", func(sp *datapack.Spot) bool { return s.SpotOpen(sp, t0) }},
-				{"Fits", func(sp *datapack.Spot) bool { return s.Fits(sp, t0) }},
-				{"StarterFits", func(sp *datapack.Spot) bool { return s.StarterFits(sp, t0) }},
-			}
-			for _, c := range checks {
-				got := []bool{c.of(&all[0]), c.of(&all[1])}
-				if !slices.Equal(got, []bool{true, false}) {
-					t.Errorf("%s = %v, want the open spot alone", c.name, got)
-				}
-			}
-			r.w.Self.Level = 30
-			if got := []bool{s.LowerFits(&all[0], t0), s.LowerFits(&all[1], t0)}; !slices.Equal(got, []bool{true, false}) {
-				t.Errorf("LowerFits = %v, want the open spot alone", got)
-			}
-		})
+		{"SpotOpen", func(sp *datapack.Spot) bool { return s.SpotOpen(sp, t0) }},
+		{"Fits", func(sp *datapack.Spot) bool { return s.Fits(sp, t0) }},
+		{"StarterFits", func(sp *datapack.Spot) bool { return s.StarterFits(sp, t0) }},
+	}
+	for _, c := range checks {
+		got := []bool{c.of(&all[0]), c.of(&all[1])}
+		if !slices.Equal(got, []bool{true, false}) {
+			t.Errorf("%s = %v, want the open spot alone", c.name, got)
+		}
+	}
+	r.w.Self.Level = 30
+	if got := []bool{s.LowerFits(&all[0], t0), s.LowerFits(&all[1], t0)}; !slices.Equal(got, []bool{true, false}) {
+		t.Errorf("LowerFits = %v, want the open spot alone", got)
 	}
 }
 
-// TestEarningModeSkipsUnfarmableSpots: the earning mode, which asks no fit of
-// a spot, takes no unfarmable one either.
-func TestEarningModeSkipsUnfarmableSpots(t *testing.T) {
+// TestEarningModeSkipsGatedSpots: the earning mode, which asks no fit of a
+// spot, takes no gated one either.
+func TestEarningModeSkipsGatedSpots(t *testing.T) {
 	gated, easy := farmSpot("gated", 2000, 25, 28), farmSpot("easy", 3000, 25, 30)
 	gated.Gated = yardHall
 	s := claimer(t, splitNav(t), botclient.NewSpotRegistry([]datapack.Spot{gated, easy}, 1), 20)
