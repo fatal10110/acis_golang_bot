@@ -1002,10 +1002,10 @@ currency rate 1. "Moved" are the picks the price changes; deaths, adena and exp
 
 | currency 1, night / day | picks with escorts | moved | predicted deaths an hour | at the spots: deaths | adena M | exp M |
 | --- | --- | --- | --- | --- | --- | --- |
-| plain pick, all | 2,892 to 2,165 / 1,367 to 1,019 | 1,134 / 550 | 0.69 to 0.63 / 0.96 to 0.89 | 0.90 to 0.89 / 1.40 to 1.34 | 2.34 to 2.37 / 2.06 to 2.05 | 2.45 to 2.47 / 2.10 to 2.08 |
+| plain pick, all | 2,892 to 2,165 / 1,367 to 1,019 | 1,134 / 550 | 0.67 to 0.61 / 0.94 to 0.87 | 0.90 to 0.88 / 1.40 to 1.34 | 2.33 to 2.37 / 2.06 to 2.04 | 2.45 to 2.47 / 2.10 to 2.08 |
 | plain pick, moved | 1,134 to 407 / 550 to 202 | | 1.05 to 0.32 / 1.32 to 0.57 | 1.57 to 1.40 / 3.37 to 1.98 | 1.23 to 1.92 / 2.12 to 1.81 | 1.34 to 1.69 / 1.79 to 1.38 |
-| demand pick, all | 1,742 to 1,727 / 843 to 836 | 112 / 50 | 1.77 to 1.77 / 2.32 to 2.32 | 1.24 to 1.25 / 1.84 to 1.86 | 2.04 to 2.04 / 1.82 to 1.82 | 1.96 to 2.02 / 1.54 to 1.54 |
-| demand pick, moved | 112 to 97 / 50 to 43 | | 4.08 to 4.05 / 4.41 to 4.64 | 4.14 to 3.55 / 3.62 to 4.86 | 2.64 to 2.68 / 2.84 to 2.50 | 4.20 to 7.91 / 2.31 to 2.27 |
+| demand pick, all | 1,743 to 1,727 / 845 to 838 | 113 / 50 | 1.69 to 1.69 / 2.25 to 2.26 | 1.22 to 1.24 / 1.83 to 1.85 | 2.02 to 2.02 / 1.81 to 1.81 | 1.96 to 2.02 / 1.54 to 1.54 |
+| demand pick, moved | 113 to 97 / 50 to 43 | | 4.10 to 4.01 / 4.41 to 4.64 | 4.14 to 3.53 / 3.62 to 4.86 | 2.64 to 2.69 / 2.84 to 2.50 | 4.20 to 7.87 / 2.31 to 2.27 |
 
 - The picks with no spot are the same count in every 10-level band, with and without: no band is emptied.
 - The model's adena net of deaths, priced with the escorts in both, goes from 0.060 to 0.064 M / 0.059 to 0.063 M
