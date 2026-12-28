@@ -272,6 +272,12 @@ func (p *Project) wants(scroll int32, owners []int32, now time.Time) map[int32]i
 // so a post no one can take never holds the customer in town past its window (the handover rule holds
 // while it waits). The owners of skip are named by none.
 func (p *Project) saleOwners(scroll int32, town int, now time.Time, skip ...int32) (owners []int32, away bool) {
+	return p.ownersAmong(nil, scroll, town, now, skip...)
+}
+
+// ownersAmong is saleOwners of the workshops of among only, nil for all. No other's roster entry is
+// read past its owner: what a workshop may buy depends on no other's listing or entry (#1613).
+func (p *Project) ownersAmong(among []int32, scroll int32, town int, now time.Time, skip ...int32) (owners []int32, away bool) {
 	m, self := p.travel(), p.d.World.Self.ObjectID
 	recipes := p.recipeScrolls()[scroll]
 	level := m.Recipes()[recipes[0]].Level
@@ -279,6 +285,7 @@ func (p *Project) saleOwners(scroll int32, town int, now time.Time, skip ...int3
 		level = min(level, m.Recipes()[id].Level)
 	}
 	taught := func(id int32) bool { return slices.Contains(recipes, id) }
+	asked := func(o int32) bool { return among == nil || slices.Contains(among, o) }
 	board := p.d.Market.Board(now)
 	var shown, holds []int32
 	for _, l := range board.Listings() {
@@ -293,12 +300,15 @@ func (p *Project) saleOwners(scroll int32, town int, now time.Time, skip ...int3
 	for _, e := range board.Roster() {
 		// One that knows the recipe, carries the scroll or had it refused buys it on no sale: its listing
 		// names it neither. A listing carries no book, so the roster's says what a sell or buy store knows.
-		if slices.ContainsFunc(e.Book(), taught) || p.bookFull(e.Book(), recipes) || e.Town() == town && slices.Contains(e.Skip(), scroll) {
+		if !asked(e.Owner()) {
+			continue
+		}
+		if slices.ContainsFunc(e.Book(), taught) || p.bookFull(e.Owner(), e.Book(), recipes) || e.Town() == town && slices.Contains(e.Skip(), scroll) {
 			holds = append(holds, e.Owner())
 		}
 	}
 	buys := func(o, createItem int32) bool {
-		return createItem > 0 && createItem+1 >= level && !slices.Contains(holds, o) && !slices.Contains(owners, o) && !slices.Contains(skip, o)
+		return asked(o) && createItem > 0 && createItem+1 >= level && !slices.Contains(holds, o) && !slices.Contains(owners, o) && !slices.Contains(skip, o)
 	}
 	for _, l := range board.Listings() {
 		if l.Town() == town && l.Owner() != self && buys(l.Owner(), l.CreateItem()) {
@@ -315,12 +325,42 @@ func (p *Project) saleOwners(scroll int32, town int, now time.Time, skip ...int3
 	return owners, away
 }
 
-// bookFull reports whether the book of a roster entry has a place on the page of none of recipes
+// pagesFull is which pages of a roster entry's book had no place left when bookFull counted them, and
+// what it counted: the book, which an entry clones when it changes and never writes in place
+// (StoreRegistry.SetRoster), and the room of each page.
+type pagesFull struct {
+	book                []int32
+	dwarven, common     int32
+	fullDwarf, fullComm bool
+}
+
+// bookFull reports whether the book of owner's roster entry has a place on the page of none of recipes
 // (view.PageFull): its workshop registers no scroll that teaches them, whichever brain plays it
-// (#1614).
-func (p *Project) bookFull(book, recipes []int32) bool {
+// (#1614). The pages of a book are counted once, not for every scroll, town and tick, and again when
+// the entry's book or a page's room changes (#1613).
+func (p *Project) bookFull(owner int32, book, recipes []int32) bool {
+	dwarven, common := view.BookRoom(p.d.World)
+	if len(book) == 0 {
+		return false
+	}
 	all := p.travel().Recipes()
-	return !slices.ContainsFunc(recipes, func(id int32) bool { return !view.PageFull(p.d.World, all, book, all[id].Dwarven) })
+	c, ok := p.pages[owner]
+	if !ok || &c.book[0] != &book[0] || c.dwarven != dwarven || c.common != common {
+		c = pagesFull{
+			book: book, dwarven: dwarven, common: common,
+			fullDwarf: view.PageFull(p.d.World, all, book, true), fullComm: view.PageFull(p.d.World, all, book, false),
+		}
+		if p.pages == nil {
+			p.pages = make(map[int32]pagesFull)
+		}
+		p.pages[owner] = c
+	}
+	return !slices.ContainsFunc(recipes, func(id int32) bool {
+		if all[id].Dwarven {
+			return !c.fullDwarf
+		}
+		return !c.fullComm
+	})
 }
 
 // HandoverOrder is the order in which the workshop tries the board's hand-overs hs: the board's, oldest

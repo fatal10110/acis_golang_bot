@@ -21,6 +21,18 @@ func benchItems() []int32 {
 // #1613): 68 listings, 100 workshops of 128 wants each on the roster, 963 customers' demand and 1920
 // claims.
 func benchBoard(r *rig) *botclient.StoreRegistry {
+	return benchBoardWith(r, func(w int32) (book, skip []int32) {
+		book = make([]int32, 20)
+		for j := range book {
+			book[j] = 9000 + w + int32(j)
+		}
+		return book, nil
+	})
+}
+
+// benchBoardWith is benchBoard with the book and the skips of the roster's workshop w as entry(w) has
+// them.
+func benchBoardWith(r *rig, entry func(w int32) (book, skip []int32)) *botclient.StoreRegistry {
 	reg := botclient.NewStoreRegistry([]Point{{}, {X: 20000}}, nil, 500, 1)
 	r.cfg.Market = reg
 	for i := range int32(68) {
@@ -63,11 +75,8 @@ func benchBoard(r *rig) *botclient.StoreRegistry {
 			wants[j].SetPrice(1000 + int64(w))
 		}
 		reg.SetWants(owner, wants)
-		book := make([]int32, 20)
-		for j := range book {
-			book[j] = 9000 + w + int32(j)
-		}
-		r.rosterOf(owner, int(w%2), 5, book, nil)
+		book, skip := entry(w)
+		r.rosterOf(owner, int(w%2), 5, book, skip)
 	}
 	for c := range int32(963) {
 		var d botclient.DemandPiece

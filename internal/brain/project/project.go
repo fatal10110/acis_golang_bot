@@ -159,6 +159,8 @@ type Project struct {
 	wantedAt time.Time
 	// wantedRead is what wanted was made of; it holds only while wanted is non-nil.
 	wantedRead wantedRead
+	// pages are the full pages of the roster's books, by owner (bookFull).
+	pages map[int32]pagesFull
 	// The posts no workshop claimed (#1610, salememory.go), which outlive the visit: visitEnd ends the
 	// visit's wait for its posts, pending is the post the board holds unclaimed, unsold what it said of
 	// the workshops of the posts that expired.
