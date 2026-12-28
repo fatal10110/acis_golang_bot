@@ -240,7 +240,10 @@ its target's value, capped by `RecipeValueMax`). Wanted items are the targets' r
 the bot neither carries nor stores, and the drop-only shortfall materials: the base materials no
 merchant sells that a learned target's chain still lacks against the inventory plus the private
 warehouse (`craftplan.Shortfall`, one craft per target), so a material held in full adds no hunt
-value (#826). The shortfall is cached and planned again only when the book, a craft level or the
+value (#826). On the new brain "no merchant sells" means no spawned one (`view.Finds`, #1640; the
+present brain still counts the Sales Cat's lists), for a recipe project's ingredients too: such a
+want adds the units a kill it expects times its worth above the sell price, and admits no spot
+outside the level window. The shortfall is cached and planned again only when the book, a craft level or the
 crafting stock changes, never on each spot pick. The new brain wants the recipe scrolls of the
 intermediates those chains lack as well (#1593, `huntChainScrolls`; section 2, "Intermediates of a
 chain"): every usable one, at the lack's reference price capped by `RecipeValueMax`, less those

@@ -125,6 +125,8 @@ type Project struct {
 	// hunt are the open project's drop-only ingredients: the spot choice hunts them at
 	// SpotPolicy.ProjectHuntWeight (#788) for any preset. plan sets it; nil hunts none.
 	hunt map[int32]bool
+	// finds is what of the chain's materials only a find brings (plan).
+	finds view.Finds
 	// planFor is the recipe the plan below is for, 0 for none, planned again at nextPlan. capable
 	// reports a known workshop covers every step of its chain (workshopPlan): only then does the bot
 	// buy ingredients. lacks are the chain's base materials the inventory and the private warehouse

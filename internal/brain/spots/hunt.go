@@ -98,16 +98,22 @@ func (s *Spots) stored() []botclient.WarehouseRow {
 // scrolls it neither carries nor stores, each at its target's value
 // (craftplan.Target.Value) up to SpotPolicy.RecipeValueMax, and the base
 // materials its learned targets' chains still lack against its inventory and
-// private warehouse that no merchant sells (huntShortfall, #826) at their
+// private warehouse (huntShortfall, #826) that it cannot buy (view.Finds.Hunted:
+// no list names one, or only the unspawned Sales Cat's, #1640) at their
 // reference price, and the recipe scrolls of the intermediates those chains
 // lack (huntChainScrolls, #1593) at their capped value, all by HuntWeight; and for any preset the open recipe
-// project's drop-only ingredients (Hooks.ProjectHunt) at their reference price
+// project's ingredients of the same kind (Hooks.ProjectHunt) at their reference price
 // by ProjectHuntWeight; and for a bot with a scroll sale route the workshops'
 // scroll wants it may hunt (Hooks.DemandWants, DH1: its sale route, claims and
 // finds) at their hunt worth on the ledger, the price a buyer posted while
 // units are outstanding (Ledger.HuntWorth, DH4), by DemandSettings.Weight:
 // none before the ledger's first build. An item wanted twice counts at its
 // higher worth. Nil for none.
+//
+// A material's want bounds itself: a spot's value takes the units a kill it
+// expects times what the worth is above the sell price (HuntValues), so a rare
+// drop adds next to nothing, and it admits no spot: a claim of the bot's level
+// ranks only the spots that fit it (spotFitsBand).
 func (s *Spots) HuntWants(now time.Time) map[int32]float64 {
 	if !s.active() {
 		return nil
@@ -135,7 +141,7 @@ func (s *Spots) huntWants(now time.Time) map[int32]float64 {
 			add(t.Scroll, float64(view.RecipeWorth(s.p, t))*p.HuntWeight)
 		}
 		for id := range s.huntShortfall() {
-			if _, sold := m.Cheapest()[id]; !sold {
+			if s.finds.Hunted(m, id) {
 				add(id, float64(m.Prices()[id])*p.HuntWeight)
 			}
 		}

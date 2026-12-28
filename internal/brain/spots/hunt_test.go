@@ -23,8 +23,9 @@ const (
 
 // huntRig is a level 6 squire playing the workshop with Create Item 1 and a
 // book of the one recipe, whose ore the far toads drop in a DROP category. The
-// workshop's gear is its hook's: the plate.
-func huntRig(t *testing.T, scroll bool) *rig {
+// workshop's gear is its hook's: the plate. Each of mods changes the datapack before the travel
+// map is built.
+func huntRig(t *testing.T, scroll bool, mods ...func(*datapack.Datapack)) *rig {
 	t.Helper()
 	recipes := map[int32]datapack.Recipe{huntPlateRcp: {
 		ID: huntPlateRcp, ScrollID: huntPlateScroll, Level: 1, SuccessRate: 100, Dwarven: true,
@@ -39,6 +40,9 @@ func huntRig(t *testing.T, scroll bool) *rig {
 	near.Maker, far.Maker = "near", "far"
 	far.Mobs = []datapack.Mob{{NPCID: huntToad, Level: 5, Count: 5, Combat: giantToad}}
 	far.Monsters = far.Mobs
+	for _, mod := range mods {
+		mod(dp)
+	}
 	r := newRig(t, squire6, 0, dp, near, far)
 	r.p.Workshop = botclient.WorkshopPolicy{HuntMin: time.Hour, HuntMax: time.Hour, TownMin: time.Hour, TownMax: time.Hour, Reach: 8000}
 	r.w.Recipes = botclient.RecipeBook{DwarvenKnown: true, CommonKnown: true}

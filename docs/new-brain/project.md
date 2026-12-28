@@ -181,6 +181,15 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       the home run's find counts include. A scroll no workshop wants stays stored; so does one every workshop knows. The
       home run part of #1548's acceptance (the 12 stored Chain Mail Shirt recipes reach workshops) is not decided here.
 
+11. **The hunt takes what only a find brings (#1640, part; new brain only).** `plan` hunts the chain's base materials it
+    cannot buy (`view.Finds.Hunted`): those no list names, as the present brain, and those only the unspawned Sales Cat's
+    list names that a monster drops or spoils (Crafted Leather and most base materials). One rule serves the market's want
+    (#1575), the workshop's spot value (`Spots.HuntWants`) and this hunt. It moves what reads the hunt: the spot value at
+    `ProjectHuntWeight` (the units a kill it expects times 1.5 times the reference price above the sell price), the loot's
+    order (`LootWants`) and the units the market posts on the board (`Units`, `projectPieces`). A project's posted units
+    are not in the bot's own `DemandWants`, so they add no lower spot to its claim. The present brain's
+    `projectPlan` still asks `cheapest` alone (PQ11).
+
 ## Pacing and ownership
 
 The project sends nothing itself and starts no goroutine. Every frame it causes is another errand's, under that errand's
