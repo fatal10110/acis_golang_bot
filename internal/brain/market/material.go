@@ -15,19 +15,20 @@ func (m *Market) foundOnly(id int32) bool {
 	if t == nil {
 		return false
 	}
-	if _, listed := t.Cheapest()[id]; !listed || t.SpawnedSold()[id] || !t.CraftItems()[id] {
-		return false
-	}
 	d := &m.hunt
-	if d.dropped == nil {
-		d.dropped = make(map[int32]bool)
+	if d.found == nil {
+		d.found = make(map[int32]bool)
+		cheapest, sold, craft := t.Cheapest(), t.SpawnedSold(), t.CraftItems()
 		for _, drops := range t.Drops() {
 			for _, x := range drops {
-				d.dropped[x.Item()] = true
+				item := x.Item()
+				if _, listed := cheapest[item]; listed && !sold[item] && craft[item] {
+					d.found[item] = true
+				}
 			}
 		}
 	}
-	return d.dropped[id]
+	return d.found[id]
 }
 
 // storeJunk is what a buy store is sold: the junk, and the found-only materials DemandKept

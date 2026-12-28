@@ -90,8 +90,11 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
     On the new brain (#1575) "no merchant sells it" means no *spawned* one: a crafting
     material only the Sales Cat's lists name (31075, no spawn: Crafted Leather and most base
     materials) is wanted too when a monster drops or spoils it (`foundOnly`). One no monster
-    gives (Synthetic Cokes, Silver Mold) is not: only a craft makes it. The present brain
-    still counts the Sales Cat's lists (#1640).
+    gives (Synthetic Cokes, Silver Mold) is not: only a craft makes it. A find of a `foundOnly`
+    material claims the want but starts no sale trip and ends no demand party (it is not in the
+    status' `Found`), a drive part's included: monsters give it too often, so it is sold on the
+    next trip that is due anyway. The present brain still counts the Sales Cat's lists and has
+    neither rule (#1640).
 
   No adena past the floor means no wants. The bound is the hand-over claim's own test
   (`salePays`), so a workshop can pay every want it posts. The board drops the wants when the bot

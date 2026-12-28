@@ -66,8 +66,8 @@ type demandHunt struct {
 	// kept are the carried items DemandKept holds from the junk sale, by template: since when
 	// the bot carries one (demandKeepTick).
 	kept map[int32]time.Time
-	// dropped are the items a monster drops or spoils, built once (foundOnly).
-	dropped map[int32]bool
+	// found are the found-only materials, built once (foundOnly).
+	found map[int32]bool
 	// party are the want claims a demand party's leader holds for its receiver, by item
 	// (partyClaims); partyAt is when they are renewed next.
 	party   map[int32]int32
@@ -514,13 +514,15 @@ func (m *Market) wantChecks(now time.Time) {
 
 // DemandFound reports whether the bot carries a scroll it found for a want no sale trip took
 // yet: the supply trip's sale cause, which takes it to the workshop's town instead of waiting
-// for a restock. It is the supply trip's Hooks.DemandFound. Off: false.
+// for a restock. A found-only material starts no trip, a drive part among them: monsters give
+// it too often for a trip a find, so it is sold on the next trip that is due anyway (#1575). It
+// is the supply trip's Hooks.DemandFound. Off: false.
 func (m *Market) DemandFound() bool {
 	if !m.on() {
 		return false
 	}
 	for item, h := range m.hunt.claims {
-		if h.found && !h.tripped && m.carried(item) > 0 {
+		if h.found && !h.tripped && m.carried(item) > 0 && !m.foundOnly(item) {
 			return true
 		}
 	}

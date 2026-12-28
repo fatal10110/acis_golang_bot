@@ -1,7 +1,9 @@
 package market
 
 import (
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,5 +172,58 @@ func TestSpecStoreTakesKeptMaterial(t *testing.T) {
 	got := r.m.saleRows(botclient.PrivateStoreListBuy{OwnerID: buyer, Items: []botclient.BuyStoreItem{row(found), row(other)}})
 	if want := []botwire.SaleRow{{Object: found.ObjectID, TemplateID: chainY, Count: 5, Price: price[chainY]}}; !slices.Equal(got, want) {
 		t.Fatalf("saleRows = %+v, want %+v", got, want)
+	}
+}
+
+// TestSpecFoundOnlyNoTrip: finding a found-only material a workshop wants starts no sale trip
+// and is not reported as found, so it ends no demand party; a scroll's find does both, and so
+// does the find of a material no list names.
+func TestSpecFoundOnlyNoTrip(t *testing.T) {
+	const workshop = int32(0x10000e21)
+	material := func(t *testing.T) (*rig, *botclient.StoreRegistry) {
+		r := catRig(t, datapack.DropKindDrop, []int32{chainY}, []int32{chainY, chainZ}, adena(5000))
+		r.cfg.Market = botclient.NewStoreRegistry([]Point{{}, {X: 100000}}, r.tm, 5, 150)
+		r.m.d.Log = slog.New(slog.NewTextHandler(&r.log, nil))
+		return r, r.cfg.Market
+	}
+	scroll := func(t *testing.T) (*rig, *botclient.StoreRegistry) { return scrollRig(t, adena(5000)) }
+	tests := []struct {
+		name string
+		rig  func(*testing.T) (*rig, *botclient.StoreRegistry)
+		item int32
+		trip bool
+	}{
+		{name: "found-only material", rig: material, item: chainY},
+		{name: "material no list names", rig: material, item: chainZ, trip: true},
+		{name: "scroll", rig: scroll, item: scrollTop, trip: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r, reg := tc.rig(t)
+			var want botclient.WantPiece
+			want.SetItem(tc.item)
+			want.SetUnits(1)
+			want.SetPrice(1500)
+			reg.SetWants(workshop, []botclient.WantPiece{want})
+			r.publishAt(workshopListing(workshop, 0), 0)
+			r.m.DemandTick(at(time.Second))
+			r.w.Apply(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemAdded, Item: botclient.Item{ObjectID: 901, TemplateID: tc.item, Count: 1}}}}, at(2*time.Second))
+			r.m.DemandTick(at(10 * time.Second))
+			if !strings.Contains(r.log.String(), "hunt: demand found") {
+				t.Fatalf("no find:\n%s", r.log.String())
+			}
+			if got := r.m.DemandFound(); got != tc.trip {
+				t.Errorf("DemandFound = %v, want %v", got, tc.trip)
+			}
+			var found []int32
+			if tc.trip {
+				found = []int32{tc.item}
+			}
+			var st botclient.Status
+			r.m.DemandStatus(&st, at(10*time.Second))
+			if !slices.Equal(st.Found, found) {
+				t.Errorf("status Found = %v, want %v", st.Found, found)
+			}
+		})
 	}
 }
