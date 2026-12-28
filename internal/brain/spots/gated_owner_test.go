@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -38,9 +39,11 @@ func TestOwnerUnfarmableSpots(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, _, _ := n.DrySpots(dp.Spots(), botclient.DefaultSpotDryShare)
+	started := time.Now()
 	if err := MarkGated(list, dp.Zones.Sieges, xmlDir, n, quiet); err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("MarkGated took %v", time.Since(started))
 	gated := map[int][]string{}
 	var called []string
 	for i := range list {
