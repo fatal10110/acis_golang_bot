@@ -55,13 +55,11 @@ func (m *Market) driveAsk(now time.Time) (*botclient.DriveBoard, *botclient.Driv
 }
 
 // roomFor reports whether a workshop with a full dwarven page takes one of asks all the same: a
-// workshop of the new brain (ReadsDrive) names in its roster entry's skips every scroll it takes
-// none of, so it takes those it lacks and does not skip, by deleting a recipe (#1614). Every
-// workshop reads the same roster, so they assign alike.
+// workshop of the new brain names in its roster entry's skips every scroll it takes none of, so it
+// takes one it does not skip by deleting a recipe (#1614). Assign passes over the others (no
+// ReadsDrive, the recipe in the book), and every workshop reads the same roster, so they assign alike.
 func roomFor(e botclient.RosterEntry, asks []botclient.DriveAsk) bool {
-	return e.ReadsDrive() && slices.ContainsFunc(asks, func(a botclient.DriveAsk) bool {
-		return !slices.Contains(e.Book(), a.Recipe) && !slices.Contains(e.Skip(), a.Scroll)
-	})
+	return slices.ContainsFunc(asks, func(a botclient.DriveAsk) bool { return !slices.Contains(e.Skip(), a.Scroll) })
 }
 
 // shelf is the workshop's book against the board's roster at now (view.Shelf, #1614): the

@@ -88,6 +88,10 @@ func TestRoomVictim(t *testing.T) {
 		}, setup: func(r *rig, _ *botclient.StoreRegistry) {
 			r.wh.private = botclient.WarehouseStatus{Known: true, Contents: []botclient.WarehouseItem{{ObjectID: 700, TemplateID: wsPart, Count: 1}}}
 		}, want: rcp(gearB)},
+		{name: "a best target, however known", setup: func(_ *rig, reg *botclient.StoreRegistry) {
+			shelvedBook(reg, 2004, []int32{rcp(gearE)})
+			shelvedBook(reg, 2005, []int32{rcp(gearE)})
+		}, want: rcp(gearA)},
 		{name: "the own project's", setup: func(r *rig, _ *botclient.StoreRegistry) {
 			r.ws.Hooks().ProjectRecipe = func() int32 { return rcp(gearA) }
 		}, want: rcp(gearB)},
@@ -249,5 +253,28 @@ func TestLearnWaitedFirst(t *testing.T) {
 				t.Fatalf("Learn = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestBookSameSize (#1614): a deletion and a learn leave the book's size: what is read off the book
+// is read again.
+func TestBookSameSize(t *testing.T) {
+	r, reg := fullBook(t, nil)
+	r.w.Recipes.Dwarven = []int32{wsSwordRcp}
+	r.w.Self.StorageLimits.DwarfRecipe = 50
+	shelvedBook(reg, 2001, []int32{wsHelmRcp})
+	shelvedBook(reg, 2002, []int32{wsHelmRcp})
+	if k := r.ws.keepSets(t0); !k.products[wsSword] || k.products[wsShield] {
+		t.Fatalf("keeps %v, want the sword", k.products)
+	}
+	first := slices.Clone(r.ws.passedScrolls(t0))
+	r.w.Recipes.Dwarven = []int32{wsShieldRcp}
+	if k := r.ws.keepSets(t0); k.products[wsSword] || !k.products[wsShield] {
+		t.Fatalf("keeps %v of the book with the shield in the sword's place", k.products)
+	}
+	shelvedBook(reg, 2001, []int32{wsHelmRcp, wsSwordRcp})
+	shelvedBook(reg, 2002, []int32{wsHelmRcp, wsSwordRcp})
+	if got := r.ws.passedScrolls(t0); slices.Equal(got, first) || !slices.Contains(got, wsSwordScroll) {
+		t.Fatalf("passes %v within demandGap, want them read again with the sword two others know", got)
 	}
 }

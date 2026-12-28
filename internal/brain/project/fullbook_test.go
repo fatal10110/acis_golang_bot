@@ -88,3 +88,24 @@ func TestSaleNamesBookThatMakesRoom(t *testing.T) {
 		})
 	}
 }
+
+// TestSalePostStandsForRoom (#1614): a posted sale whose named workshop has a full book and does not
+// skip the scroll is not dropped: it makes room.
+func TestSalePostStandsForRoom(t *testing.T) {
+	r := newRig(t, nil, noProject, adena(5000), scrollOf(10, scMid))
+	r.workshop(shopA, 100, 5)
+	r.armPost()
+	if !r.pj.PostScrollSale(t0) {
+		t.Fatal("no post")
+	}
+	r.w.Self.StorageLimits.DwarfRecipe = 1
+	var e botclient.RosterEntry
+	e.SetCreateItem(5)
+	e.SetBook([]int32{rShirt})
+	e.SetReadsDrive(true)
+	r.cfg.Market.SetRoster(shopA, &e)
+	r.pj.Tick(t0)
+	if r.tr.Hand().ID == 0 {
+		t.Fatal("dropped though the named workshop makes room for the scroll")
+	}
+}

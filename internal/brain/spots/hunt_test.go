@@ -135,6 +135,13 @@ func TestHuntShortfallCache(t *testing.T) {
 	if id(s.huntShortfall()) == id(before) {
 		t.Error("a change of the book keeps the old plan")
 	}
+	// A deletion and a learn leave the book's size (#1614).
+	r.w.Recipes.Dwarven = []int32{1}
+	before = s.huntShortfall()
+	r.w.Recipes.Dwarven = []int32{2}
+	if id(s.huntShortfall()) == id(before) {
+		t.Error("a book of the same size keeps the old plan")
+	}
 }
 
 // TestHuntScrollWorth holds the recipe scroll of a target the bot has not

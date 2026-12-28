@@ -88,8 +88,8 @@ Never deleted (`Workshop.keptRecipes`): a shot the workshop sells from; an inter
 of the book takes and no other recipe of the book makes, so every chain stays whole; the best three
 learned gear targets (the pieces the craft step makes first); a recipe one of whose own parts the
 workshop holds (a material the recipes of one product alone take, that nothing crafts and no spawned
-merchant sells); the bot's own project's recipe; the recipe of a project's or a crafting hand-over on
-the board, and of any hand-over this workshop claimed; and what the board's demand names.
+merchant sells); the bot's own project's recipe; the recipe of a project's hand-over on the board;
+and what the board's demand names.
 
 **One owner of the decision.** `StoreRegistry.HoldForget` (`botclient/surface_forget.go`) picks the
 recipe and holds it in one step under the registry's lock, and counts no other workshop that holds

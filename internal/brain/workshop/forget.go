@@ -50,10 +50,10 @@ func (w *Workshop) keptNow(now time.Time, fresh bool) map[int32]bool {
 // intermediate another recipe of the book takes and no other recipe of the book makes, so the chain
 // of every piece stays whole; the best crafts learned gear targets, the pieces the craft step makes
 // first; a recipe one of whose own parts the workshop holds, a piece being collected; the bot's own
-// project's recipe; the recipe of a project's or a crafting hand-over on the board, and of any this
-// bot claimed; and what the board's demand names.
+// project's recipe; the recipe of a project's hand-over on the board; and what the board's demand
+// names.
 func (w *Workshop) keptRecipes(now time.Time) map[int32]bool {
-	m, self := w.d.Cfg.Travel, w.d.World.Self.ObjectID
+	m := w.d.Cfg.Travel
 	recipes := m.Recipes()
 	book := slices.Concat(w.d.World.Recipes.Dwarven, w.d.World.Recipes.Common)
 	kept := make(map[int32]bool)
@@ -96,7 +96,7 @@ func (w *Workshop) keptRecipes(now time.Time) map[int32]bool {
 	board := w.d.Market.Board(now)
 	for _, h := range board.Handovers() {
 		// A sale post (a price) is a scroll on its way to a workshop, no order for the recipe.
-		if h.Item() == 0 && (h.Price() <= 0 || h.Crafter() == self) {
+		if h.Item() == 0 && h.Price() <= 0 {
 			kept[h.Recipe()] = true
 		}
 	}

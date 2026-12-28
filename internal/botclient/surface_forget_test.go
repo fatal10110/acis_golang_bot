@@ -116,3 +116,25 @@ func TestHoldForgetConcurrent(t *testing.T) {
 		t.Fatalf("%d of %d may delete, want %d", len(granted), holders, holders-2)
 	}
 }
+
+// TestHoldForgetSameAgain (#1614): a holder that asks again gets the recipe it holds, though another
+// is by then known by more: its frame may be on the server already. Once two no longer hold it, it
+// gets another.
+func TestHoldForgetSameAgain(t *testing.T) {
+	now := time.Unix(1000, 0)
+	reg := botclient.NewStoreRegistry(nil, nil, 5, 150)
+	bookOf(reg, 2, 10, 11)
+	bookOf(reg, 3, 10, 11)
+	deletable := []int32{10, 11}
+	if id, _ := reg.HoldForget(1, deletable, 2, now); id != 10 {
+		t.Fatalf("first = %d, want 10", id)
+	}
+	bookOf(reg, 4, 11)
+	if id, n := reg.HoldForget(1, deletable, 2, now); id != 10 || n != 2 {
+		t.Fatalf("again = %d (%d), want 10 (2)", id, n)
+	}
+	bookOf(reg, 3, 11)
+	if id, n := reg.HoldForget(1, deletable, 2, now); id != 11 || n != 3 {
+		t.Fatalf("10 held by one = %d (%d), want 11 (3)", id, n)
+	}
+}
