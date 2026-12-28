@@ -908,9 +908,13 @@ when the Gravekeeper is hit, so no datapack reading sees them, and a rule would 
 issue (#1628), with every bot's deaths there.
 
 The deaths of any kind at "more than 1 neighbor private" are also high: 44 against 9.8 expected at night, 20 against
-8.2 by day; without `oren28` and `oren21` 31 against 6.1 and 12 against 4.8. They give no rule: without those camps
-no beside death of another monster is left there, and all bots' stays without the camps and without the spots whose
-own monsters have escorts stay near the matched stays (20 against 18 at night, 18 against 13 by day).
+8.2 by day; without `oren28` and `oren21` 31 against 6.1 and 12 against 4.8. They give no rule. Without those camps
+the sample holds no beside death of another monster there; outside the sample the night run has three, to neighbors
+(`dion13_2122_06` once, `aden03_2417` spots twice), the day run none. Without the camps and the spots whose own
+monsters have escorts, the leaders' excess stays (11 against 2.6 at night, 10 against 2.9 by day, on 50 and 43
+claims), but 18 of the 21 leader deaths with such a spot held at night, and 11 of 13 by day, are over 1,000 from it,
+so not beside it, and all bots' stays there are near the matched stays (20 against 18 at night, 18 against 13 by
+day).
 
 So no rule changes. The claims kept after three refusals and the crowded walks are answered by #1625 and #1620;
 the next run with them says what is left beside the spot. Two things seen on the way and not studied: the
