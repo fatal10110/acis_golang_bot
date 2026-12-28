@@ -157,14 +157,16 @@ func (b *Brain) attackerNPC(now time.Time) int32 {
 }
 
 // spotMobLevel is the level of the monster template npc at the spot the bot
-// farms, which may override its template's; ok is false when it farms none,
-// npc is 0, or the spot spawns no such monster.
+// farms, which may override its template's, a monster it spawns or an escort
+// of one (Spot.Minions); ok is false when it farms none, npc is 0, or the
+// spot has no such monster. A neighbor is not the spot's, a FeedableBeast of
+// its own maker included.
 func (b *Brain) spotMobLevel(npc int32) (level int, ok bool) {
 	if npc == 0 || !b.spot.farming() {
 		return 0, false
 	}
 	sp := &b.cfg.Spots.spots[b.spot.idx]
-	for _, mobs := range [][]datapack.Mob{sp.Monsters, sp.Mobs} {
+	for _, mobs := range [][]datapack.Mob{sp.Monsters, sp.Mobs, sp.Minions} {
 		for _, m := range mobs {
 			if m.NPCID == npc {
 				return m.Level, true
