@@ -90,9 +90,11 @@ func (m *Market) DemandStatus(st *botclient.Status, now time.Time) {
 			st.SignsEvents = append(st.SignsEvents, ev)
 		}
 	}
+	// Found ends a demand party on the item, so its finder takes the sale trip: not for a
+	// found-only material, which starts none (DemandFound).
 	st.Found = nil
 	for _, item := range slices.Sorted(maps.Keys(m.hunt.claims)) {
-		if m.hunt.claims[item].found {
+		if m.hunt.claims[item].found && !m.foundOnly(item) {
 			st.Found = append(st.Found, item)
 		}
 	}

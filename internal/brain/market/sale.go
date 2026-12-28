@@ -51,7 +51,7 @@ func (m *Market) startSale(now time.Time) bool {
 		switch {
 		case ok:
 			if junk == nil {
-				junk = m.d.Shop.Junk()
+				junk = m.storeJunk()
 			}
 			if (d < bestDist || d == bestDist && id < best) && m.boardBuys(rows, junk) {
 				best, bestDist = id, d
@@ -66,7 +66,7 @@ func (m *Market) startSale(now time.Time) bool {
 			continue
 		}
 		if junk == nil {
-			junk = m.d.Shop.Junk()
+			junk = m.storeJunk()
 		}
 		if m.boardBuys(l.Buy(), junk) {
 			best, bestAt, bestDist = l.Owner(), l.At(), d
@@ -74,7 +74,7 @@ func (m *Market) startSale(now time.Time) bool {
 	}
 	if best == 0 && peeked != 0 {
 		if junk == nil {
-			junk = m.d.Shop.Junk()
+			junk = m.storeJunk()
 		}
 		if len(junk) == 0 {
 			return false
@@ -132,7 +132,7 @@ func (m *Market) saleRows(l botclient.PrivateStoreListBuy) []botwire.SaleRow {
 		enchant uint16
 		price   int32
 	}
-	junk := m.d.Shop.Junk()
+	junk := m.storeJunk()
 	// left is what the store still wants per (item, enchant, price): the server counts
 	// every sale row against the first buy row of that key (privatestore.Store.Sell,
 	// buyRowLocked), so a later duplicate row's own Wanted does not count.
