@@ -45,12 +45,14 @@ type Spot struct {
 	// and weighs neither the earnings nor the levels by them, so they are in
 	// neither Mobs nor Monsters (#1234).
 	Minions []Mob
-	// Neighbors are the aggressive monsters of other makers within their
-	// aggro range of the territory, each kind with how many a bot at the
-	// spot has about it on average (Neighbor, spots_neighbors.go). They hit
-	// a bot there as the spot's own monsters do, so they add to the damage
-	// it takes and count in the pack size; a bot does not choose to kill
-	// them, so they are in neither Mobs nor Monsters (#1110).
+	// Neighbors are the threats about the spot that are no target: the
+	// aggressive monsters of other makers within their aggro range of the
+	// territory, and the aggressive FeedableBeasts, the maker's own among
+	// them (#1627), each kind with how many a bot at the spot has about it
+	// on average (Neighbor, spots_neighbors.go). They hit a bot there as
+	// the spot's own monsters do, so they add to the damage it takes and
+	// count in the pack size; a bot does not choose to kill them, so they
+	// are in neither Mobs nor Monsters (#1110).
 	Neighbors []Neighbor
 	// NeighborPrivates are the minions of the Neighbors' monsters (<private>
 	// rows), each kind with how many a bot at the spot has about it: its
@@ -81,7 +83,9 @@ type Mob struct {
 // out of its territories (ban=), that has no territory, or that spawns a
 // raid or grand boss, or that likely spawns quest mobs (questMaker); of the
 // rest it counts only the monsters (Type "Monster") that are not likely
-// quest mobs (questMob), and keeps a maker with at least one.
+// quest mobs (questMob), and keeps a maker with at least one. An aggressive
+// FeedableBeast is a threat there (Neighbors, Minions), never one of the
+// monsters that make a spot (beastThreat).
 //
 // Whether a spot fits a given bot (its level against the monsters', the
 // aggressive ones above it) is the caller's choice: Spot carries the levels.
@@ -154,8 +158,9 @@ func (d *Datapack) spot(m *Maker) (Spot, bool) {
 }
 
 // minionsOf appends to out the minions of spawn sp of template npc, one Mob
-// for each <private> row of a monster template the datapack has, sp's own
-// rows replacing npc's (Spawn.Privates), and adds their count to n. The
+// for each <private> row of a template that fights beside it (escorts) the
+// datapack has, sp's own rows replacing npc's (Spawn.Privates), and adds
+// their count to n. The
 // server places one private per row for each master; a row's weight is only
 // a script weight point (CreatePrivates), not a count. It counts every row,
 // as the datapack carries no AI parameter that says whether the master
@@ -171,7 +176,7 @@ func (d *Datapack) minionsOf(sp Spawn, npc NPC, out []Mob, n int) ([]Mob, int) {
 	}
 	for _, pr := range privates {
 		mn, ok := d.NPCs[pr.NPCID]
-		if !ok || mn.Type != "Monster" {
+		if !ok || !escorts(mn) {
 			continue
 		}
 		out = append(out, Mob{NPCID: pr.NPCID, Level: mn.Level, Count: sp.Total, Combat: mn.Combat, Exp: mn.Exp})
@@ -179,6 +184,15 @@ func (d *Datapack) minionsOf(sp Spawn, npc NPC, out []Mob, n int) ([]Mob, int) {
 	}
 	return out, n
 }
+
+// beastThreat reports whether npc is an aggressive FeedableBeast: the server
+// attacks with it as with a monster (npc hostile_target.go, Aggressive), but
+// no bot hunts it, so it is a threat that is no target (#1627).
+func beastThreat(npc NPC) bool { return npc.Type == "FeedableBeast" && npc.AggroRange > 0 }
+
+// escorts reports whether a <private> of template npc is one that hits a bot
+// beside its master: a monster, or an aggressive FeedableBeast.
+func escorts(npc NPC) bool { return npc.Type == "Monster" || beastThreat(npc) }
 
 // SevenSignsEvent reports whether event switches on the monsters of a
 // Seven Signs dungeon, a catacomb or a necropolis: ssq_event during
