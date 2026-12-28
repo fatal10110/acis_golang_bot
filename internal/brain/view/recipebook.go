@@ -136,6 +136,16 @@ func (s Shelf) Takes(id int32) bool {
 	return r.SuccessRate >= 100 && s.needs[r.Product.ItemID]
 }
 
+// Spare reports whether the book has no use for the scroll of recipe id (#1614): it holds the
+// recipe, or its page is full and EnoughKnowers other workshops or more know it, so the workshop
+// never makes room for it (MakesRoom) and no other full one does on the same count. It is narrower
+// than !Takes, which also answers for a full page with no recipe to delete or a recipe above the
+// craft: both keep the scroll. An unknown recipe and the zero Shelf are not spare.
+func (s Shelf) Spare(id int32) bool {
+	r, ok := s.recipes[id]
+	return ok && (slices.Contains(s.held, id) || s.full[r.Dwarven] && s.knowers[id] >= EnoughKnowers)
+}
+
 // Full reports whether the dwarven (else common) page has no place left.
 func (s Shelf) Full(dwarven bool) bool { return s.full[dwarven] }
 

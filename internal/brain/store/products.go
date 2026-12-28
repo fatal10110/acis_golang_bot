@@ -124,10 +124,14 @@ func (ss *Sessions) recipeScroll(t int32) bool {
 }
 
 // spareScroll reports whether recipe scroll t is one the workshop cannot register: refused for good
-// this session, or every recipe it teaches in the book already. A scroll of a recipe above the
-// craft's level is kept for when the craft reaches it.
+// this session, every recipe it teaches in the book already, or each in the book or known by enough
+// others on a full page (SpareScroll, #1614). Else a scroll of a recipe above the craft's level is
+// kept for when the craft reaches it.
 func (ss *Sessions) spareScroll(t int32) bool {
 	if f := ss.r.ScrollRefused; f != nil && f(t) {
+		return true
+	}
+	if f := ss.r.SpareScroll; f != nil && f(t) {
 		return true
 	}
 	var recipes []int32

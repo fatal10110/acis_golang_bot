@@ -223,7 +223,9 @@ shortfall or stock, and the products until listed or released to crystallize (`r
 section 4); on a workshop with Crystallize it also keeps the
 gear the craft step would crystallize (`crystalLoot`: worth more as crystals, no customer asking
 for it), so the merchant's sale of junk never takes a looted D-grade piece first (#948). Recipe scrolls it cannot register (book full,
-Create Item too low, already known) are stock to sell (Q5). Book room is the recipe limit
+Create Item too low, already known) are stock to sell (Q5). On the new brain a full page also
+makes a scroll of a recipe two other workshops know stock to sell, whatever its level (#1614,
+`view.Shelf.Spare`). Book room is the recipe limit
 `ExStorageMaxCount` carries.
 
 ### 3. The hunt
@@ -797,7 +799,8 @@ carries the price:
 - the customer adds the scroll only once that row is in, and confirms last (#1015).
 
 A scroll the craft reaches now is registered and forces a workshop session, as after a project
-hand-over. A scroll one craft level up stays carried until the craft reaches it (`spareScroll`). A buy store
+hand-over. A scroll one craft level up stays carried until the craft reaches it (`spareScroll`; on the new
+brain not one two other workshops know while its page is full, #1614). A buy store
 cannot take this role: it lists only templates its owner already carries.
 
 A scroll no workshop of the bot's own town takes goes to a workshop of another board town (#920):
