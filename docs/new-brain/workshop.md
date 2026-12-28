@@ -84,8 +84,10 @@ A workshop with a full page deletes one recipe to learn one (`workshop/forget.go
   before the scroll's use), so nothing is lost to a sale that fails;
 - no craft step's make loop runs (its plan is of the book as it was).
 
-Never deleted (`Workshop.keptRecipes`): a shot the workshop sells from; an intermediate another recipe
-of the book takes and no other recipe of the book makes, so every chain stays whole; the best three
+Never deleted (`Workshop.keptRecipes`): a shot the workshop sells from; an intermediate no other
+recipe of the book makes, of the whole chain (through every step, learned or not) of a recipe of the
+book, of the recipe being learned (`view.Shelf.VictimsFor`), of the bot's own project, of a
+hand-over or of the board's demand, so that no chain loses a step; the best three
 learned gear targets (the pieces the craft step makes first); a recipe one of whose own parts the
 workshop holds (a material the recipes of one product alone take, that nothing crafts and no spawned
 merchant sells); the bot's own project's recipe; the recipe of a project's hand-over on the board;
@@ -96,7 +98,9 @@ recipe and holds it in one step under the registry's lock, and counts no other w
 the deletion of the same recipe: two workshops never delete on the same count. The hold ends when the
 server refuses the deletion or its page still holds the recipe (`ReleaseForget`), when the holder's
 roster entry lacks the recipe (it is published the moment the page arrives), or after `HeldTTL`
-(15 m): a deletion with no answer keeps its hold, and is asked again for the same recipe.
+(15 m): a deletion with no answer keeps its hold, and is asked again for the same recipe. A page that
+comes after the errand's timeout and lacks the recipe still tells the workshop (the log line, the
+roster entry, the scroll learned first).
 
 **The frame.** `RequestRecipeBookDestroy` (0xad). The server refuses it while the manufacture store is
 open (system message 853), drops an unknown recipe without a word, and else answers with message 848

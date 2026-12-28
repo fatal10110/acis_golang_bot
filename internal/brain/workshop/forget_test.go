@@ -60,6 +60,21 @@ func shelvedBook(reg *botclient.StoreRegistry, owner int32, book []int32) {
 	reg.SetRoster(owner, &e)
 }
 
+// throughSword makes the sword's recipe, which the book lacks, take gear A, and the recipe of
+// taker (0 for none) take the sword.
+func throughSword(taker int32) func(dp *datapack.Datapack) {
+	return func(dp *datapack.Datapack) {
+		sword := dp.Recipes[wsSwordRcp]
+		sword.Materials = []datapack.Ingredient{{ItemID: gearA, Count: 1}}
+		dp.Recipes[wsSwordRcp] = sword
+		if taker != 0 {
+			r := dp.Recipes[rcp(taker)]
+			r.Materials = []datapack.Ingredient{{ItemID: wsSword, Count: 1}}
+			dp.Recipes[rcp(taker)] = r
+		}
+	}
+}
+
 // TestRoomVictim (#1614): the recipe that goes is the one the most workshops know, and never a shot
 // the workshop sells from, an intermediate of its book, a part's recipe, a best target's, the
 // project's, a handed-over one or one the board asks for.
@@ -80,6 +95,33 @@ func TestRoomVictim(t *testing.T) {
 			c := dp.Recipes[rcp(gearC)]
 			c.Materials = []datapack.Ingredient{{ItemID: gearA, Count: 1}}
 			dp.Recipes[rcp(gearC)] = c
+		}, want: rcp(gearB)},
+		{name: "an intermediate of the recipe being learned", edit: func(dp *datapack.Datapack) {
+			shield := dp.Recipes[wsShieldRcp]
+			shield.Materials = []datapack.Ingredient{{ItemID: gearA, Count: 1}}
+			dp.Recipes[wsShieldRcp] = shield
+		}, want: rcp(gearB)},
+		{name: "an intermediate through a step not learned", edit: throughSword(gearE), want: rcp(gearB)},
+		{name: "a handed-over recipe's chain", edit: throughSword(0), setup: func(_ *rig, reg *botclient.StoreRegistry) {
+			reg.PostHandoverFor(customer, wsSwordRcp, 0, []int32{otherBot}, 0, botclient.HandoverPostTTL, t0)
+		}, want: rcp(gearB)},
+		{name: "the own project's chain", edit: throughSword(0), setup: func(r *rig, _ *botclient.StoreRegistry) {
+			r.ws.Hooks().ProjectRecipe = func() int32 { return wsSwordRcp }
+		}, want: rcp(gearB)},
+		{name: "a demanded piece's chain", edit: throughSword(0), setup: func(_ *rig, reg *botclient.StoreRegistry) {
+			var p botclient.DemandPiece
+			p.SetItem(wsSword)
+			p.SetMost(100)
+			p.SetUnits(1)
+			reg.SetDemand(customer, []botclient.DemandPiece{p})
+		}, want: rcp(gearB)},
+		{name: "a demanded recipe's chain", edit: throughSword(0), setup: func(_ *rig, reg *botclient.StoreRegistry) {
+			var p botclient.DemandPiece
+			p.SetItem(wsPart)
+			p.SetRecipe(wsSwordRcp)
+			p.SetMost(100)
+			p.SetUnits(1)
+			reg.SetDemand(customer, []botclient.DemandPiece{p})
 		}, want: rcp(gearB)},
 		{name: "a part of it held", edit: func(dp *datapack.Datapack) {
 			a := dp.Recipes[rcp(gearA)]
@@ -276,5 +318,29 @@ func TestBookSameSize(t *testing.T) {
 	shelvedBook(reg, 2002, []int32{wsHelmRcp, wsSwordRcp})
 	if got := r.ws.passedScrolls(t0); slices.Equal(got, first) || !slices.Contains(got, wsSwordScroll) {
 		t.Fatalf("passes %v within demandGap, want them read again with the sword two others know", got)
+	}
+}
+
+// TestNoRoomForOwnChain (#1614): a scroll whose own chain needs every recipe that could go is not
+// learned, claimed nor bought; another short scroll still is.
+func TestNoRoomForOwnChain(t *testing.T) {
+	r, _ := fullBook(t, func(dp *datapack.Datapack) {
+		shield := dp.Recipes[wsShieldRcp]
+		for _, item := range []int32{gearA, gearB, gearC, gearD, gearE} {
+			shield.Materials = append(shield.Materials, datapack.Ingredient{ItemID: item, Count: 1})
+		}
+		dp.Recipes[wsShieldRcp] = shield
+	})
+	if got := r.ws.Learn(botclient.LearnResult{}); got != 0 {
+		t.Fatalf("Learn = %d, want none", got)
+	}
+	if r.ws.Learnable(wsShieldRcp) || r.ws.BuysScroll(wsShieldScroll) || !slices.Contains(r.ws.rosterSkips(t0), wsShieldScroll) {
+		t.Fatal("takes the scroll of a recipe it has no room for")
+	}
+	if victim, _, ok := r.ws.Room(wsShieldScroll); victim != 0 || ok {
+		t.Fatalf("Room = %d, %v, want no room", victim, ok)
+	}
+	if !r.ws.BuysScroll(wsSwordScroll) {
+		t.Fatal("buys no scroll it has room for")
 	}
 }

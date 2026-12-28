@@ -140,3 +140,53 @@ func TestForgetNoRoom(t *testing.T) {
 		t.Fatalf("told %v of a deletion never asked for", room.told)
 	}
 }
+
+// TestForgetLateAnswer (#1614): a deletion answered after recipeReplyTimeout is still told once, and
+// the next attempt uses the scroll in the freed place with no other deletion. A page of the other
+// kind, or one that still holds the recipe, tells nothing.
+func TestForgetLateAnswer(t *testing.T) {
+	room := &roomScript{victim: victim, ok: true}
+	r := forgetter(t, room, ssdScroll, ssdScroll)
+	r.steps(deleting()...)
+	end := 3*time.Second + recipeReplyTimeout
+	r.steps(step{name: "the timeout", at: end})
+	r.feed(at(end+time.Second), botclient.RecipeBookItemList{MaxMP: 100})
+	r.feed(at(end+time.Second), page(victim))
+	if len(room.told) != 0 {
+		t.Fatalf("told %v with no page that lacks the recipe", room.told)
+	}
+	r.feed(at(end+2*time.Second), page())
+	r.feed(at(end+3*time.Second), page())
+	if !slices.Equal(room.told, []bool{true}) {
+		t.Fatalf("told %v, want one gone", room.told)
+	}
+	// The workshop names none: the page has a place.
+	room.victim = 0
+	r.steps(step{
+		name: "use the scroll", at: end + learnRetry,
+		wantRule: "recipe", wantKind: botclient.ActUseItem, wantPayload: botwire.EncodeUseItem(ssdScrollIt.ObjectID),
+	})
+}
+
+// TestForgetAskedAgain (#1614): a deletion with no answer that the next attempt asks again is told
+// once, by the page that answers it.
+func TestForgetAskedAgain(t *testing.T) {
+	room := &roomScript{victim: victim, ok: true}
+	r := forgetter(t, room, ssdScroll, ssdScroll)
+	r.steps(deleting()...)
+	end := 3*time.Second + recipeReplyTimeout
+	r.steps(
+		step{name: "the timeout", at: end},
+		step{
+			name: "asked again", at: end + learnRetry,
+			wantRule: "recipe", wantKind: botclient.ActRecipeBook, wantPayload: botwire.EncodeRequestRecipeBookDestroy(victim),
+		},
+		step{
+			name: "gone: use the scroll", at: end + learnRetry + time.Second, events: []Event{page()},
+			wantRule: "recipe", wantKind: botclient.ActUseItem, wantPayload: botwire.EncodeUseItem(ssdScrollIt.ObjectID),
+		},
+	)
+	if !slices.Equal(room.told, []bool{true}) {
+		t.Fatalf("told %v, want one gone", room.told)
+	}
+}

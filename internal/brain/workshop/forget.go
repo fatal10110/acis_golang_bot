@@ -47,31 +47,30 @@ func (w *Workshop) keptNow(now time.Time, fresh bool) map[int32]bool {
 }
 
 // keptRecipes are the recipes of the book never deleted: a shot the workshop sells from; an
-// intermediate another recipe of the book takes and no other recipe of the book makes, so the chain
-// of every piece stays whole; the best crafts learned gear targets, the pieces the craft step makes
-// first; a recipe one of whose own parts the workshop holds, a piece being collected; the bot's own
-// project's recipe; the recipe of a project's hand-over on the board; and what the board's demand
-// names.
+// intermediate no other recipe of the book makes, of the whole chain (view.ChainItems) of a recipe
+// of the book, of the bot's own project, of a hand-over or of the board's demand, so that no chain
+// loses a step; the best crafts learned gear targets, the pieces the craft step makes first; a
+// recipe one of whose own parts the workshop holds, a piece being collected; the bot's own project's
+// recipe; the recipe of a project's hand-over on the board; and what the board's demand names. The
+// chain of the recipe being learned stays too (view.Shelf.VictimsFor).
 func (w *Workshop) keptRecipes(now time.Time) map[int32]bool {
 	m := w.d.Cfg.Travel
 	recipes := m.Recipes()
 	book := slices.Concat(w.d.World.Recipes.Dwarven, w.d.World.Recipes.Common)
 	kept := make(map[int32]bool)
-	makers, takers := make(map[int32]int), make(map[int32][]int32)
+	makers := make(map[int32]int)
 	for _, id := range book {
 		makers[recipes[id].Product.ItemID]++
-		for _, g := range recipes[id].Materials {
-			takers[g.ItemID] = append(takers[g.ItemID], id)
-		}
 	}
+	// The recipes whose whole chain stays.
+	roots := slices.Clone(book)
 	held := view.CraftStock(w.d.World, w.d.Persona, m)
 	for _, r := range w.errand().Private().Contents {
 		held[r.TemplateID] += int64(r.Count)
 	}
 	parts := w.partItems()
 	for _, id := range book {
-		p := recipes[id].Product.ItemID
-		if view.WorkshopShot(m, p) || makers[p] == 1 && slices.ContainsFunc(takers[p], func(s int32) bool { return s != id }) {
+		if view.WorkshopShot(m, recipes[id].Product.ItemID) {
 			kept[id] = true
 		}
 		for _, g := range recipes[id].Materials {
@@ -92,23 +91,43 @@ func (w *Workshop) keptRecipes(now time.Time) map[int32]bool {
 	}
 	if f := w.hooks.ProjectRecipe; f != nil {
 		kept[f()] = true
+		roots = append(roots, f())
 	}
 	board := w.d.Market.Board(now)
 	for _, h := range board.Handovers() {
 		// A sale post (a price) is a scroll on its way to a workshop, no order for the recipe.
 		if h.Item() == 0 && h.Price() <= 0 {
 			kept[h.Recipe()] = true
+			roots = append(roots, h.Recipe())
 		}
 	}
 	for _, d := range board.Demand() {
 		kept[d.Recipe()] = true
+		roots = append(append(roots, d.Recipe()), w.madeByProduct()[d.Item()]...)
 		for _, id := range book {
 			if recipes[id].Product.ItemID == d.Item() {
 				kept[id] = true
 			}
 		}
 	}
+	chain := view.ChainItems(recipes, w.madeByProduct(), roots...)
+	for _, id := range book {
+		if p := recipes[id].Product.ItemID; chain[p] && makers[p] == 1 {
+			kept[id] = true
+		}
+	}
 	return kept
+}
+
+// madeByProduct lists the travel map's recipes by product, built on first use.
+func (w *Workshop) madeByProduct() map[int32][]int32 {
+	if w.madeBy == nil {
+		w.madeBy = make(map[int32][]int32)
+		for id, r := range w.d.Cfg.Travel.Recipes() {
+			w.madeBy[r.Product.ItemID] = append(w.madeBy[r.Product.ItemID], id)
+		}
+	}
+	return w.madeBy
 }
 
 // partItems are the parts of the travel map's recipes, built on first use: a material the recipes of
@@ -151,7 +170,7 @@ func (w *Workshop) makingRoom(shelf view.Shelf, now time.Time, fresh bool) view.
 			kept = w.keptNow(now, fresh)
 		}
 		return kept[id]
-	})
+	}, w.madeByProduct())
 }
 
 // Room is asked before the scroll is used, the book's pages known (crafting's Hooks.WorkshopRoom):
@@ -182,7 +201,7 @@ func (w *Workshop) Room(scroll int32) (victim int32, dwarven, ok bool) {
 				continue
 			}
 			on := recipes[id].Dwarven
-			v, knowers := reg.HoldForget(w.d.World.Self.ObjectID, shelf.Victims(on), view.EnoughKnowers, now)
+			v, knowers := reg.HoldForget(w.d.World.Self.ObjectID, shelf.VictimsFor(id), view.EnoughKnowers, now)
 			if v != 0 {
 				w.forget = forgetting{recipe: id, knowers: knowers}
 				return v, on, true

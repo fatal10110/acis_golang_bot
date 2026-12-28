@@ -228,6 +228,8 @@ type Workshop struct {
 	// know the one that goes. roomScroll is the scroll a recipe was deleted for, learned first.
 	forget     forgetting
 	roomScroll int32
+	// madeBy lists the recipes by product (madeByProduct).
+	madeBy map[int32][]int32
 	// kept are the recipes never deleted, as the shelf last read them (keptRecipes), parts the
 	// travel map's recipe parts, built on first use.
 	kept  keptCache

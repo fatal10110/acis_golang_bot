@@ -81,6 +81,16 @@ type recipeLearn struct {
 	last   botclient.LearnResult
 	// retryAt is when an attempt may start after one that added nothing.
 	retryAt time.Time
+	// late is a deletion whose answer did not come in time. It outlives its attempt: a later page
+	// of its kind without the recipe still tells the workshop.
+	late lateForget
+}
+
+// lateForget is a deletion of recipe victim, on the dwarven (else common) page, for scroll; victim
+// 0 for none.
+type lateForget struct {
+	victim, scroll int32
+	dwarven        bool
 }
 
 // end ends the attempt under way with outcome o.
@@ -89,15 +99,20 @@ func (e *recipeLearn) end(o botclient.LearnOutcome, msg, added int32, now time.T
 	if o != botclient.LearnDone {
 		e.retryAt = now.Add(learnRetry)
 	}
-	*e = recipeLearn{last: e.last, retryAt: e.retryAt}
+	*e = recipeLearn{last: e.last, retryAt: e.retryAt, late: e.late}
 }
 
 // endLearn ends the attempt under way with outcome o (recipeLearn.end) and tells the workshop of
 // a deletion that did not happen: the recipe stayed, or its frame never went. An unanswered one is
-// not told: the server may have done it, so the board keeps its hold.
+// not told: the server may have done it, so the board keeps its hold and a later page tells
+// (recipeLearn.late).
 func (c *Crafting) endLearn(o botclient.LearnOutcome, msg, added int32, now time.Time) {
 	e := &c.learn
-	if e.victim != 0 && !(e.deleting && o == botclient.LearnTimeout) && c.hooks.WorkshopForgot != nil {
+	switch {
+	case e.victim == 0:
+	case e.deleting && o == botclient.LearnTimeout:
+		e.late = lateForget{victim: e.victim, scroll: e.scroll, dwarven: e.dwarven}
+	case c.hooks.WorkshopForgot != nil:
 		c.hooks.WorkshopForgot(e.victim, e.scroll, false)
 	}
 	e.end(o, msg, added, now)
@@ -115,6 +130,10 @@ func (c *Crafting) LearnSent(a Action, now time.Time) {
 	case a.Kind() == botclient.ActRecipeBook && a.Learn() && a.Item() != 0:
 		if a.Item() == e.victim {
 			e.deleting, e.waitUntil = true, now.Add(recipeReplyTimeout)
+			// Asked again: this request's answer tells.
+			if e.late.victim == e.victim {
+				e.late = lateForget{}
+			}
 		}
 	case a.Kind() == botclient.ActRecipeBook && a.Learn():
 		e.opening, e.waitUntil = true, now.Add(recipeReplyTimeout)
@@ -234,6 +253,12 @@ func (c *Crafting) RecipePage(m botclient.RecipeBookItemList, now time.Time) {
 		return
 	}
 	e := &c.learn
+	if l := e.late; l.victim != 0 && m.Dwarven == l.dwarven && !slices.Contains(m.Recipes, l.victim) {
+		e.late = lateForget{}
+		if c.hooks.WorkshopForgot != nil {
+			c.hooks.WorkshopForgot(l.victim, l.scroll, true)
+		}
+	}
 	switch {
 	case e.used && e.added:
 		var added int32

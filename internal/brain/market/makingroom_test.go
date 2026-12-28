@@ -42,7 +42,7 @@ func TestScrollWantMakesRoom(t *testing.T) {
 			knownBy(reg, chainTop, selfID+1, selfID+2)
 			if tt.shelf {
 				r.m.d.Hooks.Shelf = func() view.Shelf {
-					return view.NewShelf(r.w, r.tm, r.m.Board(t0).Roster()).MakingRoom(func(int32) bool { return false })
+					return view.NewShelf(r.w, r.tm, r.m.Board(t0).Roster()).MakingRoom(func(int32) bool { return false }, nil)
 				}
 			}
 			got := r.m.scrollWant(craftplan.Target{Recipe: chainLow, Scroll: scroll, Value: 1000}, nil, map[bool]int{true: tt.planned})

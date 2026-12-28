@@ -66,6 +66,9 @@ type Shelf struct {
 	levels map[bool]int32
 	// victims are, by dwarven, the recipes of a full page the workshop may delete (MakingRoom).
 	victims map[bool][]int32
+	// madeBy lists the recipes by product, makers counts the book's ones (MakingRoom).
+	madeBy map[int32][]int32
+	makers map[int32]int
 	// knowers counts, by recipe, the roster's other workshops whose book has it.
 	knowers map[int32]int
 	// needs are the items a recipe of the book takes and no 100 % recipe of the book makes.
@@ -140,11 +143,13 @@ func (s Shelf) Full(dwarven bool) bool { return s.full[dwarven] }
 func (s Shelf) Needed(item int32) bool { return s.needs[item] }
 
 // MakingRoom is the shelf of a workshop that may delete a recipe (#1614): on a full page it takes a
-// short scroll (MakesRoom) while the page has a recipe to delete (Victims): one EnoughKnowers other
-// workshops or more know and keep does not name. keep is asked only of such recipes of a full page.
-func (s Shelf) MakingRoom(keep func(id int32) bool) Shelf {
-	s.victims = make(map[bool][]int32)
+// short scroll (MakesRoom) while the page has a recipe to delete (VictimsFor): one EnoughKnowers
+// other workshops or more know and keep does not name. keep is asked only of such recipes of a full
+// page. madeBy lists the recipes by product, the steps of a chain (ChainItems).
+func (s Shelf) MakingRoom(keep func(id int32) bool, madeBy map[int32][]int32) Shelf {
+	s.victims, s.madeBy, s.makers = make(map[bool][]int32), madeBy, make(map[int32]int)
 	for _, id := range s.held {
+		s.makers[s.recipes[id].Product.ItemID]++
 		if r, ok := s.recipes[id]; ok && s.full[r.Dwarven] && s.knowers[id] >= EnoughKnowers && !keep(id) {
 			s.victims[r.Dwarven] = append(s.victims[r.Dwarven], id)
 		}
@@ -152,18 +157,50 @@ func (s Shelf) MakingRoom(keep func(id int32) bool) Shelf {
 	return s
 }
 
-// Victims are the recipes of the full dwarven (else common) page the workshop may delete
-// (MakingRoom).
-func (s Shelf) Victims(dwarven bool) []int32 { return s.victims[dwarven] }
+// VictimsFor are the recipes the workshop may delete to learn recipe id: those of its full page
+// (MakingRoom) but the ones id's own chain needs, the book's only recipe of an item it takes.
+func (s Shelf) VictimsFor(id int32) []int32 {
+	r := s.recipes[id]
+	if len(s.victims[r.Dwarven]) == 0 {
+		return nil
+	}
+	chain := ChainItems(s.recipes, s.madeBy, id)
+	return slices.DeleteFunc(slices.Clone(s.victims[r.Dwarven]), func(v int32) bool {
+		p := s.recipes[v].Product.ItemID
+		return chain[p] && s.makers[p] == 1
+	})
+}
 
-// MakesRoom reports whether the workshop learns recipe id by deleting one: its page is full and has
-// a recipe to delete (MakingRoom), the book lacks id, the craft reaches its level now and fewer
-// than EnoughKnowers other workshops know it.
+// MakesRoom reports whether the workshop learns recipe id by deleting one: its page is full, the
+// book lacks id, the craft reaches its level now, fewer than EnoughKnowers other workshops know it
+// and the page has a recipe to delete for it (VictimsFor).
 func (s Shelf) MakesRoom(id int32) bool {
 	r, ok := s.recipes[id]
-	if !ok || !s.full[r.Dwarven] || len(s.victims[r.Dwarven]) == 0 || slices.Contains(s.held, id) {
+	if !ok || !s.full[r.Dwarven] || slices.Contains(s.held, id) {
 		return false
 	}
 	lvl := s.levels[r.Dwarven]
-	return lvl > 0 && r.Level <= lvl && s.knowers[id] < EnoughKnowers
+	return lvl > 0 && r.Level <= lvl && s.knowers[id] < EnoughKnowers && len(s.VictimsFor(id)) > 0
+}
+
+// ChainItems are the items the recipes of ids take, and down their whole chains the items every
+// recipe that makes one of those takes, in a book or not. madeBy lists the recipes by product.
+func ChainItems(recipes map[int32]datapack.Recipe, madeBy map[int32][]int32, ids ...int32) map[int32]bool {
+	items := make(map[int32]bool)
+	var add func(id int32)
+	add = func(id int32) {
+		for _, g := range recipes[id].Materials {
+			if items[g.ItemID] {
+				continue
+			}
+			items[g.ItemID] = true
+			for _, m := range madeBy[g.ItemID] {
+				add(m)
+			}
+		}
+	}
+	for _, id := range ids {
+		add(id)
+	}
+	return items
 }

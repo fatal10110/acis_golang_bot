@@ -49,7 +49,7 @@ func TestShelfMakingRoom(t *testing.T) {
 			if tt.id != common && s.Takes(tt.id) {
 				t.Fatal("a full page takes nothing before MakingRoom")
 			}
-			s = s.MakingRoom(tt.keep)
+			s = s.MakingRoom(tt.keep, nil)
 			if got := s.MakesRoom(tt.id); got != tt.want {
 				t.Fatalf("MakesRoom(%d) = %v, want %v", tt.id, got, tt.want)
 			}
@@ -58,7 +58,7 @@ func TestShelfMakingRoom(t *testing.T) {
 			}
 		})
 	}
-	if got := shelf(map[int32]int{old: 2}).MakingRoom(none).Victims(true); !slices.Equal(got, []int32{old}) {
+	if got := shelf(map[int32]int{old: 2}).MakingRoom(none, nil).VictimsFor(rare); !slices.Equal(got, []int32{old}) {
 		t.Fatalf("victims = %v, want the book's one", got)
 	}
 }
