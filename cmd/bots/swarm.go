@@ -68,8 +68,10 @@ type swarmOptions struct {
 	// preset's own.
 	brain string
 	// brainShare is -brain-new-share, the share of the bots on the new
-	// brain, drawn by account; not with -brain.
-	brainShare float64
+	// brain, drawn by account; not with -brain. brainShareGiven is set when
+	// the flag was given (brainChoice.shareGiven).
+	brainShare      float64
+	brainShareGiven bool
 	// servitorLines turns the persona switch ServitorLines on
 	// (-servitor-lines).
 	servitorLines bool
@@ -154,6 +156,7 @@ func parseSwarmFlags(args []string, stderr io.Writer) (swarmOptions, error) {
 	if err := checkMaxProcsFlag(o.maxProcs); err != nil {
 		return o, err
 	}
+	o.brainShareGiven = flagSet(fs, "brain-new-share")
 	switch *placement {
 	case "suffix":
 		o.marker.Placement = botnames.Suffix

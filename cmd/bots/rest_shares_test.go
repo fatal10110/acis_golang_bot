@@ -165,7 +165,7 @@ func TestAttackOrderSwitch(t *testing.T) {
 	if want := (restShares{withParty: 1, attackOrder: 0.5}); err != nil || o.rest != want {
 		t.Fatalf("shares = %+v, %v; want %+v", o.rest, err, want)
 	}
-	_, err = parseSwarmFlags(append(swarm, "-attack-order-share", "0.5"), io.Discard)
+	_, err = parseSwarmFlags(append(swarm, "-attack-order-share", "0.5", "-brain", "present"), io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "-attack-order-share above 0 needs bots on the new brain") {
 		t.Errorf("no bot on the new brain: err = %v", err)
 	}

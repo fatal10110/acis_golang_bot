@@ -10,8 +10,7 @@ import (
 // TestHunterPartyPresetBrain: the hunter-party BrainConfig holds the features of the hunter with
 // the town errands and the party (#1162), and no clan, store, project or healer seat; it needs the
 // datapack, farms the spots on the navigation, gets the travel map its errands read their NPCs
-// from and the run's party claims, and names no brain of its own: the new brain is reached by
-// -brain new.
+// from and the run's party claims, and plays the new brain (#1165).
 func TestHunterPartyPresetBrain(t *testing.T) {
 	want := botclient.HunterPartyPersona().Features
 	if want&^botclient.HunterTownPersona().Features == 0 {
@@ -35,8 +34,8 @@ func TestHunterPartyPresetBrain(t *testing.T) {
 		t.Fatalf("hunter-party brain: spots %p, travel %p, claims %p, stores %p, member %v, project %v, healer %v; want the spot registry, the travel map and the claims alone",
 			cfg.Spots, cfg.Travel, cfg.PartyClaims, cfg.Stores, cfg.Persona.ClanMember, cfg.Persona.Project.Enabled, *cfg.SeatsHealer)
 	}
-	if p.brainName != "" {
-		t.Errorf("hunter-party names the brain %q", p.brainName)
+	if p.brainName != brainNew {
+		t.Errorf("hunter-party names the brain %q, want %q", p.brainName, brainNew)
 	}
 	if err := validatePersona(presetHunterParty, ""); err == nil {
 		t.Fatal("hunter-party accepted without -datapack")

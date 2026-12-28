@@ -19,7 +19,7 @@ const (
 
 // addBrainFlag adds -brain, the one-run override of every preset's brain.
 func addBrainFlag(fs *flag.FlagSet, name *string) {
-	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. The new brain plays a preset only when it has every feature the preset names (today every preset of the catalog); a preset it lacks a feature of is refused at start. Default: each preset's own, which is the present brain for every preset. -brain-new-share splits a fleet instead and does not combine with this flag")
+	fs.StringVar(name, "brain", "", "the brain every bot plays for this run, over the preset's own: present or new. Default: each preset's own, which is the new brain for every preset; present takes the whole run back to the present brain. The new brain plays a preset only when it has every feature the preset names (today every preset of the catalog); a preset it lacks a feature of is refused at start. -brain-new-share splits a fleet instead and does not combine with this flag")
 }
 
 // validateBrain checks a -brain value: empty (each preset's own), present or
@@ -33,9 +33,9 @@ func validateBrain(name string) error {
 }
 
 // withBrain returns p playing the brain override names, p's own when override
-// is empty. The preset's own is the present brain until a preset names its
-// brain (preset.brainName): no preset does yet. A naming of -preset-brains and
-// a share of a fleet on the new brain are brainChoice's.
+// is empty. The preset's own is the new brain for every preset of the catalog
+// (preset.brainName). A naming of -preset-brains and a share of a fleet on the
+// new brain are brainChoice's.
 func (p preset) withBrain(override string) preset {
 	p.brainName = cmp.Or(override, p.brainName)
 	return p
@@ -55,13 +55,13 @@ func checkBrain(p preset) error {
 		return nil
 	}
 	if err := brain.Supports(p.persona()); err != nil {
-		return fmt.Errorf("-brain new: preset %s: %w", p.name, err)
+		return fmt.Errorf("preset %s on the new brain: %w", p.name, err)
 	}
 	return nil
 }
 
-// forBrain sets the constructor of a bot of p's sessions on cfg: the present
-// brain's by default, the new brain's for a preset that plays it.
+// forBrain sets the constructor of a bot of p's sessions on cfg: the new
+// brain's for a preset that plays it, the present brain's otherwise.
 func (p preset) forBrain(cfg *botclient.BotConfig) {
 	if p.newBrain() {
 		cfg.NewSession = brain.Session
@@ -72,7 +72,7 @@ func (p preset) forBrain(cfg *botclient.BotConfig) {
 
 // addPresetBrainsFlag adds -preset-brains, the brain of single presets.
 func addPresetBrainsFlag(fs *flag.FlagSet, text *string) {
-	fs.StringVar(text, "preset-brains", "", "the brain of single presets, \"preset=present\" or \"preset=new\" entries separated by spaces or commas (for example \"hunter=new\"); a preset not listed plays its own, the present brain. -brain overrides it, and -brain-new-share moves a share of the bots still on the present brain. The preset_brains panel setting")
+	fs.StringVar(text, "preset-brains", "", "the brain of single presets, \"preset=present\" or \"preset=new\" entries separated by spaces or commas (for example \"hunter=new\"); a preset not listed plays its own, the new brain, so \"preset=present\" takes a preset back to the present brain. -brain overrides it, and under -brain-new-share every preset not listed as new is split, those listed as present too. The preset_brains panel setting")
 }
 
 // checkPresetBrains refuses a naming that puts a preset on the new brain

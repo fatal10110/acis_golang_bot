@@ -74,9 +74,11 @@ type uiOptions struct {
 	// brain is -brain, the one-run brain of every bot, empty for each
 	// preset's own.
 	brain string
-	// brainShare is -brain-new-share, the share of the bots on the new
-	// brain, drawn by account, by flag only; not with -brain.
-	brainShare float64
+	// brainShare is -brain-new-share, the share of the bots of a split run on
+	// the new brain, drawn by account, by flag only; not with -brain.
+	// brainShareGiven is set when the flag was given (brainChoice.shareGiven).
+	brainShare      float64
+	brainShareGiven bool
 	// presetBrains is -preset-brains, the brain of single presets in its text
 	// form (botregistry.ParsePresetBrains): the preset_brains setting.
 	presetBrains string
@@ -173,6 +175,7 @@ func parseUIFlags(args []string, stderr io.Writer) (uiOptions, error) {
 	case o.spawnMultiplier <= 0 || math.IsNaN(o.spawnMultiplier) || math.IsInf(o.spawnMultiplier, 1):
 		return o, fmt.Errorf("-spawn-multiplier %g: want a positive number", o.spawnMultiplier)
 	}
+	o.brainShareGiven = flagSet(fs, "brain-new-share")
 	if err := o.brains().validate(); err != nil {
 		return o, err
 	}
@@ -426,7 +429,10 @@ func playUI(ctx context.Context, o uiOptions, stderr io.Writer) error {
 	flags := o.flagSettings()
 	effective := reg.StartSettings(flags, func(f string) bool { return o.explicit[f] }, log)
 	o.useSettings(effective)
-	// Both after the saved settings, which may name a preset's brain.
+	// All three after the saved settings, which may name a preset's brain.
+	if err := o.brains().checkShare(reg.Bots()); err != nil {
+		return err
+	}
 	if err := o.rest.checkBrains(o.brains()); err != nil {
 		return err
 	}

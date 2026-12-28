@@ -78,9 +78,23 @@ func (m *Market) interScroll(t int32) bool {
 	})
 }
 
+// intermediates are the scrolls of the ungraded intermediates (interScroll), built once: the travel
+// map alone says which, and a tick asks it of every want of the board (#1613).
+func (m *Market) intermediates() map[int32]bool {
+	if m.inters == nil {
+		m.inters = make(map[int32]bool)
+		for t := range m.scrollRecipes() {
+			if m.interScroll(t) {
+				m.inters[t] = true
+			}
+		}
+	}
+	return m.inters
+}
+
 // refreshInterScrolls rebuilds, at now, the set of the intermediates' scrolls a workshop wants on
-// the board (interScrolls) that the bot would sell: a scroll with a reference price in the want
-// of another bot. Without a sale (scrollSaleOn) or a board, none. Saved for a sale like a gear
+// the board (interScrolls): those in the want of another bot. The bot keeps for a sale the ones with
+// a reference price (saleScroll). Without a sale (scrollSaleOn) or a board, none. Saved for a sale like a gear
 // scroll once it is looted, it reaches the workshop through the project's scroll sale at the
 // want's price.
 func (m *Market) refreshInterScrolls(now time.Time) {
@@ -89,9 +103,9 @@ func (m *Market) refreshInterScrolls(now time.Time) {
 	if tm == nil || tm.Recipes() == nil || m.registry() == nil || !m.scrollSaleOn() {
 		return
 	}
-	self := m.d.World.Self.ObjectID
+	self, inters := m.d.World.Self.ObjectID, m.intermediates()
 	for _, w := range m.readBoard(now).Wants() {
-		if w.Owner() == self || w.Price() <= 0 || tm.Prices()[w.Item()] <= 0 || !m.interScroll(w.Item()) {
+		if !inters[w.Item()] || w.Owner() == self || w.Price() <= 0 {
 			continue
 		}
 		if m.hunt.interScrolls == nil {
@@ -141,22 +155,29 @@ func (m *Market) keepsOwn(t int32) bool {
 }
 
 // saleItems are the templates of the carried items the bot may post a customer sale of,
-// lowest first: unequipped, no recipe scroll (the scroll sale's), none the bot keeps for its
-// own use, a project or a party's workshop (keepsOwn; an item DemandKept holds for this very
-// sale still is one) and none it demands itself.
+// lowest first: those of an unequipped stack that sells.
 func (m *Market) saleItems() []int32 {
 	var out []int32
 	for _, it := range m.d.World.Inventory.Items {
 		t := it.TemplateID
-		if it.Equipped || it.Count <= 0 || slices.Contains(out, t) || m.keepsOwn(t) || m.demands(t) {
+		if it.Equipped || it.Count <= 0 || slices.Contains(out, t) || !m.sells(t) {
 			continue
 		}
-		if _, scroll := m.scrollRecipes()[t]; !scroll {
-			out = append(out, t)
-		}
+		out = append(out, t)
 	}
 	slices.Sort(out)
 	return out
+}
+
+// sells reports whether a customer sale of item template t may be posted: no recipe scroll (the
+// scroll sale's), none the bot keeps for its own use, a project or a party's workshop (keepsOwn;
+// an item DemandKept holds for this very sale still is one) and none it demands itself.
+func (m *Market) sells(t int32) bool {
+	if m.keepsOwn(t) || m.demands(t) {
+		return false
+	}
+	_, scroll := m.scrollRecipes()[t]
+	return !scroll
 }
 
 // itemBuyers are the buyers a customer sale of item in town names at now, and its price: of

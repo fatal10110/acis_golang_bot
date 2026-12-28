@@ -54,17 +54,17 @@ func brainBuilt(t *testing.T, u uiRunner, r botregistry.Run) string {
 }
 
 // TestPresetBrainsOffByDefault: with no flag and no saved setting every preset
-// of the catalog plays the present brain.
+// of the catalog plays its own brain, the new one.
 func TestPresetBrainsOffByDefault(t *testing.T) {
 	u, live, _ := presetBrainsRunner(t)
 	if got := live.presetBrains(); len(got) != 0 {
 		t.Fatalf("named %v by default, want none", got)
 	}
 	for _, p := range presets {
-		if got := brainBuilt(t, u, botregistry.Run{Account: "hz1", Preset: p.name}); got != brainPresent {
+		if got := brainBuilt(t, u, botregistry.Run{Account: "hz1", Preset: p.name}); got != brainNew {
 			t.Errorf("%s: %s brain by default", p.name, got)
 		}
-		if got := u.choice().nameOf(p.name, "hz1"); got != brainPresent {
+		if got := u.choice().nameOf(p.name, "hz1"); got != brainNew {
 			t.Errorf("%s: named %s by default", p.name, got)
 		}
 	}
@@ -82,9 +82,10 @@ func TestPresetBrainsNamesEveryPreset(t *testing.T) {
 
 // TestPresetBrainsNextRun: a changed setting reaches the next bot config, both
 // ways, for the named preset alone; a run the supervisor started keeps the
-// brain it was given; the panel supervisor's hooks answer by the setting.
+// brain it was given; the panel supervisor's hooks answer by the setting. The
+// naming takes a preset back to the present brain, and an empty value undoes it.
 func TestPresetBrainsNextRun(t *testing.T) {
-	u, live, s := presetBrainsRunner(t, "-preset-brains", "hunter=new")
+	u, live, s := presetBrainsRunner(t, "-preset-brains", "hunter=present")
 	var cfg botregistry.Config
 	brainHooks(&cfg, "dp", u.choice)
 	hunter, farmer := botregistry.Run{Account: "hz1", Preset: "hunter"}, botregistry.Run{Account: "hz2", Preset: "farmer"}
@@ -97,7 +98,7 @@ func TestPresetBrainsNextRun(t *testing.T) {
 		if got := brainBuilt(t, u, hunter); got != want {
 			t.Errorf("%q: hunter built %s, want %s", text, got, want)
 		}
-		if got := brainBuilt(t, u, farmer); got != brainPresent {
+		if got := brainBuilt(t, u, farmer); got != brainNew {
 			t.Errorf("%q: farmer built %s", text, got)
 		}
 		isNew := want == brainNew
@@ -105,19 +106,20 @@ func TestPresetBrainsNextRun(t *testing.T) {
 			t.Errorf("%q: the hooks answer %s, %v, %v; want %s", text, got, cfg.NewBrain("hunter", "hz1"), cfg.OnNewBrain("hunter", "hz1"), want)
 		}
 	}
-	set("hunter=new", brainNew)
-	started := hunter
-	started.Brain = brainNew
 	set("hunter=present", brainPresent)
-	if got := brainBuilt(t, u, started); got != brainNew {
-		t.Errorf("a run started on the new brain built %s after the change", got)
-	}
+	started := hunter
+	started.Brain = brainPresent
 	set("hunter=new", brainNew)
-	set("", brainPresent)
+	if got := brainBuilt(t, u, started); got != brainPresent {
+		t.Errorf("a run started on the present brain built %s after the change", got)
+	}
+	set("hunter=present", brainPresent)
+	set("", brainNew)
 }
 
-// TestPresetBrainsPrecedence: -brain overrides the setting both ways, and the
-// share moves bots the setting leaves on the present brain.
+// TestPresetBrainsPrecedence: -brain overrides the setting both ways; a split
+// run keeps a preset named new whole and draws every other, one named present
+// too.
 func TestPresetBrainsPrecedence(t *testing.T) {
 	named := botregistry.PresetBrains{"hunter": brainNew, "farmer": brainPresent}
 	for _, tt := range []struct {
@@ -128,6 +130,7 @@ func TestPresetBrainsPrecedence(t *testing.T) {
 		{brainChoice{presets: named, flag: brainPresent}, brainPresent, brainPresent},
 		{brainChoice{presets: named, flag: brainNew}, brainNew, brainNew},
 		{brainChoice{presets: named, share: 1}, brainNew, brainNew},
+		{brainChoice{presets: named, shareGiven: true}, brainNew, brainPresent},
 	} {
 		if h, f := tt.c.nameOf("hunter", "hz1"), tt.c.nameOf("farmer", "hz1"); h != tt.hunter || f != tt.farmer {
 			t.Errorf("flag %q share %g: hunter %s farmer %s, want %s %s", tt.c.flag, tt.c.share, h, f, tt.hunter, tt.farmer)
@@ -138,20 +141,20 @@ func TestPresetBrainsPrecedence(t *testing.T) {
 // TestPresetBrainsSavedWinsOverFlag: the saved setting, empty too, replaces
 // -preset-brains in the run's brain choice, and the start line names it.
 func TestPresetBrainsSavedWinsOverFlag(t *testing.T) {
-	o, err := parseUIFlags([]string{"-secret-file", "s", "-preset-brains", "hunter=new"}, io.Discard)
+	o, err := parseUIFlags([]string{"-secret-file", "s", "-preset-brains", "hunter=present"}, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := o.brains().attrs(); !slices.Contains(got, any("hunter=new")) {
-		t.Errorf("start attrs %v, want preset_brains hunter=new", got)
+	if got := o.brains().attrs(); !slices.Contains(got, any("hunter=present")) {
+		t.Errorf("start attrs %v, want preset_brains hunter=present", got)
 	}
 	s := o.flagSettings()
-	o.useSettings(s.Merge(botregistry.Settings{PresetBrains: new("farmer=new")}))
-	if c := o.brains(); c.nameOf("hunter", "hz1") != brainPresent || c.nameOf("farmer", "hz1") != brainNew {
-		t.Errorf("saved farmer=new over the flag: %v", c.presets)
+	o.useSettings(s.Merge(botregistry.Settings{PresetBrains: new("farmer=present")}))
+	if c := o.brains(); c.nameOf("hunter", "hz1") != brainNew || c.nameOf("farmer", "hz1") != brainPresent {
+		t.Errorf("saved farmer=present over the flag: %v", c.presets)
 	}
 	o.useSettings(s.Merge(botregistry.Settings{PresetBrains: new("")}))
-	if c := o.brains(); c.nameOf("hunter", "hz1") != brainPresent {
+	if c := o.brains(); c.nameOf("hunter", "hz1") != brainNew {
 		t.Errorf("saved empty over the flag: %v", c.presets)
 	}
 	if _, err := parseUIFlags([]string{"-secret-file", "s", "-preset-brains", "hunter=old"}, io.Discard); err == nil || !strings.Contains(err.Error(), "-preset-brains") {
@@ -160,7 +163,8 @@ func TestPresetBrainsSavedWinsOverFlag(t *testing.T) {
 }
 
 // withLackingHunter gives the hunter preset a persona the new brain cannot
-// play: the setting names catalog presets only. The tests of cmd/bots do not
+// play, on the present brain of its own, so that only a naming puts it on the
+// new one: the setting names catalog presets only. The tests of cmd/bots do not
 // run in parallel.
 func withLackingHunter(t *testing.T) {
 	t.Helper()
@@ -175,7 +179,7 @@ func withLackingHunter(t *testing.T) {
 			p.Features = 1 // bit 0 names no feature
 			return p
 		}
-		presets[i].parts = nil
+		presets[i].parts, presets[i].brainName = nil, ""
 	}
 	t.Cleanup(func() { presets = saved })
 }
@@ -267,9 +271,9 @@ func TestPanelStartsBotsOnTheNamedPresetBrain(t *testing.T) {
 		name, saved string
 		args        []string
 	}{
-		{name: "saved in the panel", saved: "hunter=new"},
-		{name: "flag alone", args: []string{"-preset-brains", "hunter=new"}},
-		{name: "saved over the flag", saved: "hunter=new", args: []string{"-preset-brains", "farmer=new"}},
+		{name: "saved in the panel", saved: "hunter=present"},
+		{name: "flag alone", args: []string{"-preset-brains", "hunter=present"}},
+		{name: "saved over the flag", saved: "hunter=present", args: []string{"-preset-brains", "farmer=present"}},
 	} {
 		secret, dir := presetBrainsPanel(t, tt.saved)
 		code, out := runPanelOnce(t, secret, dir, tt.args...)
@@ -287,7 +291,7 @@ func TestPanelStartsBotsOnTheNamedPresetBrain(t *testing.T) {
 				}
 			}
 		}
-		if got["hunter"] != brainNew || got["farmer"] != brainPresent {
+		if got["hunter"] != brainPresent || got["farmer"] != brainNew {
 			t.Errorf("%s: bots started on %v: %s", tt.name, got, out)
 		}
 	}
@@ -315,13 +319,13 @@ func TestPanelRestoreChecksTheSavedPresetBrain(t *testing.T) {
 }
 
 // TestPanelDemandSwitchNeedsTheNewBrain: the panel refuses a demand switch at
-// start when no bot can play the new brain, and takes it when the saved
-// setting names a preset on it.
+// start when no bot can play the new brain, the saved setting naming every
+// preset present, and takes it when a preset is left on it.
 func TestPanelDemandSwitchNeedsTheNewBrain(t *testing.T) {
 	for _, tt := range []struct {
 		saved string
 		code  int
-	}{{"", 1}, {"hunter=present", 1}, {"hunter=new", 0}} {
+	}{{"", 0}, {"hunter=present", 0}, {everyPreset(brainPresent), 1}} {
 		secret, dir := presetBrainsPanel(t, tt.saved)
 		code, out := runPanelOnce(t, secret, dir, "-demand-near-level-share", "0.5")
 		if code != tt.code || (code == 1 && !strings.Contains(out, "needs bots on the new brain")) {

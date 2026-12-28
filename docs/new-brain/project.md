@@ -163,8 +163,11 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       is worked out for the recipe scrolls the bot holds, carried or stored (`heldScrolls`), only, so a bot holding none
       reads nothing off the board. A reading made of what the last one was made of is not worked out again (#1613):
       the board view's version (every want, listing and roster entry), the held scrolls the bot may sell (the bag, the
-      warehouse, `SaleScroll`, `CraftAside`) and the bot's object id. The board is read either way, at the same times,
-      as the read takes its sell listings into the market's cache.
+      warehouse, `SaleScroll`, `CraftAside`), the bot's object id and the room of each recipe page (`view.BookRoom`,
+      which says whose book is full). The board is read either way, at the same times, as the read takes its sell
+      listings into the market's cache. A live board's version mostly moves between two readings, so a reading that is
+      worked out asks only the workshops that want a held scroll (`ownersAmong`), and which recipe pages of a roster
+      entry's book are full is counted once, until the book or the room changes (`bookFull`).
     - *Out of the warehouse (`saleRows`, `Queue`).* At a town visit the project's own request (`SourceProject`, no second
       errand) withdraws one unit of each stored scroll that a workshop of any board town wants, the bot's own town's first,
       then the highest want's price (at most the visit's remaining posts), once a visit (`fetched`), as a request of its

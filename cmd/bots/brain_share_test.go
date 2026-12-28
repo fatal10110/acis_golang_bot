@@ -62,6 +62,8 @@ func TestBrainShareFlag(t *testing.T) {
 		{"NaN", []string{"-persona", "hunter", "-brain-new-share", "NaN"}, 0, "-brain-new-share NaN: want 0 to 1", "-brain-new-share NaN: want 0 to 1", false},
 		{"with -brain new", []string{"-persona", "hunter", "-brain", "new", "-brain-new-share", "0.5"}, 0, "applies without -brain", "applies without -brain", false},
 		{"with -brain present", []string{"-persona", "hunter", "-brain", "present", "-brain-new-share", "0.5"}, 0, "applies without -brain", "applies without -brain", false},
+		{"with -brain new, share 0", []string{"-persona", "hunter", "-brain", "new", "-brain-new-share", "0"}, 0, "applies without -brain", "applies without -brain", false},
+		{"with -brain present, share 0", []string{"-persona", "hunter", "-brain", "present", "-brain-new-share", "0"}, 0, "applies without -brain", "applies without -brain", false},
 		{"on a farmer", []string{"-brain-new-share", "0.5"}, 0.5, "", "", false},
 		{"on a merchant", []string{"-persona", "merchant", "-brain-new-share", "0.5"}, 0.5, "", "", false},
 		{"on a preset the new brain lacks a feature of", []string{"-persona", presetLacking, "-brain-new-share", "0.5"}, 0.5, "-brain-new-share 0.5: preset lacking", "", true},
@@ -153,9 +155,9 @@ func TestBrainShareGroups(t *testing.T) {
 	}
 }
 
-// TestBrainChoiceForAccount: -brain wins for every account, no share and the
-// preset's own brain leave every bot on the present one, and the shares 0 and
-// 1 are none and all.
+// TestBrainChoiceForAccount: -brain wins for every account, no share leaves
+// every bot on the preset's own brain, the new one, and in a split run the
+// shares 0 and 1 are none and all on the new brain.
 func TestBrainChoiceForAccount(t *testing.T) {
 	h, _ := findPreset("hunter")
 	for _, tt := range []struct {
@@ -163,10 +165,10 @@ func TestBrainChoiceForAccount(t *testing.T) {
 		c    brainChoice
 		want bool
 	}{
-		{"nothing", brainChoice{}, false},
+		{"nothing", brainChoice{}, true},
 		{"-brain new", brainChoice{flag: brainNew}, true},
 		{"-brain present", brainChoice{flag: brainPresent}, false},
-		{"share 0", brainChoice{share: 0}, false},
+		{"share 0", brainChoice{shareGiven: true}, false},
 		{"share 1", brainChoice{share: 1}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -177,14 +179,14 @@ func TestBrainChoiceForAccount(t *testing.T) {
 			}
 		})
 	}
-	// A preset that names the new brain stays on it under a share.
-	n := h
-	n.brainName = brainNew
-	if !newBrainOf(t, brainChoice{share: 0.5}, n, "hz1") {
-		t.Error("a preset's own new brain moved off by the share")
+	// A preset -preset-brains names new stays on it in a split run, unlike the
+	// preset's own (hz1 is outside a share of a half).
+	named := brainChoice{share: 0.5, presets: botregistry.PresetBrains{"hunter": brainNew}}
+	if !newBrainOf(t, named, h, "hz1") || newBrainOf(t, brainChoice{share: 0.5}, h, "hz1") {
+		t.Error("a named new preset moved off by the share, or its own new brain was not")
 	}
 	// The preset itself is not changed by the draw.
-	if h.brainName != "" {
+	if h.brainName != brainNew {
 		t.Errorf("preset brainName %q after the draws", h.brainName)
 	}
 }
@@ -311,7 +313,7 @@ func TestNewBotsWithTheBrainShare(t *testing.T) {
 // account (swarmBotConfig, what newBots uses) and the one the panel builds per
 // run (uiRunner.botConfig, what run uses) carry the constructor of the brain
 // the account draws: a half of the accounts on the new brain with the pinned
-// draw of TestBrainShareGroups, all of them under -brain new, none by default,
+// draw of TestBrainShareGroups, all of them by default and under -brain new,
 // and the same account on the same brain in both paths.
 func TestBotConfigsDrawTheBrainByAccount(t *testing.T) {
 	h, _ := findPreset("hunter")
@@ -323,7 +325,7 @@ func TestBotConfigsDrawTheBrainByAccount(t *testing.T) {
 		c    brainChoice
 		want []bool
 	}{
-		{"default", brainChoice{}, []bool{false, false, false, false, false, false}},
+		{"default", brainChoice{}, []bool{true, true, true, true, true, true}},
 		{"half", brainChoice{share: 0.5}, []bool{false, false, true, false, true, false}},
 		{"-brain new", brainChoice{flag: brainNew}, []bool{true, true, true, true, true, true}},
 		{"-brain present", brainChoice{flag: brainPresent}, []bool{false, false, false, false, false, false}},

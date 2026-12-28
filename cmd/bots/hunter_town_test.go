@@ -10,8 +10,8 @@ import (
 // TestHunterTownPresetBrain: the hunter-town BrainConfig holds the features of
 // the hunter with the supplies and the town errands (#1161), and no clan, store,
 // project or healer seat; it needs the datapack, farms the spots on the
-// navigation, gets the travel map its errands read their NPCs from, and names no
-// brain of its own: the new brain is reached by -brain new.
+// navigation, gets the travel map its errands read their NPCs from, and plays the
+// new brain (#1165).
 func TestHunterTownPresetBrain(t *testing.T) {
 	want := botclient.HunterTownPersona().Features
 	if want&^botclient.HunterSuppliesPersona().Features == 0 {
@@ -38,8 +38,8 @@ func TestHunterTownPresetBrain(t *testing.T) {
 	if len(cfg.Persona.SevenSigns.Members) != 0 || cfg.Persona.Town.HopMax != 0 {
 		t.Errorf("hunter-town sets Seven Signs members %v and town hops %+v: both need a policy no flag gives it", cfg.Persona.SevenSigns.Members, cfg.Persona.Town)
 	}
-	if p.brainName != "" {
-		t.Errorf("hunter-town names the brain %q", p.brainName)
+	if p.brainName != brainNew {
+		t.Errorf("hunter-town names the brain %q, want %q", p.brainName, brainNew)
 	}
 	if err := validatePersona(presetHunterTown, ""); err == nil {
 		t.Fatal("hunter-town accepted without -datapack")

@@ -98,7 +98,9 @@ The package builds `Action`s only; the kernel's one writer sends them.
    same ones, holds their prices anew as before (`holdPrices`, so a held price ends when it did) and rebuilds the
    market prices only when some owner's rows changed, came or went. The demand tick works out the board's hunt totals
    once for a view's version and the bot's object id (`huntTotals`) and counts the bag once a pass (`bag`); what a
-   bot hunts, finds and takes first is as before.
+   bot hunts, finds and takes first is as before. The tick asks whether a customer sale may post an item (`sells`,
+   the keep set among it) only of the carried, unequipped parts of the drive (`noteHeldParts`), not of the whole bag,
+   and which scrolls are an intermediate's is worked out once from the travel map (`intermediates`).
 
 ## Specs the demand lane must register with its entry
 
