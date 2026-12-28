@@ -64,6 +64,10 @@ type Clan struct {
 	// Name and Leader are the clan's name and its leader's name from the
 	// main roster (PledgeShowMemberListAll), "" until one arrives.
 	Name, Leader string
+	// HallID is the clan hall the clan holds as of its last main roster, 0
+	// for none: the server sends the roster on entering the world and on
+	// joining, so a hall won or lost since is not seen.
+	HallID int32
 }
 
 // clanInviter is the inviter and clan the last S1HasInvitedYouToJoinTheClanS2
@@ -93,7 +97,7 @@ func (w *World) applyClan(ev Event, now time.Time) {
 		}
 	case PledgeShowMemberListAll:
 		if e.PledgeType == 0 {
-			w.Clan = Clan{ID: e.ClanID, Name: e.Name, Leader: e.Leader}
+			w.Clan = Clan{ID: e.ClanID, Name: e.Name, Leader: e.Leader, HallID: e.ClanHallID}
 		}
 	case PledgeShowMemberListDeleteAll:
 		w.Clan = Clan{}

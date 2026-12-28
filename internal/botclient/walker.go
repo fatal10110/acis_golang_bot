@@ -324,6 +324,10 @@ type walker struct {
 		at    Point
 		walks int
 	}
+	// shut is the places the walks to a place ended for a closed door
+	// toward (Brain.shutIn, #1622). It outlives a reset; a walk to a place
+	// that finds a route, or the bot's teleport, clears it.
+	shut shutRun
 	// swamFrom is the standing point of the last swim ashore past one
 	// breath logged (Brain.swimOut), so a pick and the walk from the same
 	// point log it once.
@@ -435,7 +439,8 @@ func (w *walker) failed() string {
 // about one a second typically, far below the server's 80 frames/s.
 // /unstuck (RequestUserCommand) has no server gate (client_ingame.go
 // handleRequestUserCommand): where no route leaves (planRoute: isolated
-// ground, water it cannot swim out of, a pinned standing point) the walker
+// ground, water it cannot swim out of, a pinned standing point) or the bot
+// is shut in by closed doors (Brain.shutIn) the walker
 // asks it at least escapeRetry apart while no recall cast runs, and at most
 // escapeTries times in escapeEvery.
 //
@@ -729,6 +734,10 @@ func (b *Brain) planWalk(pos Point, now time.Time) (Action, bool) {
 		a, ok = b.planRoute(pos, now)
 	}
 	b.metrics.NavPlan(w.planOutcome(ok), b.clock.Now().Sub(start))
+	if ok && w.purpose == walkPlace {
+		// The bot can walk to a place: it is not shut in.
+		w.shut.n = 0
+	}
 	if w.purpose.follows() {
 		b.logFollowPlan(pos, ok)
 		b.followWater(pos, ok, now)
@@ -790,12 +799,13 @@ func joinAreas(a, c func(x, y int) bool) func(x, y int) bool {
 
 // planOutcome is how the plan that just ran ended: ok with a route, else
 // the walk's unreachable reason; a plan that neither found a route nor
-// ended the walk asked /unstuck on isolated ground.
+// ended the walk asked /unstuck, for closed doors (door) or else counted as
+// isolated ground.
 func (w *walker) planOutcome(ok bool) botmetrics.PlanOutcome {
 	switch {
 	case ok:
 		return botmetrics.PlanOK
-	case w.status != walkUnreachable:
+	case w.status != walkUnreachable && w.reason != reasonDoor:
 		return botmetrics.PlanIsolated
 	}
 	switch w.reason {
@@ -816,7 +826,9 @@ func (w *walker) planOutcome(ok bool) botmetrics.PlanOutcome {
 // planRoute plans the route from pos, the bot standing there, to the walk's
 // destination. Isolated ground takes /unstuck, asked again while the recall
 // does not land the bot, under the breaker, and so does the standing point
-// walkPinnedWalks walks in a row ended blocked at (walker.pinned, #972);
+// walkPinnedWalks walks in a row ended blocked at (walker.pinned, #972), and
+// so does a bot shut in by closed doors (Brain.shutIn, #1622), once the
+// search still found no way but through one;
 // one-way-out ground first drops into the nearest abstract SCC it reaches.
 // It reports false with the packet to send (none, or the /unstuck) when
 // there is no route to walk yet.
@@ -912,6 +924,9 @@ func (b *Brain) planRoute(pos Point, now time.Time) (Action, bool) {
 	}
 	switch {
 	case errors.Is(err, nav.ErrDoor):
+		if b.shutIn() {
+			return b.walkEscape(pos, reasonDoor, "shut in by closed doors", now)
+		}
 		w.unreachable(reasonDoor)
 		return Action{}, false
 	case errors.Is(err, nav.ErrBudget):
@@ -944,11 +959,59 @@ func (b *Brain) walkEscape(pos Point, reason, why string, now time.Time) (Action
 		w.unreachable(reason)
 		return Action{}, false
 	}
+	// The plan's outcome reads why the walk asked (planOutcome).
+	w.reason = reason
 	w.escaping = true
 	b.log.Info("walk asks /unstuck", "at", logPoint(pos), "why", why, "blocked_walks", w.pinned.walks)
 	a := escapeAction()
 	a.walk = true
 	return a, false
+}
+
+// A bot is shut in by closed doors once its walks to a place ended for a
+// closed door toward walkShutPlaces places, each walkShutApart from the
+// others, with no walk to a place finding a route between them (#1622,
+// docs/walking.md "Shut in by closed doors"). One place behind a door, asked
+// again every walkRetry, never counts twice, and a player who moves about a
+// closed room stays one place.
+const (
+	walkShutPlaces = 6
+	walkShutApart  = 1000
+)
+
+// shutRun is the places of the run so far. It outlives a reset.
+type shutRun struct {
+	at [walkShutPlaces]Point
+	n  int
+}
+
+// add takes a walk toward dest that ended for a closed door and reports
+// whether the run holds walkShutPlaces places.
+func (r *shutRun) add(dest Point) bool {
+	near := func(p Point) bool { return horizontal2(p, dest) < walkShutApart*walkShutApart }
+	if r.n < len(r.at) && !slices.ContainsFunc(r.at[:r.n], near) {
+		r.at[r.n] = dest
+		r.n++
+	}
+	return r.n == len(r.at)
+}
+
+// shutIn takes the walk whose plan found no way but through a closed door and
+// reports whether it may leave by /unstuck. Only a walk to a place counts: a
+// mob, a pickup or a leader behind a door says nothing of the bot. A member
+// of a party it does not lead, a bot whose clan holds a clan hall (the bot
+// knows no hall's ground, and the siegable halls are where bots get shut in)
+// and one taking part in a siege keep their place.
+func (b *Brain) shutIn() bool {
+	w := &b.walk
+	if w.purpose != walkPlace {
+		return false
+	}
+	if p := &b.world.Party; p.In() && !b.leading() || b.world.Clan.HallID != 0 || b.siegeOn() {
+		w.shut.n = 0
+		return false
+	}
+	return w.shut.add(w.dest)
 }
 
 // take makes route, from the bot's standing point on, the walk's route,
@@ -1403,6 +1466,7 @@ func (b *Brain) observeWalk(ev Event, now time.Time) {
 			w.seg, w.route, w.escaping, w.held = segment{}, nil, false, false
 			w.late, w.stale, w.foreignAt = nil, segment{}, time.Time{}
 			w.escapeRefused, w.scrollAt, w.pinned.walks = false, time.Time{}, 0
+			w.shut.n = 0
 			w.dest = Point{}
 		}
 	case SystemMessage:

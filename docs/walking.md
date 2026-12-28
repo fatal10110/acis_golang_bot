@@ -332,8 +332,8 @@ Table-driven, with an injected clock:
 - **Metric** `nav_plans_total`: the walker's route plans by outcome, counted where every walk plans
   (`planWalk`), whatever rule asked for the walk (spots, trainers, shops, follow): `ok` (a route),
   `budget` (the search ran out of `walkBudget`), `door`, `blocked` (the refused segments cut every
-  way), `no_route`, `isolated` (the /unstuck asks counted too) and `no_nav` (the bot off the
-  navigation). `nav_plan_us` is each plan's duration on the brain's clock, in microseconds.
+  way), `no_route`, `isolated` (the /unstuck asks counted too, but for a bot shut in by closed
+  doors, whose ask counts as `door`) and `no_nav` (the bot off the navigation). `nav_plan_us` is each plan's duration on the brain's clock, in microseconds.
   Both are on the panel's dashboard ("Route plans") and in `/debug/vars`.
 - **Metric** `nav_follow_water_total` (#1276): the episodes of a follow that stayed unreachable
   because of water, counted with the INFO line `follow unreachable by water`.
@@ -342,6 +342,35 @@ Table-driven, with an injected clock:
   spot for `spotRetry`, the run's spots avoided past it, so each window tries the next three
   candidates. A bot the cell planner cannot route from runs at most 3 spot plans a minute instead
   of one per candidate. An arrival ends the run, and so does a search with no candidate left.
+
+## Shut in by closed doors (#1622)
+
+A spot is ranked with every door open (`nav.Hierarchy.Distance`), so a bot behind closed doors
+picks one spot after another, and each walk ends `unreachable: door`. The night run of build
+e99e52e had bots do so for up to two hours, most of them inside the Wild Beast Reserve, whose
+gates the server opens only for the hall's siege.
+
+The walker, in both brains, keeps the places its walks to a place (`Place`: spots, errands, party
+and siege walks) ended for a closed door toward. Once it holds `walkShutPlaces` (6) of them, each
+`walkShutApart` (1000 units) or more from the others, the bot is shut in: the walk whose search
+still finds no way but through a door asks `/unstuck`, under the walker's breaker
+(`docs/navigation.md`, "Recovery"), and counts as `door` in `nav_plans_total`. With the breaker
+open the walk ends `unreachable: door` as before.
+
+- A walk to a place that finds a route, to anywhere, clears the places: a bot that can walk
+  somewhere is not shut in. A door that has opened wins over the run. The bot's own teleport
+  clears them too.
+- One place behind a door never fires, however often it is asked: it is one place. So is a
+  player who moves about a closed room.
+- A walk that ends for anything else (`route budget`, `no route`) neither counts nor clears.
+- Walks of other purposes neither count nor clear: a monster, a drop or a leader behind a door
+  says nothing of the bot, and a fight inside the closed ground must not clear the run. A door
+  ending of the server's own answers (`walkMaxDoor` door replans) does not count: a route
+  existed by the bot's doors.
+- A member of a party it does not lead, a bot whose clan holds a clan hall and one taking part
+  in its clan's siege do not leave, and their run starts over. The bot knows no hall's ground
+  (the siegable halls are where bots get shut in, so a test by zone would undo the rule), only
+  the hall its clan holds, from the roster the server sends on entering the world and on joining.
 
 ## Click-ahead at checked corners (#308)
 

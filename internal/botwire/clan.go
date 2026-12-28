@@ -23,6 +23,8 @@ type JoinPledge struct{ ClanID int32 }
 type PledgeShowMemberListAll struct {
 	ClanID, PledgeType int32
 	Name, Leader       string
+	// ClanHallID is the clan hall the clan holds, 0 for none.
+	ClanHallID int32
 }
 
 // PledgeShowMemberListDeleteAll clears and disables the clan window: the
@@ -60,5 +62,5 @@ func joinPledgeEvent(p gameserver.JoinPledge) Event { return JoinPledge{ClanID: 
 // pledgeShowMemberListAllEvent keeps the roster's header; the rows are not
 // the brain's.
 func pledgeShowMemberListAllEvent(p gameserver.PledgeShowMemberListAll) Event {
-	return PledgeShowMemberListAll{ClanID: p.ClanID, PledgeType: p.PledgeType, Name: p.PledgeName, Leader: p.LeaderName}
+	return PledgeShowMemberListAll{ClanID: p.ClanID, PledgeType: p.PledgeType, Name: p.PledgeName, Leader: p.LeaderName, ClanHallID: p.ClanHallID}
 }

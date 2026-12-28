@@ -26,6 +26,9 @@ type Hooks struct {
 	// StoodAt is when the bot's last stand-up from a sit went out (the
 	// kernel's stoodAt record): the server queues an item cast behind it.
 	StoodAt func() time.Time
+	// InSiege reports whether the bot takes part in its clan's siege, which a
+	// bot shut in by closed doors does not leave (walker.staysPut).
+	InSiege func() bool
 	// Dry is called when LeaveWater finds the bot out of water: a pick that
 	// found no landing in reach (spotState.adrift) is over.
 	Dry func()

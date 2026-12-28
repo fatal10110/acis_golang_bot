@@ -64,7 +64,7 @@ func socialCases() []socialCase {
 		{PledgeMember: gameserver.PledgeMember{Name: "GM", Level: 20, ClassID: 18, OnlineObjectID: gmID}},
 		{PledgeMember: gameserver.PledgeMember{Name: "bot7", Level: 21, ClassID: 18}, HasSponsor: true},
 	}
-	header := gameserver.PledgeRosterHeader{PledgeName: "Crafters", LeaderName: "GM", Level: 3, Rank: 7, Reputation: 120}
+	header := gameserver.PledgeRosterHeader{PledgeName: "Crafters", LeaderName: "GM", Level: 3, ClanHallID: 63, Rank: 7, Reputation: 120}
 	subHeader := gameserver.PledgeRosterHeader{PledgeName: "Guard", LeaderName: "Captain"}
 	room := gameserver.PartyRoom{ID: 3, Title: "Cruma", Location: 5, MinLevel: 20, MaxLevel: 40, Members: 2, MaxMembers: 8, LeaderName: "GM"}
 	return []socialCase{
@@ -176,7 +176,7 @@ func socialCases() []socialCase {
 		{
 			name: "PledgeShowMemberListAll",
 			raw:  serverFrame(gameserver.EncodePledgeShowMemberListAll, gameserver.PledgeShowMemberListAll{ClanID: clanID, PledgeRosterHeader: header, Members: roster}),
-			want: PledgeShowMemberListAll{ClanID: clanID, Name: "Crafters", Leader: "GM"},
+			want: PledgeShowMemberListAll{ClanID: clanID, Name: "Crafters", Leader: "GM", ClanHallID: 63},
 		},
 		{
 			name: "PledgeShowMemberListAll sub-unit",

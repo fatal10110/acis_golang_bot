@@ -1751,8 +1751,10 @@ unreachable (with a reason).
     walk's budget) lands on the first click target within 32 cells of the bot in such an SCC.
   - `/unstuck` is kept for a bot no route leaves: isolated ground, which reaches no abstract SCC
     (a closed pit, the restart area of acis_golang#5412), ground in water the bot cannot swim out
-    of (no landing within `swimOutBudget`, or held above the zone, #972), and a standing point
-    where walks keep ending pinned (above). Each ask logs one INFO line `walk asks /unstuck` with
+    of (no landing within `swimOutBudget`, or held above the zone, #972), a standing point
+    where walks keep ending pinned (above), and a bot shut in by closed doors, whose walks to six
+    places in a row end for one (`docs/walking.md`, "Shut in by closed doors", #1622). Each ask
+    logs one INFO line `walk asks /unstuck` with
     the standing point, the reason and the pinned walk count.
     The server's recall is a five-minute cast; the walker holds every walk while it runs.
     A refused or cut-short recall is asked again `escapeRetry` (30 s) after the ask or the cast's
