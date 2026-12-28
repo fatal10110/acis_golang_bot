@@ -216,8 +216,10 @@ func (m *Market) NoteHeld(held map[int32]bool, now time.Time) {
 // noteHeldParts reports to the drive's board the units of its parts the bot carries (#1587), every
 // demand tick: the drive counts them against a workshop's want before it sends a group to hunt the
 // part. Only the carried ones count, as the hand-over trades them and a find is noted by them
-// (wantChecks), only those the bot would sell (saleItems: not what its own recipe project keeps,
-// not what it demands itself), and not a workshop's, whose want is net of its own stock. It tells
+// (wantChecks), only those the bot would sell (saleItems: an unequipped stack that sells, so not
+// what its own recipe project keeps, not what it demands itself), and not a workshop's, whose want
+// is net of its own stock. Only the carried parts are asked about (#1613): what the bot keeps costs
+// too much to ask of the whole bag each tick. It tells
 // the registry when the units changed and every heldGap otherwise (the registry counts a report for
 // HeldTTL); the report is an in-process call, no packet. A bot with no sale route (itemSaleOn: no workshop) holds a
 // part for no workshop. Off: nothing.
@@ -228,13 +230,12 @@ func (m *Market) noteHeldParts(now time.Time) {
 	}
 	var held map[int32]int32
 	if b := m.drive(); b != nil && m.itemSaleOn() {
-		sale := m.saleItems()
 		for _, id := range b.Parts {
-			if n := m.carried(id); n > 0 && slices.Contains(sale, id) {
+			if view.CarriedLoose(m.d.World, id) > 0 && m.sells(id) {
 				if held == nil {
 					held = make(map[int32]int32)
 				}
-				held[id] = n
+				held[id] = m.carried(id)
 			}
 		}
 	}

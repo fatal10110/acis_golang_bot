@@ -26,8 +26,9 @@ func (r *rig) lookAgain(items ...botclient.WarehouseItem) {
 
 // TestWantedSeesEveryInput changes, one at a time, each thing a reading of the wanted scrolls reads and
 // asks the next reading to answer anew (#1613): a reading is kept while the board's version, the held
-// scrolls the bot may sell and its object id stand, so a change the three miss would leave the old
-// answer. For an input that is not the board's the version must not move, or it would hide a miss.
+// scrolls the bot may sell, its object id and a recipe page's room stand, so a change they miss would
+// leave the old answer. For an input that is not the board's the version must not move, or it would
+// hide a miss.
 func TestWantedSeesEveryInput(t *testing.T) {
 	now := at(time.Minute)
 	mid10, shirt11 := scrollOf(10, scMid), scrollOf(11, scShirt)

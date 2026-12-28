@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
 // The scroll sale of what a workshop wants (#1551, docs/new-brain/project.md "The scroll sale of the
@@ -47,12 +48,14 @@ func (p *Project) saleTick(now time.Time) {
 // wantedRead is what a reading of the wanted scrolls is made of, beside what never changes (the travel
 // map): the version of the board's view, which covers every want, listing and roster entry, the held
 // scrolls the bot may sell (by template, sorted), which cover the bag, the private warehouse and what
-// SaleScroll and CraftAside read, and the bot's object id, which saleOwners leaves out. The same three
-// make the same set.
+// SaleScroll and CraftAside read, the bot's object id, which saleOwners leaves out, and the room of
+// each page of a recipe book (view.BookRoom), which says whose book is full (bookFull). The same make
+// the same set.
 type wantedRead struct {
-	version uint64
-	self    int32
-	sale    []int32
+	version         uint64
+	self            int32
+	dwarven, common int32
+	sale            []int32
 }
 
 // refreshWanted reads, at most each wantedEvery, which of the recipe scrolls the bot holds, carried or
@@ -88,8 +91,9 @@ func (p *Project) refreshWanted(now time.Time) {
 	slices.Sort(sale)
 	// board is the market's copy, which a later read overwrites: its version is taken here.
 	read := wantedRead{version: board.Version(), self: p.d.World.Self.ObjectID, sale: sale}
-	if p.wanted != nil && read.version == p.wantedRead.version && read.self == p.wantedRead.self &&
-		slices.Equal(read.sale, p.wantedRead.sale) {
+	read.dwarven, read.common = view.BookRoom(p.d.World)
+	if last := p.wantedRead; p.wanted != nil && read.version == last.version && read.self == last.self &&
+		read.dwarven == last.dwarven && read.common == last.common && slices.Equal(read.sale, last.sale) {
 		return
 	}
 	p.wantedRead = read
@@ -97,7 +101,9 @@ func (p *Project) refreshWanted(now time.Time) {
 }
 
 // wantedOf are the scrolls of sale that a workshop of board wants and that may buy them in some town of
-// it (saleOwners). The wants are read once, whatever the number of scrolls and of wants.
+// it (saleOwners). The wants are read once, whatever the number of scrolls and of wants, and only the
+// workshops that want a scroll are asked about it (ownersAmong): the answer depends on no other's
+// listing or roster entry.
 func (p *Project) wantedOf(board *botclient.MarketView, sale []int32, now time.Time) map[int32]bool {
 	out := make(map[int32]bool)
 	askers := make([][]int32, len(sale))
@@ -115,8 +121,7 @@ func (p *Project) wantedOf(board *botclient.MarketView, sale []int32, now time.T
 			towns = p.towns(board)
 		}
 		for _, town := range towns {
-			owners, _ := p.saleOwners(s, town, now)
-			if slices.ContainsFunc(owners, func(o int32) bool { return slices.Contains(askers[i], o) }) {
+			if owners, _ := p.ownersAmong(askers[i], s, town, now); len(owners) > 0 {
 				out[s] = true
 				break
 			}
