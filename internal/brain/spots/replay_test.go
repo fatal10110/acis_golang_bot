@@ -123,7 +123,8 @@ func TestReplayThinSpots(t *testing.T) {
 		{"death 600 s, no gap", payPrice{death: 600}, true, false},
 		{"death 300 s, 40 s between kills", payPrice{death: 300, gap: 40}, true, false},
 		{"death 600 s, 40 s between kills", payPrice{death: 600, gap: 40}, true, false},
-		{"death 900 s, 40 s between kills (chosen)", payPrice{death: 900, gap: 40}, true, true},
+		{"death 900 s, 40 s between kills", payPrice{death: 900, gap: 40}, true, true},
+		{"with the escorts' price too (chosen)", payPrice{death: 900, gap: 40, escorted: deathsAtRatioOneEscorted}, true, true},
 	}
 	type key struct {
 		set  int
@@ -570,12 +571,12 @@ func (r *tally) add(s *Spots, spots []datapack.Spot, i int, path string, b stay,
 	r.byPath[path] = append(r.byPath[path], buckets.perHour(die/kill))
 	perHour := killExp(sp) * replayRateXP * killsAnHour(kill, defaultKillGap)
 	r.expModel = append(r.expModel, perHour)
-	r.expNet = append(r.expNet, perHour*defaultPrice.share(kill, die))
+	r.expNet = append(r.expNet, perHour*defaultPrice.shareOn(sp, true, kill, die))
 	// The yardstick is the one rule whatever the pick ran by: the worth at the default time between
 	// kills, and net of the deaths at the default price.
 	if _, worth, ok := s.earnRate(sp, rates, defaultKillGap); ok {
 		r.before = append(r.before, worth)
-		r.net = append(r.net, worth*defaultPrice.share(kill, die))
+		r.net = append(r.net, worth*defaultPrice.shareOn(sp, true, kill, die))
 	}
 }
 

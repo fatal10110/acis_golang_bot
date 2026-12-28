@@ -90,7 +90,8 @@ func (s *Spots) earnRate(sp *datapack.Spot, rates botclient.DropRates, gap float
 		return 0, 0, false
 	}
 	worth = v / n * killsAnHour(kill, gap)
-	return worth * s.price.share(kill, die), worth, true
+	// The bound's odds are of the bot alone (killOdds), so are the deaths.
+	return worth * s.price.shareOn(sp, true, kill, die), worth, true
 }
 
 // KillTime is the bot's mean time in seconds to kill a monster of sp by the

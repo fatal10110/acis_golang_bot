@@ -31,6 +31,14 @@ import (
 // 1 - deathsAtRatioOne*deathSeconds/3600/ratio of itself (payPrice.share). A spot where it lasts no
 // more than deathsAtRatioOne*deathSeconds/3600 = 3.5 kills (at the 900 s of defaultDeathSeconds) pays nothing.
 //
+// Escorts. At a spot whose aggressive monsters have escorts (Spot.Minions) a bot alone dies more an
+// hour than the odds say: any hit calls the whole group, which shortens the time to a kill and fills
+// more of the hour with fighting. At the same 14*kill/die the solo stays there of the night run
+// e99e52e saw 1.34 times the deaths, those of the day run 00e21c3 1.49 times (plain spots 0.75 and
+// 1.07; docs/unfamiliar-spot-deaths.md "Escort spots"). deathsAtRatioOneEscorted is the constant
+// there: the night's 1.34, the lower of the two. Such a spot pays nothing at 4.75 kills or fewer. A
+// party's odds keep the constant of the other spots: its two runs disagree.
+//
 // The share multiplies the worth, so the spots keep their order among themselves in all but the odds;
 // nothing is refused: a spot that pays nothing keeps its place among those of no worth, and the
 // claim's fallbacks (claimLower, the earning mode's lists) still hold it for a bot with none better,
@@ -39,6 +47,8 @@ import (
 const (
 	// deathsAtRatioOne is the deaths an hour of a bot that lasts one kill (see above).
 	deathsAtRatioOne = 14.0
+	// deathsAtRatioOneEscorted is deathsAtRatioOne of a bot alone at a spot with escorts (see above).
+	deathsAtRatioOneEscorted = 19.0
 	// defaultDeathSeconds is the time a death takes from a bot, in seconds: the walk back from
 	// the town it respawns in (MaxTravel 20,000 at a run speed near 130 is 2.5 minutes), the rest
 	// and the rebuffs at the spot (as long again), and the exp the death penalty takes, counted
@@ -52,22 +62,44 @@ const (
 	defaultKillGap = 40.0
 )
 
-// payPrice is what a spot's worth is paid for: the seconds a death takes (death) and the seconds
-// between two kills (gap). The zero value is the worth as it was: all of the hour spent killing, no
-// death costing anything. A Spots has the defaults (New); the replay (TestReplayThinSpots) and the
-// specs of the rule set theirs.
-type payPrice struct{ death, gap float64 }
+// payPrice is what a spot's worth is paid for: the seconds a death takes (death), the seconds
+// between two kills (gap) and the deaths an hour at odds of one of a bot alone at a spot with escorts
+// (escorted; 0 takes deathsAtRatioOne there too). The zero value is the worth as it was: all of the
+// hour spent killing, no death costing anything. A Spots has the defaults (New); the replay
+// (TestReplayThinSpots) and the specs of the rule set theirs.
+type payPrice struct{ death, gap, escorted float64 }
 
-var defaultPrice = payPrice{death: defaultDeathSeconds, gap: defaultKillGap}
+var defaultPrice = payPrice{death: defaultDeathSeconds, gap: defaultKillGap, escorted: deathsAtRatioOneEscorted}
 
 // share is the share of its worth a spot where the bot lasts die against a kill of kill seconds
 // pays after its deaths (see above): 1 for odds the model cannot judge (kill or die not above 0), 0
 // at the worst.
 func (p payPrice) share(kill, die float64) float64 {
+	return p.shareAtOne(deathsAtRatioOne, kill, die)
+}
+
+// shareOn is share at spot sp: with the price of its escorts for a bot alone at a spot that has them.
+func (p payPrice) shareOn(sp *datapack.Spot, alone bool, kill, die float64) float64 {
+	atOne := deathsAtRatioOne
+	if alone && p.escorted > 0 && len(sp.Minions) > 0 {
+		atOne = p.escorted
+	}
+	return p.shareAtOne(atOne, kill, die)
+}
+
+// shareAtOne is share with atOne the deaths an hour of a bot that lasts one kill.
+func (p payPrice) shareAtOne(atOne, kill, die float64) float64 {
 	if kill <= 0 || die <= 0 {
 		return 1
 	}
-	return max(0, 1-deathsAtRatioOne*p.death/3600*kill/die)
+	return max(0, 1-atOne*p.death/3600*kill/die)
+}
+
+// shareOf is the share of its worth sp pays a bot whose fight there is kill against die, with the
+// crew it has at now.
+func (s *Spots) shareOf(sp *datapack.Spot, kill, die float64, now time.Time) float64 {
+	c := s.crew(now)
+	return s.price.shareOn(sp, len(c.Attackers) == 0 && len(c.Healers) == 0, kill, die)
 }
 
 // killsAnHour is the kills an hour of a bot that takes kill seconds to a kill and gap more
@@ -100,7 +132,7 @@ func (s *Spots) payShare(sp *datapack.Spot, now time.Time) float64 {
 	if !ok {
 		return 1
 	}
-	return s.price.share(kill, die)
+	return s.shareOf(sp, kill, die, now)
 }
 
 // allThin reports whether cands are not empty and the model judges every one of them a spot where the
@@ -111,7 +143,8 @@ func (s *Spots) allThin(cands []Cand, now time.Time) bool {
 		return false
 	}
 	for _, c := range cands {
-		if _, kill, die, ok := s.packOdds(s.spotAt(c.I), now); !ok || s.price.share(kill, die) > 0 {
+		sp := s.spotAt(c.I)
+		if _, kill, die, ok := s.packOdds(sp, now); !ok || s.shareOf(sp, kill, die, now) > 0 {
 			return false
 		}
 	}
