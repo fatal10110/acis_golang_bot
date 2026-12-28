@@ -51,6 +51,13 @@ func EncodeRequestRecipeBookOpen(dwarven bool) []byte {
 	return clientFrame(gameclient.EncodeRequestRecipeBookOpen, gameclient.RequestRecipeBookOpen{Dwarven: dwarven})
 }
 
+// EncodeRequestRecipeBookDestroy deletes recipeID from the recipe book. The server answers with a
+// system message and the recipe's page, refuses it while the manufacture store is open and drops an
+// unknown recipe without a word (network/recipe.go destroyRecipe).
+func EncodeRequestRecipeBookDestroy(recipeID int32) []byte {
+	return clientFrame(gameclient.EncodeRequestRecipeBookDestroy, gameclient.RequestRecipeBookDestroy{RecipeID: recipeID})
+}
+
 // EncodeRequestRecipeItemMakeSelf crafts recipeID for the bot itself.
 func EncodeRequestRecipeItemMakeSelf(recipeID int32) []byte {
 	return clientFrame(gameclient.EncodeRequestRecipeItemMakeSelf, gameclient.RequestRecipeItemMakeSelf{RecipeID: recipeID})

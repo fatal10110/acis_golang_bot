@@ -47,7 +47,7 @@ func (w *Workshop) Gear() map[int32]int64 {
 func (w *Workshop) keepSets(now time.Time) keepSets {
 	m, book := w.d.Cfg.Travel, &w.d.World.Recipes
 	key := keepKey{
-		dwarven: len(book.Dwarven), common: len(book.Common),
+		book:         view.BookSum(book),
 		dwarvenLevel: view.CraftLevel(w.d.World, true), commonLevel: view.CraftLevel(w.d.World, false),
 	}
 	if w.planned && w.planKey == key {
@@ -172,11 +172,13 @@ func (w *Workshop) learnable(id int32) bool {
 	return view.Learnable(w.d.World, w.d.Cfg.Travel.Recipes(), id)
 }
 
-// Learn is the workshop's recipe scroll for rule "recipe", 0 for none: the first carried scroll,
-// by template, of a recipe not in the book whose level its craft reaches, with room on its page
-// and not refused this session. last is the errand's last attempt: a lasting refusal marks its
-// scroll refused; a passing one (the book open refused mid-cast, the book locked by an open
-// manufacture store) leaves it to the errand's next attempt, after learnRetry. It is crafting's
+// Learn is the workshop's recipe scroll for rule "recipe", 0 for none: a carried scroll of a recipe
+// not in the book whose level its craft reaches, with room on its page or one it can make by deleting
+// a recipe (view.Shelf.MakesRoom, #1614), and not refused this session. The scroll a recipe was just
+// deleted for comes first, then one of a recipe something the workshops wait for needs (waited),
+// then the lowest template. last is the errand's last attempt: a lasting refusal marks its scroll
+// refused; a passing one (the book open refused mid-cast, the book locked by an open manufacture
+// store) leaves it to the errand's next attempt, after learnRetry. It is crafting's
 // Hooks.WorkshopLearn. Off: 0.
 func (w *Workshop) Learn(last botclient.LearnResult) int32 {
 	if !w.workshops() || w.d.Cfg.Travel.Recipes() == nil {
@@ -195,18 +197,41 @@ func (w *Workshop) Learn(last botclient.LearnResult) int32 {
 			carried[it.TemplateID] = true
 		}
 	}
+	var shelf view.Shelf
+	read := false
+	registrable := func(id int32) bool {
+		if w.learnable(id) {
+			return true
+		}
+		if w.d.World.Recipes.Has(id) {
+			return false
+		}
+		if !read {
+			shelf, read = w.Shelf(), true
+		}
+		return shelf.MakesRoom(id)
+	}
+	var can []int32
 	for _, s := range slices.Sorted(maps.Keys(carried)) {
-		if slices.ContainsFunc(scrolls[s], w.learnable) {
-			return s
+		if slices.ContainsFunc(scrolls[s], registrable) {
+			can = append(can, s)
 		}
 	}
-	return 0
+	switch {
+	case len(can) == 0:
+		return 0
+	case slices.Contains(can, w.roomScroll):
+		return w.roomScroll
+	case len(can) == 1:
+		return can[0]
+	}
+	return w.waitedFirst(can)
 }
 
 // BuysScroll reports whether the workshop buys recipe scroll t on sale (trade's
-// Hooks.BuysScroll): it neither carries one nor had it refused, and one recipe it teaches is
-// learnable now or at the next craft level (view.LearnableBy), as its targets are, and taken by
-// its shelf (Shelf: enough others do not know it, #1614); the sell
+// Hooks.BuysScroll): it neither carries one nor had it refused, and one recipe it teaches is taken by
+// its shelf (Shelf: enough others do not know it, #1614) and learnable now or at the next craft level
+// (view.LearnableBy), as its targets are, or learnable now by deleting a recipe; the sell
 // store keeps a scroll one level up until the craft reaches it. The present brain's buysScroll
 // sits in scrollsale.go beside the project's, but reads only the workshop's own state (the
 // refused scrolls and the recipes' scrolls), so it is the workshop's here. Off: false.
@@ -219,16 +244,18 @@ func (w *Workshop) BuysScroll(t int32) bool {
 	}
 	shelf := w.Shelf()
 	return slices.ContainsFunc(w.scrollsOf()[t], func(id int32) bool {
-		return view.LearnableBy(w.d.World, w.d.Cfg.Travel.Recipes(), id, 1) && shelf.Takes(id)
+		return shelf.Takes(id) && (shelf.MakesRoom(id) || view.LearnableBy(w.d.World, w.d.Cfg.Travel.Recipes(), id, 1))
 	})
 }
 
 // Shelf is the workshop's book against the board's roster (view.Shelf): the recipes whose scroll it
-// wants, hunts and buys (market's and spots' Hooks.Shelf). Off, and without a board, it takes every
-// recipe.
+// wants, hunts and buys (market's and spots' Hooks.Shelf), on a full page those it makes room for by
+// deleting a recipe it does not keep (kept, read once per demandGap). Off, and without a board, it
+// takes every recipe.
 func (w *Workshop) Shelf() view.Shelf {
 	if !w.workshops() || w.d.Cfg.Market == nil {
 		return view.Shelf{}
 	}
-	return view.NewShelf(w.d.World, w.d.Cfg.Travel, w.d.Market.Board(w.now()).Roster())
+	now := w.now()
+	return w.makingRoom(view.NewShelf(w.d.World, w.d.Cfg.Travel, w.d.Market.Board(now).Roster()), now, false)
 }

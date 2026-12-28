@@ -40,6 +40,9 @@ type StoreRegistry struct {
 	tally scrollTally
 	// drive is the recipe drive's board and the scrolls held (surface_drive.go).
 	drive driveBoard
+	// forgets are the recipes workshops are deleting from their books, by owner, mu's
+	// (surface_forget.go).
+	forgets map[int32]forgetHold
 }
 
 // storePlace is where a bot store stands, and in which town; workshop

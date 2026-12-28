@@ -3,6 +3,8 @@ package project
 import (
 	"slices"
 	"testing"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
 // TestSaleNamesNoFullBook (#1614): a workshop whose roster book has no place for the recipe the
@@ -55,5 +57,34 @@ func TestSaleDropsFullBook(t *testing.T) {
 	r.pj.Tick(t0)
 	if id := r.tr.Hand().ID; id != 0 {
 		t.Fatalf("post %d still held, want it dropped: no buyer", id)
+	}
+}
+
+// TestSaleNamesBookThatMakesRoom (#1614): a new brain's workshop with a full book deletes a recipe
+// for a scroll it does not skip, so a post names it; one it skips names it not.
+func TestSaleNamesBookThatMakesRoom(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		skips []int32
+		want  []int32
+	}{
+		{name: "it takes the scroll", want: []int32{shopA, shopB}},
+		{name: "it skips the scroll", skips: []int32{scMid}, want: []int32{shopB}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRig(t, nil, noProject, adena(5000), scrollOf(10, scMid))
+			r.w.Self.StorageLimits.DwarfRecipe = 1
+			r.workshop(shopB, 1500, 5)
+			var e botclient.RosterEntry
+			e.SetCreateItem(5)
+			e.SetBook([]int32{rShirt})
+			e.SetSkip(tt.skips)
+			e.SetReadsDrive(true)
+			r.cfg.Market.SetRoster(shopA, &e)
+			owners, _ := r.pj.saleOwners(scMid, 0, t0)
+			if !slices.Equal(owners, tt.want) {
+				t.Fatalf("owners %v, want %v", owners, tt.want)
+			}
+		})
 	}
 }

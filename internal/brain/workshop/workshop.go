@@ -78,6 +78,9 @@ type Figures struct {
 // store's wire (store-sessions-port), and read when it is called. A nil one is that feature off,
 // and its comment gives the answer then.
 type Hooks struct {
+	// ProjectRecipe is the recipe of the bot's own open project, 0 for none (the project's
+	// Recipe): never deleted. Nil: none.
+	ProjectRecipe func() int32
 	// Active reports whether a private store is opening or open (the store's Active), Called
 	// whether the bot is called away from it (Called) and Products whether the session is the
 	// sell store of the workshop's products (Products): false, false and false. Kind is the kind
@@ -185,9 +188,9 @@ type keepSets struct {
 	crystals map[int32]int64
 }
 
-// keepKey is what the keep sets are computed from: the book's pages and the craft levels.
+// keepKey is what the keep sets are computed from: the book and the craft levels.
 type keepKey struct {
-	dwarven, common           int
+	book                      uint64
 	dwarvenLevel, commonLevel int32
 }
 
@@ -221,6 +224,14 @@ type Workshop struct {
 	// refused are the scrolls whose learning the server refused this session: stock to sell
 	// (D57 Q5), not learned again.
 	refused map[int32]bool
+	// forget is the deletion under way (Room): the recipe the scroll teaches and how many others
+	// know the one that goes. roomScroll is the scroll a recipe was deleted for, learned first.
+	forget     forgetting
+	roomScroll int32
+	// kept are the recipes never deleted, as the shelf last read them (keptRecipes), parts the
+	// travel map's recipe parts, built on first use.
+	kept  keptCache
+	parts map[int32]bool
 	// craftHold is until when the craft breaker holds the craft step.
 	craftHold time.Time
 	// againBase is the carried units of each chain material as the craft step planned, lowered
@@ -356,10 +367,13 @@ func (w *Workshop) WorkshopSessions() bool {
 // Hooks.ScrollRefused). Off: false.
 func (w *Workshop) ScrollRefused(t int32) bool { return w != nil && w.refused[t] }
 
-// Learnable reports whether the workshop could register recipe id now (trade's
-// Hooks.Learnable). Off: false.
+// Learnable reports whether the workshop could register recipe id now, with a place on its page or
+// one it can make (view.Shelf.MakesRoom; trade's Hooks.Learnable). Off: false.
 func (w *Workshop) Learnable(id int32) bool {
-	return w.workshops() && w.d.Cfg.Travel.Recipes() != nil && view.Learnable(w.d.World, w.d.Cfg.Travel.Recipes(), id)
+	if !w.workshops() || w.d.Cfg.Travel.Recipes() == nil {
+		return false
+	}
+	return view.Learnable(w.d.World, w.d.Cfg.Travel.Recipes(), id) || !w.d.World.Recipes.Has(id) && w.Shelf().MakesRoom(id)
 }
 
 // StampProducts is stampProducts: it notes at now when the town spell first saw each carried

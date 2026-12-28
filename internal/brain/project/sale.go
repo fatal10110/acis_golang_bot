@@ -266,7 +266,7 @@ func (p *Project) wants(scroll int32, owners []int32, now time.Time) map[int32]i
 // level) and hold none of them: another bot's workshop listings in town that list no workshop row of
 // them, and the board's roster entries of town (#1005), so a workshop with no store open, out hunting
 // among them, is named too. A roster entry whose book has one of them or has no place for any
-// (bookFull, #1614), or that skips the scroll, keeps
+// (shut, #1614), or that skips the scroll, keeps
 // its owner off the post, listed or not: it claims no such sale (#1610). away is set when one named has
 // no listing in town. The post names them; each claims only a scroll it buys (the workshop's BuysScroll),
 // so a post no one can take never holds the customer in town past its window (the handover rule holds
@@ -303,7 +303,7 @@ func (p *Project) ownersAmong(among []int32, scroll int32, town int, now time.Ti
 		if !asked(e.Owner()) {
 			continue
 		}
-		if slices.ContainsFunc(e.Book(), taught) || p.bookFull(e.Owner(), e.Book(), recipes) || e.Town() == town && slices.Contains(e.Skip(), scroll) {
+		if slices.ContainsFunc(e.Book(), taught) || p.shut(e, scroll, recipes) || e.Town() == town && slices.Contains(e.Skip(), scroll) {
 			holds = append(holds, e.Owner())
 		}
 	}
@@ -323,6 +323,14 @@ func (p *Project) ownersAmong(among []int32, scroll int32, town int, now time.Ti
 	}
 	slices.Sort(owners)
 	return owners, away
+}
+
+// shut reports whether the workshop of roster entry e has no place for scroll, which teaches
+// recipes (#1614): its book's pages are full (bookFull) and it makes none. A workshop of the new
+// brain (ReadsDrive) deletes a recipe for some scrolls and names every other in its entry's skips,
+// so for it a full page shuts only those.
+func (p *Project) shut(e botclient.RosterEntry, scroll int32, recipes []int32) bool {
+	return p.bookFull(e.Owner(), e.Book(), recipes) && (!e.ReadsDrive() || slices.Contains(e.Skip(), scroll))
 }
 
 // pagesFull is which pages of a roster entry's book had no place left when bookFull counted them, and

@@ -116,7 +116,7 @@ func (p *Project) dead(board *botclient.MarketView, scroll int32, owners []int32
 	taught := func(id int32) bool { return slices.Contains(recipes, id) }
 	return !slices.ContainsFunc(owners, func(w int32) bool {
 		return !slices.ContainsFunc(board.Roster(), func(e botclient.RosterEntry) bool {
-			return e.Owner() == w && (slices.ContainsFunc(e.Book(), taught) || p.bookFull(w, e.Book(), recipes) || slices.Contains(e.Skip(), scroll))
+			return e.Owner() == w && (slices.ContainsFunc(e.Book(), taught) || p.shut(e, scroll, recipes) || slices.Contains(e.Skip(), scroll))
 		})
 	})
 }

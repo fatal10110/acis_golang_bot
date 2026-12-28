@@ -55,19 +55,30 @@ func TestFullBookPostsNoScroll(t *testing.T) {
 }
 
 // TestDrivePassesOverFullBook: the drive's ask goes to the next workshop with a place, not to one
-// whose dwarven page is full.
+// whose dwarven page is full and which skips the scroll (nothing in its book may be deleted). A full
+// one that does not skip it keeps its ask: it deletes a recipe for it (#1614).
 func TestDrivePassesOverFullBook(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		first []int32
+		skips []int32
 		want  []int32
 	}{
 		{name: "the first has a place: its ask", want: nil},
-		{name: "the first is full: the next's", first: []int32{chainTop}, want: []int32{driveA}},
+		{name: "the first is full: the next's", first: []int32{chainTop}, skips: []int32{driveA}, want: []int32{driveA}},
+		{name: "the first is full and takes it: its ask", first: []int32{chainTop}, want: nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			books := map[int32][]int32{selfID - 1: tt.first, selfID: nil}
 			r := driveRig(t, books, &botclient.DriveBoard{Asks: []botclient.DriveAsk{{Scroll: driveA, Recipe: chainLow, Level: 4, Workshops: 1}}})
+			if tt.skips != nil {
+				var e botclient.RosterEntry
+				e.SetCreateItem(4)
+				e.SetReadsDrive(true)
+				e.SetBook(tt.first)
+				e.SetSkip(tt.skips)
+				r.cfg.Market.SetRoster(selfID-1, &e)
+			}
 			r.w.Self.StorageLimits.DwarfRecipe = 1
 			r.m.d.Hooks.HuntScrolls = func() []craftplan.Target {
 				return []craftplan.Target{{Scroll: driveA, Recipe: chainLow, Value: 1000}}

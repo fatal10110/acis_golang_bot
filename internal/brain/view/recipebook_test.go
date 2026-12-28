@@ -92,8 +92,8 @@ func TestPageFull(t *testing.T) {
 // workshops (the recipe drive's count) know it, and past two when it is the workshop's first shot or
 // an intermediate its book needs and does not make.
 func TestShelfTakes(t *testing.T) {
-	if enoughKnowers != 2 {
-		t.Fatalf("enoughKnowers = %d, want the drive's two", enoughKnowers)
+	if EnoughKnowers != 2 {
+		t.Fatalf("EnoughKnowers = %d, want the drive's two", EnoughKnowers)
 	}
 	two := func(id int32) [][]int32 { return [][]int32{{id}, {id}} }
 	for _, tt := range []struct {
