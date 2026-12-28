@@ -65,7 +65,19 @@ type Spot struct {
 	// Monsters are all its monsters, aggressive or not, one per spawn: what
 	// a bot weighs the spot's earnings with (#527).
 	Monsters []Mob
+	// Caller is the template of a monster within reach whose fight calls more
+	// monsters (markCallers, #1628), 0 for none.
+	Caller int32
+	// Gated is the residence id behind whose siege gates the spot lies, so a
+	// bot that walks in cannot walk out (brain/spots MarkGated, #1633), 0 for
+	// none. It is read from the geodata, so Spots leaves it unset.
+	Gated int
 }
+
+// Unfarmable reports whether no bot is to be sent to farm s: a monster that
+// calls helpers reaches it (Caller), or it lies behind siege gates (Gated).
+// The new brain reads it (brain/spots); the present brain does not.
+func (s *Spot) Unfarmable() bool { return s.Caller != 0 || s.Gated != 0 }
 
 // Mob is one kind of monster a spot spawns: its template, its level, its
 // combat stats, how many of it the spawn declares and the exp a kill
@@ -102,6 +114,7 @@ func (d *Datapack) Spots() []Spot {
 	for i := range spots {
 		spots[i].Neighbors, spots[i].NeighborPrivates = nm.neighborsOf(&spots[i], owners[i])
 	}
+	d.markCallers(spots)
 	return spots
 }
 

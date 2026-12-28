@@ -21,6 +21,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botparty"
 	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
+	brainspots "github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -491,6 +492,10 @@ func loadSpots(dir string, multiplier float64, supply botclient.SupplyConfig, dr
 	spots, wet, shore := n.DrySpots(dp.Spots(), dryShare)
 	log.Info("farming spots", "spots", len(spots), "wet_dropped", wet, "shore_kept", shore, "dry_share", dryShare, "makers", len(dp.Spawnlist.Makers))
 	logShoreVerdicts(log, n.ShoreVerdicts(dp.Spots(), dryShare))
+	// Before any bot walks: the check opens and closes gates in the shared engine.
+	if err := brainspots.MarkGated(spots, dp.Zones.Sieges, dir, n, log); err != nil {
+		return nil, nil, nil, err
+	}
 	travel := botclient.NewTravelMap(dp, supply)
 	log.Info("travel map", "gatekeepers", travel.Gatekeepers())
 	// Zero rows means the shadow rental and the exchange errands have no
