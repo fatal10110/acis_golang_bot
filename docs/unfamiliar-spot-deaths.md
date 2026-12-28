@@ -919,4 +919,78 @@ day).
 So no rule changes. The claims kept after three refusals and the crowded walks are answered by #1625 and #1620;
 the next run with them says what is left beside the spot. Two things seen on the way and not studied: the
 spots whose own monsters have escorts kill 2.2 to 2.7 times as often as matched stays (all bots, 13 to 14 % of
-stays; on #1572), and `npc_of_spot` overstates the deaths off the spot by the escorts (#1626).
+stays; on #1572, read below), and `npc_of_spot` overstates the deaths off the spot by the escorts (#1626).
+
+### Escort spots (#1572): the model has their escorts, no rule
+
+The claim: spots whose aggressive monsters have escorts (`Spot.Minions`, 668 of 6,380 spots) kill 2.2 to 2.7
+times as often as stays matched by brain, solo or party, bot level and spot level gap. The runs are the two of
+the section above: the night run e99e52e (2,123 of 16,525 stays at such a spot, 13 %, 717 deaths) and the day
+run 00e21c3 (959 of 6,955, 14 %, 375 deaths). With the gap taken exactly (the spot's highest monster against
+the bot) the same match expects 421 and 241 deaths, against 706 and 362 seen on the stays it matches: an excess
+again, but smaller than the comment's (263 and 173 expected), whose key was not found. A level gap does not fix
+the odds, and the model already rates these spots much thinner. Below, stays with the model's terms and not beside,
+solo unless said; "plain" is a spot with no escort.
+
+**What the fight model said** (medians; no stay was under its margin of 1.5 to 3):
+
+| stays (night / day) | kill s | die s | die/kill |
+| --- | --- | --- | --- |
+| died, escort spot (667 / 360) | 15 / 16 | 71 / 80 | 4.3 / 4.5 |
+| died, plain (1,811 / 1,095) | 26 / 28 | 132 / 153 | 4.6 / 5.2 |
+| lived, escort spot (1,067 / 466) | 15 / 15 | 118 / 124 | 6.7 / 7.6 |
+| lived, plain (9,683 / 3,982) | 14 / 14 | 331 / 332 | 19.2 / 18.5 |
+
+All solo stays together, an escort spot's die/kill is 5.6 / 5.8 at the median and a plain one's 14.8 / 13.4.
+
+**What the server does.** A hit, an offensive skill or aggression on any member calls the whole group, with no
+range (`propagatePartyAttacked`: the attacked one, its master, every live private; each takes the attacker as a
+target). Most such masters here have three escorts (Timak Troop Leader in `oren28`, Connabi in `oren22`, the
+Dion lords); at the `schuttgart11` spots the Vagabond has three and the other monster none. A dead escort is back
+after 1,200 s (`oren`), or stays dead until its master respawns (Dion, `schuttgart11`). A new master has all of
+them, the Timak Troop Leader after the first hits it takes (`SummonPrivateRate` 50). The bot takes the nearest
+monster of the territory, master or escort (`mayFarm` reads no id), after its attackers: either calls the group,
+and the logs do not record the first target. Of the deaths `ui.log` notes such a spot on (1,074 / 567), an escort
+dealt the last blow at 47 % / 46 %, a master at 39 % / 37 %.
+
+**What the model counts.** The same group: `ReadMean` adds every escort's damage to the mean of the threats, so
+with no neighbor the whole group hits at once (neighbors dilute it). The kill time is the master's alone.
+
+**The die time holds.** At equal odds an escort spot takes no more from a bot than a plain one:
+
+- HP lost a combat second times the model's die seconds, escort over plain at the same class and 5-level band:
+  0.93 / 0.91.
+- Deaths per model lifetime of combat (combat seconds over die seconds), escort / plain, by die/kill:
+
+  | die/kill | under 3 | 3 to 5 | 5 to 8 | 8 to 16 | 16 to 30 |
+  | --- | --- | --- | --- | --- | --- |
+  | night | 0.31 / 0.36 | 0.23 / 0.25 | 0.19 / 0.17 | 0.12 / 0.09 | 0.04 / 0.05 |
+  | day | 0.35 / 0.44 | 0.30 / 0.35 | 0.24 / 0.31 | 0.13 / 0.15 | 0.12 / 0.08 |
+
+- Deaths per kill at the same die/kill (buckets at 4, 8, 16, 30): 1.02 and 0.78 times a plain spot's at night
+  (new and present brain), 0.77 and 0.77 by day.
+
+**An hour, not a kill, is where they die more.** At the same die/kill and brain an escort stay dies 1.66 and 1.43
+times as often an hour at night (new, present), 1.19 and 1.22 by day. Its kill is shorter, so the same die/kill is
+fewer die seconds, and the group comes to the bot: it is in combat 44 to 49 % of the time at die/kill 3 to 8,
+against 27 to 37 % at plain spots of kills of 20 s or less. It also kills 1.40 / 1.32 times as much an hour as a
+plain stay of its die/kill and level band (the worth's `3600 / (kill + 40)` assumes 1.14 / 1.15), against 1.47 /
+1.16 times the deaths: a death there is paid for by about as many kills.
+
+**Counting the group more in the margin overshoots.** Asking the bot to last the group as it is killed one by one
+(die seconds cut by (group + 1) / 2, 2.5 with three escorts) predicts 1,324 deaths against 667 seen at night and
+624 against 360 by day, on the plain stays' deaths an hour by die/kill; the model as it is predicts 461 and 223.
+A smaller factor would be fitted to the excess, which per kill and per combat second is not there.
+
+**Camps.** The excess an hour is spread over the camps (the ten worst carry 133 of 285 night deaths over the level
+match). Per kill against die/kill (night / day) these are under a plain spot: Timak `oren28` 0.88 / 0.80, Dion
+0.55 / 0.56, `oren22` 0.55 / 0.65. Three groups are over it, and no rule is built on them: `schuttgart11` (monsters
+22025 and 22028) 3.66 / 1.45 on 62 / 41 stays, master 20763 1.86 / 1.11 on 398 / 222, master 22080 2.50 / 2.08
+on 25 / 10. The first two also take 1.3 to 1.7 times as much HP a model die second as plain spots. Why was not
+studied; the model reads monsters' melee only.
+
+**Party.** Deaths per kill at the same die/kill are 0.72 and 1.29 times a plain spot's at night (new, present),
+0.58 and 0.13 by day, on 50 and 15 died stays: the runs disagree, and nothing is claimed.
+
+So nothing in the pick changes, and no replay was run. Such spots are thin spots by the model's own figures, and
+what a thin spot costs is #1572's price (`spots/pay.go`).
