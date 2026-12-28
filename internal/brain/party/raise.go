@@ -83,16 +83,18 @@ var raiseScrolls = []raiseScroll{
 }
 
 // raiseState is the bot's memory of its raises: last the corpse of the raise it
-// asked last, held the corpses it leaves alone until their time (RaiseProposed),
-// why the reason it last logged for each fallen member (raiseWhy), noWalk the
-// corpses a walk to the reported position ended at with none found or no way on.
-// The offer the bot as a dead player accepted is death's. The brain's goroutine
+// asked last, held the corpses it leaves alone until their time (RaiseProposed,
+// raiseApproach), why the reason it last logged for each fallen member (raiseWhy),
+// noWalk the corpses a walk to the reported position ended at with none found or no
+// way on, cut the fallen members the server cut a walk to (RaiseProposed). The
+// offer the bot as a dead player accepted is death's. The brain's goroutine
 // owns it.
 type raiseState struct {
 	last   int32
 	held   map[int32]time.Time
 	why    map[int32]string
 	noWalk map[int32]walkEnd
+	cut    map[int32]bool
 }
 
 // walkEnd is a walk to a corpse that led nowhere: the position it went to and when
@@ -111,16 +113,19 @@ type walkEnd struct {
 // s, reuse 120 s; data/xml/skills/1000-1099.xml) or, knowing none, with a
 // resurrection scroll it carries (raiseScrolls). The server sends the dead player
 // its offer (ConfirmDlg), which a dead bot accepts (death's rule). A corpse out of
-// cast range is walked to by the server: a cast or scroll asked without shift parks
-// itself and walks the caster to castRange first (network/magic_skill.go
-// walkToCastTarget, item_skill_cast.go). One bot of the process raises a corpse
+// cast range with an open line to it is walked to by the server: a cast or scroll
+// asked without shift parks itself and walks the caster to castRange first
+// (network/magic_skill.go walkToCastTarget, item_skill_cast.go). With the line
+// closed the server would drop that walk, so the bot walks its own way first
+// (raiseNeedsWalk, raiseApproach). One bot of the process raises a corpse
 // (RaiseClaims); one the server refused as already offered is left alone for
 // raiseProposedHold. With MP under SitMP a skill raiser leaves the corpse to rule
 // "rest", as the heal does. A cast in flight is waited out while a member lies dead,
 // so nothing moves the bot out of the cast.
 //
 // Pacing: one cast at a time, until its MagicSkillUse or the cast timeout, then the
-// skill's reuse; a scroll the same, its cast held by RaiseSent. Off: no match.
+// skill's reuse; a scroll the same, its cast held by RaiseSent; the walk is the
+// walker's (raiseApproach). Off: no match.
 func (p *Party) Raise(now time.Time) (Action, bool) {
 	if !p.fights() {
 		return Action{}, false
@@ -155,8 +160,21 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	for _, id := range dead {
+		walks := p.raiseNeedsWalk(id, skill, now)
+		if walks {
+			if reason := p.raiseWalkBar(id, now); reason != "" {
+				p.raiseWhy([]int32{id}, reason, now)
+				continue
+			}
+		}
 		if !p.cfg.Raises.Claim(id, s.ObjectID, now) {
 			p.raiseWhy([]int32{id}, "claimed", now)
+			continue
+		}
+		if walks {
+			if a, ok := p.raiseApproach(id, now); ok {
+				return a, true
+			}
 			continue
 		}
 		p.raiseWhy([]int32{id}, "raising", now)
@@ -242,6 +260,7 @@ func (p *Party) raiseForget(fallen []int32) {
 	r := &p.follow.raise
 	maps.DeleteFunc(r.why, func(id int32, _ string) bool { return !slices.Contains(fallen, id) })
 	maps.DeleteFunc(r.noWalk, func(id int32, _ walkEnd) bool { return !slices.Contains(fallen, id) })
+	maps.DeleteFunc(r.cut, func(id int32, _ bool) bool { return !slices.Contains(fallen, id) })
 }
 
 // raiseWalk walks the raiser to a fallen member out of its sight, to the position
@@ -396,27 +415,38 @@ func (p *Party) RaiseSent(a Action, now time.Time) {
 	}
 }
 
-// RaiseProposed reads system message id at now: the server's answer that the corpse
-// the bot raised last already has an offer open (msgResAlreadyProposed), so the bot
-// leaves it alone for raiseProposedHold, and a raise of it in flight ends. Off:
-// nothing.
+// RaiseProposed reads system message id at now, the server's answers to the raise
+// the bot asked last. msgResAlreadyProposed: the corpse already has an offer open,
+// so the bot leaves it alone for raiseProposedHold, and a raise of it in flight
+// ends. msgCastTooFar with that raise in flight: the server cut its walk to the
+// corpse ("walk_cut"), so once the cast timeout passed the bot walks there itself
+// (raiseNeedsWalk); the raise in flight is not ended, so nothing is asked sooner.
+// Off: nothing.
 func (p *Party) RaiseProposed(id int32, now time.Time) {
-	if !p.fights() || id != msgResAlreadyProposed || p.follow.raise.last == 0 {
+	if !p.fights() || id != msgResAlreadyProposed && id != msgCastTooFar || p.follow.raise.last == 0 {
 		return
 	}
-	r := &p.follow.raise
-	if r.held == nil {
-		r.held = make(map[int32]time.Time)
+	r, c := &p.follow.raise, p.follow.d.Combat
+	skill, object, _ := c.LastCast()
+	pending := c.CastPending(now) && object == r.last && isRaise(skill)
+	if id == msgCastTooFar {
+		if pending {
+			if r.cut == nil {
+				r.cut = make(map[int32]bool)
+			}
+			r.cut[object] = true
+			p.raiseWhy([]int32{object}, "walk_cut", now)
+		}
+		return
 	}
-	maps.DeleteFunc(r.held, func(_ int32, until time.Time) bool { return !now.Before(until) })
-	r.held[r.last] = now.Add(raiseProposedHold)
-	c := p.follow.d.Combat
-	if skill, object, _ := c.LastCast(); c.CastPending(now) && object == r.last && isRaise(skill) {
+	p.raiseHold(r.last, now.Add(raiseProposedHold), now)
+	if pending {
 		c.CastAnswered()
 	}
 }
 
-// raisable are corpses less the ones the bot leaves alone at now (RaiseProposed).
+// raisable are corpses less the ones the bot leaves alone at now (RaiseProposed,
+// raiseApproach).
 func (p *Party) raisable(now time.Time) []int32 {
 	return slices.DeleteFunc(p.corpses(now), func(id int32) bool { return now.Before(p.follow.raise.held[id]) })
 }
