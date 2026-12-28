@@ -96,39 +96,51 @@ func TestSwitchedOffSpotIsGivenUp(t *testing.T) {
 		nightFalls = 30 * time.Second // from minute 1437
 		dayBreaks  = nightFalls + time.Hour
 	)
-	for _, beside := range []bool{false, true} {
-		reg := halfSpots()
-		s := clocked(t, reg, gameTime(1437))
-		s.Rule(at(0))
-		if beside {
-			// Held by no claim: it farms beside the day spot.
-			s.leaveSpot()
-			i, ok := reg.FarmBesideN([]int{0}, 1)
-			if !ok || i != 0 {
-				t.Fatalf("beside: %d, %v", i, ok)
-			}
-			s.visit.idx, s.visit.beside, s.visit.weight = 0, true, 1
+	reg := halfSpots()
+	s := clocked(t, reg, gameTime(1437))
+	for _, step := range []struct {
+		at   time.Duration
+		want string
+	}{
+		{0, "day"},
+		{nightFalls, "day"},
+		{nightFalls + delay - time.Millisecond, "day"},
+		{nightFalls + delay, "night"},
+		{nightFalls + 30*time.Minute, "night"},
+		{dayBreaks + delay - time.Millisecond, "night"},
+		{dayBreaks + delay, "day"},
+	} {
+		s.Rule(at(step.at))
+		if got := farmed(s); got != step.want {
+			t.Fatalf("at %v: farms %q, want %q", step.at, got, step.want)
 		}
-		for _, step := range []struct {
-			at   time.Duration
-			want string
-		}{
-			{0, "day"},
-			{nightFalls, "day"},
-			{nightFalls + delay - time.Millisecond, "day"},
-			{nightFalls + delay, "night"},
-			{nightFalls + 30*time.Minute, "night"},
-			{dayBreaks + delay - time.Millisecond, "night"},
-			{dayBreaks + delay, "day"},
-		} {
-			s.Rule(at(step.at))
-			if got := farmed(s); got != step.want {
-				t.Fatalf("beside %v at %v: farms %q, want %q", beside, step.at, got, step.want)
-			}
+	}
+	if reg.Held(0) != 1 || reg.Held(1) != 0 {
+		t.Error("a given up spot is still counted")
+	}
+}
+
+// TestSwitchedOffBesideSpotIsGivenUp holds a bot that farms beside, with no
+// claim, to the same: it leaves a switched-off spot with the pick not due.
+func TestSwitchedOffBesideSpotIsGivenUp(t *testing.T) {
+	reg := halfSpots()
+	s := clocked(t, reg, gameTime(1437))
+	if i, ok := reg.FarmBesideN([]int{0}, 1); !ok || i != 0 {
+		t.Fatalf("beside: %d, %v", i, ok)
+	}
+	s.visit.beside, s.visit.weight, s.visit.retryAt = true, 1, at(time.Hour)
+	delay := time.Minute + switchDelay(selfID)
+	for _, step := range []struct {
+		at   time.Duration
+		want string
+	}{{30*time.Second + delay - time.Millisecond, "day"}, {30*time.Second + delay, ""}} {
+		s.Rule(at(step.at))
+		if got := farmed(s); got != step.want {
+			t.Fatalf("at %v: farms %q, want %q", step.at, got, step.want)
 		}
-		if reg.Held(1)+reg.Beside(0)+reg.Beside(1) != 0 || reg.Held(0) != 1 {
-			t.Errorf("beside %v: a given up spot is still counted", beside)
-		}
+	}
+	if reg.Beside(0) != 0 {
+		t.Error("the bot is still counted beside the spot")
 	}
 }
 

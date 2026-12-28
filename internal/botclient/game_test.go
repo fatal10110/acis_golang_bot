@@ -166,7 +166,8 @@ func TestEnterGame(t *testing.T) {
 				t.Fatal(err)
 			}
 			if self.ObjectID != tt.want.ObjectID || self.X != tt.want.X || self.Y != tt.want.Y || self.Z != tt.want.Z ||
-				self.Heading != tt.want.Heading || len(self.Burst) != len(tt.want.Burst) {
+				self.Heading != tt.want.Heading || len(self.Burst) != len(tt.want.Burst) ||
+				self.GameMinute != tt.want.GameMinute || self.HasGameMinute != tt.want.HasGameMinute {
 				t.Fatalf("Self = %+v, want %+v", self, tt.want)
 			}
 			for i := range self.Burst {
