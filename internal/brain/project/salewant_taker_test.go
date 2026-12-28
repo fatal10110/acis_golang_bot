@@ -28,7 +28,9 @@ func takerRig(t *testing.T) (*rig, []int32) {
 		dwarven = append(dwarven, 8000+id)
 	}
 	dp.Recipes[takerCommon] = datapack.Recipe{ID: takerCommon, Level: 1, SuccessRate: 100}
-	dp.Recipes[takerTaught] = datapack.Recipe{ID: takerTaught, ScrollID: takerScroll, Level: 1, SuccessRate: 100}
+	dp.Recipes[takerTaught] = datapack.Recipe{ID: takerTaught, ScrollID: takerScroll, Level: 1, SuccessRate: 100, Product: datapack.Ingredient{ItemID: shirt, Count: 1}}
+	dp.Items[takerScroll] = datapack.Item{ID: takerScroll, Price: 40000, Weight: 1}
+	dp.Prices[takerScroll] = 40000
 	return newRigDP(t, dp, nil, nil, adena(5000), scrollOf(10, scMid)), dwarven
 }
 
@@ -66,6 +68,32 @@ func TestWantedSeesAFullBook(t *testing.T) {
 	read("more room on a page", true)
 	room(50)
 	read("the room taken back", false)
+}
+
+// TestWantedSeesTheCommonPageRoom is that the common page's room, changed alone on a still board, is
+// seen on the next reading of a common recipe's scroll (#1613).
+func TestWantedSeesTheCommonPageRoom(t *testing.T) {
+	r, _ := takerRig(t)
+	const away = int32(0x7003)
+	r.carry(adena(5000), scrollOf(11, takerScroll))
+	r.board().SetWants(away, []botclient.WantPiece{want(takerScroll, 55000)})
+	r.rosterOf(away, 0, 5, []int32{takerCommon}, nil)
+	now := at(time.Minute)
+	version := r.boardVersion(now)
+	for i, step := range []struct {
+		common int32
+		wanted bool
+	}{{common: 2, wanted: true}, {common: 1}, {common: 2, wanted: true}} {
+		r.w.Apply(botclient.ExStorageMaxCount{DwarfRecipe: 50, CommonRecipe: step.common}, now)
+		now = now.Add(wantedEvery)
+		r.pj.saleTick(now)
+		if got := r.pj.Wanted(takerScroll); got != step.wanted {
+			t.Fatalf("step %d: Wanted = %v, want %v", i, got, step.wanted)
+		}
+	}
+	if r.boardVersion(now) != version {
+		t.Fatal("the board moved")
+	}
 }
 
 // TestSaleCountsEachRecipePage is that a scroll of a common recipe asks the common page's room of a
