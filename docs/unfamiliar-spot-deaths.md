@@ -458,6 +458,14 @@ route passes, the packs among them (`near`, `pack`), the spot that makes it risk
 answer (`kept`, `refused`, `yielded`, `noted`, `kept: out of refusals`, `refused: crowd first`). The line replaces the far walk's `spot: far
 walk`. The spot a bot holds is not asked again.
 
+The walk that follows a claim kept takes the route the question searched: the walker keeps the last
+`Hierarchy.Route` answer, route or error, and gives it back while the ends and their floors, the door
+table's change count, the step length, the collision height and the segment cap are the same
+(`walk.Walker.HierRoute`, #1613). A planner with avoided columns or an area (a karma or siege walk) keeps
+nothing, and an ask under a moving walk's segment cap (the last walk a fight's or a follow's) is not the
+spot walk's search, which runs again. On the run of build e99e52e a search from a bot shut in by closed
+doors took about 90 to 140 ms and one from a town about 70 ms.
+
 **The reading.** A pass is an aggressive spot within its aggro range of a leg of the route, in 3D:
 the leg's Z range against the territory's `MinZ..MaxZ` (the gap shrinks the horizontal range to
 sqrt(range^2 - gap^2), as the neighbor reading of `datapack` does), so a floor above or below the walk is

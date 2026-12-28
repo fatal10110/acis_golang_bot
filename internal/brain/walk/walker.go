@@ -221,6 +221,9 @@ type Walker struct {
 	nav  *botclient.Nav
 	plan nav.Planner
 	pins nav.Pins
+	// last is the last hierarchy route searched (HierRoute), searches how many it ran.
+	last     lastRoute
+	searches int
 
 	// dest, arrive and purpose are the walk asked for; status and reason
 	// where it stands.
@@ -875,7 +878,7 @@ func (w *Walker) planRoute(pos botclient.Point, now time.Time) (botclient.Action
 			route, err = h.RouteOneWay(&w.plan, from, to, w.nav.Closed())
 			hier = true
 		case ok:
-			route, err = h.Route(&w.plan, from, to, w.nav.Closed())
+			route, err = w.HierRoute(from, to)
 			hier = true
 		default:
 			if route, ok = w.swimRoute(from); !ok {
