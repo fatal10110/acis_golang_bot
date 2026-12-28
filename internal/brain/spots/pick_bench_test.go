@@ -115,11 +115,15 @@ func benchPick(bm *testing.B, mode benchMode) {
 	if fights == 0 {
 		bm.Fatal("the pick fought no spot: the benchmark measures nothing")
 	}
+	// A route of no length in the walker's place of the last one asked, so each pick searches
+	// its route anew (walk.Walker.HierRoute).
+	standing := toLoc(s.w.Self.Position(now))
 	bm.ResetTimer()
 	for range bm.N {
 		s.Leave()
 		s.visit.retryAt = now.Add(-1)
 		s.visit.far = nil
+		_, _ = s.walker.HierRoute(standing, standing)
 		s.pickSpot(now)
 	}
 	bm.ReportMetric(float64(fights), "fights/op")

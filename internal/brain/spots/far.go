@@ -118,16 +118,15 @@ func (s *Spots) farKnown(i int, at Point, level int32) (farRoute, bool) {
 }
 
 // farSafe plans the walker's route from here to spot i's point on walkable
-// ground (spotPoint) as the walker plans it (Hierarchy.Route, the doors as they
-// stand) and keeps the verdict: safe when the route exists and passes no spot that outlevels
-// for a walker of level.
+// ground (spotPoint) as the walker plans it (walk.Walker.HierRoute, the doors as they
+// stand: the walk that follows takes that route) and keeps the verdict: safe when the
+// route exists and passes no spot that outlevels for a walker of level.
 func (s *Spots) farSafe(i int, here walk.NavPoint, level int32) farRoute {
 	v, w := &s.visit, s.walker
 	c := farRoute{from: here.At, level: level}
 	if at, ok := s.spotPoint(i, here); ok {
 		c.at = at.At
-		n := w.Nav()
-		route, err := n.Hier.Route(w.Plan(), toLoc(here.At), toLoc(at.At), n.Closed())
+		route, err := w.HierRoute(toLoc(here.At), toLoc(at.At))
 		if c.routed = err == nil; c.routed {
 			path := make([]Point, 0, len(route)+1)
 			path = append(path, here.At)
