@@ -879,13 +879,18 @@ The same bots do not come back often: the 21 account and spot pairs with such a 
 as a leader, 5 without a death (day: 13 pairs, 15 claims, 2). The 16 spots had 129 leader claims, 89 without any
 death (day: 9 spots, 30 claims, 14).
 
-**No reading separates the spots with these deaths.** Each was tried on the leaders' claims (3,607 night, 998
+**No reading meets the bar.** Each was tried on the leaders' claims (3,607 night, 998
 day; a death counts for the claim before it, so 34 of 43 and 20 of 23 beside deaths not to own escorts are in
 the sample). "Expected" is the rate of the other claims at the same bot level and spot level gap (spot's highest
 monster against the lowest member): without that, near-level spots read dangerous for being near level. The bar:
-beside deaths several times the expected in both runs, on about a tenth of the claims at most. Rows three to six
-are read without the FeedableBeast, day and night and Tomb spots. No leader claimed a spot with neighbors and no
-aggressive monster of its own.
+beside deaths several times the expected in both runs, on about a tenth of the claims at most, and a fair part of the
+beside deaths of other monsters. Rows three to six are read without the FeedableBeast, day and night and Tomb spots.
+No leader claimed a spot with neighbors and no aggressive monster of its own.
+
+On all spots, a neighbor above the lowest member minus 15 does separate: 24 beside deaths against 0.6 expected at
+night and 9 against 0.8 by day, deaths of any kind 119 against 51 and 41 against 17. It misses the bar on its
+share, 19.9 % of the claims at night and 18.5 % by day, and most of its beside deaths are at the FeedableBeast, day
+and night and Tomb spots (row three is what is left without them).
 
 | reading of the held spot | share of claims (night / day) | beside deaths, seen / expected: night | day | why not |
 | --- | --- | --- | --- | --- |
@@ -901,6 +906,11 @@ The one place that does separate is the Imperial Tomb (`aden09_2518`): four spot
 within reach, 8 and 7 leader claims with 6 and 4 beside deaths. The server's script calls the killing Slaves
 when the Gravekeeper is hit, so no datapack reading sees them, and a rule would name the place. It is its own
 issue (#1628), with every bot's deaths there.
+
+The deaths of any kind at "more than 1 neighbor private" are also high: 44 against 9.8 expected at night, 20 against
+8.2 by day; without `oren28` and `oren21` 31 against 6.1 and 12 against 4.8. They give no rule: without those camps
+no beside death of another monster is left there, and all bots' stays without the camps and without the spots whose
+own monsters have escorts stay near the matched stays (20 against 18 at night, 18 against 13 by day).
 
 So no rule changes. The claims kept after three refusals and the crowded walks are answered by #1625 and #1620;
 the next run with them says what is left beside the spot. Two things seen on the way and not studied: the
