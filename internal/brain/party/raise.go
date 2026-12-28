@@ -117,7 +117,9 @@ type walkEnd struct {
 // asked without shift parks itself and walks the caster to castRange first
 // (network/magic_skill.go walkToCastTarget, item_skill_cast.go). With the line
 // closed the server would drop that walk, so the bot walks its own way first
-// (raiseNeedsWalk, raiseApproach). One bot of the process raises a corpse
+// (raiseNeedsWalk, raiseApproach). A corpse with an aggressive monster the bot
+// could not take on it is not raised, however near (deadlyAt). One bot of the
+// process raises a corpse
 // (RaiseClaims); one the server refused as already offered is left alone for
 // raiseProposedHold. With MP under SitMP a skill raiser leaves the corpse to rule
 // "rest", as the heal does. A cast in flight is waited out while a member lies dead,
@@ -160,9 +162,16 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	for _, id := range dead {
+		// Never beside a monster that would kill the raiser too, however it would
+		// get there: a claim left by its walk here is given up for another raiser.
+		if p.deadlyAt(p.w.Object(id).Position(now), now) {
+			p.raiseWhy([]int32{id}, "danger", now)
+			p.cfg.Raises.Release(id, s.ObjectID)
+			continue
+		}
 		walks := p.raiseNeedsWalk(id, skill, now)
 		if walks {
-			if reason := p.raiseWalkBar(id, now); reason != "" {
+			if reason := p.raiseWalkBar(now); reason != "" {
 				p.raiseWhy([]int32{id}, reason, now)
 				continue
 			}

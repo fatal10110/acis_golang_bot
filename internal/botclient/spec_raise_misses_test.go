@@ -196,35 +196,50 @@ func TestSpecRaiseGivesUpACorpseNoRouteLeadsTo(t *testing.T) {
 
 // Features: party.
 //
-// A raiser does not walk to a corpse with an aggressive monster it could not
-// take on it; a weak one does not stop it.
+// A raiser raises no corpse with an aggressive monster it could not take on it,
+// neither behind a wall nor on an open line nor in reach, and gives up a claim
+// it holds on it; a weak one does not stop it.
 func TestSpecRaiseDoesNotWalkToADeadlyMonster(t *testing.T) {
 	if !onNewBrain(t) {
 		t.Skip("the raiser's own walk is the new brain's")
 	}
 	const npc = 90001
+	behind := func(dx int) botclient.Point { return scene(geotest.UBehind, dx, 0) }
 	for _, tc := range []struct {
-		name  string
-		level int
-		walks bool
-	}{{"deadly", 60, false}, {"weak", 5, true}} {
+		name                  string
+		level                 int
+		from, corpse, monster botclient.Point
+		raises                bool
+	}{
+		{name: "deadly behind a wall", level: 60, from: scene(geotest.UInside, 0, 0), corpse: behind(0), monster: behind(6)},
+		{name: "weak behind a wall", level: 5, from: scene(geotest.UInside, 0, 0), corpse: behind(0), monster: behind(6), raises: true},
+		{name: "deadly on an open line", level: 60, corpse: botclient.Point{X: 1500}, monster: botclient.Point{X: 1550}},
+		{name: "deadly in reach", level: 60, corpse: botclient.Point{X: 100}, monster: botclient.Point{X: 150}},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// The subtest's name decides the brain: run under the spec's.
 			cfg := specConfig()
-			cfg.Nav = botclient.FixtureNav(t)
+			cfg.Nav, cfg.Raises = botclient.FixtureNav(t), botclient.NewRaiseClaims()
 			cfg.Travel = botclient.NewTravelMap(&datapack.Datapack{
 				NPCs:      map[int32]datapack.NPC{npc: {ID: npc, Type: "Monster", Level: tc.level, AggroRange: 500}},
 				Spawnlist: &datapack.Spawnlist{},
 			}, botclient.DefaultSupplyConfig())
-			l := raiserAt(t, cfg, selfID, scene(geotest.UInside, 0, 0), 100)
-			corpse := scene(geotest.UBehind, 0, 0)
-			l.feed(append(dies(corpse), monster(0x20000001, npc, scene(geotest.UBehind, 6, 0)))...)
+			l := raiserAt(t, cfg, selfID, tc.from, 100)
+			// As its walk to the corpse out of sight leaves it.
+			cfg.Raises.Claim(leaderID, selfID, l.now)
+			l.feed(append(dies(tc.corpse), monster(0x20000001, npc, tc.monster))...)
 			got := raiseFrames(t, l.played(3*time.Second))
-			if walked := len(got) > 0; walked != tc.walks {
-				t.Fatalf("frames %#v, want a walk: %v", got, tc.walks)
+			if raised := len(got) > 0; raised != tc.raises {
+				t.Fatalf("frames %#v, want a raise: %v", got, tc.raises)
 			}
-			if !tc.walks && !slices.Equal(l.held(), []string{"danger"}) {
+			if tc.raises {
+				return
+			}
+			if !slices.Equal(l.held(), []string{"danger"}) {
 				t.Errorf("reasons = %v, want danger", l.held())
+			}
+			if !cfg.Raises.Claim(leaderID, selfID+0x100, l.now) {
+				t.Error("the claim is kept beside a deadly monster")
 			}
 		})
 	}

@@ -45,18 +45,15 @@ func (p *Party) raiseNeedsWalk(id, skill int32, now time.Time) bool {
 	return p.follow.raise.cut[id] || !w.LineOpen(from, to)
 }
 
-// raiseWalkBar is why the bot does not set out for the corpse id in sight at now,
-// "" when it may: the gates of a walk to a corpse out of sight (raiseWalk), and an
-// aggressive monster there that it could not take (deadlyAt).
-func (p *Party) raiseWalkBar(id int32, now time.Time) string {
+// raiseWalkBar is why the bot does not set out for a corpse in sight at now, ""
+// when it may: the gates of a walk to a corpse out of sight (raiseWalk).
+func (p *Party) raiseWalkBar(now time.Time) string {
 	s := &p.w.Self
 	switch {
 	case p.PartyTrip() || p.townErrand(now):
 		return "trip"
 	case below(s.HP, s.MaxHP, raiseWalkHP) || !view.SafeToEscape(p.w, now):
 		return "unsafe"
-	case p.deadlyAt(p.w.Object(id).Position(now), now):
-		return "danger"
 	}
 	return ""
 }
