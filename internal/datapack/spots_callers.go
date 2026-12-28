@@ -16,11 +16,12 @@ var helperCallers = []int32{27181}
 // bot there on sight (server npc hostile_target.go, Aggressive), so the bot
 // answers it whatever it chose to hunt. The range is the server's sphere: the
 // plane gap between the two territories and the gap between their Z ranges
-// together. A caller with no aggro range marks none: it waits to be hit.
+// together. With no aggro range that test passes none: such a caller waits to
+// be hit.
 func (d *Datapack) markCallers(spots []Spot) {
 	for _, id := range helperCallers {
 		npc, ok := d.NPCs[id]
-		if !ok || npc.AggroRange <= 0 {
+		if !ok {
 			continue
 		}
 		var homes []*Territory

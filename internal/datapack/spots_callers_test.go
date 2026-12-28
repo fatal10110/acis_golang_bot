@@ -26,6 +26,7 @@ func TestMarkCallers(t *testing.T) {
 		{"a corner inside the range", gravekeeper, 1000, square(750, 750, 0, 200), gravekeeper},
 		{"a corner past the range", gravekeeper, 1000, square(850, 850, 0, 200), 0},
 		{"a long edge inside the range, its corners past it", gravekeeper, 1000, &Territory{MinZ: 0, MaxZ: 200, Nodes: []Point{{X: 900, Y: -5000}, {X: 900, Y: 5000}, {X: 1200, Y: 0}}}, gravekeeper},
+		{"the caller's ground deep inside the spot's", gravekeeper, 1000, &Territory{MinZ: 0, MaxZ: 200, Nodes: []Point{{X: -3000, Y: -3000}, {X: 3000, Y: -3000}, {X: 3000, Y: 3000}, {X: -3000, Y: 3000}}}, gravekeeper},
 		{"near on the plane, a floor above", gravekeeper, 1000, square(50, 50, 1300, 1400), 0},
 		{"the plane and the floor gap together", gravekeeper, 1000, square(900, 0, 800, 900), 0},
 		{"a caller that does not attack on sight", gravekeeper, 0, square(50, 50, 0, 200), 0},
