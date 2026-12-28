@@ -842,3 +842,67 @@ not empty). After a death on the way it adds the reads of the held spots per rou
 folded map has no route that passes a spot (the territories keep the Z of their own floors, and the spots are
 sparse), so a refusing pick cannot be measured on it; the bound is read from the code. #1591 points 1 and 2 are left:
 the replay (`TestReplayThinSpots`) is solo only and `outcomes.jsonl` has no leader flag or member levels.
+
+### Beside the spot (#1590): no rule
+
+What #1620 left open: on run 00e21c3, 39 % of the new half's leader deaths off their spot were beside it (in its
+territory or within 1,000), to monsters not logged as the spot's own, and no route rule reaches them. Read on the full night
+run of build e99e52e (2026-12-27 21:00 to 12-28 07:30, `run-e99e52e-night4`) and the day run 00e21c3; neither
+has the crowded-walk rule. A leader is an account between a `party order` `lead` and its next order; the
+distance is from the death to the held maker's territory polygon.
+
+The new half's leaders died off their spot 267 times over the night, the present half's 337: no gap between the
+brains. Of the new half's, 205 were to a monster with a spot noted, 63 of them beside it (day run: 95 and 37).
+About half of the 63 are not other monsters:
+
+| beside deaths of the new half's leaders | night (63) | day (37) |
+| --- | --- | --- |
+| the held spot's own escorts (`Spot.Minions`; `npc_of_spot` does not read them, #1626) | 20 | 14 |
+| the held maker's own FeedableBeasts, which the datapack reading drops (#1627) | 5 | 6 |
+| the maker of the other day or night half on the same ground (#1629) | 6 | 2 |
+| other monsters | 32 | 15 |
+
+The other monsters (25 spots at night, 10 by day):
+
+| | night (32) | day (15) |
+| --- | --- | --- |
+| the spot's reading counts it (`Neighbors`) | 16 | 4 |
+| only in `NeighborPrivates`, which the shipped mean leaves out | 5 | 6 |
+| the reading does not see it (quest ids, called by a server script, beyond aggro range) | 11 | 5 |
+| level against the leader's lowest member: 10 or more under / 5 to 9 under / 0 to 4 under / over | 19 / 4 / 7 / 2 | 11 / 0 / 2 / 2 |
+| aggressive | 32 | 15 |
+| inside the territory / within 1,000 of it | 18 / 14 | 12 / 3 |
+| makers within 1,500 of the death that spawn it: none / one / two or more | 7 / 14 / 11 | 5 / 6 / 4 |
+| died with no kill at the spot (walking in) / of those, a walk #1620 or #1625 reads | 16 / 3 | 8 / 0 |
+
+The same bots do not come back often: the 21 account and spot pairs with such a death had 29 claims of that spot
+as a leader, 5 without a death (day: 13 pairs, 15 claims, 2). The 16 spots had 129 leader claims, 89 without any
+death (day: 9 spots, 30 claims, 14).
+
+**No reading separates the spots with these deaths.** Each was tried on the leaders' claims (3,607 night, 998
+day; a death counts for the claim before it, so 34 of 43 and 20 of 23 beside deaths not to own escorts are in
+the sample). "Expected" is the rate of the other claims at the same bot level and spot level gap (spot's highest
+monster against the lowest member): without that, near-level spots read dangerous for being near level. The bar:
+beside deaths several times the expected in both runs, on about a tenth of the claims at most. Rows three to six
+are read without the FeedableBeast, day and night and Tomb spots. No leader claimed a spot with neighbors and no
+aggressive monster of its own.
+
+| reading of the held spot | share of claims (night / day) | beside deaths, seen / expected: night | day | why not |
+| --- | --- | --- | --- | --- |
+| keeps aggressive FeedableBeasts (38 rune06 spots) | 7.7 % / 3.1 % | 12 / 5.1 | 4 / 0.6 | deaths of any kind are not clearly higher: 43 / 50, 12 / 7 |
+| day or night maker | 2.9 % / 1.0 % | 6 / 1.4 | 2 / 0.2 | the twin's monsters; all bots' stays show no excess |
+| a neighbor above the lowest member minus 15 | 11 % / 14 % | 2 / 0.4 | 2 / 0.3 | 2 deaths a run once those spots are set aside |
+| more than 3 neighbors | 24 % / 24 % | 2 / 1.7 | 2 / 1.4 | no excess |
+| neighbors over half of the pack | 17 % / 15 % | 4 / 0.7 | 1 / 0.9 | weak, not in both runs |
+| more than 1 neighbor private | 7.8 % / 14 % | 5 / 0.1 | 5 / 0.1 | all at `oren28` and `oren21`: without them 0 / 0.1 in both runs |
+| an aggressive quest-id monster in reach, outside the Imperial Tomb | 3.1 % / 4.0 % | 0 / 0.7 | 0 / 0.6 | no excess |
+
+The one place that does separate is the Imperial Tomb (`aden09_2518`): four spots have an Imperial Gravekeeper
+within reach, 8 and 7 leader claims with 6 and 4 beside deaths. The server's script calls the killing Slaves
+when the Gravekeeper is hit, so no datapack reading sees them, and a rule would name the place. It is its own
+issue (#1628), with every bot's deaths there.
+
+So no rule changes. The claims kept after three refusals and the crowded walks are answered by #1625 and #1620;
+the next run with them says what is left beside the spot. Two things seen on the way and not studied: the
+spots whose own monsters have escorts kill 2.2 to 2.7 times as often as matched stays (all bots, 13 to 14 % of
+stays; on #1572), and `npc_of_spot` overstates the deaths off the spot by the escorts (#1626).
