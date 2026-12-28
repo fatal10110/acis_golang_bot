@@ -689,6 +689,8 @@ is the walk back, the rest, the rebuffs and the exp the penalty takes, an estima
 death takes): the smallest of 5, 10 and 15 minutes that leaves the new half's picks at the present half's measured
 deaths an hour, within 20 %.
 
+At a spot with escorts a bot alone pays for more deaths (below, "Escort spots").
+
 **The replay** (`TestReplayThinSpots`, aggregates only), 150 stays of each half, plain pick, model die/kill and
 predicted deaths an hour (the run's measured deaths an hour by die/kill bucket) of the chosen spots, new-half bots:
 
@@ -919,4 +921,113 @@ day).
 So no rule changes. The claims kept after three refusals and the crowded walks are answered by #1625 and #1620;
 the next run with them says what is left beside the spot. Two things seen on the way and not studied: the
 spots whose own monsters have escorts kill 2.2 to 2.7 times as often as matched stays (all bots, 13 to 14 % of
-stays; on #1572), and `npc_of_spot` overstates the deaths off the spot by the escorts (#1626).
+stays; on #1572, read below), and `npc_of_spot` overstates the deaths off the spot by the escorts (#1626).
+
+### Escort spots (#1572): a bot alone pays more for a death there
+
+The claim: spots whose aggressive monsters have escorts (`Spot.Minions`, 668 of 6,380 spots) kill 2.2 to 2.7
+times as often as stays matched by brain, solo or party, bot level and spot level gap. The runs are the two of
+the section above: the night run e99e52e (2,123 of 16,525 stays at such a spot, 13 %, 717 deaths) and the day
+run 00e21c3 (959 of 6,955, 14 %, 375 deaths). With the gap taken exactly (the spot's highest monster against
+the bot) the same match expects 421 and 241 deaths, against 706 and 362 seen on the stays it matches: an excess
+again, but smaller than the comment's (263 and 173 expected), whose key was not found. A level gap does not fix
+the odds, and the model already rates these spots much thinner. Below, stays with the model's terms and not beside,
+solo unless said; "plain" is a spot with no escort.
+
+**What the fight model said** (medians; no stay was under its margin of 1.5 to 3):
+
+| stays (night / day) | kill s | die s | die/kill |
+| --- | --- | --- | --- |
+| died, escort spot (667 / 360) | 15 / 16 | 71 / 80 | 4.3 / 4.5 |
+| died, plain (1,811 / 1,095) | 26 / 28 | 132 / 153 | 4.6 / 5.2 |
+| lived, escort spot (1,067 / 466) | 15 / 15 | 118 / 124 | 6.7 / 7.6 |
+| lived, plain (9,683 / 3,982) | 14 / 14 | 331 / 332 | 19.2 / 18.5 |
+
+All solo stays together, an escort spot's die/kill is 5.6 / 5.8 at the median and a plain one's 14.8 / 13.4.
+
+**What the server does.** A hit, an offensive skill or aggression on any member calls the whole group, with no
+range (`propagatePartyAttacked`: the attacked one, its master, every live private; each takes the attacker as a
+target). Most such masters here have three escorts (Timak Troop Leader in `oren28`, Connabi in `oren22`, the
+Dion lords); at the `schuttgart11` spots the Vagabond has three and the other monster none. A dead escort is back
+after 1,200 s (`oren`), or stays dead until its master respawns (Dion, `schuttgart11`). A new master has all of
+them, the Timak Troop Leader after the first hits it takes (`SummonPrivateRate` 50). The bot takes the nearest
+monster of the territory, master or escort (`mayFarm` reads no id), after its attackers: either calls the group,
+and the logs do not record the first target. Of the deaths `ui.log` notes such a spot on (1,074 / 567), the last
+monster to attack (`last_attacker_npc`) is an escort at 63 % / 59 % and a master at 23 % / 22 %.
+
+**What the model counts.** The same group: `ReadMean` adds every escort's damage to the mean of the threats, so
+with no neighbor the whole group hits at once (neighbors dilute it). The kill time is the master's alone.
+
+**Per kill and per lifetime.**
+
+- HP lost a combat second times the model's die seconds, escort over plain at the same class and 5-level band:
+  0.93 / 0.91. An escort spot takes no more from a bot a second than its odds say.
+- Deaths per kill at the same die/kill (buckets at 4, 8, 16, 30): 1.02 and 0.78 times a plain spot's at night
+  (new and present brain), 0.77 and 0.77 by day.
+- Deaths per model lifetime of combat (combat seconds over die seconds) at the same die/kill: 0.97 times a plain
+  spot's at night and 0.82 by day. The figure depends on the match: against plain stays with kills of 20 s or less
+  alone it is 1.30 at night (bootstrap by spot 1.14 to 1.52) and 1.00 by day.
+- Deaths per combat second at the same die/kill are higher, 1.81 and 1.30 times at night (new, present) and 1.14
+  and 1.28 by day: a shorter kill at the same die/kill is fewer die seconds.
+
+**An hour is where the price is wrong.** The price of a death is deaths an hour, `14 * kill/die` (`spots/pay.go`).
+Against it, on the same stays:
+
+| deaths seen / priced | escort | plain |
+| --- | --- | --- |
+| night | 667 / 498 = 1.34 | 1,811 / 2,424 = 0.75 |
+| day | 360 / 241 = 1.49 | 1,095 / 1,027 = 1.07 |
+
+It holds in each brain (new 1.24 against 0.68 and 1.45 against 1.09) and without the three camp groups below
+(1.31 and 1.48). The group comes to the bot: at die/kill 3 to 8 it is in combat 44 to 49 % of the time, against
+27 to 37 % at plain spots of kills of 20 s or less.
+
+**What such a spot yields**, against plain stays of the same die/kill and level band: 2.51 / 2.00 times the exp
+an hour and 0.69 / 0.79 times the adena, so per death 1.70 / 1.72 times the exp and 0.47 / 0.67 times the adena.
+Against the model's own worth (the master's drops alone, the server's rates) the stays take 0.49 / 0.46 of the
+adena where plain spots take 0.58 / 0.54. So the worth does not under-credit their adena; it counts no exp, so it
+does not see the exp they give.
+
+**The rule** (`deathsAtRatioOneEscorted`): at a spot with `Minions` a bot alone is priced at `19 * kill/die`
+deaths an hour in place of 14, so such a spot pays nothing at 4.75 kills or fewer in place of 3.5. 19 is the
+night's 1.34, the lower of the two; on the day it prices 327 deaths against 360 seen, where 14 prices 241. A
+party keeps 14: deaths per kill at the same die/kill are 0.72 and 1.29 times a plain spot's at night, 0.58 and
+0.13 by day, on 50 and 15 died stays. The present brain has no price of a death and is not changed, nor is the
+fight model.
+
+**Replay** (`TestReplayEscortPrice`: every solo stay of both runs, 13,155 and 5,858 picks, without and with the
+price). Predicted deaths are the same run's by die/kill, spots with escorts apart. The runs' bots were told
+currency rate 1. "Moved" are the picks the price changes; deaths, adena and exp
+"at the spots" are what the run's stays at the picked spots had, an hour.
+
+| currency 1, night / day | picks with escorts | moved | predicted deaths an hour | at the spots: deaths | adena M | exp M |
+| --- | --- | --- | --- | --- | --- | --- |
+| plain pick, all | 2,892 to 2,165 / 1,367 to 1,019 | 1,134 / 550 | 0.67 to 0.61 / 0.94 to 0.87 | 0.90 to 0.88 / 1.40 to 1.34 | 2.33 to 2.37 / 2.06 to 2.04 | 2.45 to 2.47 / 2.10 to 2.08 |
+| plain pick, moved | 1,134 to 407 / 550 to 202 | | 1.05 to 0.32 / 1.32 to 0.57 | 1.57 to 1.40 / 3.37 to 1.98 | 1.23 to 1.92 / 2.12 to 1.81 | 1.34 to 1.69 / 1.79 to 1.38 |
+| demand pick, all | 1,743 to 1,727 / 845 to 838 | 113 / 50 | 1.69 to 1.69 / 2.25 to 2.26 | 1.22 to 1.24 / 1.83 to 1.85 | 2.02 to 2.02 / 1.81 to 1.81 | 1.96 to 2.02 / 1.54 to 1.54 |
+| demand pick, moved | 113 to 97 / 50 to 43 | | 4.10 to 4.01 / 4.41 to 4.64 | 4.14 to 3.53 / 3.62 to 4.86 | 2.64 to 2.69 / 2.84 to 2.50 | 4.20 to 7.87 / 2.31 to 2.27 |
+
+- The picks with no spot are the same count in every 10-level band, with and without: no band is emptied.
+- The model's adena net of deaths, priced with the escorts in both, goes from 0.060 to 0.064 M / 0.059 to 0.063 M
+  on the moved plain picks and does not move on all picks.
+- By day the moved plain picks lose 14 % of the adena and 23 % of the exp of their spots for 41 % fewer deaths;
+  by night they gain both. Exp is what the move can cost: the pick does not see it.
+- At the server's currency rate (1000) the plain pick moves 998 and 520 picks the same way: deaths at the spots
+  2.02 to 0.86 and 3.67 to 2.06, adena 1.32 to 2.75 M and 2.03 to 1.63 M, exp 1.75 to 2.27 M and 1.69 to 1.37 M.
+- **The demand pick hardly moves** (under 1 % of picks; why was not studied). It is the path most picks of a bot
+  with wants take in the replay, so a run will show less than the plain pick does.
+
+**Counting the group more in the margin** was not built. Asking the bot to last the group as it is killed one by
+one (die seconds cut by (group + 1) / 2, 2.5 with three escorts) predicts 1,324 deaths against 667 seen at night
+and 624 against 360 by day. Smaller cuts fit: 1.25 predicts 614 and 295, 1.5 predicts 761 and 367, so the deaths
+seen lie between the two in both runs. But a cut moves the fit itself, which refuses spots and reaches parties,
+the earning mode and the demand hunt; the price moves only the order among the spots a bot may take.
+
+**Camps.** The excess an hour is spread over the camps (the ten worst carry 133 of 285 night deaths over the level
+match). Per kill against die/kill (night / day) these are under a plain spot: Timak `oren28` 0.88 / 0.80, Dion
+0.55 / 0.56, `oren22` 0.55 / 0.65. Three groups are over it in both runs, and no rule of their own is built on
+them: `schuttgart11` (monsters 22025 and 22028) 3.66 / 1.45 on 62 / 41 stays, master 20763 1.86 / 1.11 on
+398 / 222, master 22080 2.50 / 2.08 on 25 / 10. The first two also take 1.3 to 1.7 times as much HP a model die
+second as plain spots. Why was not studied; the model reads monsters' melee only.
+
+The next run says whether such spots still kill at the matched rate.
