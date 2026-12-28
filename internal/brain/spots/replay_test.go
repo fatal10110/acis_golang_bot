@@ -141,7 +141,7 @@ func TestReplayThinSpots(t *testing.T) {
 			calib = append(calib, c)
 		}
 		held.wants = wants
-		funnels = append(funnels, nearFunnel(s, cfg, spots, b, now))
+		funnels = append(funnels, nearFunnel(s, spots, b, now))
 		for si, st := range settings {
 			reg.SetDropRates(st.rate)
 			cfg.Persona.DemandNearLevel = st.near
@@ -508,14 +508,10 @@ func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bo
 }
 
 // demandSource is market's wantSources for the replay's wants (ProjectHunt): sp has a monster that drops
-// one, and with the demand near the level (Persona.DemandNearLevel) one that gives at least half its
-// drops.
+// one.
 func (s *Spots) demandSource(sp *datapack.Spot) bool {
 	wants := s.hooks.ProjectHunt()
 	for _, mob := range sp.Monsters {
-		if s.p.DemandNearLevel && !s.DemandShareOK(mob.Level) {
-			continue
-		}
 		for _, d := range s.travel().Drops()[mob.NPCID] {
 			if wants[d.Item()] && !d.Spoil() {
 				return true

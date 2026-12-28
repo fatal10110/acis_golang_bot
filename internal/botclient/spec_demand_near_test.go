@@ -42,11 +42,11 @@ func claimed(r *botclient.StoreRegistry, s *spec) []int32 {
 // Features: market, spots.
 //
 // A level 63 Scavenger that sells recipe scrolls to a workshop wanting two: the B scroll's
-// monster is 6 levels under it, the D scroll's 39. With the demand near its level (the
-// switch on) it takes the spot of the B scroll, the D monster giving it a tenth of its
-// drops (dropShare under half, #1365), and with only the D spot there is none: it plays the
-// spot of its own. A bot of the scroll's own level takes the Turek spot as it does with the
-// switch off, whichever the switch says.
+// monster is 6 or 8 levels under it, the D scroll's 39, at ten times the price. With the switch
+// off it takes the D one's spot. With the demand near its level (the switch on) it takes the
+// nearer spot, the B one's, and with only the D spot it still takes that: no monster is too far
+// under the bot to hunt for a want (owner decision on #1501 and #1365, 2026-12-28). A bot of
+// the scroll's own level takes the Turek spot, whichever the switch says.
 func TestSpecMarketDemandNearLevel(t *testing.T) {
 	type row struct {
 		name         string
@@ -63,8 +63,8 @@ func TestSpecMarketDemandNearLevel(t *testing.T) {
 	if onNewBrain(t) {
 		rows = append(rows,
 			row{"both in reach, the B one", 63, 63, 57, true, []int32{botclient.DemandScrollB}},
-			row{"only the D one, none", 63, 63, 0, true, nil},
-			row{"the B monster 8 levels under, none", 63, 63, 55, true, nil},
+			row{"only the D one, far under, the D one", 63, 63, 0, true, []int32{botclient.DemandScroll}},
+			row{"the B monster 8 levels under, the B one", 63, 63, 55, true, []int32{botclient.DemandScrollB}},
 			row{"the scroll's own level, unchanged", 27, 25, 0, true, []int32{botclient.DemandScroll}},
 		)
 	}
@@ -82,9 +82,9 @@ func TestSpecMarketDemandNearLevel(t *testing.T) {
 // Features: market, spots.
 //
 // A level 30 Scavenger holds the Turek spot (level 24) for the want with the demand near its
-// level: the monster gives it 82 % of its drops. It gains levels to 34, which take the
-// monster under half (a tenth): the hold the want gave it (an hour) ends, the claim is
-// given back and the spot rule walks it off the Turek spot, not an hour later.
+// level. It gains levels to 34, ten over the monster: the hold the want gave it (an hour)
+// stays, with the claim, and the spot rule walks it nowhere (owner decision on #1501 and
+// #1365, 2026-12-28).
 func TestSpecMarketDemandNearLevelHeld(t *testing.T) {
 	if !onNewBrain(t) {
 		t.Skip("the switch is read by the new brain only")
@@ -102,12 +102,11 @@ func TestSpecMarketDemandNearLevelHeld(t *testing.T) {
 	levelled := demandSelf(34)
 	levelled.Pos = botclient.Point{X: 2000}
 	s.feed(levelled)
-	walks := spotWalks(s.played(90 * time.Second))
-	if got := claimed(r, s); len(got) != 0 {
-		t.Fatalf("claims %v 90 s after the level gained, want them given back", got)
+	walks := spotWalks(s.played(10 * time.Minute))
+	if got := claimed(r, s); !slices.Equal(got, []int32{botclient.DemandScroll}) {
+		t.Fatalf("claims %v 10 min after the level gained, want the D scroll's kept", got)
 	}
-	walks = append(walks, spotWalks(s.played(5*time.Minute))...)
-	if len(walks) == 0 || walks[0] >= 1800 {
-		t.Fatalf("spot rule walks %v after the level gained, want a walk off the Turek spot", walks)
+	if len(walks) != 0 {
+		t.Fatalf("spot rule walked to %v after the level gained, want the Turek spot held", walks)
 	}
 }
