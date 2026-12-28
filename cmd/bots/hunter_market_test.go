@@ -10,8 +10,7 @@ import (
 // TestHunterMarketPresetBrain: the hunter-market BrainConfig holds the features of the hunter in
 // a party and the market and the trade (#1163), and no clan, store, project or healer seat; it
 // needs the datapack, farms the spots on the navigation, gets the travel map its errands read
-// their NPCs from and the run's party claims, and names no brain of its own: the new brain is
-// reached by -brain new. Its market board is the run's store registry, which a run without
+// their NPCs from and the run's party claims, and plays the new brain (#1165). Its market board is the run's store registry, which a run without
 // -workshops has none of.
 func TestHunterMarketPresetBrain(t *testing.T) {
 	want := botclient.HunterMarketPersona().Features
@@ -36,8 +35,8 @@ func TestHunterMarketPresetBrain(t *testing.T) {
 		t.Fatalf("hunter-market brain: spots %p, travel %p, claims %p, stores %p, member %v, project %v, healer %v; want the spot registry, the travel map and the claims alone",
 			cfg.Spots, cfg.Travel, cfg.PartyClaims, cfg.Stores, cfg.Persona.ClanMember, cfg.Persona.Project.Enabled, *cfg.SeatsHealer)
 	}
-	if p.brainName != "" {
-		t.Errorf("hunter-market names the brain %q", p.brainName)
+	if p.brainName != brainNew {
+		t.Errorf("hunter-market names the brain %q, want %q", p.brainName, brainNew)
 	}
 	if err := validatePersona(presetHunterMarket, ""); err == nil {
 		t.Fatal("hunter-market accepted without -datapack")

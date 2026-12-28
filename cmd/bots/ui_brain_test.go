@@ -29,8 +29,8 @@ func TestBrainNameOf(t *testing.T) {
 		split  bool
 		allNew bool
 	}{
-		{"default", brainChoice{}, false, false},
-		{"share 0", brainChoice{share: 0}, false, false},
+		{"default", brainChoice{}, false, true},
+		{"share 0", brainChoice{shareGiven: true}, false, false},
 		{"share 1", brainChoice{share: 1}, false, true},
 		{"-brain new", brainChoice{flag: brainNew}, false, true},
 		{"-brain present", brainChoice{flag: brainPresent}, false, false},
@@ -70,15 +70,15 @@ func TestBrainNameOf(t *testing.T) {
 	if got := (brainChoice{share: 1}).nameOf("no such preset", "hz1"); got != "" {
 		t.Errorf("a preset the catalog lacks named %q, want none", got)
 	}
-	// A preset's own new brain is named whatever the share: swap the catalog's hunter for one.
+	// A preset's own present brain is named: swap the catalog's hunter for one.
 	saved := presets
 	own := slices.Clone(presets)
 	i := slices.IndexFunc(own, func(p preset) bool { return p.name == "hunter" })
-	own[i].brainName = brainNew
+	own[i].brainName = ""
 	presets = own
 	t.Cleanup(func() { presets = saved })
-	if got := (brainChoice{}).nameOf("hunter", "hz1"); got != brainNew {
-		t.Errorf("a preset's own new brain named %q, want %q", got, brainNew)
+	if got := (brainChoice{}).nameOf("hunter", "hz1"); got != brainPresent {
+		t.Errorf("a preset's own present brain named %q, want %q", got, brainPresent)
 	}
 }
 
@@ -89,8 +89,9 @@ func TestBrainAttrs(t *testing.T) {
 		c    brainChoice
 		want []any
 	}{
-		{"default", brainChoice{}, []any{"brain", "preset's own", "brain_new_share", 0.0}},
-		{"-brain new", brainChoice{flag: brainNew}, []any{"brain", "new", "brain_new_share", 0.0}},
+		{"default", brainChoice{}, []any{"brain", "preset's own", "brain_new_share", "none"}},
+		{"-brain new", brainChoice{flag: brainNew}, []any{"brain", "new", "brain_new_share", "none"}},
+		{"share 0", brainChoice{shareGiven: true}, []any{"brain", "preset's own", "brain_new_share", 0.0}},
 		{"share", brainChoice{share: 0.25}, []any{"brain", "preset's own", "brain_new_share", 0.25}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

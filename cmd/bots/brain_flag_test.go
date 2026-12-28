@@ -65,21 +65,22 @@ func checkFlagResult(t *testing.T, which, got string, err error, want, wantErr s
 	}
 }
 
-// TestBrainChoice: no preset names the new brain (the presets' switch is
-// #1165), a flag does for one run, and the choice picks the session's
-// constructor.
+// TestBrainChoice: every preset names the new brain (#1165), a flag takes it
+// back for one run, and the choice picks the session's constructor.
 func TestBrainChoice(t *testing.T) {
 	for _, p := range presets {
-		if p.brainName != "" {
-			t.Errorf("preset %s names the brain %q: the presets' switch is #1165", p.name, p.brainName)
-		}
-		if p.newBrain() || p.withBrain("").newBrain() || p.withBrain(brainPresent).newBrain() {
-			t.Errorf("preset %s plays the new brain without being asked", p.name)
+		if p.brainName != brainNew || !p.newBrain() || !p.withBrain("").newBrain() {
+			t.Errorf("preset %s names the brain %q, want %q", p.name, p.brainName, brainNew)
 		}
 		var cfg botclient.BotConfig
 		p.forBrain(&cfg)
-		if cfg.NewBrain == nil || cfg.NewSession != nil {
-			t.Errorf("preset %s: constructor NewBrain %v, NewSession %v; want the present brain's", p.name, cfg.NewBrain != nil, cfg.NewSession != nil)
+		if cfg.NewSession == nil || cfg.NewBrain != nil {
+			t.Errorf("preset %s: constructor NewBrain %v, NewSession %v; want the new brain's", p.name, cfg.NewBrain != nil, cfg.NewSession != nil)
+		}
+		var back botclient.BotConfig
+		p.withBrain(brainPresent).forBrain(&back)
+		if back.NewBrain == nil || back.NewSession != nil {
+			t.Errorf("preset %s with -brain present: NewBrain %v, NewSession %v; want the present brain's", p.name, back.NewBrain != nil, back.NewSession != nil)
 		}
 	}
 	for _, name := range []string{"hunter", presetHunterSupplies, presetHunterTown, presetHunterParty, presetHunterMarket} {
@@ -89,7 +90,7 @@ func TestBrainChoice(t *testing.T) {
 		if cfg.NewSession == nil || cfg.NewBrain != nil {
 			t.Errorf("%s with -brain new: NewBrain %v, NewSession %v; want the new brain's", name, cfg.NewBrain != nil, cfg.NewSession != nil)
 		}
-		if got := h.withBrain(brainNew).withBrain("").brainName; got != brainNew {
+		if got := h.withBrain(brainPresent).withBrain("").brainName; got != brainPresent {
 			t.Errorf("an empty flag replaced %s's brain with %q", name, got)
 		}
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botparty"
 )
 
-// The two brains a preset may be named to play (#1165, preparation).
+// The two brains a preset may be named to play in place of its own, the new one (#1165).
 const (
 	BrainPresent = "present"
 	BrainNew     = "new"
