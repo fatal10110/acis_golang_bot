@@ -167,7 +167,9 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       which says whose book is full). The board is read either way, at the same times, as the read takes its sell
       listings into the market's cache. A live board's version mostly moves between two readings, so a reading that is
       worked out asks only the workshops that want a held scroll (`ownersAmong`), and which recipe pages of a roster
-      entry's book are full is counted once, until the book or the room changes (`bookFull`).
+      entry's book are full is counted once, until the book or the room changes (`bookFull`). A workshop of the new brain with a full
+      book is named all the same for a scroll its entry does not skip: it deletes a recipe for it (`shut`, #1614,
+      `workshop.md`).
     - *Out of the warehouse (`saleRows`, `Queue`).* At a town visit the project's own request (`SourceProject`, no second
       errand) withdraws one unit of each stored scroll that a workshop of any board town wants, the bot's own town's first,
       then the highest want's price (at most the visit's remaining posts), once a visit (`fetched`), as a request of its
