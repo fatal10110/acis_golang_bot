@@ -786,15 +786,23 @@ The spot's own minions (#1234) come first: a `<private>` row of an aggressive mo
 entry, or of its template when the entry has none, is one minion for each of that monster
 (`Spot.Minions`, computed at load). A minion fights beside its master, so its damage adds to the
 master's in the fight (`FightInput.Minions`) instead of entering the threats' mean, and it adds to
-the pack size beyond the maker's cap. It is in neither the kill time nor the value's drops, and a
-death to one is still `npc_of_spot` false (`docs/unfamiliar-spot-deaths.md`).
+the pack size beyond the maker's cap. It is in neither the kill time nor the value's drops. A
+death to one is `npc_of_spot` true, with the escort's level (#1626); before that it was false, as
+`docs/unfamiliar-spot-deaths.md` counts it, so the two counts are not comparable.
+
+An aggressive `FeedableBeast` is a threat that is no target (#1627): the server attacks with it
+as with a monster, and no bot hunts it. It is a neighbor of every spot it reaches, its own maker's
+spot included, counted as below; as a `<private>` of a master it is that master's minion. It makes
+no spot and is in neither `Mobs` nor `Monsters`. A death to a beast of the spot's own maker is
+still `npc_of_spot` false, a neighbor not being the spot's.
 
 The neighbors (#1110) are `Spot.Neighbors`, computed once in `Datapack.Spots` from every maker of
 the spawnlist, whatever keeps it out of the spot list (an event it is not on, banned areas, a boss,
 a quest maker; its spawns that are likely quest mobs stay out, as for a spot). A kind of aggressive
 monster is a neighbor of a spot when the maker that spawns it, other than the spot's, roams within
-its aggro range of the spot's territory, which is the server's aggro test (a sphere around the
-monster: the plane gap and the gap between the Z ranges together). The count is how many of the
+its aggro range of the spot's territory (a `FeedableBeast` of the spot's own maker too), which is
+the server's aggro test (a sphere around the monster: the plane gap and the gap between the Z
+ranges together). The count is how many of the
 kind a bot at the spot has about it on average: the maker's declared total (capped at its
 `MaximumNPCs`), times the share of the monsters within aggro range of a point (spread evenly over
 its territories, as `spotPack` spreads a spot's own), times the share of the spot's territory

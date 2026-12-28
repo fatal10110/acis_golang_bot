@@ -7,10 +7,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// TestDeathLogMinion checks a death to a minion of the spot (#1234) is
-// recorded as before the spot's minions were known: not a monster of the
-// spot (npc_of_spot false, its level from its template), so that the number
-// #1108 is accepted on counts the same deaths in the runs before and after.
+// TestDeathLogMinion checks a death to an escort of the spot (Spot.Minions)
+// is recorded as one to the spot's own monster: npc_of_spot true, with the
+// escort's level (#1626).
 func TestDeathLogMinion(t *testing.T) {
 	var buf bytes.Buffer
 	b := deathLogBrain(t, &buf)
@@ -26,7 +25,7 @@ func TestDeathLogMinion(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := deathRecords(t, &buf, deathPenaltyMsg)
-	if len(got) != 1 || got[0]["npc"] != float64(deathTplOut) || got[0]["spot"] != deathLogSpotName || got[0]["npc_of_spot"] != false {
-		t.Fatalf("records %v, want one at the spot by the minion with npc_of_spot false", got)
+	if len(got) != 1 || got[0]["npc"] != float64(deathTplOut) || got[0]["spot"] != deathLogSpotName || got[0]["npc_of_spot"] != true || got[0]["npc_level"] != float64(deathLevelA) {
+		t.Fatalf("records %v, want one at the spot by the minion with npc_of_spot true, level %d", got, deathLevelA)
 	}
 }

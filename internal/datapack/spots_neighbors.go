@@ -5,9 +5,10 @@ import (
 	"sort"
 )
 
-// Neighbor is one kind of aggressive monster that other makers keep around
-// a spot (#1110): the monsters within their aggro range of it that a bot
-// farming there meets, though the spot does not spawn them (or not these).
+// Neighbor is one kind of aggressive monster around a spot that a bot farming
+// there meets and does not hunt: what other makers keep within their aggro
+// range of it, though the spot does not spawn them (or not these) (#1110),
+// and aggressive FeedableBeasts, the spot's own maker's too (#1627).
 type Neighbor struct {
 	NPCID int32
 	Level int
@@ -93,6 +94,9 @@ type neighborMaker struct {
 type neighborRow struct {
 	kind  Neighbor
 	count float64
+	// beast is set for a FeedableBeast (beastThreat): a neighbor of its own
+	// maker's spot too.
+	beast bool
 	// privates are the minions each of its monsters brings, one entry for
 	// each <private> row of a monster template (Count 1: per master).
 	privates []Neighbor
@@ -157,12 +161,13 @@ func (d *Datapack) newNeighborMakers() *neighborMakers {
 			if !ok || npc.AggroRange <= 0 || sp.Total <= 0 || questMob(npc, sp) {
 				continue
 			}
-			switch npc.Type {
-			case "Monster", "RaidBoss", "GrandBoss":
+			beast := beastThreat(npc)
+			switch {
+			case beast, npc.Type == "Monster", npc.Type == "RaidBoss", npc.Type == "GrandBoss":
 			default:
 				continue
 			}
-			row := neighborRow{kind: kind(sp.NPCID, npc), count: float64(sp.Total), reach: float64(npc.AggroRange)}
+			row := neighborRow{kind: kind(sp.NPCID, npc), count: float64(sp.Total), beast: beast, reach: float64(npc.AggroRange)}
 			row.privates = d.neighborPrivates(sp, npc, kind)
 			if len(sp.Positions) > 0 {
 				row.points = positionShares(sp)
@@ -200,11 +205,11 @@ func (d *Datapack) newNeighborMakers() *neighborMakers {
 }
 
 // neighborPrivates are the minions of spawn sp of template npc, one entry for
-// each <private> row of a monster template the datapack has, sp's own rows
-// replacing npc's (Spawn.Privates), as minionsOf counts a spot's own: the
-// server places one private per row for each master (CreatePrivates), and
-// the datapack says nothing of whether the master summons it. kind is the
-// shared Neighbor of a template.
+// each <private> row of a template that fights beside it (escorts) the
+// datapack has, sp's own rows replacing npc's (Spawn.Privates), as minionsOf
+// counts a spot's own: the server places one private per row for each master
+// (CreatePrivates), and the datapack says nothing of whether the master
+// summons it. kind is the shared Neighbor of a template.
 func (d *Datapack) neighborPrivates(sp Spawn, npc NPC, kind func(int32, NPC) Neighbor) []Neighbor {
 	privates := sp.Privates
 	if len(privates) == 0 {
@@ -213,7 +218,7 @@ func (d *Datapack) neighborPrivates(sp Spawn, npc NPC, kind func(int32, NPC) Nei
 	var out []Neighbor
 	for _, pr := range privates {
 		mn, ok := d.NPCs[pr.NPCID]
-		if !ok || mn.Type != "Monster" {
+		if !ok || !escorts(mn) {
 			continue
 		}
 		k := kind(pr.NPCID, mn)
@@ -303,12 +308,12 @@ func newSpotSamples(s *Spot) spotSamples {
 }
 
 // neighborsOf are the neighbors of spot s of maker owner: the aggressive
-// monsters of the other makers that roam within their aggro range of its
-// territory (3D, as the server's aggro test is a sphere around the monster:
-// the plane gap and the gap between the Z ranges together), at most once a
-// kind, by template id. A maker the spot's is not
-// on with is left out: one an event other than the spot's switches on, and
-// the other half of a day and night pair (IsNight).
+// monsters of the other makers, and owner's aggressive FeedableBeasts, that
+// roam within their aggro range of its territory (3D, as the server's aggro
+// test is a sphere around the monster: the plane gap and the gap between the
+// Z ranges together), at most once a kind, by template id. A maker the spot's
+// is not on with is left out: one an event other than the spot's switches on,
+// and the other half of a day and night pair (IsNight).
 //
 // privates are the minions of those neighbors: each neighbor monster a bot
 // has about it brings one of each private kind its spawn carries, so a kind's
@@ -329,11 +334,14 @@ func (nm *neighborMakers) neighborsOf(s *Spot, owner *Maker) (out, privates []Ne
 				}
 				nm.seen[i] = nm.stamp
 				m := nm.makers[i]
-				if m.maker == owner || !together(owner, m.maker) {
+				if !together(owner, m.maker) {
 					continue
 				}
 				for ri := range m.rows {
 					r := &m.rows[ri]
+					if m.maker == owner && !r.beast {
+						continue // the spot's own monsters are its Mobs
+					}
 					c := m.countAt(r, &smp)
 					if c < neighborMinCount {
 						continue
