@@ -1808,7 +1808,7 @@ be sized like a walker's (`Lmax`): with none, its pull fails at a diagonal gate 
 open gate as no route.
 
 The Stronghold's and the Fortress's gated spots also spawn only during their hall's siege
-(`spawnTime` `agit_*`), which `Datapack.Spots` does not yet read (#1639).
+(`spawnTime` `agit_*`): `Datapack.Spots` takes a maker with a spawn time for no spot since #1639.
 
 The present brain reads no such mark, and neither does a GM's go order.
 

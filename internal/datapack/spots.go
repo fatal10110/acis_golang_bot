@@ -85,7 +85,9 @@ type Mob struct {
 
 // Spots lists the makers of d fit for farming, in spawnlist order. It
 // leaves out a maker that an event other than a Seven Signs dungeon event
-// switches on (event=, SevenSignsEvent), that carves areas
+// switches on (event=, SevenSignsEvent), that has a spawn time
+// (Maker.Timed: a clan hall or castle siege, a door; the server spawns none
+// of them at start, #1639), that carves areas
 // out of its territories (ban=), that has no territory, or that spawns a
 // raid or grand boss, or that likely spawns quest mobs (questMaker); of the
 // rest it counts only the monsters (Type "Monster") that are not likely
@@ -113,7 +115,7 @@ func (d *Datapack) Spots() []Spot {
 
 // spot is m as a farming spot, if it is one (see Spots).
 func (d *Datapack) spot(m *Maker) (Spot, bool) {
-	if (m.Event != "" && !SevenSignsEvent(m.Event)) || len(m.Banned) > 0 || len(m.Territories) == 0 || len(m.Territories[0].Nodes) < 3 || questMaker(m) {
+	if (m.Event != "" && !SevenSignsEvent(m.Event)) || m.Timed() || len(m.Banned) > 0 || len(m.Territories) == 0 || len(m.Territories[0].Nodes) < 3 || questMaker(m) {
 		return Spot{}, false
 	}
 	t := m.Territories[0]

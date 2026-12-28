@@ -1045,9 +1045,10 @@ are the new brain's alone; the present brain picks as before.
 | behind the Fortress of the Dead's gates (`rune11_2117_11`..`_13`) | 3 | 70-73 | no claim |
 
 The 25 Stronghold spots and the 3 Fortress spots spawn only during their hall's siege (`spawnTime`
-`agit_*`), so no monster stands there outside it either way. `datapack.Datapack.Spots` and the route
-risk still read such timed makers as standing ones (#1639): the present brain offers these spots, and
-the route risk prices their monsters.
+`agit_*`), so no monster stands there outside it either way. Since #1639 `datapack.Datapack.Spots` takes
+no maker with a spawn time, for both brains and the route risk: 72 spots of the shipped datapack (6,380
+to 6,308 before the dry ones), the Stronghold's 25 and its 10 `banditsagit_2217_02m*`, the Fortress's 3
+and 10 more `rune11_2117`, and 24 others of clan halls and Cruma's door.
 
 No level loses its spots. Spots holding a monster of the level, before and after: 60: 248 to 223, 65:
 272 to 267, 66: 207 to 202, 67: 276 to 271, 68: 260 to 255, 69: 265 to 260, 70: 355 to 353, 71: 295
