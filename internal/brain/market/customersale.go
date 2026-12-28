@@ -1,6 +1,7 @@
 package market
 
 import (
+	"cmp"
 	"maps"
 	"math"
 	"slices"
@@ -154,8 +155,10 @@ func (m *Market) keepsOwn(t int32) bool {
 	return m.d.Shop.Keeps(t)
 }
 
-// saleItems are the templates of the carried items the bot may post a customer sale of,
-// lowest first: those of an unequipped stack that sells.
+// saleItems are the templates of the carried items the bot may post a customer sale of:
+// those of an unequipped stack that sells, lowest first, the found-only materials after the
+// rest. A town visit posts one sale, and their low ids would hold back every other item's; a
+// buy store takes them besides (storeJunk).
 func (m *Market) saleItems() []int32 {
 	var out []int32
 	for _, it := range m.d.World.Inventory.Items {
@@ -165,7 +168,15 @@ func (m *Market) saleItems() []int32 {
 		}
 		out = append(out, t)
 	}
-	slices.Sort(out)
+	slices.SortFunc(out, func(a, b int32) int {
+		if x, y := m.foundOnly(a), m.foundOnly(b); x != y {
+			if x {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Compare(a, b)
+	})
 	return out
 }
 

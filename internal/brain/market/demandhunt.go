@@ -66,6 +66,8 @@ type demandHunt struct {
 	// kept are the carried items DemandKept holds from the junk sale, by template: since when
 	// the bot carries one (demandKeepTick).
 	kept map[int32]time.Time
+	// dropped are the items a monster drops or spoils, built once (foundOnly).
+	dropped map[int32]bool
 	// party are the want claims a demand party's leader holds for its receiver, by item
 	// (partyClaims); partyAt is when they are renewed next.
 	party   map[int32]int32
@@ -183,7 +185,8 @@ func (m *Market) publishWants(now time.Time) {
 // wantPieces are a workshop's wants, by item: one of each recipe scroll it hunts
 // (Hooks.HuntScrolls) at its capped worth (recipeWorth), the scroll of the intermediate its plan
 // asks for (workshopBuys.chain) at the same, and one of each drop-only shortfall
-// material (Hooks.HuntShortfall, no merchant sells it) at its reference price, each price at
+// material (Hooks.HuntShortfall: no buylist names it, or only unspawned merchants' do and
+// monsters give it, foundOnly) at its reference price, each price at
 // most the adena past its workshop tier's floor: what it pays a seller. The part of a recipe the
 // drive hunts (DriveBoard.Parts) is wanted in the units the parts of up to partPieces pieces lack
 // (readyParts, #1587), as many as that adena pays at its price. None when that leaves nothing.
@@ -229,6 +232,10 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	}
 	// units are the parts' units, by item: the rest is one unit.
 	units := make(map[int32]int32)
+	wantable := func(id int32) bool {
+		_, listed := t.Cheapest()[id]
+		return !listed || m.foundOnly(id)
+	}
 	if f := m.d.Hooks.HuntShortfall; f != nil {
 		// A part of the drive is wanted only for a piece the craft step makes with it (readyParts,
 		// #1575): a part nobody can craft with is worth no hunt. The parts come from the plan itself,
@@ -237,14 +244,14 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 		// still lack it (#1587).
 		if board != nil && len(board.Parts) > 0 {
 			for id, n := range m.readyParts() {
-				if _, sold := t.Cheapest()[id]; !sold && board.HasPart(id) && n > 0 {
+				if wantable(id) && board.HasPart(id) && n > 0 {
 					add(id, int64(t.Prices()[id]))
 					units[id] = n
 				}
 			}
 		}
 		for id := range f() {
-			if _, sold := t.Cheapest()[id]; !sold && !board.HasPart(id) {
+			if wantable(id) && !board.HasPart(id) {
 				add(id, int64(t.Prices()[id]))
 			}
 		}

@@ -87,6 +87,11 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
   - each drop-only shortfall material (`huntShortfall`, no merchant sells it), one unit at its
     reference price bounded the same way. Materials are hunted from DH6 on, by bots with a
     customer sale route, and sold to the workshop by a customer sale at the want's price.
+    On the new brain (#1575) "no merchant sells it" means no *spawned* one: a crafting
+    material only the Sales Cat's lists name (31075, no spawn: Crafted Leather and most base
+    materials) is wanted too when a monster drops or spoils it (`foundOnly`). One no monster
+    gives (Synthetic Cokes, Silver Mold) is not: only a craft makes it. The present brain
+    still counts the Sales Cat's lists (#1640).
 
   No adena past the floor means no wants. The bound is the hand-over claim's own test
   (`salePays`), so a workshop can pay every want it posts. The board drops the wants when the bot
@@ -597,6 +602,10 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   from when the bot first carried it (`demandKeepTick`), and only while its load stays under
   the half-speed band. After that it sells as before. It applies now and is solo-brain only:
   the organizer does not read it.
+- **Found-only materials** (new brain, #1575). A town visit posts one customer sale of one
+  unit, and these materials drop in stacks. So a buy store that pays over the merchant's
+  price takes a kept one too (`storeJunk`); the merchant still does not. Their sales are
+  posted after every other item's (`saleItems`), whatever their ids, so they hold none back.
 - **Counting.** A handed or sold unit leaves the board's supply and demand at the next publish
   and ledger build, as DH3 counts them: no code of its own.
 
