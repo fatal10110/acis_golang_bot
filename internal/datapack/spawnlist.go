@@ -2,6 +2,7 @@ package datapack
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	sharedxml "github.com/fatal10110/acis_golang/shared/data/xml"
@@ -44,7 +45,10 @@ type Maker struct {
 	// Params are the maker's AI parameters named in makerParams, as the
 	// server flattens its <ai> blocks; nil for none.
 	Params map[string]string
-	Spawns []Spawn
+	// NeverUp is set for a maker the server never has up in normal play
+	// (neverUp).
+	NeverUp bool
+	Spawns  []Spawn
 }
 
 // Timed reports whether the maker has a spawn time the server knows: one that
@@ -127,6 +131,7 @@ func LoadSpawnlist(dir string, opts ...sharedxml.Option) (*Spawnlist, error) {
 	}
 	makers := table.Makers()
 	sl := &Spawnlist{Makers: make([]*Maker, 0, len(makers))}
+	never := neverUp(makers)
 	for _, m := range makers {
 		view := &Maker{
 			Name:        m.Name,
@@ -136,6 +141,7 @@ func LoadSpawnlist(dir string, opts ...sharedxml.Option) (*Spawnlist, error) {
 			Event:       m.Event,
 			SpawnTime:   m.SpawnTime,
 			AIType:      m.AIType,
+			NeverUp:     never[strings.ToLower(m.Name)] != nil,
 			Spawns:      make([]Spawn, 0, len(m.Entries)),
 		}
 		for name, value := range m.AIParams {
