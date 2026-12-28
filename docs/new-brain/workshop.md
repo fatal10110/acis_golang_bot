@@ -121,17 +121,18 @@ want on the board), then the lowest template.
 | `Workshop.Learn`, `Learnable` | a carried scroll, and a project's hand-over, with a full page too when it makes room |
 | `Workshop.passedScrolls` (`rosterSkips`) | the roster entry lists every scroll with no recipe taken (a full page: all but those it makes room for), so the sellers of **both** brains name it for no other; read again every `demandGap`, at once when the book or its room changed |
 | `Market.wantPieces`, `planWorkshopWants` (`Hooks.Shelf`) | no want of a scroll it does not take; the errand buys one scroll a plan for a full page, the chain's intermediate first |
+| `Workshop.SpareScroll` (read with `passedScrolls`) | the sell store of products lists a carried scroll each of whose recipes is in the book, or is on a full page and known by `EnoughKnowers` other workshops (`view.Shelf.Spare`): one its own rule never deletes for, and no other full workshop buys on the same count. A full page with no recipe to delete, or a recipe above the craft, keeps the scroll while fewer others know it |
 | `Spots.unheld` (`Hooks.Shelf`) | a scroll it does not take is not hunted and not among the published hunt targets |
 | `Market.driveAsk` | a full dwarven page is left out of `DriveBoard.Assign` unless its entry is a new brain's that does not skip one of the asks |
 | `Project.saleOwners`, `dead` | a roster entry whose book has no place is named by no post, but a new brain's (`ReadsDrive`) whose skips lack the scroll |
+| `Market.WorkshopCovers` (a project's hand-over post) | the same for a full page; a workshop whose entry's book has the recipe is not named either |
 
 The room is the server's (`ExStorageMaxCount`, `view.BookRoom`). A seller applies its own to another
 workshop's book: the server sends every character the configured limit, and only Expand Dwarven Craft
 (a fishing reward, which no bot learns) moves one character's. Caches of what is computed from the
 book are keyed by `view.BookSum`, not the book's size: a deletion and a learn leave the size as it
-was. Still open on #1614: the home run; the wants of the present brain's workshops, which also never
-delete; and a project's hand-over post (`Market.WorkshopCovers`), which may still name a full
-workshop.
+was. Still open on #1614: the home run; and the wants of the present brain's workshops, which also never
+delete.
 
 ## Decisions
 

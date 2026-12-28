@@ -16,11 +16,13 @@ type SessionReads struct {
 	// Gear is the workshop's candidate products (workshop.Gear), Keep its keep sets
 	// (workshop.Keep): none. Scroll gives the recipes a recipe scroll teaches and whether t is
 	// one (workshop.Scroll), ScrollRefused whether the server refused to learn it
-	// (workshop.ScrollRefused): none; false.
+	// (workshop.ScrollRefused): none; false. SpareScroll reports whether the recipe book has no
+	// use for scroll t (workshop.SpareScroll): false.
 	Gear          func() map[int32]int64
 	Keep          func() crafting.WorkshopKeep
 	Scroll        func(t int32) ([]int32, bool)
 	ScrollRefused func(t int32) bool
+	SpareScroll   func(t int32) bool
 	// StampProducts stamps the carried products' ages (workshop.StampProducts), MarkBought
 	// marks object id bought to crystallize (workshop.MarkBought), and TownDeadline cuts a
 	// session's deadline to the end of the town spell (workshop.TownDeadline): nothing, nothing,

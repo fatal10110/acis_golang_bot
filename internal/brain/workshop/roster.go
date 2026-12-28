@@ -125,23 +125,39 @@ func (w *Workshop) passedScrolls(now time.Time) []int32 {
 	if key == c.key && now.Before(c.next) {
 		return c.scrolls
 	}
-	c.key, c.next, c.scrolls = key, now.Add(demandGap), nil
+	c.key, c.next, c.scrolls, c.spare = key, now.Add(demandGap), nil, make(map[int32]bool)
 	shelf := w.Shelf()
+	useful := func(id int32) bool { return !shelf.Spare(id) }
 	for t, recipes := range w.scrollsOf() {
 		if !slices.ContainsFunc(recipes, shelf.Takes) {
 			c.scrolls = append(c.scrolls, t)
+		}
+		if !slices.ContainsFunc(recipes, useful) {
+			c.spare[t] = true
 		}
 	}
 	slices.Sort(c.scrolls)
 	return c.scrolls
 }
 
+// SpareScroll reports whether the book has no use for any recipe scroll t teaches (view.Shelf.Spare,
+// #1614), so the sell store of products lists a carried one (store's SessionReads.SpareScroll).
+// Read with passedScrolls, so as old as demandGap against the roster. Off: false.
+func (w *Workshop) SpareScroll(t int32) bool {
+	if !w.workshops() {
+		return false
+	}
+	w.passedScrolls(w.now())
+	return w.passed.spare[t]
+}
+
 // passedCache is passedScrolls' last reading: the book's pages and room it was read at (key), when
-// it is read again (next), and the scrolls.
+// it is read again (next), the scrolls, and those of them the sell store lists (SpareScroll).
 type passedCache struct {
 	key     passedKey
 	next    time.Time
 	scrolls []int32
+	spare   map[int32]bool
 }
 
 // passedKey is the book (view.BookSum) and its pages' room passedScrolls was read at.
