@@ -31,6 +31,10 @@ import (
 // walk"). A crowded walk is the softer refusal: it has a budget of its own, so it never
 // takes a refusal from a risky walk, and it is the first to yield.
 //
+// A day or night spot whose half is off stands for no monster on the walk and is not read
+// (absent, #1642). The kept verdict holds the walk, which does not turn on the time of day:
+// the half is read at every use, so a change of day or night plans no route again.
+//
 // A walk whose kept verdict already reads risky is asked last (riskyLast): the pick claims
 // among the other candidates first.
 //
@@ -67,6 +71,11 @@ const (
 	// routeKillerFresh is how old the killer NoteDeath noted may be for the death the bot
 	// gives its spot back on (Died) to be its.
 	routeKillerFresh = 10 * time.Second
+	// walkHorizon is how far ahead of a reading a walk may still be under way. A half that
+	// comes on within it is read as there. SpotPolicy.FarWalk (120000) bounds the straight
+	// line to a far spot, 17 minutes at a run speed of 120; the horizon covers a route up to
+	// 1.8 times that line, fights on it included in the time.
+	walkHorizon = 30 * time.Minute
 )
 
 // routeHit is an aggressive spot a route passes: i its index, end set when the route's
@@ -166,17 +175,28 @@ func boxNear(t *datapack.Territory, lo, hi Point, rng float64) bool {
 		float64(hi.Y) >= float64(tl.Y)-rng && float64(lo.Y) <= float64(th.Y)+rng
 }
 
-// routeHard reports whether any of hits outlevels a bot of level by more than the spot fit
-// allows: the far walk's rule, never yielded.
-func (s *Spots) routeHard(hits []routeHit, level int) bool {
-	return s.hardHit(hits, level) >= 0
+// absent reports whether no monster of sp stands on a walk read at now: its half of the day
+// is off (halfOff), has been for switchLag, so the maker's check has deleted them, and is
+// off walkHorizon ahead still. False while the server's time is not known.
+func (s *Spots) absent(sp *datapack.Spot, now time.Time) bool {
+	if !s.halfOff(sp, now) || !s.halfOff(sp, now.Add(walkHorizon)) {
+		return false
+	}
+	_, since, _ := s.w.DayNight(now)
+	return !now.Before(since.Add(switchLag))
 }
 
-// hardHit is the first of hits that outlevels a bot of level, or -1.
-func (s *Spots) hardHit(hits []routeHit, level int) int {
+// routeHard reports whether any of hits outlevels a bot of level at now by more than the
+// spot fit allows: the far walk's rule, never yielded.
+func (s *Spots) routeHard(hits []routeHit, level int, now time.Time) bool {
+	return s.hardHit(hits, level, now) >= 0
+}
+
+// hardHit is the first of hits that outlevels a bot of level at now, or -1.
+func (s *Spots) hardHit(hits []routeHit, level int, now time.Time) int {
 	bound := level + s.p.Spots.AggroAboveOf(level)
 	for _, h := range hits {
-		if s.spotAt(h.i).AggroLevel > bound {
+		if sp := s.spotAt(h.i); sp.AggroLevel > bound && !s.absent(sp, now) {
 			return h.i
 		}
 	}
@@ -191,13 +211,14 @@ func (s *Spots) hardHit(hits []routeHit, level int) int {
 // when its monsters are within routeReadBelow levels under level or above, and the route
 // does not start or end within its reach (no route avoids that one: h.end).
 func (s *Spots) routeRisk(c *farRoute, level int, now time.Time) (spot int, hard bool) {
-	if i := s.hardHit(c.passed, level); i >= 0 {
+	if i := s.hardHit(c.passed, level, now); i >= 0 {
 		return i, true
 	}
 	v := &s.visit
 	leads := len(v.wide) > 0 && s.leadsBotMembers()
 	for _, h := range c.passed {
 		switch {
+		case s.absent(s.spotAt(h.i), now):
 		case v.hazard.Held(h.i, now):
 			return h.i, false
 		case h.end:
@@ -212,10 +233,11 @@ func (s *Spots) routeRisk(c *farRoute, level int, now time.Time) (spot int, hard
 
 // routeRead is the packs of a walk, for the line: the sum of spotPack over the spots of c
 // it passes (the ones its first or last point is within reach of left out) whose monsters
-// are within routeReadBelow levels under a bot of level or above, and their number.
-func (s *Spots) routeRead(c *farRoute, level int) (pack float64, near int) {
+// are within routeReadBelow levels under a bot of level or above, and their number. The
+// spots absent at now are not counted.
+func (s *Spots) routeRead(c *farRoute, level int, now time.Time) (pack float64, near int) {
 	for _, h := range c.passed {
-		if sp := s.spotAt(h.i); !h.end && sp.AggroLevel >= level-routeReadBelow {
+		if sp := s.spotAt(h.i); !h.end && sp.AggroLevel >= level-routeReadBelow && !s.absent(sp, now) {
 			pack += spotPack(sp)
 			near++
 		}
@@ -225,8 +247,8 @@ func (s *Spots) routeRead(c *farRoute, level int) (pack float64, near int) {
 
 // routeCrowded reports whether a walk is crowded for a bot of level: it passes routeCrowd or
 // more of the spots routeRead counts.
-func (s *Spots) routeCrowded(c *farRoute, level int) bool {
-	_, near := s.routeRead(c, level)
+func (s *Spots) routeCrowded(c *farRoute, level int, now time.Time) bool {
+	_, near := s.routeRead(c, level, now)
 	return near >= routeCrowd
 }
 
@@ -281,16 +303,22 @@ func (s *Spots) setWay(c *farRoute, asked bool) {
 // logRoute writes the claim's line: what the walk to spot i is, and what was done about it
 // (answer: kept, refused, yielded, noted, routeHeldBack). crowded is set for a walk no spot
 // of which reads risky that passes too many of them.
-func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, risk int, hard, crowded bool) {
+func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, risk int, hard, crowded bool, now time.Time) {
 	sp := s.spotAt(i)
 	line := math.Sqrt(float64(horizontal2(c.from, c.at)))
 	risky := ""
 	if risk >= 0 {
 		risky = s.spotAt(risk).Maker
 	}
-	pack, near := s.routeRead(&c, int(level))
+	pack, near := s.routeRead(&c, int(level), now)
+	passes := 0
+	for _, h := range c.passed {
+		if !s.absent(s.spotAt(h.i), now) {
+			passes++
+		}
+	}
 	s.logger().Info("spots: route", "maker", sp.Maker, "kind", kind, "line", int(line), "char_level", s.w.Self.Level,
-		"safe_level", level, "routed", c.routed, "passes", len(c.passed), "near", near, "pack", pack,
+		"safe_level", level, "routed", c.routed, "passes", passes, "near", near, "pack", pack,
 		"risk", risky, "hard", hard, "crowded", crowded, "answer", answer)
 }
 
@@ -310,7 +338,7 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 		s.setWay(&c, false)
 		return true
 	}
-	crowded := risk < 0 && s.routeCrowded(&c, int(level))
+	crowded := risk < 0 && s.routeCrowded(&c, int(level), f.now)
 	spent := f.refused
 	if crowded {
 		spent = f.crowded
@@ -329,7 +357,7 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 	default:
 		answer = "refused"
 	}
-	s.logRoute(i, kind, answer, c, level, risk, hard, crowded)
+	s.logRoute(i, kind, answer, c, level, risk, hard, crowded, f.now)
 	if answer != "refused" && answer != routeHeldBack {
 		s.setWay(&c, true)
 		return true
@@ -397,7 +425,7 @@ func (s *Spots) routeNote(i int, kind string, now time.Time) {
 	c, level, risk, hard, ok := s.routeAsk(i, now)
 	s.setWay(&c, ok)
 	if ok {
-		s.logRoute(i, kind, "noted", c, level, risk, hard, risk < 0 && s.routeCrowded(&c, int(level)))
+		s.logRoute(i, kind, "noted", c, level, risk, hard, risk < 0 && s.routeCrowded(&c, int(level), now), now)
 	}
 }
 
