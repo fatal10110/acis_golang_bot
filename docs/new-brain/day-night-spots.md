@@ -142,8 +142,9 @@ that some character of the level passes (mean reading), no other level from 35 t
 The night run of build e99e52e (2026-12-27 21:00 to 12-28 07:30) has no stay at any of the 450 spots, so none of the
 ways a random set could cost a bot (moving on for want of a monster, kills, exp, deaths, time lost) can be compared from
 it. Its registry holds 327 of the 431 member spots (the water filter drops the rest). Of its 942 stays at levels 43 to
-57, none was within 20,000 of one of them (`SpotPolicy.MaxTravel`) and 61 were within 40,000 (`Wander`); a claim,
-hunting demand aside, takes the nearest spot that fits. Why no bot of those levels was nearer is not established.
+57, none was within 20,000 of one of them (`SpotPolicy.MaxTravel`) and 61 were within 40,000 (`Wander`). A claim ranks
+the spots that fit within `MaxTravel` by their value and then by the walk, and takes one beyond it only when it can
+claim none within. Why no bot of those levels was nearer is not established.
 
 Two older runs did stay there (builds aae2684 and 9b4abd0, 12-13 and 12-14: the present brain, before spots had
 neighbors at all, #1110). Solo stays:
@@ -156,9 +157,11 @@ neighbors at all, #1110). Solo stays:
 | 51-60 | other | 5,255 | 984 | 68 | 1,477k | 1.0 | 11.2 |
 
 Those stays ended in deaths, not in waiting. Of the 285 `bot: died` lines naming a member spot, 19 name one of the
-spot's own monsters and 14 a set mate's kind. 224 of the 266 others name a kind no other maker on the spot's ground
-spawns: 175 a kind random makers of other grounds spawn, whose sets have a member up in every reading, and 49 a kind no
-maker spawns (such as the Fiend Archer 21617, which a server AI script spawns), which no reading counts.
+spot's own monsters. Some killers are later forms, which no maker spawns: the server's AI replaces a monster with its
+`step1` to `step3` template as its HP falls (such as the Fiend Archer 21617 for 20841). Traced to the first form, 17 of
+the 266 others are a set mate's kind, 36 a kind another maker on the spot's ground spawns, and 213 come from other
+grounds. 175 of those 213 are a kind random makers of other grounds spawn, whose sets have a member up in every reading;
+the other 38 are later forms.
 
 ### Decision
 
