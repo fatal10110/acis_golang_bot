@@ -66,8 +66,8 @@ type demandHunt struct {
 	// kept are the carried items DemandKept holds from the junk sale, by template: since when
 	// the bot carries one (demandKeepTick).
 	kept map[int32]time.Time
-	// found are the found-only materials, built once (foundOnly).
-	found map[int32]bool
+	// finds is what only a find brings (foundOnly, view.Finds).
+	finds view.Finds
 	// party are the want claims a demand party's leader holds for its receiver, by item
 	// (partyClaims); partyAt is when they are renewed next.
 	party   map[int32]int32
@@ -232,10 +232,7 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	}
 	// units are the parts' units, by item: the rest is one unit.
 	units := make(map[int32]int32)
-	wantable := func(id int32) bool {
-		_, listed := t.Cheapest()[id]
-		return !listed || m.foundOnly(id)
-	}
+	wantable := func(id int32) bool { return m.hunt.finds.Hunted(t, id) }
 	if f := m.d.Hooks.HuntShortfall; f != nil {
 		// A part of the drive is wanted only for a piece the craft step makes with it (readyParts,
 		// #1575): a part nobody can craft with is worth no hunt. The parts come from the plan itself,

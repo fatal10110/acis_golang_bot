@@ -19,8 +19,8 @@ import (
 
 // plan plans the open project's chain over the bot's stock (the market's ChainStock) when the project
 // changed, the private warehouse's contents became known or every replan: at the first known workshop
-// that covers every step (workshopPlan), else at any level (input); its base materials no merchant
-// sells are what the spot choice hunts. With no open project the plan is cleared.
+// that covers every step (workshopPlan), else at any level (input); its base materials it cannot
+// buy (view.Finds.Hunted) are what the spot choice hunts. With no open project the plan is cleared.
 func (p *Project) plan(now time.Time) {
 	id := p.d.Book.Open().Recipe
 	if id == 0 {
@@ -45,7 +45,7 @@ func (p *Project) plan(now time.Time) {
 	p.carriedAt = make(map[int32]int32, len(need.Lacks))
 	for _, g := range need.Lacks {
 		p.carriedAt[g.ItemID] = p.carried(g.ItemID)
-		if _, sold := m.Cheapest()[g.ItemID]; sold || g.ItemID == adenaID {
+		if g.ItemID == adenaID || !p.finds.Hunted(m, g.ItemID) {
 			continue
 		}
 		if p.hunt == nil {

@@ -89,8 +89,9 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
     customer sale route, and sold to the workshop by a customer sale at the want's price.
     On the new brain (#1575) "no merchant sells it" means no *spawned* one: a crafting
     material only the Sales Cat's lists name (31075, no spawn: Crafted Leather and most base
-    materials) is wanted too when a monster drops or spoils it (`foundOnly`). One no monster
-    gives (Synthetic Cokes, Silver Mold) is not: only a craft makes it. A find of a `foundOnly`
+    materials) is wanted too when a monster drops or spoils it (`view.Finds`). One no monster
+    gives (Synthetic Cokes, Silver Mold) is not: only a craft makes it. The workshop's spot value
+    and a recipe project's hunt read the same rule (#1640). A find of a found-only
     material claims the want but starts no sale trip and ends no demand party (it is not in the
     status' `Found`), a drive part's included: monsters give it too often, so it is sold on the
     next trip that is due anyway. The present brain still counts the Sales Cat's lists and has

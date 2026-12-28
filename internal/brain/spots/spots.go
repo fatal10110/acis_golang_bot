@@ -199,6 +199,8 @@ type Spots struct {
 	// targets and lacks are the hunt's caches (HuntTargets, huntShortfall).
 	targets targetsCache
 	lacks   huntLacks
+	// finds is what of the shortfall only a find brings (huntWants).
+	finds view.Finds
 }
 
 // New returns the spots of the bot of world w.
