@@ -85,15 +85,15 @@ type Mob struct {
 
 // Spots lists the makers of d fit for farming, in spawnlist order. It
 // leaves out a maker that an event other than a Seven Signs dungeon event
-// switches on (event=, SevenSignsEvent), that has a spawn time
-// (Maker.Timed: a clan hall or castle siege, a door; the server spawns none
-// of them at start, #1639), that the server never has up (Maker.NeverUp,
-// #1645), that carves areas out of its territories (ban=), that has no territory, or that spawns a
-// raid or grand boss, or that likely spawns quest mobs (questMaker); of the
-// rest it counts only the monsters (Type "Monster") that are not likely
-// quest mobs (questMob), and keeps a maker with at least one. An aggressive
-// FeedableBeast is a threat there (Neighbors, Minions), never one of the
-// monsters that make a spot (beastThreat).
+// switches on (event=, SevenSignsEvent), that has a spawn time (Maker.Timed:
+// a clan hall or castle siege, a door; the server spawns none of them at
+// start, #1639), that the server never has up (Maker.NeverUp, #1645), that
+// carves areas out of its territories (ban=), that has no territory, or that
+// spawns a raid or grand boss, or that likely spawns quest mobs (questMaker);
+// of the rest it counts only the monsters (Type "Monster") that are not
+// likely quest mobs (questMob), and keeps a maker with at least one. An
+// aggressive FeedableBeast is a threat there (Neighbors, Minions), never one
+// of the monsters that make a spot (beastThreat).
 //
 // Whether a spot fits a given bot (its level against the monsters', the
 // aggressive ones above it) is the caller's choice: Spot carries the levels.
