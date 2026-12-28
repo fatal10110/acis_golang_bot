@@ -43,3 +43,25 @@ Both ask by level whether any spot exists, and on the shipped datapack the half 
 - The trip's way-back adena (`spotNear`): no town, gatekeeper or landing of the travel map has a spot of a level within
   reach in one half alone. A spot's own point (a party fare's goal) has, at level 72 on one ground, by day only; the
   adena kept there is spent later, possibly in the other half, so the reading stays level-only.
+
+## Neighbors of an all-day spot: both halves (#1644)
+
+An all-day spot's `Neighbors` and `NeighborPrivates` take the monsters of the day and the night makers in reach
+alike, and both brains read them so. Measured on the shipped datapack (2026-12-28), it changes no verdict, so nothing
+reads them by the half:
+
+- 197 of 6,219 all-day spots have a night maker among their neighbors, none a day maker. All are Rune spots of level
+  78 to 80, above the class rows' bands, which end at 75.
+- The neighbors a bot has about it at those spots: 3.34 by night, 3.10 by day, on average.
+- Fit verdicts with both halves, the day half and the night half, for each second-profession row's reference
+  character of `docs/mp-budget.md` on every such spot that fits its level, bare and with potions, at level 80 (the
+  class HP tables end there, so a level above it has no character to judge): 5,910 (character, spot) pairs, none of
+  them passing in any reading and none differing by half. The best `Die / (margin x Kill)`, where 1 passes, is 0.35 on
+  the fit reading (neighbors in the threat mean; 0.48 with potions) and 0.11 on the lower demand spot's (neighbors and
+  privates as attackers; 0.17 with potions).
+
+So no verdict differs because no solo character of the rows comes near fitting these spots. A leader's crew was not
+measured.
+
+`TestShippedHalfNeighbors` (`internal/datapack`) fails when a datapack brings such a neighbor to a spot of level 75
+or below: measure the verdicts again then.

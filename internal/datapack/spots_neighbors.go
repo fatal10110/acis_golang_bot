@@ -131,9 +131,10 @@ func newShape(t *Territory) shape {
 // newNeighborMakers indexes the aggressive monsters of d's makers: every
 // maker the server spawns, whatever else keeps it out of Spots (an event,
 // banned areas, a boss, a quest maker), since its monsters hit a bot at a
-// spot all the same; only a maker with a spawn time (Maker.Timed), whose
-// monsters are not there, and the spawns that are likely quest mobs
-// (questMob) are left out, as Spots leaves them out.
+// spot all the same; only a maker with a spawn time (Maker.Timed) or one the
+// server never has up (Maker.NeverUp), whose monsters are not there, and the
+// spawns that are likely quest mobs (questMob) are left out, as Spots leaves
+// them out.
 func (d *Datapack) newNeighborMakers() *neighborMakers {
 	nm := &neighborMakers{cells: map[[2]int32][]int32{}}
 	kinds := map[int32]*Neighbor{}
@@ -147,7 +148,7 @@ func (d *Datapack) newNeighborMakers() *neighborMakers {
 		return *k
 	}
 	for _, m := range d.Spawnlist.Makers {
-		if m.Timed() {
+		if m.Timed() || m.NeverUp {
 			continue
 		}
 		var shapes []shape
@@ -381,7 +382,9 @@ func (nm *neighborMakers) neighborsOf(s *Spot, owner *Maker) (out, privates []Ne
 
 // together reports whether makers a and b are on at once: neither is
 // switched on by an event the other is not, and they are not the day and
-// the night half of a pair.
+// the night half of a pair. An all-day spot takes both halves of a pair: no
+// fit verdict of a shipped spot differs for it (#1644,
+// docs/new-brain/day-night-spots.md).
 func together(a, b *Maker) bool {
 	if b.Event != "" && b.Event != a.Event {
 		return false
