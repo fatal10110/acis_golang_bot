@@ -43,13 +43,14 @@ func (s *Spots) preNuke(bd *Build) bool {
 	return !slices.ContainsFunc(bd.Kit.Rotation, func(st botclient.Step) bool { return st.Target == botclient.TargetEnemy && !sustainStep(st) })
 }
 
-// SpotOpen reports whether the bot may farm sp at now: a spot no event
+// SpotOpen reports whether the bot may farm sp at now: never an unfarmable
+// spot (datapack.Spot.Unfarmable); else a spot no event
 // switches on, or a Seven Signs dungeon spot its membership opens
 // (Hooks.SignsFarms). Only a member ever farms one: the dungeon gatekeepers
 // admit no one else (server sevensigns/dungeon.go). A spot inside a running
 // battlefield the bot does not fight in waits for the siege's end
 // (Hooks.SiegeBlocks, docs/pvp/siege.md "Not taking part"). With neither hook
-// only a spot no event switches on is open.
+// only a farmable spot no event switches on is open.
 func (s *Spots) SpotOpen(sp *datapack.Spot, now time.Time) bool {
 	if !s.active() {
 		return false
@@ -58,6 +59,9 @@ func (s *Spots) SpotOpen(sp *datapack.Spot, now time.Time) bool {
 }
 
 func (s *Spots) spotOpen(sp *datapack.Spot, now time.Time) bool {
+	if sp.Gated != 0 {
+		return false
+	}
 	signs := sp.Event == "" || s.hooks.SignsFarms != nil && s.hooks.SignsFarms(sp.Event, now)
 	return signs && !(s.hooks.SiegeBlocks != nil && s.hooks.SiegeBlocks(Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z}, now))
 }

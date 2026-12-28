@@ -1786,6 +1786,32 @@ unreachable (with a reason).
 | Bows and spells at range | server chase | `StandPoint` with `CanSee` and the skill's or weapon's range |
 | Flee (`rules.go`), idle drift, death return | straight point | a point in the bot's SCC (death return may take one-way drops), chosen away from the attacker or inside the drift radius, as checked segments; a drift point is in the open (no roof, floor or deck over it, `walker.open`) and, within the radius, one straight checked segment away; a bot standing under cover routes back out to an open point even inside the radius (#617) |
 
+#### Spots behind siege gates (#1633, #1539)
+
+The Wild Beast Reserve (clan hall 63), the Bandit Stronghold (35) and the Fortress of the Dead (64)
+hold spawns inside gates that are closed as the server spawns them and open for the hall's siege
+alone. A claim's route question still answers yes: the abstract graph's SCCs are labelled with every
+door open, and with the gates closed `Route` finds a way in that no way out matches. At the Reserve
+it is a long way round (some 27,000 units from the west) to the top of the wall beside the west gate
+and a drop from about (55416,-93304,-1120) onto the floor at (55544,-93176,-1360). Read on the
+owner's geodata with a walker-sized planner: 18 of 24 pairs of a start outside and a spot routed in
+with the gates closed, 0 of 24 out; with them open, 20 of 24 both ways.
+
+So the new brain does not farm such a spot (`brain/spots` `MarkGated`, at start, before any bot
+walks). A spot is behind its gates when its centre lies in a siege zone (`zones/SiegeZone.xml`), no
+cell search from it leaves the zone's bounds (by 256) with the doors as spawned, and one does with
+the residence's gates (`<gates>` in `clanHalls.xml` and `castles.xml`) open. A search out of budget,
+or one that leaves with neither, marks nothing: the Rainbow Springs' 8 spots are walled in with no
+gate at all, in an SCC of their own that no walk from a town reaches. The check is read once, so a
+castle's gated spot (none in the datapack) would stay shut during its own siege too. The planner must
+be sized like a walker's (`Lmax`): with none, its pull fails at a diagonal gate opening and reads an
+open gate as no route.
+
+The Stronghold's and the Fortress's gated spots also spawn only during their hall's siege
+(`spawnTime` `agit_*`), which `Datapack.Spots` does not yet read (#1639).
+
+The present brain reads no such mark, and neither does a GM's go order.
+
 ### 5. What is deleted
 
 `unstick.go` (except the `/unstuck` for isolated ground); the detour and stall fields of `followState`;

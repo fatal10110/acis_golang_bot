@@ -349,6 +349,7 @@ A spot is ranked with every door open (`nav.Hierarchy.Distance`), so a bot behin
 picks one spot after another, and each walk ends `unreachable: door`. The night run of build
 e99e52e had bots do so for up to two hours, most of them inside the Wild Beast Reserve, whose
 gates the server opens only for the hall's siege.
+The new brain no longer picks those spots (`docs/navigation.md`, "Spots behind siege gates").
 
 The walker, in both brains, keeps the places its walks to a place (`Place`: spots, errands, party
 and siege walks) ended for a closed door toward. Once it holds `walkShutPlaces` (6) of them, each

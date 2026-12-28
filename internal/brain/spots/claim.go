@@ -682,7 +682,7 @@ func (s *Spots) claimEarn(here walk.NavPoint, now time.Time) bool {
 	if v.held && v.earning {
 		return true
 	}
-	all := s.candsWhere(here, now, func(*datapack.Spot, time.Time) bool { return true })
+	all := s.candsWhere(here, now, func(sp *datapack.Spot, _ time.Time) bool { return sp.Gated == 0 })
 	rich, low := s.EarnOrder(all, now)
 	i, ok := r.ClaimN(rich, 1)
 	if !ok {

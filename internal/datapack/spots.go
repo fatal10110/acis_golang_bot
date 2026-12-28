@@ -65,6 +65,10 @@ type Spot struct {
 	// Monsters are all its monsters, aggressive or not, one per spawn: what
 	// a bot weighs the spot's earnings with (#527).
 	Monsters []Mob
+	// Gated is the residence id behind whose siege gates the spot lies, so a
+	// bot that walks in cannot walk out (brain/spots MarkGated, #1633), 0 for
+	// none. It is read from the geodata, so Spots leaves it unset.
+	Gated int
 }
 
 // Mob is one kind of monster a spot spawns: its template, its level, its

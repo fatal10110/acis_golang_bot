@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/partybuffer"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // defendPlan is the monster the bot last saw hit a party mate (#939): the bot
@@ -247,10 +248,12 @@ func (p *Party) atSlot(lead Point, now time.Time) bool {
 
 // mayPull reports whether id is a monster the member may pull at now: one it may
 // fight within PullRange of the leader at lead, but one the repeated-death breaker
-// shuns (rule "farm"'s tests, with the leader for the spot).
+// shuns or that calls more monsters when hit (rule "farm"'s tests, with the leader
+// for the spot): rule "attacked" or "assist" answers one already in the fight.
 func (p *Party) mayPull(id int32, lead Point, now time.Time) bool {
 	c := p.follow.d.Combat
-	if !p.w.Monster(id) || !c.MayFight(id, now) || c.Restrained(id) || p.death.Shuns(p.w.Objects[id].NPCID, now) {
+	if !p.w.Monster(id) || !c.MayFight(id, now) || c.Restrained(id) || p.death.Shuns(p.w.Objects[id].NPCID, now) ||
+		datapack.CallsHelpers(p.w.Objects[id].NPCID) {
 		return false
 	}
 	r := int64(p.p.Party.PullRange)
