@@ -75,7 +75,7 @@ func TestRouteSafe(t *testing.T) {
 		{"through the tame spot", []Point{{X: 5000, Y: 2000}, {X: 7000, Y: 2000}}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := s.routeSafe(tt.path, 20); got != tt.want {
+			if got := s.routeSafe(tt.path, 20, t0); got != tt.want {
 				t.Errorf("routeSafe = %v, want %v", got, tt.want)
 			}
 		})
@@ -102,7 +102,7 @@ func TestFarWalkClaimsTheNearestSafe(t *testing.T) {
 	if f := s.Farm(); !f.Held || f.Spot != 0 {
 		t.Errorf("farm %+v, want the far spot", f)
 	}
-	if c, known := s.farKnown(0, here.At, 20); !known || !c.safe {
+	if c, known := s.farKnown(0, here.At, 20); !known || !s.farClear(c, t0) {
 		t.Errorf("verdict %+v known %v, want a safe one kept", c, known)
 	}
 	if _, known := s.farKnown(0, Point{X: 1000 + farReuse + 1, Y: 2000}, 20); known {

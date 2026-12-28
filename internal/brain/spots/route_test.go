@@ -123,7 +123,7 @@ func TestRouteKeepsTheVerdictOfAPlan(t *testing.T) {
 	s := rig.s
 	here := Point{X: 1000, Y: 2000}
 	// The verdict of a walk that passes nothing, which the pack would refuse were it planned.
-	s.visit.far = map[int]farRoute{0: {from: here, at: Point{X: 4500, Y: 2000}, level: 20, routed: true, safe: true}}
+	s.visit.far = map[int]farRoute{0: {from: here, at: Point{X: 4500, Y: 2000}, level: 20, routed: true}}
 	s.pickSpot(at(0))
 	if f := s.Farm(); !f.Held || f.Spot != 0 || rig.count("answer=kept") != 1 || rig.count("passes=0") != 1 {
 		t.Errorf("farms %+v, want the near spot on the verdict kept:\n%s", f, rig.buf)

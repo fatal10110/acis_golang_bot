@@ -129,10 +129,11 @@ func newShape(t *Territory) shape {
 }
 
 // newNeighborMakers indexes the aggressive monsters of d's makers: every
-// maker, whatever keeps it out of Spots (an event, banned areas, a boss, a
-// quest maker), since its monsters hit a bot at a spot all the same; only
-// the spawns that are likely quest mobs (questMob) are left out, as Spots
-// leaves them out.
+// maker the server spawns, whatever else keeps it out of Spots (an event,
+// banned areas, a boss, a quest maker), since its monsters hit a bot at a
+// spot all the same; only a maker with a spawn time (Maker.Timed), whose
+// monsters are not there, and the spawns that are likely quest mobs
+// (questMob) are left out, as Spots leaves them out.
 func (d *Datapack) newNeighborMakers() *neighborMakers {
 	nm := &neighborMakers{cells: map[[2]int32][]int32{}}
 	kinds := map[int32]*Neighbor{}
@@ -146,6 +147,9 @@ func (d *Datapack) newNeighborMakers() *neighborMakers {
 		return *k
 	}
 	for _, m := range d.Spawnlist.Makers {
+		if m.Timed() {
+			continue
+		}
 		var shapes []shape
 		var area float64
 		for _, t := range m.Territories {

@@ -30,16 +30,15 @@ const (
 
 // farRoute is the verdict on the walk to one spot (the far walk's, and since
 // #1564 the route question every claim asks, route.go): planned from from at
-// level, to at; routed when the walker has a route there, safe when it passes no
-// aggressive spot that outlevels the walker (routeHard), passed the aggressive
-// spots it comes within reach of (routePasses). The packs among them are read
-// again on every use (routeRisk): what a death taught the bot changes the
-// reading, not the route.
+// level, to at; routed when the walker has a route there, passed the aggressive
+// spots it comes within reach of (routePasses). What is on them is read again on
+// every use (farClear, routeRisk): what a death taught the bot, and the day or
+// night, change the reading, not the route.
 type farRoute struct {
-	from, at     Point
-	level        int32
-	routed, safe bool
-	passed       []routeHit
+	from, at Point
+	level    int32
+	routed   bool
+	passed   []routeHit
 }
 
 // claimFar is pickSpot's last fallback for a solo bot holding no spot (#915),
@@ -90,7 +89,7 @@ func (s *Spots) claimFar(here walk.NavPoint, now time.Time) bool {
 			routed++
 			c = s.farSafe(f.i, here, safe)
 		}
-		if !c.safe {
+		if !s.farClear(c, now) {
 			v.farUnsafe = v.farUnsafe || c.routed
 			continue
 		}
@@ -119,8 +118,8 @@ func (s *Spots) farKnown(i int, at Point, level int32) (farRoute, bool) {
 
 // farSafe plans the walker's route from here to spot i's point on walkable
 // ground (spotPoint) as the walker plans it (walk.Walker.HierRoute, the doors as they
-// stand: the walk that follows takes that route) and keeps the verdict: safe when the
-// route exists and passes no spot that outlevels for a walker of level.
+// stand: the walk that follows takes that route) and keeps what it passes, for a walker
+// of level.
 func (s *Spots) farSafe(i int, here walk.NavPoint, level int32) farRoute {
 	v, w := &s.visit, s.walker
 	c := farRoute{from: here.At, level: level}
@@ -134,7 +133,6 @@ func (s *Spots) farSafe(i int, here walk.NavPoint, level int32) farRoute {
 				path = append(path, fromLoc(l))
 			}
 			c.passed = s.routePasses(path, i)
-			c.safe = !s.routeHard(c.passed, int(c.level))
 		}
 	}
 	if v.far == nil {
@@ -153,12 +151,18 @@ func (s *Spots) farSafe(i int, here walk.NavPoint, level int32) farRoute {
 	return c
 }
 
+// farClear reports whether the walk of c is safe at now: there is one, and it passes no
+// spot that outlevels its walker (routeHard).
+func (s *Spots) farClear(c farRoute, now time.Time) bool {
+	return c.routed && !s.routeHard(c.passed, int(c.level), now)
+}
+
 // routeSafe reports whether a walk along path passes no spot whose aggressive
 // monsters outlevel a bot of level by more than the spot fit allows (AggroLevel
 // above level plus SpotPolicy.AggroAboveOf): no leg comes within such a spot's
 // AggroRange of its territory, where its monsters roam.
-func (s *Spots) routeSafe(path []Point, level int) bool {
-	return !s.routeHard(s.routePasses(path, -1), level)
+func (s *Spots) routeSafe(path []Point, level int, now time.Time) bool {
+	return !s.routeHard(s.routePasses(path, -1), level, now)
 }
 
 // legNear reports whether the leg from a to b on the X/Y plane comes within rng

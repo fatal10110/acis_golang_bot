@@ -52,7 +52,15 @@ func (s *Spots) DeathBars(sp *datapack.Spot, now time.Time) bool {
 // and the spot is avoided. Else the path a trip was on ends, the spot held before goes back
 // with its want claims, and the new one is held (claimHuntSpot's tail). Off: false.
 func (s *Spots) TakeHunt(i int, at Point, weight int) bool {
-	if !s.active() || !s.routeKeeps(i, weight, "hunt", false) {
+	if !s.active() {
+		return false
+	}
+	// No pick runs here: the walk is asked at the clock's time, which its day or night,
+	// and the avoid of a refusal, turn on.
+	if s.clock != nil {
+		s.visit.route.now = s.clock.Now()
+	}
+	if !s.routeKeeps(i, weight, "hunt", false) {
 		return false
 	}
 	s.endOnward()
