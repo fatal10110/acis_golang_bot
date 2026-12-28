@@ -38,13 +38,15 @@ func TestDiedRecordDebuffs(t *testing.T) {
 }
 
 // TestDiedRecordSpotMonster holds the killer's level: the level the spot the
-// bot farms gives its monster (Monsters, then Mobs; npc_of_spot true), and
-// none from a monster the spot does not spawn (npc_of_spot false).
+// bot farms gives its monster (Monsters, then Mobs, then the escorts in
+// Minions; npc_of_spot true), and none from a monster the spot does not spawn
+// (npc_of_spot false).
 func TestDiedRecordSpotMonster(t *testing.T) {
 	r := newRig(t)
 	r.cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{{
 		Maker: "wolves", MinLevel: 10, MaxLevel: 12,
 		Monsters: []datapack.Mob{{NPCID: wolfNPC, Level: 14}}, Mobs: []datapack.Mob{{NPCID: boarNPC, Level: 9}},
+		Minions: []datapack.Mob{{NPCID: 20004, Level: 11}, {NPCID: wolfNPC, Level: 3}},
 	}}, 1)
 	r.spots = spots.New(spots.Deps{World: r.w, Persona: r.persona, Cfg: r.cfg, Build: r.build})
 	r.rebuild()
@@ -55,14 +57,15 @@ func TestDiedRecordSpotMonster(t *testing.T) {
 	r.killedBy(wolfID, wolfNPC, at(time.Minute))
 	r.killedBy(boarID, boarNPC, at(2*time.Minute))
 	r.killedBy(0x20000003, 20003, at(3*time.Minute))
+	r.killedBy(0x20000004, 20004, at(4*time.Minute))
 	got := r.records("bot: died")
-	if len(got) != 3 {
-		t.Fatalf("%d records, want 3", len(got))
+	if len(got) != 4 {
+		t.Fatalf("%d records, want 4", len(got))
 	}
 	for i, want := range []struct {
 		npc, level float64
 		ofSpot     bool
-	}{{float64(wolfNPC), 14, true}, {float64(boarNPC), 9, true}, {20003, 0, false}} {
+	}{{float64(wolfNPC), 14, true}, {float64(boarNPC), 9, true}, {20003, 0, false}, {20004, 11, true}} {
 		rec := got[i]
 		if rec["spot"] != "wolves" || rec["npc"] != want.npc || rec["npc_level"] != want.level || rec["npc_of_spot"] != want.ofSpot {
 			t.Errorf("record %d = spot %v npc %v level %v of spot %v, want wolves %v %v %v",
