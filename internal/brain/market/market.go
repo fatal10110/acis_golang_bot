@@ -209,6 +209,8 @@ type Market struct {
 	pdem     partyDemand
 	ownKeeps bool
 	scrolls  map[int32][]int32
+	// inters are the scrolls of the ungraded intermediates (intermediates), built once.
+	inters map[int32]bool
 }
 
 // New returns the market of a bot.
