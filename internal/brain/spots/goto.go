@@ -12,8 +12,9 @@ import (
 // registry's, the stay the outcome log records, the want claims), and the spot
 // is held with weight 1 and walked to at once, and moved is true. It returns
 // why it cannot: ErrNoSpots for a registry that is none (and for a feature that
-// is off), ErrUnknownSpot, ErrSpotFull. A spot already held is no change: nil
-// and not moved.
+// is off), ErrUnknownSpot, ErrSpotFull. A spot already held is no move: nil and
+// not moved, and the order is recorded on it (a day or night change before the
+// order no longer takes the spot).
 func (s *Spots) GoTo(name string, now time.Time) (moved bool, err error) {
 	if !s.active() {
 		return false, botclient.ErrNoSpots
@@ -27,6 +28,7 @@ func (s *Spots) GoTo(name string, now time.Time) (moved bool, err error) {
 	case !ok:
 		return false, botclient.ErrUnknownSpot
 	case s.visit.held && s.visit.idx == i:
+		s.visit.ordered = now // no move, but the order stands (switchedOff)
 		return false, nil
 	}
 	if _, ok := r.Claim([]int{i}); !ok {

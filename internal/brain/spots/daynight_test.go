@@ -177,6 +177,26 @@ func TestOrderedSpotStaysUntilTheNextChange(t *testing.T) {
 	}
 }
 
+// TestOrderToTheHeldSpotStands holds that an order to the spot the bot already
+// holds stands as one that moved it: given after the change, it keeps the spot
+// past the bot's own give-up.
+func TestOrderToTheHeldSpotStands(t *testing.T) {
+	s := clocked(t, halfSpots(), gameTime(1437))
+	s.Rule(at(0))
+	if got := farmed(s); got != "day" {
+		t.Fatalf("farms %q, want the day spot", got)
+	}
+	// Night falls 30 s on.
+	const nightFalls = 30 * time.Second
+	if moved, err := s.GoTo("day", at(nightFalls+10*time.Second)); moved || err != nil {
+		t.Fatalf("GoTo = %v, %v", moved, err)
+	}
+	s.Rule(at(nightFalls + time.Minute + switchDelay(selfID)))
+	if got := farmed(s); got != "day" {
+		t.Fatalf("farms %q, want the ordered day spot", got)
+	}
+}
+
 // TestSwitchDelaySpreads holds the leavers apart: ids handed out in a row or in
 // a stride leave over the whole window.
 func TestSwitchDelaySpreads(t *testing.T) {

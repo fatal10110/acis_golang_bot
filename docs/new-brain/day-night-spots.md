@@ -8,7 +8,7 @@ The new brain only (`internal/brain/spots`, `daynight.go`); the present brain pi
   aligned to the server's local midnight.
 - `on_day_night_spawn` is the one maker that reads it (`script/maker/on_day_night_spawn.go`): its memo `IsNight` 1 keeps
   it on by night, 0 by day. It checks once a minute, so a change takes effect 0-60 s after 00:00 or 06:00, and switching
-  off deletes its monsters. The datapack has 132 night and 64 day makers: many night makers have no day twin.
+  off deletes its monsters. The datapack has 66 night and 32 day makers: many night makers have no day twin.
 - The client is told the time by CharSelected (`GameTime`, the minute of the day) at every login. The sun packets
   (SunRise, SunSet) are sent by a GM's `//atmosphere sky` alone, which changes no clock, so the bot does not read them.
 
