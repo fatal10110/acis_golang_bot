@@ -104,7 +104,8 @@ func TestEnterGame(t *testing.T) {
 	}
 	npcInfo := packet(0x16, 0x10000002, 20101)
 	enter := append(gameStart[:4:4], sendStep(npcInfo), sendStep(userInfo(-71000, 258000, -3100, 49152, objectID)))
-	wantSelf := Self{ObjectID: objectID, X: -71000, Y: 258000, Z: -3100, Heading: 49152, Burst: [][]byte{npcInfo}, Slots: 1}
+	// The game minute is CharSelected's (charSelectedPacket).
+	wantSelf := Self{ObjectID: objectID, X: -71000, Y: 258000, Z: -3100, Heading: 49152, Burst: [][]byte{npcInfo}, Slots: 1, GameMinute: 720, HasGameMinute: true}
 	cat := func(parts ...[]step) []step {
 		var out []step
 		for _, p := range parts {
@@ -165,7 +166,8 @@ func TestEnterGame(t *testing.T) {
 				t.Fatal(err)
 			}
 			if self.ObjectID != tt.want.ObjectID || self.X != tt.want.X || self.Y != tt.want.Y || self.Z != tt.want.Z ||
-				self.Heading != tt.want.Heading || len(self.Burst) != len(tt.want.Burst) {
+				self.Heading != tt.want.Heading || len(self.Burst) != len(tt.want.Burst) ||
+				self.GameMinute != tt.want.GameMinute || self.HasGameMinute != tt.want.HasGameMinute {
 				t.Fatalf("Self = %+v, want %+v", self, tt.want)
 			}
 			for i := range self.Burst {

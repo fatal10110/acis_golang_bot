@@ -43,6 +43,10 @@ type visit struct {
 	earning bool
 	// arrived is set once the bot reached the spot's centre.
 	arrived bool
+	// ordered is when an order put the bot on the spot held (GoTo), zero for a
+	// spot it claimed itself: only a later day or night change takes an ordered
+	// spot from it (switchedOff).
+	ordered time.Time
 	// fights is the running pick's memo of the spots' pack fights, nil between
 	// picks (fightMemo).
 	fights *fightMemo

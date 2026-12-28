@@ -73,8 +73,8 @@ func TestDecodeHandshakeReplies(t *testing.T) {
 	if got, err := DecodeCharCreateFail(packet(0x1a, 2)); err != nil || got != 2 {
 		t.Errorf("CharCreateFail = %d, %v; want 2", got, err)
 	}
-	if got, err := DecodeCharSelected(charSelected("bot7")); err != nil || got != "bot7" {
-		t.Errorf("CharSelected = %q, %v; want bot7", got, err)
+	if got, err := DecodeCharSelected(charSelected("bot7")); err != nil || got != (Selected{Name: "bot7", GameMinute: 720}) {
+		t.Errorf("CharSelected = %+v, %v; want bot7 at minute 720", got, err)
 	}
 	for name, err := range map[string]error{
 		"AuthLoginFail trailing": second(DecodeAuthLoginFail(packet(0x14, 4, byte(0)))),

@@ -682,7 +682,7 @@ func (s *Spots) claimEarn(here walk.NavPoint, now time.Time) bool {
 	if v.held && v.earning {
 		return true
 	}
-	all := s.candsWhere(here, now, func(sp *datapack.Spot, _ time.Time) bool { return sp.Gated == 0 })
+	all := s.candsWhere(here, now, func(sp *datapack.Spot, now time.Time) bool { return sp.Gated == 0 && !s.halfOff(sp, now) })
 	rich, low := s.EarnOrder(all, now)
 	i, ok := r.ClaimN(rich, 1)
 	if !ok {
@@ -817,6 +817,7 @@ func (s *Spots) leaveSpot() {
 		s.hooks.Left()
 	}
 	v.idx, v.held, v.beside, v.lower, v.demand, v.earning, v.at, v.arrived, v.weight = 0, false, false, false, false, false, Point{}, false, 0
+	v.ordered = time.Time{}
 }
 
 // now is the clock's time, the zero time without one.

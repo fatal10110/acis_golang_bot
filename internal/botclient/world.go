@@ -19,6 +19,9 @@ const snapDrift = 200
 // reckoned from the last movement report, so readers pass the current time.
 type World struct {
 	Self SelfState
+	// gameMidnight is an instant the server's in-game day began, from the game
+	// time CharSelected gave; zero while the time is not known (DayNight).
+	gameMidnight time.Time
 	// gen counts the events applied but the moves and the status and looks
 	// of other objects, which change nothing of the bot's own: a cache of
 	// values derived from the bot's character that checked its inputs at
@@ -755,11 +758,38 @@ func buildWorld(self Self, evs []Event, now time.Time) *World {
 		Attackers:  make(map[int32]*Attacker),
 		Ground:     make(map[int32]GroundItem),
 	}
+	if self.HasGameMinute {
+		w.gameMidnight = now.Add(-time.Duration(self.GameMinute) * gameMinute)
+	}
 	for _, ev := range evs {
 		w.Apply(ev, now)
 	}
 	w.startMeter()
 	return w
+}
+
+// The server's in-game clock (its task/gameclock.go): a game minute takes 10 s,
+// so a day of 1440 takes four hours, and night is 00:00-05:59.
+const (
+	gameMinute = 10 * time.Second
+	gameDay    = 24 * 60 * gameMinute
+	gameNight  = 6 * 60 * gameMinute
+)
+
+// DayNight reports whether it is night on the server at now and the instant it
+// last turned day or night, by the game time CharSelected gave at login; ok is
+// false while that time is not known. The estimate runs late, never early: the
+// server sends whole minutes (up to 10 s behind), and the world is born after
+// CharSelected arrived.
+func (w *World) DayNight(now time.Time) (night bool, since time.Time, ok bool) {
+	if w.gameMidnight.IsZero() {
+		return false, time.Time{}, false
+	}
+	phase := now.Sub(w.gameMidnight) % gameDay
+	if phase < gameNight {
+		return true, now.Add(-phase), true
+	}
+	return false, now.Add(gameNight - phase), true
 }
 
 // Object is the record of id, nil for the bot's own character or an

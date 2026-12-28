@@ -247,8 +247,8 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 	if err != nil {
 		return Self{}, gameDecodeError("CharSelected", selected, err)
 	}
-	if got != name {
-		return Self{}, fmt.Errorf("selected slot %d as %q, server selected %q", slot, name, got)
+	if got.Name != name {
+		return Self{}, fmt.Errorf("selected slot %d as %q, server selected %q", slot, name, got.Name)
 	}
 	if err := g.send(ctx, botwire.EncodeEnterWorld()); err != nil {
 		return Self{}, fmt.Errorf("send EnterWorld: %w", err)
@@ -273,6 +273,7 @@ func (g *GameConn) enterGame(ctx context.Context, account string, keys SessionKe
 			}
 			self.Name = name
 			self.Slots = len(slots)
+			self.GameMinute, self.HasGameMinute = got.GameMinute, true
 			self.Burst = burst
 			self.UserInfo = append([]byte(nil), raw...)
 			return self, nil
