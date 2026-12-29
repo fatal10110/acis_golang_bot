@@ -75,9 +75,13 @@ type Hooks struct {
 	// BuysItem reports whether the workshop wants posted customer sale e's item at its price
 	// (buysItem): false with the market off.
 	BuysItem func(e Handover) bool
-	// PostItemSale posts the visit's customer sale of an item the bot holds (postItemSale):
-	// false with the market off.
+	// PostItemSale posts a customer sale of an item the bot holds (postItemSale): false with
+	// the market off.
 	PostItemSale func(now time.Time) bool
+	// ItemSaleOver ends the posted customer sale of item: sold, before the world applies the
+	// trade's end, or failed or dropped, the bot dead or out of town. Nothing with the market
+	// off.
+	ItemSaleOver func(item int32, sold bool)
 
 	// MemberActive reports whether a clan crafter takes the project (memberActive): false
 	// with the clan off. RecipeScrolls is the recipe scrolls by the scroll they register

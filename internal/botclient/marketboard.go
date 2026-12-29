@@ -599,13 +599,15 @@ func (r *StoreRegistry) PostCraftHandover(customer, crafter int32, town int, row
 // PostItemSale posts holder's customer sale of one item in registry town
 // at now (DH6, customersale.go), claimable by buyers at price adena, and
 // reports its id: holder's live one of item when there is one, its buyers
-// and price set while it is still unclaimed. The post waits ttl.
+// and price set while it is still unclaimed. A done one is a sale that is
+// over, not holder's live one: the post is a new entry beside it (#1669).
+// The post waits ttl.
 func (r *StoreRegistry) PostItemSale(holder, item int32, town int, buyers []int32, price int32, ttl time.Duration, now time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
 	for id, h := range r.board.handovers {
-		if h.customer == holder && h.item == item {
+		if h.customer == holder && h.item == item && h.state != HandoverDone {
 			if h.state == HandoverPosted && (h.price != price || !slices.Equal(h.crafters, buyers)) {
 				h.crafters, h.price = slices.Clone(buyers), price
 				r.board.putHandover(id, h)

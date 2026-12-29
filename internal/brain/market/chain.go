@@ -392,10 +392,11 @@ func (m *Market) ChainLacks(sold bool) []needs.Row {
 	return m.chainLacks(sold)
 }
 
-// Arrived arms the chain's withdrawal at a town visit: a supply trip's arrival in town
-// (the kernel's derived TownArrived, the present townArrival). Off: nothing.
+// Arrived arms the chain's withdrawal at a town visit and starts the visit's customer sales
+// afresh: a supply trip's arrival in town (the kernel's derived TownArrived, the present
+// townArrival). Off: nothing.
 func (m *Market) Arrived() {
 	if m != nil {
-		m.chain.due = true
+		m.chain.due, m.items = true, itemVisit{}
 	}
 }

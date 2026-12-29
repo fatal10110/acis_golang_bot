@@ -73,6 +73,7 @@ The package builds `Action`s only; the kernel's one writer sends them.
 | `RequestRecipeShopMakeInfo` | one per 10 s, within `MPWait` (3 min) |
 | the peek | one per `PeekGap` (2 min) |
 | the chain's warehouse request | the warehouse's own: opens a minute apart, one request per open |
+| a customer sale's trade request | one a post, at most `itemVisitPosts` (4) posts a town visit, within `itemVisitWait` (20 min) of the first |
 
 ## Decisions
 
@@ -134,6 +135,41 @@ marks ready only while it stands still, and a seller asks only a claimer that st
 one that walks or stands farther off. A hand-over trade that times out logs `hand-over trade timed out` with
 the rows, the confirms, the distance and who walks. All hand-overs share these two gates; the releases are
 the sales' alone, so a project's and a crafting hand-over keep their entries.
+
+## A town visit's sales (#1667, new brain only)
+
+The present brain posts one customer sale of one unit a supply trip's arrival. The new brain posts
+several, one after the other, a bot at most one post at a time (`market/salevisit.go`).
+
+| Rule | Value |
+| --- | --- |
+| number | at most `itemVisitPosts`, 4 posts a visit, one unit each |
+| time | all posts wait within `itemVisitWait` (`SaleRosterTTL`, 20 min) of the first: the longest the one post of the present brain waits. A later post waits what is left, and none is made with less than `HandoverPostTTL` (5 min) left. A claim made late runs its own claim window past it, as before |
+| order | the found-only materials last, then the most over the merchant's price first |
+| the first post | any buyer, waiting the whole window; `HandoverPostTTL` for one that names no workshop while a workshop's want waits behind it |
+| a later post | only an item a workshop of the town wants, the same item again while one still does |
+| the next post | once the one before sold, or expired or was released by its claimer, in the same decision |
+| the visit's sales end | a trade request ended without a trade, the bot died or left the town, or a decision found nothing to post |
+
+The trade's end comes before the `InventoryUpdate` that takes the sold unit out of the bag, so the
+market counts the sold unit gone by itself (`ItemSaleOver`). A visit that posted a project's, a
+crafting or a scroll hand-over posts no item sale, as before.
+
+A workshop claims the customer sale at the highest price first (`itemSalesByPrice`), the oldest of
+a price first; every other post keeps its place in the board's order. So a cheap material's post
+holds back no crafted one's.
+
+Why the first post's wait is cut: in night 5 (build ba0b716) 1,256 of the 3,450 expired posts were
+of three pieces at 1.0 to 1.5 million adena that only customers buy (7890: 926 expired, 48 sold).
+The most over the merchant first puts them ahead of every material. Of the customers' claims of a
+post that sold, 74 % came within 5 min; of the workshops', 53 %, so a workshop's post keeps the
+whole window.
+
+The workshops' side, from the same night: 30 workshops made 2,179 purchases; at 39 s a trade that
+is 24 of their 315 bot-hours. With at most 4 posts for the one of before, the ceiling is four times
+the purchases, 94 hours, if every sale were followed by three more that all sold. A workshop still
+holds one claim at a time and pays only past its adena floor, and a later post finds its seller
+beside the workshop already (the walk is most of a trade's time; not measured).
 
 ## Specs the demand lane must register with its entry
 

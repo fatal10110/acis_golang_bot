@@ -1,0 +1,153 @@
+package market
+
+import (
+	"cmp"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+)
+
+// The customer sales of one town visit (#1667, docs/demand-hunts.md "The customer sale"): the
+// visit's first post goes to whoever pays the most over a merchant, and once it sold, or
+// expired unclaimed, further ones follow one after the other for the items a workshop of the
+// town wants, a bot at most one post at a time.
+const (
+	// itemVisitPosts is the most customer sales one town visit posts, one unit each.
+	itemVisitPosts = 4
+	// itemVisitWait is how long one town visit's posts wait, all of them, from the first: one
+	// post's longest window, so a visit of several posts waits unclaimed no longer than a
+	// visit of one did. A later post waits what is left of it, and none is made with less
+	// than HandoverPostTTL left. A claim made late in it runs its own claim window past it.
+	itemVisitWait = botclient.SaleRosterTTL
+)
+
+// itemVisit is the town visit's customer sales, reset at a supply trip's arrival (Arrived)
+// and by its first post.
+type itemVisit struct {
+	// posts counts the visit's posts, town is the first one's and end is when the window of
+	// all of them ends.
+	posts, town int
+	end         time.Time
+	// over ends the visit's sales: a sale failed, the bot left the town or died, or a
+	// decision found nothing left to post.
+	over bool
+	// sold is the item of the last sale and left its units once that one is gone: the trade's
+	// end comes before the InventoryUpdate that takes the unit out of the bag.
+	sold, left int32
+}
+
+// more reports whether the visit may post another sale after its first.
+func (v *itemVisit) more() bool { return v.posts > 0 && v.posts < itemVisitPosts && !v.over }
+
+// saleOffer is one carried item a customer sale may post now: its buyers and price
+// (itemBuyers), and whether a workshop of the town that wants it is among them.
+type saleOffer struct {
+	item   int32
+	buyers []int32
+	price  int64
+	shop   bool
+}
+
+// saleOffers are the carried items (saleItems) whose buyers in town offer more than a
+// merchant pays, in the order a visit posts them: the found-only materials after the rest
+// (a buy store takes them besides), then the most over the merchant's price first, so a
+// cheap raw material holds back no crafted one; ties keep the order of saleItems.
+func (m *Market) saleOffers(town int, now time.Time) []saleOffer {
+	wants := m.readBoard(now).Wants()
+	var out []saleOffer
+	for _, item := range m.saleItems() {
+		if item == m.items.sold && m.items.left <= 0 {
+			continue
+		}
+		buyers, price := m.itemBuyers(item, town, now)
+		if len(buyers) == 0 || price <= m.merchantPays(item) {
+			continue
+		}
+		shop := false
+		for _, w := range wants {
+			shop = shop || w.Item() == item && slices.Contains(buyers, w.Owner())
+		}
+		out = append(out, saleOffer{item: item, buyers: buyers, price: price, shop: shop})
+	}
+	over := func(o saleOffer) int64 { return o.price - m.merchantPays(o.item) }
+	slices.SortStableFunc(out, func(a, b saleOffer) int {
+		if x, y := m.foundOnly(a.item), m.foundOnly(b.item); x != y {
+			if x {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Compare(over(b), over(a))
+	})
+	return out
+}
+
+// PostItemSale posts a customer sale of a carried item and reports whether it did: the bot in
+// a town of the board with a customer sale route (itemSaleOn). The visit's first post is the
+// trade's armed Run.Post: the first of saleOffers, waiting the whole window (itemVisitWait),
+// but HandoverPostTTL for one no workshop is named in while a workshop's want waits behind
+// it, since a customer that comes does so early. Each later post, made once the one before
+// it sold or expired, is the first offer a workshop of the town wants, the same item again
+// while one still does, at most itemVisitPosts a visit. It is the trade's Hooks.PostItemSale.
+// Off: false.
+func (m *Market) PostItemSale(now time.Time) bool {
+	if !m.on() {
+		return false
+	}
+	r, h, v := m.registry(), m.d.Trade.Hand(), &m.items
+	first := h.Post
+	if r == nil || !first && !v.more() || !m.itemSaleOn() {
+		return false
+	}
+	town, ok := m.d.Trade.BoardTown(now)
+	if !ok || !first && (town != v.town || v.end.Sub(now) < botclient.HandoverPostTTL) {
+		v.over = true
+		return false
+	}
+	offers := m.saleOffers(town, now)
+	wanted := func(o saleOffer) bool { return o.shop }
+	i := 0
+	if !first {
+		i = slices.IndexFunc(offers, wanted)
+	}
+	if i < 0 || i >= len(offers) {
+		v.over = !first
+		return false
+	}
+	o := offers[i]
+	if first {
+		*v = itemVisit{town: town, end: now.Add(itemVisitWait)}
+	}
+	ttl := v.end.Sub(now)
+	if !o.shop && slices.ContainsFunc(offers, wanted) {
+		ttl = min(ttl, botclient.HandoverPostTTL)
+	}
+	v.posts++
+	p := int32(min(o.price, math.MaxInt32))
+	id := r.PostItemSale(m.d.World.Self.ObjectID, o.item, town, o.buyers, p, ttl, now)
+	h.Post, h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells = false, id, time.Time{}, false, 0, o.item, p, nil, true
+	m.log().Info("demand: item sale posted", "item", o.item, "price", p, "town", town, "buyers", len(o.buyers), "post", v.posts, "workshop", o.shop, "wait", ttl)
+	return true
+}
+
+// ItemSaleOver is the end of the visit's posted sale of item, told by the trade: a sold one
+// leaves one unit fewer for the next post, a failed or dropped one ends the visit's sales. It
+// is the trade's Hooks.ItemSaleOver. Off: nothing.
+func (m *Market) ItemSaleOver(item int32, sold bool) {
+	if !m.on() {
+		return
+	}
+	if !sold {
+		m.items.over = true
+		return
+	}
+	var spare int32
+	for _, it := range m.d.World.Inventory.Items {
+		if it.TemplateID == item && !it.Equipped {
+			spare += it.Count
+		}
+	}
+	m.items.sold, m.items.left = item, spare-1
+}

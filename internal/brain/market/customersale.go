@@ -3,7 +3,6 @@ package market
 import (
 	"cmp"
 	"maps"
-	"math"
 	"slices"
 	"time"
 
@@ -16,9 +15,10 @@ import (
 // The customer sale (DH6, docs/demand-hunts.md "Routing and fulfillment"): a bot that holds an
 // item a customer demands (a demand piece with a pays) or a workshop wants (a material want,
 // DH1) sells it to that buyer through a board hand-over of its own kind (PostItemSale): on a
-// supply trip's arrival in a board town it posts the sale of one such item, the buyers at the
-// highest price named, a customer at its pays, a workshop at its want's price, and only above
-// what a merchant pays for it (merchantPays). A buyer claims it in the post's town: a workshop
+// supply trip's arrival in a board town it posts the sale of one unit of such an item, the
+// buyers at the highest price named, a customer at its pays, a workshop at its want's price,
+// and only above what a merchant pays for it (merchantPays), and then further ones one after
+// the other (salevisit.go). A buyer claims it in the post's town: a workshop
 // in its town spell (the trade's handoverClaim), a customer wherever it stands in that town
 // (ItemBuy), which a posted sale naming it calls to from its spot (BuyTown, the supply trip's
 // CauseBuy). The claimer stands ready, the holder walks to it and sends the trade request, the
@@ -27,7 +27,8 @@ import (
 //
 // Pacing: the hand-over's (internal/brain/trade): one trade request per claim, its answer
 // bounded by the server's request expiry, one add and one confirm a side, the board's post
-// (SaleRosterTTL) and claim (HandoverWait) windows; the walk is the kernel's frame pacer's,
+// (SaleRosterTTL) and claim (HandoverWait) windows, a town visit's itemVisitPosts posts
+// within itemVisitWait; the walk is the kernel's frame pacer's,
 // the customer's trip to the post's town the supply trip's (its gap, the gatekeeper trip's
 // Travel.Gap). Nothing on the wire is new.
 
@@ -157,8 +158,8 @@ func (m *Market) keepsOwn(t int32) bool {
 
 // saleItems are the templates of the carried items the bot may post a customer sale of:
 // those of an unequipped stack that sells, lowest first, the found-only materials after the
-// rest. A town visit posts one sale, and their low ids would hold back every other item's; a
-// buy store takes them besides (storeJunk).
+// rest: their low ids would hold back every other item's, and a buy store takes them besides
+// (storeJunk). A town visit posts them in the order of saleOffers.
 func (m *Market) saleItems() []int32 {
 	var out []int32
 	for _, it := range m.d.World.Inventory.Items {
@@ -224,37 +225,6 @@ func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64
 	}
 	slices.Sort(buyers)
 	return buyers, best
-}
-
-// PostItemSale posts a customer sale of a carried item (saleItems) once per town visit and
-// reports whether it did: the bot in a town of the board with a customer sale route
-// (itemSaleOn), the first item whose buyers (itemBuyers) offer more than a merchant pays for
-// it. The post waits SaleRosterTTL: a customer comes from its spot to claim it. It is the
-// trade's Hooks.PostItemSale. Off: false.
-func (m *Market) PostItemSale(now time.Time) bool {
-	if !m.on() {
-		return false
-	}
-	r, h := m.registry(), m.d.Trade.Hand()
-	if r == nil || !h.Post || !m.itemSaleOn() {
-		return false
-	}
-	town, ok := m.d.Trade.BoardTown(now)
-	if !ok {
-		return false
-	}
-	for _, item := range m.saleItems() {
-		buyers, price := m.itemBuyers(item, town, now)
-		if len(buyers) == 0 || price <= m.merchantPays(item) {
-			continue
-		}
-		p := int32(min(price, math.MaxInt32))
-		id := r.PostItemSale(m.d.World.Self.ObjectID, item, town, buyers, p, botclient.SaleRosterTTL, now)
-		h.Post, h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells = false, id, time.Time{}, false, 0, item, p, nil, true
-		m.log().Info("demand: item sale posted", "item", item, "price", p, "town", town, "buyers", len(buyers))
-		return true
-	}
-	return false
 }
 
 // BuysItem reports whether the bot claims customer sale e: its own posted price for e's item

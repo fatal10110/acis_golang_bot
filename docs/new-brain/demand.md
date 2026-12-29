@@ -133,7 +133,8 @@ project, crafting, store, valuables).
 
 The demand code sends nothing of its own. The hunt's claims and walks go through the spots' rule and the kernel's frame
 pacer (the leader looks for its hunt spot once per `spotRetry`); the sale trip is the supply trip's (`supplyTripGap`);
-the customer sale's trade is the trade's: one request per claim (15 s), one add and one confirm a side; the board's
+the customer sale's trade is the trade's: one request per claim (15 s), one add and one confirm a side, a town visit's
+sales bounded in number and time ([market](market.md), "A town visit's sales", #1667); the board's
 writes (`SetDemand`, `SetWants`, claims, posts) are in-process, no wire. The publish is bounded by `demandGap` (a minute)
 and the tick by `demandCheck` (5 s).
 
