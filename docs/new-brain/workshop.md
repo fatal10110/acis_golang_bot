@@ -82,7 +82,18 @@ A workshop with a full page deletes one recipe to learn one (`workshop/forget.go
   (bots online now), so two copies always stay; of several, the one the most know;
 - the scroll is in the bag before the deletion (`Workshop.Room` is asked by the recipe errand just
   before the scroll's use), so nothing is lost to a sale that fails;
-- no craft step's make loop runs (its plan is of the book as it was).
+- no craft step's make loop runs (its plan is of the book as it was);
+- ten minutes have passed since the session's start (`rosterSettle`, #1653). The count of the recipe to
+  learn is of the books on the roster: while the fleet logs in under its pacing, a recipe many know
+  looks short (the home run of 2026-12-28: 28 of the first 73 deletions made room for a recipe more
+  than three of the 30 workshops knew). Until then a full page takes no scroll, so none is bought,
+  wanted, hunted or deleted for. A bot that restarts alone waits too.
+
+A page with places left does not wait: it takes a short scroll from the start, though the count may be
+short then too. Such a buy costs the scroll and a free place and deletes nothing; holding it back would
+list every scroll as passed in the workshop's roster entry, so no seller would name or call it.
+The spare scroll (`view.Shelf.Spare`) and the count of the recipe that goes need no wait: a short
+count there only keeps a scroll and a recipe.
 
 Never deleted (`Workshop.keptRecipes`): a shot the workshop sells from; an intermediate no other
 recipe of the book makes, of the whole chain (through every step, learned or not) of a recipe of the
