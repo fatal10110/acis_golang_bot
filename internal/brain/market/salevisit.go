@@ -21,6 +21,9 @@ const (
 	// visit of one did. A later post waits what is left of it, and none is made with less
 	// than HandoverPostTTL left. A claim made late in it runs its own claim window past it.
 	itemVisitWait = botclient.SaleRosterTTL
+	// namedLogged is the most buyers, by object id, a post's log line names: enough to tell
+	// the customers that never come from one next run.
+	namedLogged = 8
 )
 
 // itemVisit is the town visit's customer sales, reset at a supply trip's arrival (Arrived)
@@ -141,9 +144,10 @@ func (m *Market) shopUnits(item int32, town int, now time.Time) int64 {
 
 // PostItemSale posts a customer sale of a carried item and reports whether it did: the bot in
 // a town of the board with a customer sale route (itemSaleOn). The visit's first post is the
-// trade's armed Run.Post: the first of saleOffers, waiting the whole window (itemVisitWait),
-// but HandoverPostTTL for one no workshop is named in while a workshop's want waits behind
-// it, since a customer that comes does so early. Each later post, made once the one before
+// trade's armed Run.Post: the first of saleOffers. One a workshop is named in waits the whole
+// window (itemVisitWait); one only customers are named in waits customerWait at most, and
+// HandoverPostTTL while a workshop's want waits behind it, since a customer that comes does so
+// early. Each later post, made once the one before
 // it sold or expired, is the first offer a workshop of the town wants, the same item again
 // while one still does, at most itemVisitPosts a visit. It is the trade's Hooks.PostItemSale.
 // Off: false.
@@ -176,14 +180,18 @@ func (m *Market) PostItemSale(now time.Time) bool {
 		*v = itemVisit{town: town, end: now.Add(itemVisitWait)}
 	}
 	ttl := v.end.Sub(now)
-	if !o.shop && slices.ContainsFunc(offers, wanted) {
-		ttl = min(ttl, botclient.HandoverPostTTL)
+	if !o.shop {
+		ttl = min(ttl, m.customerWait(o.item, o.buyers, now))
+		if slices.ContainsFunc(offers, wanted) {
+			ttl = min(ttl, botclient.HandoverPostTTL)
+		}
 	}
+	m.posted = postedSale{item: o.item, buyers: o.buyers, shop: o.shop}
 	v.posts++
 	p := int32(min(o.price, math.MaxInt32))
 	id := r.PostItemSale(m.d.World.Self.ObjectID, o.item, town, o.buyers, p, ttl, now)
 	h.Post, h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells = false, id, time.Time{}, false, 0, o.item, p, nil, true
-	m.log().Info("demand: item sale posted", "item", o.item, "price", p, "town", town, "buyers", len(o.buyers), "post", v.posts, "workshop", o.shop, "wait", ttl)
+	m.log().Info("demand: item sale posted", "item", o.item, "price", p, "town", town, "buyers", len(o.buyers), "named", o.buyers[:min(len(o.buyers), namedLogged)], "post", v.posts, "workshop", o.shop, "wait", ttl)
 	return true
 }
 
@@ -216,4 +224,5 @@ func (m *Market) ItemSaleOver(item int32, sold bool) {
 		}
 	}
 	m.items.sold, m.items.left = item, spare-1
+	delete(m.unclaimed, item)
 }

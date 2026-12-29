@@ -339,6 +339,7 @@ func (m *Market) claimItemSale(now time.Time) bool {
 // (the supply trip's CauseBuy): the post's town, the zero point when it is the board town of
 // the town the trip starts at (Trip.TripStart: where the bot's Scroll of Escape lands, else
 // the town it walks to); false for none, and for a bot with karma, which takes no gatekeeper.
+// The post is the oldest it buys that still waits itemCallLead: one ending sooner calls nobody.
 func (m *Market) buyTown(now time.Time) (botclient.Point, bool) {
 	if !m.on() {
 		return botclient.Point{}, false
@@ -348,10 +349,11 @@ func (m *Market) buyTown(now time.Time) (botclient.Point, bool) {
 		return botclient.Point{}, false
 	}
 	posts := m.itemSalePosts(now)
-	if len(posts) == 0 {
+	i := slices.IndexFunc(posts, func(e botclient.MarketHandover) bool { return e.Expires().Sub(now) >= itemCallLead })
+	if i < 0 {
 		return botclient.Point{}, false
 	}
-	e := posts[0]
+	e := posts[i]
 	if near := m.d.Trip.TripStart(); near != nil {
 		if t, ok := r.Town(*near); ok && t == e.Town() {
 			return botclient.Point{}, true

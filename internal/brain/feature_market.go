@@ -113,5 +113,6 @@ func wireMarket(b *Brain) {
 		h.WorkshopCovers, h.WantSaleOver = m.WorkshopCovers, m.WantSaleOver
 		h.ItemBuy, h.BuysItem, h.PostItemSale, h.ItemSaleOver = m.ItemBuy, m.BuysItem, m.PostItemSale, m.ItemSaleOver
 		h.ItemBought, h.ItemSaleStands = m.ItemBought, m.ItemSaleStands
+		h.ItemSaleUnclaimed = m.ItemSaleUnclaimed
 	}
 }
