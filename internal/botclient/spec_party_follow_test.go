@@ -8,6 +8,7 @@ package botclient_test
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -456,6 +457,54 @@ func TestSpecFollowGoesToTheLastReport(t *testing.T) {
 	s.feed(botclient.PartyMemberPosition{Members: []botclient.PartyMemberAt{{ObjectID: leaderID, Pos: report}}})
 	if got := s.followPlay(30*time.Second, true); followWalks(got) != 0 {
 		t.Fatalf("%d walks for a report that moved nothing, want none", followWalks(got))
+	}
+}
+
+// followWalking is followPlay for a server that answers each walk with its
+// MoveToLocation, so the bot is on its way between two frames.
+func (s *spec) followWalking(d time.Duration) []followFrame {
+	s.t.Helper()
+	var out []followFrame
+	for end := s.now.Add(d); s.now.Before(end); {
+		for _, f := range s.followPlay(100*time.Millisecond, false) {
+			out = append(out, f)
+			if m, ok := f.p.(botwire.ClientMoveBackwardToLocation); ok {
+				s.feed(botclient.MoveToLocation{ObjectID: selfID, Origin: botclient.Point(m.Origin), Dest: botclient.Point(m.To)})
+			}
+		}
+	}
+	return out
+}
+
+// Features: party.
+//
+// A member on its way to a leader out of sight turns for a report that puts the
+// leader far from where it was going, as after a teleport: it does not walk the
+// old way out first.
+func TestSpecFollowTurnsForALeaderThatTeleported(t *testing.T) {
+	s := followJoined(t, followSlot(specConfig(), 200), followLeader())
+	s.followPlay(20*time.Second, true)
+	s.feed(botclient.DeleteObject{ObjectID: leaderID})
+	report := func(p botclient.Point) {
+		s.feed(botclient.PartyMemberPosition{Members: []botclient.PartyMemberAt{{ObjectID: leaderID, Pos: p}}})
+	}
+	report(followAt(6000, 0))
+	east, ok := followLast(s.followWalking(6 * time.Second))
+	if !ok || east.X <= followHome.X+200 || east.Y > followHome.Y+100 {
+		t.Fatalf("walk to %v (%v), want one east toward the first report", east, ok)
+	}
+	report(followAt(1500, 1800))
+	frames := s.followWalking(10 * time.Second)
+	followRulesOf(t, frames, "follow")
+	var walks []botclient.Point
+	for _, f := range frames {
+		if to, moves := f.followMove(); moves {
+			walks = append(walks, to)
+		}
+	}
+	// The segment in flight runs out first, so the turn is one of the next two.
+	if !slices.ContainsFunc(walks[:min(2, len(walks))], func(to botclient.Point) bool { return to.Y > followHome.Y+200 }) {
+		t.Fatalf("walks %v after the leader teleported, want a turn north within two", walks)
 	}
 }
 

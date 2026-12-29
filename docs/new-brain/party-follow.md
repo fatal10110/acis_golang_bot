@@ -121,6 +121,9 @@ here as well.)
 9. **No `Rand` draws the middle**: a slot straight behind the leader at the shortest radius and the
    shortest delay.
 10. **A brain with no walker** does not match `follow` at all (the present brain always has one).
+11. **A far member plans less** (#1613): it keeps its slot and its route while the leader's shift is
+    small against its way there, and keeps a capped route through the leader's stops
+    ([walking](../walking.md#follower-and-moving-destinations-306)); the present brain does not.
 
 ## Exports added outside the lane's files (additive, nil-safe)
 
