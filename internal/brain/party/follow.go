@@ -195,13 +195,21 @@ func (p *Party) otherFloor(obj *botclient.Object, pos, at Point, now time.Time) 
 	return (obj == nil || !obj.Moving(now)) && p.follow.d.Walker.OtherFloor(pos, at)
 }
 
+// offSlotFloor reports whether the bot stands at now on another floor than its
+// slot's. It compares the slot with where the walker says the bot stands, as the
+// walker judges arrival, so a bot that arrived at its slot is never off it.
+func (p *Party) offSlotFloor(now time.Time) bool {
+	w := p.follow.d.Walker
+	return w.OtherFloor(p.follow.slot.dest, w.Standing(now))
+}
+
 // holdsSlot reports whether the walk under way to the slot, taken with the leader
 // at f.anchor, still serves at now a leader at lead, the member at from: the
 // leader moved little against the way the member still has, so a new slot would
 // plan the whole route again for much the same walk. The share shrinks the bound
 // as the member closes in; a leader that teleported farther than the bound, or
-// went more than followFloor up or down, is past it at once. The shift is measured from the anchor, so
-// small steps add up.
+// went more than followFloor up or down, is past it at once. The shift is
+// measured from the anchor, so small steps add up.
 func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 	shift := horizontal2(lead, f.anchor)
 	rise := int64(lead.Z) - int64(f.anchor.Z)
@@ -214,7 +222,7 @@ func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 // any bot behind the commander a GM told it to follow (Orders.Followed): it takes
 // the slot when it joins, and again only once the leader moved Repath away from
 // where it stood then or stands on another floor than there (or the bot drifted
-// farther than MaxDist+Repath from it or to another floor, after a fight),
+// farther than MaxDist+Repath from it, or off its slot's floor, after a fight),
 // DelayMin to DelayMax after noticing. Another floor is another geodata layer,
 // not a height a slope climbs (walk.Walker.OtherFloor, #1672). A bot with a long
 // way still to its slot keeps walking to it for a while when the leader's shift
@@ -291,7 +299,7 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 			!f.holdsSlot(lead.pos, from, now)
 	far := max(int64(pol.MaxDist)+int64(pol.Repath), 0)
 	drifted := !f.traveling && !f.stuck && !s.Moving(now) &&
-		(dist2(from, lead.pos) > far*far || p.otherFloor(lead.obj, lead.pos, from, now))
+		(dist2(from, lead.pos) > far*far || p.offSlotFloor(now))
 	if (moved || drifted) && f.alarm.At.IsZero() {
 		f.alarm = kit.Alarm{At: now.Add(p.followDelay()), Armed: true}
 	}

@@ -242,14 +242,17 @@ Table-driven, with an injected clock:
   - `BenchmarkFollow` (`internal/brain/party`) plays four scripted leaders and reports the plans a
     bot-minute and how far the member stayed behind.
 - **A leader on another floor (#1672, the new brain only).** The map distance to a leader says
-  nothing of its floor: it can be right over the member. `Walker.OtherFloor(at, from)` is true
-  when the two are more than `openClear` (64) apart in height **and** `at`'s geodata cell holds
-  another layer toward `from`'s height, so `from`'s level runs under or over `at`. A slope or a
-  hill has one layer in its cells and is one floor however high: followers plan no more there.
+  nothing of its floor: it can be right over the member. `Walker.OtherFloor(a, b)` is true when
+  the two are more than `openClear` (64) apart in height **and** the geodata cell of one of them
+  holds another layer toward the other's height, so that one's level runs under or over there (a
+  leader that stepped off a deck stands on a one-layer cell). A slope or a hill has one layer in
+  its cells and is one floor however high: followers plan no more there.
   - `Party.Follow` takes a new slot once the leader stands on another floor than where the last
-    one was taken (a kept slot still waits, above), and goes back up or down to a leader it ends
-    up under or over after a fight. It reads no floor from a leader on the move, whose height
-    lies between those of its move's ends.
+    one was taken (a kept slot still waits, above). It reads no floor from a leader on the move,
+    whose height lies between those of its move's ends.
+  - A member that ends up off its slot's floor, after a fight, goes back: that is judged against
+    the slot from `Walker.Standing`, as the walker judges arrival, so a member that arrived is
+    never off it.
   - A slot drawn off a deck's edge onto the ground under it is replaced by the leader's own
     point: stairs put both floors in one SCC, so `InSCC` alone keeps it.
   - For a follow walk (`Follow`, `FollowStill`) a destination on another floor is a new one,
@@ -257,7 +260,7 @@ Table-driven, with an injected clock:
     leader on a floor no way leads to ends the walk unreachable. Other purposes are judged on the
     map, as before.
   - Rule `pull` runs above `follow`: it holds while the slot was taken on another floor than the
-    leader's, or the member stands on another, so that `follow` gets the turn.
+    leader's, or the member stands off its slot's floor, so that `follow` gets the turn.
   - The present brain compares on the map only and still has this gap.
 - **A leader across water (#942, #1276).** A follower swims to a leader across water when its
   swim budget covers the swim (what drowning leaves it, `docs/navigation.md`, "Swimming") and the

@@ -140,6 +140,69 @@ func TestFollowClimbsToALeaderOverIt(t *testing.T) {
 	}
 }
 
+// TestFollowComesDownFromADeck: a leader that goes from a deck onto the ground
+// right beside it, a cell with one layer, is followed down.
+func TestFollowComesDownFromADeck(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		sight bool
+	}{{"in sight", true}, {"reported", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := deckFrig(t, deckTerrain(deckZ, true), edge)
+			if !tc.sight {
+				f.w.Apply(botclient.DeleteObject{ObjectID: leaderID}, t0)
+			}
+			r := &floorRun{f: f}
+			lead := func(p Point) {
+				if tc.sight {
+					f.standsAt(p, r.now)
+				} else {
+					f.reportAt(p, at(r.now))
+				}
+			}
+			beside := Point{X: 1240, Y: 2000}
+			for _, p := range []Point{edge, beside} {
+				lead(p)
+				r.run(t, 30*time.Second)
+				r.atSlotOn(t, p, p.Z)
+			}
+			r.still(t)
+		})
+	}
+}
+
+// TestFollowSettlesOnARampByADeck: the floor of a member at its slot is judged
+// against the slot from where it stands, as its arrival is, so the slot is not
+// taken again and again, and rule "pull" counts it as there. The leader is under
+// the deck, the member by the ramp east of it.
+func TestFollowSettlesOnARampByADeck(t *testing.T) {
+	rampLead := Point{X: 1718, Y: 2122}
+	onRamp := Point{X: 1911, Y: 2122, Z: 112}
+	for _, tc := range []struct{ mine, slot Point }{
+		// On the ramp, far over the leader, and at the slot on the map.
+		{Point{X: 1870, Y: 2110, Z: 160}, onRamp},
+		// The server's height at the end of a move is over the floor: 135
+		// reads as the deck where the member stands at 112, by the ground.
+		{Point{X: 1911, Y: 2122, Z: 135}, Point{X: 1770, Y: 2122}},
+	} {
+		mine := tc.mine
+		f := deckFrig(t, deckTerrain(deckZ, true), rampLead)
+		f.w.Apply(botclient.DeleteObject{ObjectID: leaderID}, t0)
+		f.w.Apply(botclient.CharInfo{ObjectID: leaderID, Name: "Lead", Pos: rampLead, Heading: headingUnits / 2, Running: true, RunSpeed: 170, WalkSpeed: 50}, t0)
+		f.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: mine, Fast: true}, t0)
+		slot := &f.p.follow.slot
+		slot.leader, slot.anchored, slot.anchor, slot.dest = leaderID, true, rampLead, tc.slot
+		r := &floorRun{f: f}
+		r.still(t)
+		if _, armed := f.p.FollowDue(); armed {
+			t.Errorf("member at %v: a re-path pending for its floor", mine)
+		}
+		if !f.p.atSlot(rampLead, at(r.now)) {
+			t.Errorf("member at %v: not at its slot %v", mine, tc.slot)
+		}
+	}
+}
+
 // TestFollowWalksBackToItsLeadersFloor: a member that ends up under its leader
 // with the leader where it was, after a fight, goes back up to it.
 func TestFollowWalksBackToItsLeadersFloor(t *testing.T) {
@@ -292,6 +355,7 @@ func TestPullWaitsForTheSlotOnTheLeadersFloor(t *testing.T) {
 			f.w.Apply(botclient.NPCInfo{ObjectID: mobID, NPCID: mobNPC, Attackable: true, Pos: Point{X: onTop.X + 150, Y: onTop.Y, Z: deckZ}}, t0)
 			f.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: onTop.X - 200, Y: onTop.Y, Z: tc.mineZ}, Fast: true}, t0)
 			f.p.follow.slot.anchor = Point{X: onTop.X, Y: onTop.Y, Z: tc.anchorZ}
+			f.p.follow.slot.dest = Point{X: onTop.X - 200, Y: onTop.Y, Z: deckZ}
 			if _, ok := f.p.Pull(at(time.Second)); ok != tc.pull {
 				t.Errorf("pull %v, want %v", ok, tc.pull)
 			}

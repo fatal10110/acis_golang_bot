@@ -1154,17 +1154,24 @@ func (w *Walker) Open(p botclient.Point) bool {
 	return true
 }
 
-// OtherFloor reports whether from is on another floor than at: they are more
-// than openClear apart in height and at's cell holds another layer toward
-// from's height, so from's level runs under or over at. A slope or a hill,
-// one layer in its cells, is one floor however high. Never without geodata.
-func (w *Walker) OtherFloor(at, from botclient.Point) bool {
-	if w.nav == nil || max(at.Z-from.Z, from.Z-at.Z) <= openClear {
+// OtherFloor reports whether a and b are on different floors: they are more
+// than openClear apart in height and the geodata cell of one of them holds
+// another layer toward the other's height, so that one's level runs under or
+// over there. A slope or a hill, one layer in its cells, is one floor however
+// high. Never without geodata.
+func (w *Walker) OtherFloor(a, b botclient.Point) bool {
+	if w.nav == nil || max(a.Z-b.Z, b.Z-a.Z) <= openClear {
 		return false
 	}
-	x, y := engine.GeoX(int(at.X)), engine.GeoY(int(at.Y))
-	own := int(w.nav.Engine.HeightNearest(x, y, int(at.Z)))
-	other := int(w.nav.Engine.HeightNearest(x, y, int(from.Z)))
+	return w.layerToward(a, b.Z) || w.layerToward(b, a.Z)
+}
+
+// layerToward reports whether p's cell holds toward height z a layer more than
+// openClear from p's own.
+func (w *Walker) layerToward(p botclient.Point, z int32) bool {
+	x, y := engine.GeoX(int(p.X)), engine.GeoY(int(p.Y))
+	own := int(w.nav.Engine.HeightNearest(x, y, int(p.Z)))
+	other := int(w.nav.Engine.HeightNearest(x, y, int(z)))
 	return max(own-other, other-own) > openClear
 }
 

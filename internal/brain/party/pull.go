@@ -240,13 +240,12 @@ func (p *Party) pullLeader(now time.Time) (Point, bool) {
 
 // atSlot reports whether the bot stands at its follow slot at now: not walking to
 // it, no re-path pending, no farther from the leader at lead than the follow's
-// drift distance (MaxDist plus Repath) and on its floor.
+// drift distance (MaxDist plus Repath) and on its slot's floor.
 func (p *Party) atSlot(lead Point, now time.Time) bool {
 	f, pol := &p.follow.slot, &p.p.Follow
 	far := max(int64(pol.MaxDist)+int64(pol.Repath), 0)
-	at := p.w.Self.Position(now)
-	return !f.traveling && !f.stuck && f.alarm.At.IsZero() && dist2(at, lead) <= far*far &&
-		!p.otherFloor(nil, lead, at, now)
+	return !f.traveling && !f.stuck && f.alarm.At.IsZero() && dist2(p.w.Self.Position(now), lead) <= far*far &&
+		!p.offSlotFloor(now)
 }
 
 // mayPull reports whether id is a monster the member may pull at now: one it may

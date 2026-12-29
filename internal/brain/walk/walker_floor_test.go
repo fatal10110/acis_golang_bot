@@ -35,6 +35,7 @@ func TestOtherFloor(t *testing.T) {
 		{"on the deck, from under it", Point{X: 1520, Y: 2000, Z: 256}, Point{X: 1520, Y: 2000}, true},
 		{"under the deck, from on it", Point{X: 1520, Y: 2000}, Point{X: 1520, Y: 2000, Z: 256}, true},
 		{"on the deck, from beside and below", Point{X: 1304, Y: 2000, Z: 256}, Point{X: 1100, Y: 2000}, true},
+		{"beside and below, from on the deck", Point{X: 1100, Y: 2000}, Point{X: 1304, Y: 2000, Z: 256}, true},
 		{"the same floor", Point{X: 1520, Y: 2000, Z: 256}, Point{X: 1400, Y: 2000, Z: 256}, false},
 		{"open ground, far above", Point{X: 800, Y: 2000}, Point{X: 900, Y: 2000, Z: 400}, false},
 		{"a ramp, far below", Point{X: 1896, Y: 2000, Z: 144}, Point{X: 2100, Y: 2000}, false},
