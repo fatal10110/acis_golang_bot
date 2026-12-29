@@ -495,6 +495,10 @@ func TestSpecStrangerScrollKeepsOne(t *testing.T) {
 			if _, reads := l.raiseSent(5 * time.Minute); reads != tt.reads {
 				t.Fatalf("%d scrolls read, want %d", reads, tt.reads)
 			}
+			// A scroll kept back is logged as such.
+			if got := l.heldStrangers(); tt.reads == 0 && !slices.Equal(got, []string{"last_scroll"}) {
+				t.Fatalf("raise held reasons = %v, want last_scroll", got)
+			}
 		})
 	}
 }
