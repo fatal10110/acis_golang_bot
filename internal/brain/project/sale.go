@@ -98,11 +98,11 @@ type saleOffer struct {
 // others in saleScrolls' order (a shot recipe's, then the lowest template). After the visit's first post
 // a workshop that holds a claimed or ready hand-over (busyOwners) is named by none: it cannot claim
 // another, and a post it cannot claim would wait its window out and hold the bot in town, its scroll
-// spent as offered.
+// spent as offered. Nor is one whose request failed this visit (passed).
 func (p *Project) offers(town int, now time.Time) []saleOffer {
 	var skip []int32
 	if len(p.offered) > 0 {
-		skip = p.busyOwners(now)
+		skip = append(p.busyOwners(now), p.passed...)
 	}
 	var out []saleOffer
 	for _, scroll := range p.saleScrolls() {

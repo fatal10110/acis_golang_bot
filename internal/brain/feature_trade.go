@@ -49,6 +49,7 @@ func wireTrade(b *Brain) {
 	})
 	peek[*prompts.Prompts](b, "prompts").SetTrade(t.Rule)
 	wireFares(b, t)
+	b.supplyCall("handoverTick", t.HandoverTick)
 	b.supplyRule(botclient.FeatureTrade, "handover", rule{run: t.HandoverRule})
 	b.supplyStoreRule(botclient.FeatureTrade, "handover", rule{run: t.HandoverStoreRule})
 	// The settled trade and the refusal of the customer's request are told before the world

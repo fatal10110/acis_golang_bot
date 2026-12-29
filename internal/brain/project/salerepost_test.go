@@ -11,10 +11,10 @@ import (
 // A scroll posted again after its post (#1610, salememory.go): the entry the board still holds, and the
 // window the visit's wait cut.
 
-// TestPostScrollSaleHeldEntry: the board keeps a post dropped for no buyer to its end, and the registry
-// would give a second post of the recipe that entry's id, so none is made until then; the one made after
-// carries its own price and the town the bot stands in, so the workshop it names can claim it.
-func TestPostScrollSaleHeldEntry(t *testing.T) {
+// TestPostScrollSaleDroppedEntry: a post dropped for no buyer leaves the board (#1658), so the next
+// visit posts the recipe at once, with its own price and the town the bot stands in, and the workshop
+// it names can claim it.
+func TestPostScrollSaleDroppedEntry(t *testing.T) {
 	for name, town := range map[string]int{"the same town": 0, "another town": 1} {
 		t.Run(name, func(t *testing.T) {
 			r := newRig(t, nil, noProject, adena(5000), scrollOf(10, scMid))
@@ -35,14 +35,10 @@ func TestPostScrollSaleHeldEntry(t *testing.T) {
 			if town == 1 {
 				r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: 20000}, Fast: true}, start)
 			}
-			end := start.Add(botclient.SaleRosterTTL)
-			if posted, named := r.revisit(end.Add(-time.Second)); posted {
-				t.Fatalf("posted to %v while the board holds the first entry", named)
-			}
-			now := end.Add(time.Second)
+			now := start.Add(2 * time.Second)
 			posted, named := r.revisit(now)
 			if !posted || !slices.Equal(named, []int32{shopB}) {
-				t.Fatalf("after the entry's end posted %v to %v, want %v", posted, named, shopB)
+				t.Fatalf("after the drop posted %v to %v, want %v", posted, named, shopB)
 			}
 			h := r.tr.Hand()
 			if h.ID == first || h.Price != 90000 {
@@ -67,22 +63,26 @@ func TestPostScrollSaleOthersEntry(t *testing.T) {
 	}
 }
 
-// TestPostScrollSaleClaimedEntryHeld: a claimed entry holds its recipe's next post as a posted one does:
-// a refused request leaves it on the board to its claim's end, and the scroll is posted again only then.
-func TestPostScrollSaleClaimedEntryHeld(t *testing.T) {
+// TestPostScrollSaleSoldEntryHeld: a done entry stays on the board to its claim's end, and the registry
+// would give a second post of the recipe its id, so none is made until then.
+func TestPostScrollSaleSoldEntryHeld(t *testing.T) {
 	r := newRig(t, nil, noProject, adena(5000), scrollOf(10, scMid))
 	r.rosterOf(shopA, 0, 5, nil, nil)
 	r.armPost()
 	start := at(time.Minute)
-	if !r.pj.PostScrollSale(start) || !r.board().ClaimHandover(r.tr.Hand().ID, shopA, 0, start) {
-		t.Fatal("no claimed post")
+	if !r.pj.PostScrollSale(start) {
+		t.Fatal("no post")
+	}
+	id, b := r.tr.Hand().ID, r.board()
+	if !b.ClaimHandover(id, shopA, 0, start) || !b.ReadyHandover(id, shopA, Point{}, start) || !b.DoneHandover(id, shopA, start) {
+		t.Fatal("no done entry")
 	}
 	r.pj.Tick(start.Add(time.Second))
-	r.tr.DropHandover("refused")
+	r.tr.DropHandover("sold")
 	// A claim lasts 10 minutes (the registry's handoverClaimTTL).
 	end := start.Add(10 * time.Minute)
 	if posted, named := r.revisit(end.Add(-time.Second)); posted {
-		t.Fatalf("posted to %v while the board holds the claimed entry", named)
+		t.Fatalf("posted to %v while the board holds the done entry", named)
 	}
 	if posted, named := r.revisit(end); !posted || !slices.Equal(named, []int32{shopA}) {
 		t.Fatalf("after the claim's end posted %v to %v, want %v", posted, named, shopA)

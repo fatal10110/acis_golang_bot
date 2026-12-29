@@ -151,7 +151,9 @@ type Project struct {
 	// The scroll sale's visit (#1551, salewant.go): offered are the scrolls this visit posted, again
 	// is set while the visit may post another, fetching while a withdrawal of a wanted stored scroll
 	// runs, fetched once the visit asked for it, wanted the scrolls a workshop wants as of wantedAt.
+	// passed are the workshops whose request for a post of the visit failed (#1658).
 	offered  []int32
+	passed   []int32
 	again    bool
 	fetching bool
 	fetched  bool
@@ -353,7 +355,7 @@ func (p *Project) Abandon() {
 func (p *Project) Arrived() {
 	if p != nil {
 		p.due = true
-		p.offered, p.again, p.fetched, p.saleReq = nil, false, false, false
+		p.offered, p.passed, p.again, p.fetched, p.saleReq = nil, nil, false, false, false
 	}
 }
 

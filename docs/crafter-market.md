@@ -739,6 +739,9 @@ the ingredients in the warehouse while it collects.
   exemption** to `trade.go:155-161`, where a non-exempt partner may offer adena alone). The crafter registers the scroll (`ruleRecipe`) and
   lists the recipe first in its next session, always a workshop one; the customer then orders as 7.3. A claim or
   wait that expires drops the hand-over to step 3.
+  On the new brain a **sale** (a scroll sale, a customer sale) its seller ends leaves the board at once,
+  and a customer sale's claim ends after 2 min when its holder is not in sight; its sides ask and stand
+  ready only standing still and in range ([new brain, market](new-brain/market.md), #1658).
 - **Crafting hand-over (#1020).** A party member whose direct hand-over of crafting items to the
   party's workshop did not settle ([members](parties/members.md)) uses the same board hand-over
   with item rows in place of the scroll: price 0, recipe none, naming that workshop alone, posted

@@ -318,6 +318,11 @@ func (m *Market) ItemBuy(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	if c.ReadyAt.IsZero() {
+		if m.d.World.Self.Moving(now) {
+			// Ready where it stands, holding the turn: a walk under way would carry it
+			// out of the holder's range (#1658).
+			return Action{}, true
+		}
 		if !r.ReadyHandover(c.Claim, m.d.World.Self.ObjectID, m.d.World.Self.Position(now), now) {
 			return Action{}, false
 		}
@@ -329,6 +334,7 @@ func (m *Market) ItemBuy(now time.Time) (Action, bool) {
 	if now.Sub(c.ReadyAt) >= botclient.HandoverWait {
 		m.log().Info("demand: item sale claim waited out", "id", c.Claim, "item", c.Scroll, "holder", c.Customer)
 		m.d.Recorder.GiveUp(errand.ItemSale, errand.StepClaim, errand.ReasonTimeout)
+		r.ReleaseHandover(c.Claim, m.d.World.Self.ObjectID)
 		t.ForgetClaim()
 		return Action{}, false
 	}

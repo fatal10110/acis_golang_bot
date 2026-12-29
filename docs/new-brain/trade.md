@@ -14,7 +14,9 @@ invitation repeat the same pattern and take the helper when they land.
 `feature_trade.go`: the place `trade`, `FeatureTrade`, the tag `trade`. It supplies the row `handover` (play table,
 karma-skipped by the kernel's filter; store table, no flag), the handler `handover` (SendTradeDone, SystemMessage;
 the kernel's `early` list: `valuableSale, handover, fare, craftGive`), `handoverArrival` (`facts.TownArrived`) and
-the sent hook `tradeSent` (the answer, the add, the confirm, the cancel and the request). It sets
+the sent hook `tradeSent` (the answer, the add, the confirm, the cancel and the request). It also supplies the
+call `handoverTick` before the first rule (`HandoverTick`, [a sale its seller ends](market.md), #1658; the present
+brain has none). It sets
 `Prompts.SetTrade`. It adds no errand: the present `onErrand` has none for the trade, and the errand fact
 (`Deps.Errand`) replaces `onErrand`. It sets no hook of a package below it. Only a set with no trade feature
 declines a GM's trade (`Prompts.answerTrade`); the present brain accepted it.

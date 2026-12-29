@@ -299,6 +299,7 @@ var beforeFirstRule = []beforeSlot{
 	{name: "purseTick"},
 	{name: "keeperTick"},
 	{name: "headBackTick"},
+	{name: "handoverTick"},
 	{name: "karma", filter: true},
 	{name: "bufferStays", filter: true},
 	{name: "playerTown", filter: true},

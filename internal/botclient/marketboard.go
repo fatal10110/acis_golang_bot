@@ -659,6 +659,22 @@ func (r *StoreRegistry) DoneHandover(id int, by int32, now time.Time) bool {
 	})
 }
 
+// ReleaseHandover takes hand-over id off the board for by, its customer or
+// the crafter that claimed it, and reports whether it did: the side that
+// releases ends it, and the other learns at its next read of the board
+// (#1658). A done hand-over stays to its claim's end.
+func (r *StoreRegistry) ReleaseHandover(id int, by int32) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	h, ok := r.board.handovers[id]
+	if !ok || by == 0 || by != h.customer && by != h.crafter || h.state == HandoverDone {
+		return false
+	}
+	delete(r.board.handovers, id)
+	r.board.version++
+	return true
+}
+
 // moveHandover applies step to live hand-over id at now; a step that
 // applies moves the version.
 func (r *StoreRegistry) moveHandover(id int, now time.Time, step func(*MarketHandover) bool) bool {
