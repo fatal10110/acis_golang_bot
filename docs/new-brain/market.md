@@ -155,6 +155,21 @@ The trade's end comes before the `InventoryUpdate` that takes the sold unit out 
 market counts the sold unit gone by itself (`ItemSaleOver`). A visit that posted a project's, a
 crafting or a scroll hand-over posts no item sale, as before.
 
+### What a sale leaves out
+
+The present brain keeps by template only (`keepsOwn`). The new brain also leaves out, per carried
+item, what gear keeps (`gearKeeps`, `market/customersale.go`), the keeps of the junk sale
+(`Shop.Junk`): a piece the errand wears next (`WearsKept`), the weapon it falls back to
+(`FallsBack`, as the permanent one kept for a worn shadow weapon's expiry) and a piece of the set
+it buys towards (`KeepsForSet`). A hand-over gives any copy of the template, so one kept copy
+leaves the whole template out. In night 5 (build ba0b716) a support wearing a shadow staff posted
+the mace it had bought two minutes earlier (#1677).
+
+A customer that carries the units of a demand piece says so on it (`DemandPiece.stocked`, set by
+`demandPieces`): one unit of a piece, one craft's batch of a shot. `itemOffers` names no such
+customer, which would claim nothing (`BuysItem`); the ledger and the hunt totals read the piece as
+before. The board's copy is up to `demandGap` old, so `BuysItem` still asks for itself.
+
 A workshop claims the customer sale at the highest price first (`itemSalesByPrice`), the oldest of
 a price first; every other post keeps its place in the board's order. So a cheap material's post
 holds back no crafted one's.

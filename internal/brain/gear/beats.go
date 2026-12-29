@@ -161,7 +161,11 @@ func (g *Gear) beatsPieceBy(v *gearModel, it Item, w *Worn, carried bool) bool {
 // (armorGainBy, nil for none): the model the bot wears its armor with is
 // setValuer's. A worn shadow weapon is a rental: in the weapon slot it weighs as the
 // permanent weapon it replaced (keptWeapon), so the gear plan ranks and keeps
-// permanent weapons against that one.
+// permanent weapons against that one, without the shots the bot carries: a permanent
+// weapon is wielded by no one then, and a stock between two weapons' targets
+// (Shots.Target, more shots for more a swing or a faster one) would charge the weaker
+// of them and not the stronger, so the plan would want a weapon worse than the one it
+// keeps, and the better one again as the stock moves (#1677).
 func (g *Gear) beatsAsBy(v *gearModel, it Item, gi botclient.GearItem, w *Worn, carried bool) bool {
 	id := it.TemplateID
 	if g.refused[id] || gi.Grade() > g.grade() {
@@ -188,6 +192,7 @@ func (g *Gear) beatsAsBy(v *gearModel, it Item, gi botclient.GearItem, w *Worn, 
 	cur := w[s]
 	if s == slotWeapon && view.IsShadow(g.travel(), cur.TemplateID) {
 		cur = g.keptWeapon(w)
+		carried = carried && view.IsShadow(g.travel(), id)
 	}
 	if cur.ObjectID == 0 {
 		switch s {
@@ -415,7 +420,8 @@ func (g *Gear) spareJewelry(w *Worn) map[int32]bool {
 
 // KeptWeapon is the permanent weapon a worn shadow weapon replaced, the one the gear
 // errand wears again at its expiry: the best carried weapon it would wear in an empty
-// weapon slot (the errand's order), the zero Item for none. It is never junk, sold,
+// weapon slot (the errand's order, the carried shots not counted, as beatsAsBy weighs
+// against it), the zero Item for none. It is never junk, sold,
 // listed or offered (FallsBack). Off: none.
 func (g *Gear) KeptWeapon(w *Worn) Item {
 	if !g.on() || w == nil {
@@ -435,7 +441,7 @@ func (g *Gear) keptWeapon(w *Worn) Item {
 		if !ok || slotOf(gi.Part()) != slotWeapon || !g.upgrade(it, &bare) {
 			continue
 		}
-		if best.ObjectID == 0 || cmp.Or(cmp.Compare(g.pieceScore(&bare, &bestG, best), g.pieceScore(&bare, &gi, it)), cmp.Compare(class.WeaponRank(gi.Kind()), class.WeaponRank(bestG.Kind())), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
+		if best.ObjectID == 0 || cmp.Or(cmp.Compare(g.pieceScoreBy(&bare, &bestG, best, false), g.pieceScoreBy(&bare, &gi, it, false)), cmp.Compare(class.WeaponRank(gi.Kind()), class.WeaponRank(bestG.Kind())), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
 			best, bestG = it, gi
 		}
 	}

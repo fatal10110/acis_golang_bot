@@ -568,7 +568,12 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   one after the other ([new brain, market](new-brain/market.md), "A town visit's sales",
   #1667). An item the bot keeps for its own use, a project or a party's
   workshop (`keepsOwn`: `Shop.Keep`, `uses`, `projectKeeps`, `chainKeeps`, `craftAside`) is
-  never posted. The buyers named are the customers with a `pays` for it and
+  never posted. The new brain also posts no item gear keeps, as the junk sale takes none: a piece
+  the gear errand wears next, the weapon it falls back to (the one a shadow weapon replaced) and
+  a piece of the set it buys towards, and no template with one such copy (`gearKeeps`, #1677);
+  the present brain posts them. The buyers named are the customers with a `pays` for it (the new
+  brain leaves out a customer whose piece says it carries its units, `stocked`: the shots of one
+  craft's batch, #1677) and
   the workshops of that town that want it, those at the highest price: a customer at its
   `pays`, a workshop at its want's price. The holder posts only above what a merchant pays
   (half the reference price). The post waits `saleRosterTTL` (the new brain's may wait less,

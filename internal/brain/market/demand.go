@@ -261,7 +261,8 @@ func wantPiece(item, n int32, price int64) botclient.WantPiece {
 // workshops craft for its weapons (demandShots) the same way, one craft's batch of them a
 // unit (the recipe's product count). A piece with no cap is left out: no store sells it to
 // the bot. Each pays its most bounded by the adena past the gear tier's floor (DH6); a piece
-// at pays 0 stays.
+// at pays 0 stays. One the bot carries the units of already is stocked: it stays too, and no
+// customer sale names the bot for it (itemOffers).
 func (m *Market) demandPieces() []botclient.DemandPiece {
 	goal, _ := m.d.Gear.Goal()
 	shotIDs := m.demandShots(goal)
@@ -281,6 +282,7 @@ func (m *Market) demandPieces() []botclient.DemandPiece {
 		if slices.Contains(shotIDs, id) && p.Recipe() != 0 {
 			p.SetUnits(max(m.travel().Recipes()[p.Recipe()].Product.Count, 1))
 		}
+		p.SetStocked(m.stocked(p))
 		out = append(out, p)
 	}
 	return out

@@ -230,9 +230,15 @@ func (g *Gear) freshPlan(jump int64) (ids, set []int32) {
 		ids = append(ids, id)
 	}
 	class := g.class()
+	// Under a worn shadow weapon the permanent weapons rank as beats weighs them, without
+	// the carried shots (beatsAsBy): the first one is the goal.
+	rented := view.IsShadow(g.travel(), w[slotWeapon].TemplateID)
+	score := func(gi *botclient.GearItem) float64 {
+		return g.pieceScoreBy(&w, gi, Item{}, !rented || slotOf(gi.Part()) != slotWeapon)
+	}
 	slices.SortStableFunc(ids, func(x, y int32) int {
 		gx, gy := gear[x], gear[y]
-		return cmp.Or(cmp.Compare(slotOf(gx.Part()), slotOf(gy.Part())), cmp.Compare(g.pieceScore(&w, &gy, Item{}), g.pieceScore(&w, &gx, Item{})), cmp.Compare(class.WeaponRank(gx.Kind()), class.WeaponRank(gy.Kind())))
+		return cmp.Or(cmp.Compare(slotOf(gx.Part()), slotOf(gy.Part())), cmp.Compare(score(&gy), score(&gx)), cmp.Compare(class.WeaponRank(gx.Kind()), class.WeaponRank(gy.Kind())))
 	})
 	return ids, set
 }

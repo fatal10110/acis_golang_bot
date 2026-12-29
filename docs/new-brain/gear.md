@@ -43,6 +43,14 @@ order puts them below their callers:
   calls it: it is `Gear.KeptWeapon`, which multisell calls down.
 - `nextWeapon` (`arrows.go`) is `Gear.NextWeapon`, the shop's `Hooks.NextWeapon`.
 
+**Under a worn shadow weapon the carried shots do not rank the permanent weapons** (#1677, new brain
+only). A permanent weapon weighs against the kept one (`beatsAsBy`), `keptWeapon` ranks the carried
+ones and `freshPlan` orders the goal without the carried shots; a shadow weapon weighed for a rental
+still counts them. A weapon no shot source has shots for is charged once the carried stock reaches
+its trip target, which is higher for more shots a swing or a faster one: a stock between two targets
+charged the weaker weapon alone, so the plan wanted it over the better one the bot kept, and the
+better one again as the stock moved.
+
 `bagFills` and `jewelryCap` (`lootslots.go`) are here too: loot's `BeatsWorn` is "gear's `beats` and
 not `bagFills`" (docs/new-brain.md section 5). Loot's own `spareJewelry` stays loot's problem; gear needs
 it for the shop's junk test, so it is here as well (`spareJewelry`).
