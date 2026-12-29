@@ -44,6 +44,15 @@ func (s *Spots) Rule(now time.Time) (botclient.Action, bool) {
 		// A member follows its leader: it never claims nor farms beside.
 		return botclient.Action{}, false
 	}
+	if !v.farming() {
+		// Ground no walk or trip leaves: nothing below, nor any errand of the
+		// rules ahead, moves the bot off it, so the recall comes before the
+		// gates that hold a pick.
+		if a, ok := s.LeaveCutOff(now); ok {
+			s.noteCutOff(now)
+			return a, true
+		}
+	}
 	if s.rotates(now) {
 		// A town bot's town spell, a workshop's cycle: no spot.
 		return botclient.Action{}, false

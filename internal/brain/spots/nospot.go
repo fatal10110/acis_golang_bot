@@ -20,6 +20,7 @@ const (
 	noSpotUnplaced = "no spot: not on the navigation"
 	noSpotWater    = "no spot: in water, no landing in reach"
 	noSpotRoute    = "no spot: none of its level in walking reach, no trip its adena pays, every walk to a farther one passes aggressive monsters above its level"
+	noSpotCutOff   = "no spot: cut off, no gatekeeper or spot reachable from where it stands"
 )
 
 // noSpotLogEvery is how often logNoSpot repeats an unchanged reason at INFO; in
@@ -49,6 +50,8 @@ func (s *Spots) logNoSpot(now time.Time, n int, here *walk.NavPoint) {
 		v.why = noSpotWater
 	case here == nil:
 		v.why = noSpotUnplaced
+	case s.CutOff(now):
+		v.why = noSpotCutOff
 	case n > 0:
 		v.why = noSpotFull
 	case v.farUnsafe:

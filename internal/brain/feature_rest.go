@@ -28,7 +28,11 @@ func wireRest(b *Brain) {
 			// bot up.
 			Stand:  b.sitStand(),
 			Combat: peek[*combat.Combat](b, "combat"), Spots: peek[*spots.Spots](b, "spots"),
-			Hooks: rest.Hooks{Slot: func() botclient.Command { return view.Slot(&b.cfg) }},
+			Hooks: rest.Hooks{
+				Slot: func() botclient.Command { return view.Slot(&b.cfg) },
+				// The walker is built after the features it asks.
+				InWater: func(now time.Time) bool { return b.walker().InWater(now) },
+			},
 		})
 	})
 	// The party's gap holds off the MP rest combat's fight would otherwise

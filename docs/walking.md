@@ -410,6 +410,45 @@ open the walk ends `unreachable: door` as before.
   (the siegable halls are where bots get shut in, so a test by zone would undo the rule), only
   the hall its clan holds, from the roster the server sends on entering the world and on joining.
 
+## Places no walk leaves (#1678, new brain)
+
+Seven supports gained nothing in the whole night run of build `ba0b716` (2026-12-28 21:00 to
+12-29 07:31). Three kinds of place held them, each confirmed on the owner's geodata and nav cache:
+
+| Bots | Where | Why they stayed |
+| --- | --- | --- |
+| hz215, hz288, hz542, hz553, hz734 | the dry floor at z -4600 just west of x 65536, where water zone `22_13_water2` ends and tile 21_13 has none; hz215 before that on a 53-cell ledge off it (69631, -129037) | an abstract SCC with no gatekeeper and no spot reachable |
+| hz910 | a closed pocket of 1457 cells in the Heine town zone (x 113280..114192, y 216992..217440) | the same |
+| hz242 | in water zone `23_24_water22` off Innadril (116887, 218480) | rule `rest` held it |
+
+**Cut off ground.** `spots.CutOff` is true on dry ground from which the abstract graph reaches, one
+way drops included, no gatekeeper and no spot within the pick's reach (`Hierarchy.Reachable`). A
+reachable gatekeeper counts at any distance, a spot only within the pick's straight-line reach (the
+larger of `MaxTravel` and `Wander`), and price and the model play no part, so ground with a
+gatekeeper the bot cannot pay is not cut off. The bot takes the walker's recall
+(`Walker.LeaveGround`, the same as `LeaveWater`): a carried Scroll of Escape (item 736, a 20 s cast)
+when nothing attacks it, else `/unstuck` (`RequestUserCommand` 52, skill 2099, a 5 minute cast),
+both to the nearest town; the server refuses `/unstuck` only in the Olympiad, observer mode, the
+festival, jail and boss zones. A seated bot stands up first: the server refuses a seated caster
+(`ErrSitting`). A scroll is not bought: no merchant is reachable from such ground.
+`RequestRestartPoint` is refused to the living, and a bot never dies on purpose.
+
+The spot rule asks it for a solo bot that holds no spot, before the town preparation gate (the
+errands that gate waits for cannot walk either), and rule `follow` for a member whose walk to its
+leader ended unreachable. It is taken on that first decision, with no grace period: the verdict is a
+fact of the ground, which waiting does not change. A bot so stays there for the cast (20 s or
+5 min) and, where the recall fails, until the breaker lets it ask again (3 asks in 10 minutes).
+The bot says `no spot: cut off, no gatekeeper or spot reachable from where it stands`, which also
+marks it as having no way out for the organizer (`Status.NoWayOut`).
+
+**Water.** Rule `rest` matches nothing in a water zone and stands a seated bot up
+(`Walker.InWater`). hz242 sat down and held there: heals kept it alive and drowning kept it under
+`StandHP`, so no row below (the swim ashore among them) ever ran.
+
+The five basin bots came in by water: hz215's swim at 03:45 started at x 65688, inside
+`22_13_water2`, and crossed west of x 65536, where the server has no water and the floor lies at
+-4600. The bot recalls from there; the way in is not closed.
+
 ## Click-ahead at checked corners (#308)
 
 Deferred until #304's numbers after #305-#307, then approved by the owner (2026-11-25): it replaced
