@@ -934,6 +934,9 @@ func (t *Trade) Done(e botclient.SendTradeDone, now time.Time) {
 		r.DoneHandover(h.Claim, self, now)
 		if h.Buys {
 			t.log().Info("demand: item bought", "id", h.Claim, "item", h.Scroll, "holder", h.Customer, "price", h.Pays)
+			if f := t.d.Hooks.ItemBought; f != nil {
+				f(h.Scroll, now)
+			}
 			t.forgetClaim()
 			return
 		}

@@ -228,7 +228,8 @@ func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64
 }
 
 // BuysItem reports whether the bot claims customer sale e: its own posted price for e's item
-// (a workshop's want price, a customer's demand piece's pays, the piece's units not carried
+// (a workshop's want price, a unit it bought off it until the next publish (ItemBought); a
+// customer's demand piece's pays, the piece's units not carried
 // yet: a piece bought within demandGap of the demand's refresh is no second purchase) is at
 // least e's price, the adena past its floor pays it now and the item fits its load. It is the
 // trade's Hooks.BuysItem. Off: false.

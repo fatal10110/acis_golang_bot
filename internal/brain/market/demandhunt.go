@@ -189,6 +189,31 @@ func (m *Market) publishWants(now time.Time) {
 	d.pubSent = pieces
 }
 
+// ItemBought takes the unit a workshop bought of item off its published want, at once:
+// BuysItem reads what was last sent, and a seller posts the same item again within the publish
+// gap (#1667). The next publish, demandCheck on, once the bag shows the unit, asks for what
+// still lacks. It is the trade's Hooks.ItemBought. Off, or for an item it has not published:
+// nothing.
+func (m *Market) ItemBought(item int32, now time.Time) {
+	if !m.on() {
+		return
+	}
+	d := &m.hunt
+	i := slices.IndexFunc(d.pubSent, func(w botclient.WantPiece) bool { return w.Item() == item })
+	if i < 0 {
+		return
+	}
+	d.pubSent = slices.Clone(d.pubSent)
+	if n := d.pubSent[i].Units() - 1; n > 0 {
+		d.pubSent[i].SetUnits(n)
+	} else {
+		d.pubSent = slices.Delete(d.pubSent, i, i+1)
+	}
+	// Sent now as well: a shortfall the unit filled leaves the next publish nothing to change.
+	m.registry().SetWants(m.d.World.Self.ObjectID, d.pubSent)
+	d.pubNext = now.Add(demandCheck)
+}
+
 // wantPieces are a workshop's wants, by item: one of each recipe scroll it hunts
 // (Hooks.HuntScrolls) at its capped worth (recipeWorth), the scroll of the intermediate its plan
 // asks for (workshopBuys.chain) at the same, and one of each drop-only shortfall

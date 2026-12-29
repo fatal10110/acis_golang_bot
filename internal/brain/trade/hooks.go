@@ -82,6 +82,9 @@ type Hooks struct {
 	// trade's end, or failed or dropped, the bot dead or out of town. Nothing with the market
 	// off.
 	ItemSaleOver func(item int32, sold bool)
+	// ItemBought is the claimer's end of a bought customer sale of item, the trade done.
+	// Nothing with the market off.
+	ItemBought func(item int32, now time.Time)
 
 	// MemberActive reports whether a clan crafter takes the project (memberActive): false
 	// with the clan off. RecipeScrolls is the recipe scrolls by the scroll they register

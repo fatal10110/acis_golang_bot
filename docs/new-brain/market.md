@@ -159,6 +159,10 @@ A workshop claims the customer sale at the highest price first (`itemSalesByPric
 a price first; every other post keeps its place in the board's order. So a cheap material's post
 holds back no crafted one's.
 
+A workshop that bought a unit takes it off its published want at once (`ItemBought`) and publishes
+again 5 s later, once its bag shows the unit. Its claim of a post reads the want it last sent, a
+minute old at most: one seller posting again would else sell it several units of a want of one.
+
 Why the first post's wait is cut: in night 5 (build ba0b716) 1,256 of the 3,450 expired posts were
 of three pieces at 1.0 to 1.5 million adena that only customers buy (7890: 926 expired, 48 sold).
 The most over the merchant first puts them ahead of every material. Of the customers' claims of a
@@ -170,6 +174,10 @@ is 24 of their 315 bot-hours. With at most 4 posts for the one of before, the ce
 the purchases, 94 hours, if every sale were followed by three more that all sold. A workshop still
 holds one claim at a time and pays only past its adena floor, and a later post finds its seller
 beside the workshop already (the walk is most of a trade's time; not measured).
+
+A post costs a workshop more than its trade. A posted sale that names a hunting workshop cuts its
+hunting spell and sends it to town (`saleCalls`): 331 cuts in night 5, 30 workshops in 10.5 h, the
+home run's baseline. A claim also ends the workshop's store session (`HandoverStoreRule`).
 
 ## Specs the demand lane must register with its entry
 
