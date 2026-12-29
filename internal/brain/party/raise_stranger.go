@@ -107,7 +107,8 @@ func (p *Party) strangerCorpse(id int32) bool {
 // parked cast and no second try is spent. The walk is over with the
 // MagicSkillUse, the server's answer to the raise (RaiseProposed) or another
 // cast, in combat or with an attacker, a cast timeout past its modeled end, and
-// at the latest a cast timeout past the time the reach takes at the bot's pace.
+// at the latest a cast timeout past the time the reach takes at the bot's pace. A
+// member of the bot's party that dies ends the hold too (Raise).
 func (p *Party) strangerWalking(now time.Time) bool {
 	s := &p.w.Self
 	skill, object, at := p.follow.d.Combat.LastCast()

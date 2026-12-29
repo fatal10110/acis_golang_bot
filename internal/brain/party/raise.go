@@ -131,7 +131,8 @@ type walkEnd struct {
 // raiseProposedHold. With MP under SitMP a skill raiser leaves the corpse to rule
 // "rest", as the heal does. A cast in flight is waited out while a member lies dead,
 // so nothing moves the bot out of the cast. With no member of its party dead it
-// raises a stranger lying dead near it (raiseStranger, #1604).
+// raises a stranger lying dead near it (raiseStranger, #1604), and leaves the
+// server's walk to that corpse once a member dies.
 //
 // Pacing: one cast at a time, until its MagicSkillUse or the cast timeout, then the
 // skill's reuse; a scroll the same, its cast held by RaiseSent; the walk is the
@@ -155,9 +156,10 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		p.raiseWhy(fallen, "in_combat", now)
 		return Action{}, false
 	}
-	if s.Casting(now) || c.CastPending(now) || p.strangerWalking(now) {
+	if s.Casting(now) || c.CastPending(now) || len(fallen) == 0 && p.strangerWalking(now) {
 		// A stranger's raise is finished first: nothing may move the bot out of it,
-		// the server's walk to the corpse included.
+		// the server's walk to the corpse included. A member that falls on that walk
+		// comes before it: the walk has spent neither the cast nor the skill's reuse.
 		if skill, object, _ := c.LastCast(); isRaise(skill) && p.strangerCorpse(object) {
 			p.cfg.Raises.Claim(object, s.ObjectID, now)
 			return Action{}, true

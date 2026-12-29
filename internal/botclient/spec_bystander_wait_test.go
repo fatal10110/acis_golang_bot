@@ -668,6 +668,27 @@ func TestSpecStrangerWalkEnds(t *testing.T) {
 			}
 		})
 	}
+	// A member of the bot's party that dies on the walk comes first: the walk has
+	// spent neither the cast nor the skill's reuse.
+	for _, tt := range []struct {
+		name   string
+		cleric bool
+	}{{"the leader dies, by skill", true}, {"the leader dies, by scroll", false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			if !onNewBrain(t) {
+				t.Skip("the raise of a stranger is the new brain's")
+			}
+			l := walkingRaiser(t, tt.cleric, 1000)
+			if went, _ := l.fights(4 * time.Second); went {
+				t.Fatal("went for the wolf on the walk")
+			}
+			l.feed(botclient.Die{ObjectID: leaderID}, leaderDown)
+			rule, p := l.next(2 * time.Second)
+			if sel, ok := p.(botwire.ClientAction); rule != "raise" || !ok || sel.ObjectID != leaderID {
+				t.Fatalf("rule %q %#v, want the leader's corpse selected", rule, p)
+			}
+		})
+	}
 }
 
 // Features: party.
