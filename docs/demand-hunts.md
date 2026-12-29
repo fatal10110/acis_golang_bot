@@ -613,11 +613,16 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   intermediate once a workshop can craft it, while workshops still want it. The keep lasts `demand_keep`
   from when the bot first carried it (`demandKeepTick`), and only while its load stays under
   the half-speed band. After that it sells as before. It applies now and is solo-brain only:
-  the organizer does not read it.
-- **Found-only materials** (new brain, #1575). A town visit sells few units, one a post, and
-  these materials drop in stacks. So a buy store that pays over the merchant's price takes a
-  kept one too (`storeJunk`); the merchant still does not. Their sales are posted after every
-  other item's (`saleOffers`), whatever their price, so they hold none back.
+  the organizer does not read it. On the new brain a buy store that pays over the merchant is
+  not held back by it, but for a town visit's customer sales (below, #1674).
+- **The buy store and the keep** (new brain, #1575, #1674). A town visit sells few units, one a
+  post and at most 4, and materials drop in stacks. So a buy store that pays over the merchant's
+  price takes a kept item too, also under the price it is kept for, less what the visit's customer
+  sales may still take ([new brain, market](new-brain/market.md), "A buy store and the kept
+  items"). The merchant still takes none.
+- **Found-only materials** (new brain, #1575). A buy store takes a kept one whole, during a visit
+  too. Their sales are posted after every other item's (`saleOffers`), whatever their price, so
+  they hold none back.
 - **Counting.** A handed or sold unit leaves the board's supply and demand at the next publish
   and ledger build, as DH3 counts them: no code of its own.
 
