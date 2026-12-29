@@ -69,6 +69,7 @@ type frig struct {
 	cfg     *botclient.BrainConfig
 	stand   *kit.SitStand
 	wk      *walk.Walker
+	reg     *botmetrics.Registry
 	c       *combat.Combat
 	o       *orders.Orders
 	death   *death.Death
@@ -113,7 +114,8 @@ func newFrig(t testing.TB, opt frigOpts) *frig {
 	build := func() facts.Build {
 		return facts.Build{Build: botclient.Build{Thresholds: botclient.Thresholds{SitMP: 30}}}
 	}
-	f.wk = walk.New(w, &fakeClock{now: t0}, nil, botmetrics.NewRegistry().NewBot(), n, walk.Hooks{Stand: f.stand.Action})
+	f.reg = botmetrics.NewRegistry()
+	f.wk = walk.New(w, &fakeClock{now: t0}, nil, f.reg.NewBot(), n, walk.Hooks{Stand: f.stand.Action})
 	f.c = combat.New(combat.Deps{World: w, Persona: &cfg.Persona, Travel: opt.travel, Build: build, Walker: f.wk, Stand: f.stand})
 	f.o = orders.New(orders.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 	f.death = death.New(death.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
@@ -164,4 +166,12 @@ func (f *frig) follows(ds ...time.Duration) (a Action, ok bool) {
 		a, ok = f.p.Follow(at(d))
 	}
 	return a, ok
+}
+
+// useNav swaps the frig's walker for one on n.
+func (f *frig) useNav(n *botclient.Nav) {
+	f.w.SetGround(n.Engine)
+	f.w.SetWater(n.Water)
+	f.reg = botmetrics.NewRegistry()
+	*f.wk = *walk.New(f.w, &fakeClock{now: t0}, nil, f.reg.NewBot(), n, walk.Hooks{Stand: f.stand.Action})
 }

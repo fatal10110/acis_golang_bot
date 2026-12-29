@@ -225,7 +225,23 @@ Table-driven, with an injected clock:
   - A leader that starts moving changes the walk's purpose, which resets the walk: the segment in
     flight runs out (it cannot be cut short) and the walk replans from its end with the cap. A
     leader that stands still again for `followStill` turns the walk back to long segments the same
-    way.
+    way (the present brain; the new one keeps the route, below).
+- **Planning less for a follower (#1613, the new brain only).** A follower's plan was most of the
+  walker's planning time: long hierarchy routes to a leader far off, planned again at every shift
+  of the leader.
+  - **A kept slot.** While the walk to the slot is under way, `Party.Follow` does not take a new
+    one for a leader whose shift from where it was taken is at most a quarter of the member's
+    straight distance to the slot and at most 1000 units, at most 128 up or down, for at most 45 s
+    after the slot was taken (`followSlot.holdsSlot`). The bound shrinks as the member closes in,
+    so near its slot it takes a new one past `Repath` as before; a leader that teleported or
+    changed floor is past it at once. The shift is horizontal and height apart: a leader that
+    changes height without moving `Repath` horizontally is not noticed, as before.
+  - **A kept route.** A change between `Follow` and `FollowStill` alone plans nothing while a
+    route is under way (`Walker.keepsRoute`): a route cut to `movingSegment` stays through the
+    leader's stops and starts; one with long segments is planned again once the leader moves
+    (#344).
+  - `BenchmarkFollow` (`internal/brain/party`) plays four scripted leaders and reports the plans a
+    bot-minute and how far the member stayed behind.
 - **A leader across water (#942, #1276).** A follower swims to a leader across water when its
   swim budget covers the swim (what drowning leaves it, `docs/navigation.md`, "Swimming") and the
   dry route is at least 1.5 times and 3000 units longer than it, else it walks dry; every other

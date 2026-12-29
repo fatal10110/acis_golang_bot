@@ -241,6 +241,9 @@ type Walker struct {
 	// verified (walker.verified).
 	planned []botclient.Point
 	checked planCheck
+	// routeCap is the segment cap the route was planned with, zero for the
+	// planner's long segments (keepsRoute).
+	routeCap float64
 	// checks counts the segment checks walkStep ran (SegmentOK); a segment
 	// the plan verified goes out with none (#566).
 	checks int
@@ -398,6 +401,17 @@ func (w *Walker) reset(dest botclient.Point, arrive int32, purpose Purpose) {
 	w.meter = walkMeter{}
 }
 
+// keepsRoute reports whether the route under way serves the walk's same
+// destination for purpose too, so that a change of purpose alone plans nothing
+// (#1613): a follower's whose leader stopped, or started again with a route
+// already cut to the moving leader's segments. A route with longer segments is
+// planned again once the leader moves (#344). A walk that arrived or ended
+// unreachable has no route under way.
+func (w *Walker) keepsRoute(purpose Purpose) bool {
+	limit := purpose.segmentCap()
+	return len(w.route) > 0 && w.purpose.follows() && purpose.follows() && (limit == 0 || w.routeCap == limit)
+}
+
 // unreachable ends the walk with reason.
 func (w *Walker) unreachable(reason string) {
 	w.status, w.reason, w.route = Unreachable, reason, nil
@@ -452,10 +466,11 @@ func (w *Walker) walkStep(dest botclient.Point, arrive int32, purpose Purpose, n
 		w.status, w.reason = Unreachable, reasonNoNav
 		return botclient.Action{}, Unreachable
 	}
-	if w.dest == (botclient.Point{}) || horizontal2(w.dest, dest) > walkSameDest*walkSameDest || w.purpose != purpose ||
+	if w.dest == (botclient.Point{}) || horizontal2(w.dest, dest) > walkSameDest*walkSameDest || w.purpose != purpose && !w.keepsRoute(purpose) ||
 		w.status == Unreachable && !w.endedAt.IsZero() && now.Sub(w.endedAt) >= walkRetry {
 		w.reset(dest, arrive, purpose)
 	}
+	w.purpose = purpose
 	w.arrive = arrive
 	if w.status == Unreachable {
 		return botclient.Action{}, Unreachable
@@ -962,6 +977,7 @@ func (w *Walker) take(route []location.Location) {
 		w.planned = append(w.planned, fromLoc(l))
 	}
 	w.route = w.planned[1:]
+	w.routeCap = w.plan.MaxSegment
 	w.checked = planCheck{}
 }
 

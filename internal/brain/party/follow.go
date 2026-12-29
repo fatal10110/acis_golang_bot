@@ -119,6 +119,16 @@ const (
 	// still be moving until the next one.
 	followStill       = 3 * time.Second
 	followReportStill = 13 * time.Second
+	// A walk to a slot still under way is kept while its leader's shift from
+	// where the slot was taken is small against the way the member still has to
+	// its slot (holdsSlot, #1613): at most one followHoldShare of it and
+	// followHoldMax units, no more than followFloor up or down, and for no
+	// longer than followHoldFor after the slot was taken (a long route planned
+	// again from farther along is often the shorter one).
+	followHoldFor   = 45 * time.Second
+	followHoldShare = 4
+	followHoldMax   = 1000
+	followFloor     = 128
 )
 
 // followSlot is the bot's slot behind its party leader.
@@ -132,6 +142,8 @@ type followSlot struct {
 	// is false until the first time.
 	anchor   Point
 	anchored bool
+	// takenAt is when the slot was last taken.
+	takenAt time.Time
 	// alarm is the re-path's own wake-up. Its At is when the pending re-path goes
 	// out, zero for none: spending the alarm disarms it but leaves At set until
 	// the re-path goes out.
@@ -176,11 +188,27 @@ type leaderView struct {
 	obj *botclient.Object
 }
 
+// holdsSlot reports whether the walk under way to the slot, taken with the leader
+// at f.anchor, still serves at now a leader at lead, the member at from: the
+// leader moved little against the way the member still has, so a new slot would
+// plan the whole route again for much the same walk. The share shrinks the bound
+// as the member closes in; a leader that jumped (a teleport) or left the floor is
+// past it. The shift is measured from the anchor, so small steps add up.
+func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
+	shift := horizontal2(lead, f.anchor)
+	rise := int64(lead.Z) - int64(f.anchor.Z)
+	return f.traveling && now.Sub(f.takenAt) < followHoldFor && shift <= followHoldMax*followHoldMax &&
+		shift*followHoldShare*followHoldShare <= horizontal2(from, f.dest) &&
+		max(rise, -rise) <= followFloor
+}
+
 // Follow keeps a party member in its slot behind a leader other than itself, or
 // any bot behind the commander a GM told it to follow (Orders.Followed): it takes
 // the slot when it joins, and again only once the leader moved Repath away from
 // where it stood then (or the bot drifted farther than MaxDist+Repath from it,
-// after a fight), DelayMin to DelayMax after noticing. A bot still walking to its
+// after a fight), DelayMin to DelayMax after noticing. A bot with a long way
+// still to its slot keeps walking to it for a while when the leader's shift is
+// small against that way (holdsSlot). A bot still walking to its
 // last slot when the leader moves on keeps walking there through the delay, and
 // turns to the new slot once it ends (the segment in flight runs out first). It
 // matches the leader's walk or run, and stands up before it moves. A leader out of
@@ -199,8 +227,9 @@ type leaderView struct {
 // bot waits for the leader to move on. The walk takes segments of at most
 // movingSegment toward a leader that moves (walk.Follow), and the planner's long
 // ones toward a leader that stands still (walk.FollowStill); a leader that starts
-// moving resets the walk, which lets the segment in flight run out and replans
-// from its end with the cap (#344).
+// moving resets such a walk, which lets the segment in flight run out and replans
+// from its end with the cap (#344). A route planned with the cap is kept when
+// only the leader starts or stops.
 //
 // Pacing: each move is one walker segment (MoveBackwardToLocation) and each
 // toggle one RequestActionUse, at most one per decision, through the kernel's
@@ -246,7 +275,7 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 		return walkRunAction(), true
 	}
 	from := s.Position(now)
-	moved := !f.anchored || dist2(lead.pos, f.anchor) > int64(pol.Repath)*int64(pol.Repath)
+	moved := !f.anchored || dist2(lead.pos, f.anchor) > int64(pol.Repath)*int64(pol.Repath) && !f.holdsSlot(lead.pos, from, now)
 	far := max(int64(pol.MaxDist)+int64(pol.Repath), 0)
 	drifted := !f.traveling && !f.stuck && !s.Moving(now) && dist2(from, lead.pos) > far*far
 	if (moved || drifted) && f.alarm.At.IsZero() {
@@ -261,7 +290,7 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 		}
 		slot := offset(lead.pos, p.behind(lead, from, now)+f.angle, f.radius)
 		f.dest = p.follow.d.Walker.InSCC(lead.pos, slot)
-		f.alarm, f.anchor, f.anchored = kit.Alarm{}, lead.pos, true
+		f.alarm, f.anchor, f.anchored, f.takenAt = kit.Alarm{}, lead.pos, true, now
 		f.traveling, f.stuck = true, false
 	}
 	if !f.traveling {
