@@ -147,21 +147,24 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 			return
 		}
 	}
-	lower := isLow(i)
-	kind := "pick"
-	if lower {
-		kind = "demand"
+	claim := routeClaim{i: i, at: candAt(all, i), kind: "pick"}
+	if isLow(i) {
+		claim.kind = "demand"
 	}
-	if !s.routeKeeps(i, w, kind, false) {
+	// The route question may give the bot a spot it refused earlier in this run instead
+	// (routeSpare).
+	claim, ok = s.routeTake(claim, w, false)
+	if !ok {
 		return
 	}
+	i, lower := claim.i, claim.kind == "demand"
 	// A spot claimed after a landing ends the path the trip was on.
 	s.endOnward()
 	s.leaveSpot()
 	if !lower {
 		v.tiered = false
 	}
-	v.idx, v.held, v.at, v.weight = i, true, candAt(all, i), w
+	v.idx, v.held, v.at, v.weight = i, true, claim.at, w
 	if s.hooks.ClaimWantsAt == nil {
 		return
 	}
