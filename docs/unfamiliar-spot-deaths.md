@@ -457,8 +457,9 @@ units of where it was planned, `farKnown`; the far walk's own plan is the same v
 plans twice), and writes one line, `spots: route`: the spot, the straight line, the path kind (`pick`,
 `demand`, `lower`, `starter`, `earn`, `own`, `far`, `beside`, `hunt`, `go`), how many aggressive spots the
 route passes, the packs among them (`near`, `pack`), the spot that makes it risky, `crowded` (below) and the
-answer (`kept`, `refused`, `yielded`, `noted`, `kept: out of refusals`, `refused: crowd first`). The line replaces the far walk's `spot: far
-walk`. The spot a bot holds is not asked again.
+answer (`kept`, `refused`, `yielded`, `noted`, `kept: out of refusals`, `refused: crowd first`, and since
+"Past the budget" below `refused: passes more` and `kept: passes fewer`). The line replaces the far walk's
+`spot: far walk`. The spot a bot holds is not asked again.
 
 The walk that follows a claim kept takes the route the question searched: the walker keeps the last
 `Hierarchy.Route` answer, route or error, and gives it back while the ends and their floors, the door
@@ -643,6 +644,95 @@ alike: 292 of 2,410 `pick` and `demand` refusals were of a spot known risky, and
 out spent 85 slots so. The limit of 3 is unchanged: each step costs routes for walks that are risky again
 nine times in ten or more (#1613 is the CPU to save). In a later run's log a `refused` line with the
 `line` of an earlier risky one of the same account and maker is a spot asked for want of another.
+
+## Past the budget, the walk that passes the fewest spots (#1590, #1665, #1577 point 5; new brain only)
+
+Measured on the night of build ba0b716 (2026-12-28 21:00 to 12-29 07:31, all 1,000 bots on the new brain,
+`run-ba0b716-night5`). The log has no start of a walk and no path, so who holds which spot is read from
+the lines: a member's spot is its leader's last kept claim.
+
+### Which deaths are on the way or off a spot
+
+6,004 deaths: 401 to players, 5,602 to monsters, of which 3,215 were off a spot of the bot's (1,793 with no
+spot noted, 1,422 to a monster not of the held spot). Without the four Gravekeeper spots left out since
+(#1628) and members dying to their leader's spot's own monsters: **2,535**.
+
+| place | all | solo | member | leader |
+| --- | --- | --- | --- | --- |
+| beside the spot (its territory or within 1,000) | 689 | 504 | 88 | 97 |
+| after a landing (within 2,000 of a destination) | 83 | 32 | 36 | 15 |
+| on the way | 1,730 | 857 | 723 | 150 |
+| unknown | 33 | 27 | 6 | 0 |
+
+The 1,813 away from a spot (way and landing), by what the claim's line said:
+
+| claim's walk | deaths | solo | member | leader |
+| --- | --- | --- | --- | --- |
+| read riskless (`kept`) | 1,352 | 662 | 602 | 88 |
+| read risky, `kept: out of refusals` | 311 | 157 | 100 | 54 |
+| crowded, kept or yielded | 84 | 54 | 20 | 10 |
+| read risky, yielded | 52 | 7 | 33 | 12 |
+| not read (`routed=false`) | 14 | 9 | 4 | 1 |
+
+- A walk not read is not a cause: 1 death in 1,372 such claims (0.1 %, against 2.0 % of the riskless
+  ones). The walker answers `ErrBudget` with `unreachable`, so the bot does not walk (#1577 point 5:
+  nothing built).
+- A landing is 83 deaths of 2,535: a route check for a party trip's landing has little to reach.
+- 24 deaths off a spot were of bots holding one at `rune06_2115`, 3 of them to the beast templates
+  21451 to 21829, all beside it. Outside the four spots, the Slaves and Gravekeepers are 30 deaths away from
+  a spot: not material (#1665 wants a run without the four spots).
+- The riskless walks are the largest share and have no cheap remedy: what tells them apart is weak (the
+  passes `near` does not count: 0.3 % die with none, 2 to 5 % with three or more), and refusing at 6 of
+  them would take a quarter of the claims for under half of the deaths.
+
+### The claim kept past the budget
+
+A walk ends in a death as in "The threshold" above. The claim kept when the 3 refusals are used was
+whichever was asked fourth: it ended so 153 times in 1,242 (12.3 %). The spots the walk passes (`passes`,
+aggressive spots of any level) tell those walks apart, within both halves of the walk's length and on
+the night before (e99e52e, a second night with other bots' walks):
+
+| `passes` of a risky claim kept past the budget | under 10 | 10 or more |
+| --- | --- | --- |
+| night ba0b716 | 7.3 % | 18.0 % |
+| the same, line under 20,000 | 6.5 % | 15.4 % |
+| the same, line 20,000 or more | 8.4 % | 18.6 % |
+| night e99e52e | 12.2 % | 21.1 % |
+
+`near` and `hard` add nothing to it.
+
+**What is built** (`routeSpare`): past the budget a risky claim of the pick (`pick`, `demand`) is given
+back for the one of the run's refused claims of those kinds whose walk passes the fewest spots, when
+that is strictly fewer and the registry still has its place. The place is taken back as it was claimed:
+under the spot's cap, or past it and within its limit for one the overflow claimed (every candidate at its
+cap, or a party whose places the cap does not take: 69 of the 221 leader claims that would take another on
+night ba0b716 take a spot of cap 1). The lines are `refused: passes more` for the
+one given back and `kept: passes fewer` for the one taken. The budget, the crowd's yielding first and the
+yield to a bot left without a spot are unchanged: no claim is refused for want of a reading, and no bot
+loses a spot.
+
+**What it should buy**, the deaths of the kept claims replaced by the rate of the `passes` band of the one
+that would be taken (same kinds only, the Gravekeeper spots left out):
+
+| night | `pick` and `demand` claims past the budget | that would take another | walk deaths among all of them |
+| --- | --- | --- | --- |
+| ba0b716 | 1,057 | 809 (median `passes` 10 to 6, line 26,900 to 18,300) | 134 to about 104 |
+| e99e52e | 768 | 525 (12 to 6, 28,600 to 22,100) | 140 to about 111 |
+
+An estimate, and a small one: about 30 walk deaths a night. It assumes a refused walk ends like a kept one
+that passes as many, which no run can show (a refused walk is not walked), and that the registry gives
+every one of those places back. It does not give one that other bots filled between its refusal and the
+end of the same pick (to the cap for a place claimed under it, to the limit for one past it): that claim
+keeps the fourth walk, and the night's log does not say how often. A later run's `kept: passes fewer`
+lines say it.
+
+**Cost** (#1613): no route is planned that was not planned before, the spare's verdict being in hand. A
+claim that takes another costs one claim and one release in the registry and a second and third line.
+`BenchmarkPickSpot` and `BenchmarkRoutePasses` are as before.
+
+**Not built.** A higher limit (the fourth ask reads riskless 9 times in 100). The crowded walks past their
+budget (41 deaths in 241 claims; 6 % under 15 passes, 20 to 42 % over) look alike and are a change of
+their own. The `lower`, `own`, `beside` and far claims keep what they asked last.
 
 ## A fleet lesson of the walk (#1577 point 3): measured, nothing built
 
