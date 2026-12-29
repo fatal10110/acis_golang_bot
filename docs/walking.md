@@ -247,9 +247,10 @@ Table-driven, with an injected clock:
   holds another layer toward the other's height, so that one's level runs under or over there (a
   leader that stepped off a deck stands on a one-layer cell). A slope or a hill has one layer in
   its cells and is one floor however high: followers plan no more there.
-  - `Party.Follow` takes a new slot once the leader stands on another floor than where the last
-    one was taken (a kept slot still waits, above). It reads no floor from a leader on the move,
-    whose height lies between those of its move's ends.
+  - `Party.Follow` takes a new slot once the leader stands on another floor than the slot (a
+    kept slot still waits, above): against the slot and not where the leader stood when it was
+    taken, so a leader that walks down stairs in steps shorter than `Repath` is followed. It
+    reads no floor from a leader on the move, whose height lies between those of its move's ends.
   - A member that ends up off its slot's floor, after a fight, goes back: that is judged against
     the slot from `Walker.Standing`, as the walker judges arrival, so a member that arrived is
     never off it.
@@ -259,8 +260,8 @@ Table-driven, with an injected clock:
     however near on the map, and the walk has not arrived while the bot is under or over it. A
     leader on a floor no way leads to ends the walk unreachable. Other purposes are judged on the
     map, as before.
-  - Rule `pull` runs above `follow`: it holds while the slot was taken on another floor than the
-    leader's, or the member stands off its slot's floor, so that `follow` gets the turn.
+  - Rule `pull` runs above `follow`: it holds while the slot is on another floor than the
+    leader, or the member stands off its slot's floor, so that `follow` gets the turn.
   - The present brain compares on the map only and still has this gap.
 - **A leader across water (#942, #1276).** A follower swims to a leader across water when its
   swim budget covers the swim (what drowning leaves it, `docs/navigation.md`, "Swimming") and the

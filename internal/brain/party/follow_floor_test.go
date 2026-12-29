@@ -203,6 +203,28 @@ func TestFollowSettlesOnARampByADeck(t *testing.T) {
 	}
 }
 
+// TestFollowComesDownFromStairs: the leader's floor is judged against the slot,
+// not against where the leader stood when it was taken. A leader that stops on
+// the one-layer ramp, then walks down and stops beside it within Repath, is
+// followed down from a slot on the deck.
+func TestFollowComesDownFromStairs(t *testing.T) {
+	onRamp := Point{X: 1827, Y: 1954, Z: 192}
+	mine := Point{X: 1677, Y: 1959, Z: deckZ}
+	beside := Point{X: 1848, Y: 1807}
+	f := deckFrig(t, deckTerrain(deckZ, true), onRamp)
+	f.w.Apply(botclient.DeleteObject{ObjectID: leaderID}, t0)
+	f.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: mine, Fast: true}, t0)
+	slot := &f.p.follow.slot
+	slot.leader, slot.anchored, slot.anchor, slot.dest = leaderID, true, onRamp, mine
+	r := &floorRun{f: f}
+	f.reportAt(onRamp, at(r.now))
+	r.still(t)
+	f.reportAt(beside, at(r.now))
+	r.run(t, 30*time.Second)
+	r.atSlotOn(t, beside, beside.Z)
+	r.still(t)
+}
+
 // TestFollowWalksBackToItsLeadersFloor: a member that ends up under its leader
 // with the leader where it was, after a fight, goes back up to it.
 func TestFollowWalksBackToItsLeadersFloor(t *testing.T) {
@@ -332,16 +354,16 @@ func TestFollowKeepsAFarSlotOverALowDeck(t *testing.T) {
 }
 
 // TestPullWaitsForTheSlotOnTheLeadersFloor: rule "pull" runs above "follow", so
-// it holds while the slot was taken on another floor than the leader's, or the
-// member stands on another, and follow moves it.
+// it holds while the slot is on another floor than the leader, or the member
+// stands off the slot's, and follow moves it.
 func TestPullWaitsForTheSlotOnTheLeadersFloor(t *testing.T) {
 	for _, tc := range []struct {
-		name           string
-		anchorZ, mineZ int32
-		pull           bool
+		name         string
+		slotZ, mineZ int32
+		pull         bool
 	}{
 		{"all on the deck", deckZ, deckZ, true},
-		{"the slot taken under it", 0, deckZ, false},
+		{"the slot under it", 0, 0, false},
 		{"the member under it", deckZ, 0, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -354,8 +376,8 @@ func TestPullWaitsForTheSlotOnTheLeadersFloor(t *testing.T) {
 			f.standsAt(onTop, 0)
 			f.w.Apply(botclient.NPCInfo{ObjectID: mobID, NPCID: mobNPC, Attackable: true, Pos: Point{X: onTop.X + 150, Y: onTop.Y, Z: deckZ}}, t0)
 			f.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: onTop.X - 200, Y: onTop.Y, Z: tc.mineZ}, Fast: true}, t0)
-			f.p.follow.slot.anchor = Point{X: onTop.X, Y: onTop.Y, Z: tc.anchorZ}
-			f.p.follow.slot.dest = Point{X: onTop.X - 200, Y: onTop.Y, Z: deckZ}
+			f.p.follow.slot.anchor = onTop
+			f.p.follow.slot.dest = Point{X: onTop.X - 200, Y: onTop.Y, Z: tc.slotZ}
 			if _, ok := f.p.Pull(at(time.Second)); ok != tc.pull {
 				t.Errorf("pull %v, want %v", ok, tc.pull)
 			}

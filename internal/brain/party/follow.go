@@ -221,7 +221,7 @@ func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 // Follow keeps a party member in its slot behind a leader other than itself, or
 // any bot behind the commander a GM told it to follow (Orders.Followed): it takes
 // the slot when it joins, and again only once the leader moved Repath away from
-// where it stood then or stands on another floor than there (or the bot drifted
+// where it stood then or stands on another floor than the slot (or the bot drifted
 // farther than MaxDist+Repath from it, or off its slot's floor, after a fight),
 // DelayMin to DelayMax after noticing. Another floor is another geodata layer,
 // not a height a slope climbs (walk.Walker.OtherFloor, #1672). A bot with a long
@@ -295,7 +295,7 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 	}
 	from := s.Position(now)
 	moved := !f.anchored ||
-		(dist2(lead.pos, f.anchor) > int64(pol.Repath)*int64(pol.Repath) || p.otherFloor(lead.obj, lead.pos, f.anchor, now)) &&
+		(dist2(lead.pos, f.anchor) > int64(pol.Repath)*int64(pol.Repath) || p.otherFloor(lead.obj, lead.pos, f.dest, now)) &&
 			!f.holdsSlot(lead.pos, from, now)
 	far := max(int64(pol.MaxDist)+int64(pol.Repath), 0)
 	drifted := !f.traveling && !f.stuck && !s.Moving(now) &&

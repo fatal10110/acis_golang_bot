@@ -213,8 +213,8 @@ func (p *Party) pullTarget(now time.Time) int32 {
 // gate is open: a Damage member with Pull on, following its party leader under no
 // order, out of combat with no assist or defence pending, in no duel and on no
 // party trip, its leader in sight, alive and not lost, and not moved past
-// Follow.Repath from where the bot took its slot nor onto another floor than
-// there (the follow re-path is due).
+// Follow.Repath from where the bot took its slot nor onto another floor than the
+// slot's (the follow re-path is due).
 func (p *Party) pullLeader(now time.Time) (Point, bool) {
 	pol, pt := &p.p.Party, &p.w.Party
 	if !pol.Pull || pol.PullRange <= 0 || p.p.Role != botclient.RoleDamage {
@@ -232,7 +232,7 @@ func (p *Party) pullLeader(now time.Time) (Point, bool) {
 	}
 	f, at := &p.follow.slot, l.Position(now)
 	repath := int64(p.p.Follow.Repath)
-	if f.leader != pt.LeaderID || !f.anchored || dist2(at, f.anchor) > repath*repath || p.otherFloor(l, at, f.anchor, now) {
+	if f.leader != pt.LeaderID || !f.anchored || dist2(at, f.anchor) > repath*repath || p.otherFloor(l, at, f.dest, now) {
 		return Point{}, false
 	}
 	return at, true
