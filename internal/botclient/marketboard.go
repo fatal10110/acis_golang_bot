@@ -181,12 +181,15 @@ func (l MarketListing) clone() MarketListing {
 // finder's customer sale asks of it and what a hunter is drawn by, 0 at the
 // floor, the piece kept on the board all the same. Today's readers of most
 // (workshopGear, crystalWorth, askedShot, the manufacture rows) never read
-// pays.
+// pays. stocked is set by the new brain for a customer that carries its units
+// already: a customer sale does not name it, and every other reader, the ledger
+// and the hunt totals too, reads the piece as before.
 type DemandPiece struct {
 	item       int32
 	most, pays int64
 	recipe     int32
 	units      int32
+	stocked    bool
 }
 
 // WantPiece is a workshop's want on the board (DH1,

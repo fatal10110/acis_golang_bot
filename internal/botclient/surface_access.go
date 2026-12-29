@@ -257,6 +257,12 @@ func (d *DemandPiece) SetRecipe(val int32) { d.recipe = val }
 // SetUnits sets the units of a DemandPiece.
 func (d *DemandPiece) SetUnits(val int32) { d.units = val }
 
+// Stocked returns the stocked of a DemandPiece.
+func (d DemandPiece) Stocked() bool { return d.stocked }
+
+// SetStocked sets the stocked of a DemandPiece.
+func (d *DemandPiece) SetStocked(val bool) { d.stocked = val }
+
 // Destination
 
 // At returns the at of a Destination.

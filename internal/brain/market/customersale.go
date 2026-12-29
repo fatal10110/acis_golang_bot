@@ -157,18 +157,24 @@ func (m *Market) keepsOwn(t int32) bool {
 }
 
 // saleItems are the templates of the carried items the bot may post a customer sale of:
-// those of an unequipped stack that sells, lowest first, the found-only materials after the
-// rest: their low ids would hold back every other item's, and a buy store takes them whole
-// besides (storeRoom). A town visit posts them in the order of saleOffers.
+// those of an unequipped stack that sells, none of whose unequipped copies gear keeps
+// (gearKeeps: a hand-over gives any copy of the template), lowest first, the found-only
+// materials after the rest: their low ids would hold back every other item's, and a buy store
+// takes them whole besides (storeRoom). A town visit posts them in the order of saleOffers.
 func (m *Market) saleItems() []int32 {
-	var out []int32
+	var out, kept []int32
 	for _, it := range m.d.World.Inventory.Items {
 		t := it.TemplateID
-		if it.Equipped || it.Count <= 0 || slices.Contains(out, t) || !m.sells(t) {
+		if it.Equipped || it.Count <= 0 || !m.sells(t) {
 			continue
 		}
-		out = append(out, t)
+		if m.gearKeeps(it) {
+			kept = append(kept, t)
+		} else if !slices.Contains(out, t) {
+			out = append(out, t)
+		}
 	}
+	out = slices.DeleteFunc(out, func(t int32) bool { return slices.Contains(kept, t) })
 	slices.SortFunc(out, func(a, b int32) int {
 		if x, y := m.foundOnly(a), m.foundOnly(b); x != y {
 			if x {
@@ -179,6 +185,18 @@ func (m *Market) saleItems() []int32 {
 		return cmp.Compare(a, b)
 	})
 	return out
+}
+
+// gearKeeps reports whether gear keeps carried item it, which the junk sale so never takes
+// either (Shop.Junk): a piece the errand wears next, the weapon it falls back to, as the one a
+// shadow weapon replaced, or a piece of the set it buys towards. A piece bought for one of
+// these is no sale (#1677). Off: false.
+func (m *Market) gearKeeps(it botclient.Item) bool {
+	if _, wearable := m.travel().Gear()[it.TemplateID]; !wearable {
+		return false
+	}
+	g := m.d.Gear
+	return g.WearsKept(it) || g.FallsBack(it) || g.KeepsForSet(it)
 }
 
 // sells reports whether a customer sale of item template t may be posted: no recipe scroll (the
@@ -192,14 +210,21 @@ func (m *Market) sells(t int32) bool {
 	return !scroll
 }
 
+// stocked reports whether the bot carries the units of its demand piece p already (one for
+// a piece): it claims no customer sale of it (BuysItem), and the piece says so on the board.
+func (m *Market) stocked(p botclient.DemandPiece) bool {
+	return m.carried(p.Item()) >= max(p.Units(), 1)
+}
+
 // itemOffers are what the buyers of item in town offer at now, by buyer: the customers but
-// the bot whose demand piece of it has a pays, and the workshops of town (a listing or a
-// roster entry there) that want it, a customer its pays, a workshop its want's price.
+// the bot whose demand piece of it has a pays and is not stocked, and the workshops of town
+// (a listing or a roster entry there) that want it, a customer its pays, a workshop its
+// want's price.
 func (m *Market) itemOffers(item int32, town int, now time.Time) map[int32]int64 {
 	v, self := m.readBoard(now), m.d.World.Self.ObjectID
 	offers := make(map[int32]int64)
 	for _, d := range v.Demand() {
-		if d.Item() == item && d.Customer() != self && d.Pays() > 0 {
+		if d.Item() == item && d.Customer() != self && d.Pays() > 0 && !d.Stocked() {
 			offers[d.Customer()] = max(offers[d.Customer()], d.Pays())
 		}
 	}
@@ -252,7 +277,7 @@ func (m *Market) BuysItem(e botclient.MarketHandover) bool {
 		}
 	} else {
 		for _, p := range m.pub.sent {
-			if p.Item() == e.Item() && m.carried(e.Item()) < max(p.Units(), 1) {
+			if p.Item() == e.Item() && !m.stocked(p) {
 				posted = max(posted, p.Pays())
 			}
 		}
