@@ -136,6 +136,12 @@ dead) and `Combat.HoldCast`. `trip/trip.go`: `Trip.FollowTrip` (marks the trip `
 member's, the present `tr.follow = true`). `errand/approach.go`: `Visitor.SetParty`. `training/hop.go`:
 `Training.HopDriving`. No `botclient` export was needed (`surface_party_follow.go` is not added).
 
+## The cut off member (#1678)
+
+A member whose walk to its leader ended unreachable asks `spots.LeaveCutOff`: on ground from which
+no gatekeeper and no spot is reachable it recalls (docs/walking.md, "Places no walk leaves"). The
+present brain has no such step.
+
 ## What is left
 
 The entry (`party-entry`), the strand and the spots' gather (`party-spots`: `Stranded`, `Carried`,

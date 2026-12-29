@@ -25,6 +25,7 @@ const (
 	noSpotUnplaced = "no spot: not on the navigation"
 	noSpotWater    = "no spot: in water, no landing in reach"
 	noSpotRoute    = "no spot: none of its level in walking reach, no trip its adena pays, every walk to a farther one passes aggressive monsters above its level"
+	noSpotCutOff   = "no spot: cut off, no gatekeeper or spot reachable from where it stands"
 )
 
 // The values of Status.Errand that are not the rule of a decision.
@@ -56,12 +57,12 @@ func (s *Status) why(farming, tripActive bool) string {
 
 // noWayOut reports whether why, the bot's NoSpot, leaves it no way out of
 // where it stands to a spot (Status.NoWayOut, #1045): every reason stranded
-// holds, and off the navigation or in water with no landing. A full spot, a
+// holds, off the navigation, in water with no landing and on cut off ground. A full spot, a
 // town spell, the preparation or following a leader is none such: the bot
 // moves on by itself.
 func noWayOut(why string) bool {
 	switch why {
-	case noSpotNone, noSpotRoute, noSpotUnfit, noSpotUnplaced, noSpotWater:
+	case noSpotNone, noSpotRoute, noSpotUnfit, noSpotUnplaced, noSpotWater, noSpotCutOff:
 		return true
 	}
 	return false

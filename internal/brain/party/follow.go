@@ -285,6 +285,14 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 	if !ok {
 		return Action{}, true
 	}
+	// A walk to the leader that ended unreachable from cut off ground stays so
+	// wherever the leader goes: the member recalls (#1678). While the recall
+	// casts, a new slot's walk waits it out (walker.escaping).
+	if f.stuck {
+		if a, ok := p.spots.LeaveCutOff(now); ok {
+			return a, true
+		}
+	}
 	purpose := walk.Follow
 	if f.still(lead, now) {
 		purpose = walk.FollowStill

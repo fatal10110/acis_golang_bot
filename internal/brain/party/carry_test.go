@@ -418,6 +418,11 @@ func TestHeadBackLowerTrip(t *testing.T) {
 			short(r)
 		}, log: "a lower spot that fits is in reach"},
 		{name: "a spot of its level that fits near", edit: func(r *srig) { r.cfg.Persona.Spots.Margin = -1 }},
+		// #1678: behind the wall of splitNav from every gatekeeper and spot.
+		{name: "cut off, and not the fare named", edit: func(r *srig) {
+			r.cfg.Spots = botclient.NewSpotRegistry(r.cfg.Spots.Spots()[:1], 1)
+			r.w.Apply(botclient.StopMove{ObjectID: selfID, Pos: Point{X: 12000}}, t0)
+		}, log: "cut off, no gatekeeper or spot reachable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

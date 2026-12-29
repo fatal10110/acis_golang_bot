@@ -305,6 +305,8 @@ func (p *Party) HeadBackTick(now time.Time) {
 		// model, or a lower one in reach is left to the pick.
 		reason := "party ended far from a spot that fits it: no way back its adena pays"
 		switch {
+		case p.spots.CutOff(now):
+			reason = "party ended far from a spot that fits it: cut off, no gatekeeper or spot reachable from where it stands"
 		case !s.fitsAnywhere(now):
 			reason = "party ended far from a spot that fits it: none on the map fits it by the model"
 		case p.spots.ClaimableLower(here, now):

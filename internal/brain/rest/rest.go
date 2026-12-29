@@ -55,6 +55,9 @@ type Hooks struct {
 	// (townhops' townRota.farm): false, the town spell the rotation starts
 	// with.
 	FarmSpell func() bool
+	// InWater reports whether the bot stands in water (walker's InWater):
+	// false.
+	InWater func(now time.Time) bool
 }
 
 // Deps is what New takes.
@@ -222,7 +225,9 @@ func (r *Rest) sitDown(now time.Time) Action {
 // while the party is healthy (partyCarries), and a member sitting with its HP
 // and MP above their sit levels stands once its leader is seen standing, then
 // takes no MP rest for restGap. Every decision it matches has a cause (Cause).
-// Off: no match.
+// A bot in water takes no rest and stands up from one: its breath runs out and
+// it drowns faster than it recovers, so a rest held it there all night, below
+// the rows that swim it out (#1678). Off: no match.
 func (r *Rest) Rule(now time.Time) (Action, bool) {
 	if r == nil {
 		return Action{}, false
@@ -230,6 +235,14 @@ func (r *Rest) Rule(now time.Time) (Action, bool) {
 	s, bd := &r.w.Self, r.built()
 	p := bd.Thresholds
 	if s.InCombat {
+		return Action{}, false
+	}
+	if r.hooks.InWater != nil && r.hooks.InWater(now) {
+		r.resting, r.holds, r.standMP = false, 0, 0
+		if s.Sitting {
+			r.why = whyStand
+			return r.toggle(now), true
+		}
 		return Action{}, false
 	}
 	sitMP, standMP := r.levels(&bd, now, false)

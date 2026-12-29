@@ -201,6 +201,8 @@ type Spots struct {
 	lacks   huntLacks
 	// finds is what of the shortfall only a find brings (huntWants).
 	finds view.Finds
+	// cut is CutOff's latest verdict.
+	cut cutOff
 }
 
 // New returns the spots of the bot of world w.
