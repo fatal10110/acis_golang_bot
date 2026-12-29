@@ -19,6 +19,11 @@ import (
 // (crafting's recipeReplyTimeout), learnRetry after an attempt that added nothing, and a page with a
 // free place, which asks for no other deletion.
 
+// rosterSettle is how long after its session's start a workshop deletes nothing (#1653): the roster
+// counts only the books published so far, so a recipe many know looks short while the fleet logs in
+// under its pacing. The home run of 2026-12-28 logged its workshops in over 5 minutes.
+const rosterSettle = 10 * time.Minute
+
 // forgetting is the deletion Room asked for: the recipe to learn in the freed place and how many
 // other workshops know the recipe that goes.
 type forgetting struct {
@@ -159,9 +164,10 @@ func (w *Workshop) partItems() map[int32]bool {
 }
 
 // makingRoom is shelf with the deletions of a full page (view.Shelf.MakingRoom), over the recipes
-// kept at now; fresh reads them anew.
+// kept at now; fresh reads them anew. Before the roster settled (rosterSettle) it has none, so a full
+// page takes no scroll: none is bought, wanted, hunted or deleted for.
 func (w *Workshop) makingRoom(shelf view.Shelf, now time.Time, fresh bool) view.Shelf {
-	if !shelf.Full(true) && !shelf.Full(false) {
+	if now.Before(w.settled) || !shelf.Full(true) && !shelf.Full(false) {
 		return shelf
 	}
 	var kept map[int32]bool

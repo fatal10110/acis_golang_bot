@@ -25,12 +25,13 @@ const (
 
 // TestLiveWorkshopFullBookNewBrain (#1614): a workshop of the new brain with a full book, carrying
 // the scroll of a recipe nobody knows, deletes the recipe two other workshops know and learns the
-// scroll's. The two others are roster entries on the process's market board.
+// scroll's. The two others are roster entries on the process's market board. It deletes nothing
+// for the first ten minutes of its session, while the roster may be short (#1653).
 func TestLiveWorkshopFullBookNewBrain(t *testing.T) {
 	t.Parallel()
 	tg := Live(t, NeedGM, NeedDatapack)
 	alone(t, &marketTI)
-	ctx := scenarioCtx(t, 20*time.Minute)
+	ctx := scenarioCtx(t, 30*time.Minute)
 	travel, _ := townData(t, tg)
 	board := marketBoard(travel)
 	gm := enterGM(t, ctx, tg)
@@ -50,6 +51,8 @@ func TestLiveWorkshopFullBookNewBrain(t *testing.T) {
 	}
 
 	account, _ := tg.Account("wfb", 1)
+	// No session starts before this: the wait is counted from one.
+	started := time.Now()
 	ws := runWorkshop(t, ctx, tg, gm, account, workshopSetup{
 		travel: travel, board: board, at: nearKeeper, session: 30 * time.Second, sessionBrain: brain.Session,
 		level: workshopLevel, createItem: 5, recipes: fill, forget: []int32{varnishRecipe},
@@ -67,10 +70,13 @@ func TestLiveWorkshopFullBookNewBrain(t *testing.T) {
 	}
 
 	gmGive(t, ctx, gm, ws, varnishScroll, 1)
-	waitForBy(t, ctx, ws.name+" learns recipe 35 in the place of recipe 1", time.Now().Add(5*time.Minute), func() bool {
+	waitForBy(t, ctx, ws.name+" learns recipe 35 in the place of recipe 1", time.Now().Add(15*time.Minute), func() bool {
 		known, _ := dwarvenBook(ws)
 		return slices.Contains(known, varnishRecipe)
 	})
+	if waited := time.Since(started); waited < 10*time.Minute {
+		t.Fatalf("%s deleted a recipe %v after its start, want 10m or more", ws.name, waited)
+	}
 	known, _ = dwarvenBook(ws)
 	if len(known) != fullRoom || slices.Contains(known, arrowRecipe) {
 		t.Fatalf("book of %d recipes %v, want %d without recipe %d", len(known), known, fullRoom, arrowRecipe)
@@ -90,5 +96,5 @@ func TestLiveWorkshopFullBookNewBrain(t *testing.T) {
 	}) {
 		t.Fatalf("the server sent no message %d", messageDeleted)
 	}
-	t.Logf("%s deleted recipe %d and learned recipe %d, book of %d", ws.name, arrowRecipe, varnishRecipe, len(known))
+	t.Logf("%s deleted recipe %d and learned recipe %d, book of %d, %v after its start", ws.name, arrowRecipe, varnishRecipe, len(known), time.Since(started).Round(time.Second))
 }
