@@ -188,12 +188,12 @@ A post names every buyer at the highest price on the board, wherever that bot is
 can come. A workshop is called to town by such a post (`saleCalls`); a customer claims in the post's
 town, or takes a supply trip there from its spot (`buyTown`), at most one in 10 min.
 
-The night run of 2026-12-28 (build ba0b716): 1,256 posts of 7890, 278 and 279, pieces only
-customers buy, expired with their seller held 20 min each. 6 of them had ever been claimed, so a
-refused claim or a failed trade is not why. From 01:05 to 07:05 some 570 posts of 7890 named
-one buyer, all but 3 of the hours' posts, and none was claimed. Why a named customer stays away is not in that log: the post's
-line counted its buyers only, and nothing logs a published demand, a customer's trip or its adena.
-The line now names up to 8 buyers (`named`).
+The night run of 2026-12-28 (build ba0b716): 1,256 posts of 7890, 278 and 279, pieces only customers
+buy, expired with their seller held 20 min each. 6 of them had ever been claimed, so a refused claim
+or a failed trade is not why. From 01:05 to 07:05 some 570 posts of 7890 named one buyer, all but 3
+of the hours' posts, and none was claimed. Why a named customer stays away is not in that log: the
+post's line counted its buyers only, and nothing logs a published demand, a customer's trip or its
+adena. The line now names up to 8 buyers (`named`).
 
 | Rule | Value |
 | --- | --- |

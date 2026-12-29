@@ -64,8 +64,8 @@ func TestSaleUnclaimedWait(t *testing.T) {
 			h, reg := saleVisit(t)
 			shopWants(reg)
 			if tt.shop {
+				// The workshop and the customer offer one price: a post names both.
 				shopWants(reg, visitGear, 9000)
-				reg.SetDemand(selfID, nil)
 			}
 			now := at(time.Second)
 			for i := range tt.posts {
@@ -81,7 +81,6 @@ func TestSaleUnclaimedWait(t *testing.T) {
 			}
 			if tt.shop {
 				shopWants(reg)
-				gearDemand(reg, selfID)
 			}
 			if tt.edit != nil {
 				tt.edit(h, reg)
