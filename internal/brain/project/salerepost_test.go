@@ -135,3 +135,28 @@ func TestUnclaimedCutWindow(t *testing.T) {
 		})
 	}
 }
+
+// TestPostScrollSaleFailedWorkshopNextVisit: a workshop whose request failed is passed over for the
+// visit's later posts alone: the next visit names it again.
+func TestPostScrollSaleFailedWorkshopNextVisit(t *testing.T) {
+	r := newRig(t, nil, noProject, adena(5000), scrollOf(10, scMid))
+	r.rosterOf(shopA, 0, 5, nil, nil)
+	r.armPost()
+	start := at(time.Minute)
+	if !r.pj.PostScrollSale(start) {
+		t.Fatal("no post")
+	}
+	h := r.tr.Hand()
+	if !r.board().ClaimHandover(h.ID, shopA, 0, start) {
+		t.Fatal("no claim")
+	}
+	r.pj.Tick(start) // the post is answered
+	h.Failed, h.Crafter = true, shopA
+	r.pj.Tick(start.Add(time.Second))
+	if !slices.Equal(r.pj.passed, []int32{shopA}) || h.ID != 0 {
+		t.Fatalf("passed %v, slot %d, want the workshop passed over and the slot free", r.pj.passed, h.ID)
+	}
+	if posted, named := r.revisit(start.Add(2 * time.Second)); !posted || !slices.Equal(named, []int32{shopA}) {
+		t.Fatalf("the next visit posted %v to %v, want %v", posted, named, shopA)
+	}
+}

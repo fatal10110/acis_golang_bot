@@ -27,12 +27,13 @@ func TestCustomerClaimerStandsReadyOnlyStill(t *testing.T) {
 }
 
 // TestCustomerClaimWaitedOutLeavesTheBoard: a customer's claim waited out takes the sale off the
-// board, so its holder waits no longer.
+// board, so its holder waits no longer, in the customer's sight or not.
 func TestCustomerClaimWaitedOutLeavesTheBoard(t *testing.T) {
 	h, c, reg := salePair(t)
 	if !h.m.PostItemSale(at(time.Second)) {
 		t.Fatal("the holder posted no sale")
 	}
+	c.w.Apply(botclient.CharInfo{ObjectID: holder, Name: "holder", RunSpeed: 100, Running: true}, at(time.Second))
 	c.m.ItemBuy(at(time.Second))
 	if _, ok := c.m.ItemBuy(at(time.Second + botclient.HandoverWait)); ok {
 		t.Fatal("the turn is held past HandoverWait")
