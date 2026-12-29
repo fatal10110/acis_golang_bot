@@ -93,10 +93,18 @@ func TestStrangerCasts(t *testing.T) {
 		}
 		a, _ := f.p.Raise(now)
 		f.p.RaiseSent(a, now)
+		// The turn is held while the read is in flight, and the claim renewed.
+		if a, ok := f.p.Raise(now.Add(2 * time.Second)); !ok || a.Kind() != 0 {
+			t.Fatalf("with the read in flight: %v %v, want the turn held", a.Kind(), ok)
+		}
+		if f.cfg.Raises.Claim(passerID, selfID+7, now.Add(31*time.Second)) {
+			t.Error("the claim was not renewed during the read")
+		}
+		// A member dying then takes nothing from it.
 		see(f, pv, botclient.CharInfo{ObjectID: leaderID, Name: "Lead", Pos: home, Dead: true})
 		f.w.Apply(botclient.PartySmallWindowAll{LeaderID: leaderID, Loot: byTurn, Members: []botclient.PartyMember{{ObjectID: leaderID, Name: "Lead", HP: 0, MaxHP: 100}}}, now)
-		if a, ok := f.p.Raise(now.Add(time.Second)); !ok || a.Kind() != 0 {
-			t.Fatalf("with the read in flight: %v %v, want the turn held", a.Kind(), ok)
+		if a, ok := f.p.Raise(now.Add(2500 * time.Millisecond)); !ok || a.Kind() != 0 {
+			t.Fatalf("with a member dead too: %v %v, want the turn held", a.Kind(), ok)
 		}
 	})
 	t.Run("another cast in flight", func(t *testing.T) {
@@ -106,8 +114,9 @@ func TestStrangerCasts(t *testing.T) {
 		heal.SetSkill(1011)
 		heal.SetObject(selfID)
 		f.c.HoldCast(heal, at(time.Second))
-		if reads(f, at(time.Second)) {
-			t.Fatal("read during another cast")
+		f.w.Apply(botclient.Die{ObjectID: passerID}, t0)
+		if a, ok := f.p.Raise(at(time.Second)); ok {
+			t.Fatalf("during another cast: %v, want the rule to leave the turn", a.Kind())
 		}
 	})
 	t.Run("the scroll on reuse", func(t *testing.T) {

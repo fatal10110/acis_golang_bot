@@ -157,7 +157,7 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 	}
 	if s.Casting(now) || c.CastPending(now) {
 		// A stranger's raise is finished first: nothing may move the bot out of it.
-		if skill, object, _ := c.LastCast(); isRaise(skill) && p.strangerCorpse(object) {
+		if _, object, _ := c.LastCast(); p.strangerCorpse(object) {
 			p.cfg.Raises.Claim(object, s.ObjectID, now)
 			return Action{}, true
 		}

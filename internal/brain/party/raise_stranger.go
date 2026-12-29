@@ -126,7 +126,7 @@ func (p *Party) strangers(now time.Time) []int32 {
 	}
 	var found []corpse
 	for id, o := range p.w.Objects {
-		if !p.strangerCorpse(id) || o.PvPFlag != 0 || o.Karma != 0 || r.flagged[id] {
+		if !p.strangerCorpse(id) || r.flagged[id] {
 			continue
 		}
 		at := o.Position(now)
