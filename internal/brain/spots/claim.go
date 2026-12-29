@@ -467,7 +467,10 @@ func (s *Spots) logNoBandSpot(now time.Time) {
 // (ClaimOverLower): it claims the tier it went for where it lands, and leaves a
 // held spot only for a better tier or a higher one of its own, never for a spot
 // 4 to 10 levels under it from one further under. That order lasts until it
-// claims a spot of its level. It reports whether the bot holds a fallback.
+// claims a spot of its level. A spot the pack reading with the neighbors added
+// fails (readFits, #1659) ranks after every one it passes, within its trip's
+// tier: a preference and no refusal, so no bot is left without a spot for it.
+// It reports whether the bot holds a fallback.
 func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 	return s.claimLowerBy(here, now, false)
 }
@@ -486,14 +489,18 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	if len(cands) == 0 && !holds {
 		return false
 	}
-	// A bot that took a lower trip ranks by its tiers (LowerTier) first; another
-	// by the highest monsters.
+	// A bot that took a lower trip ranks by its tiers (LowerTier) first; then every
+	// bot by whether it lasts with the neighbors attacking too, each tier split in two.
 	level, tiered := int(s.w.Self.Level), v.tiered
 	tier := func(i int) int {
-		if !tiered {
-			return 0
+		t := 0
+		if tiered {
+			t = 2 * botclient.LowerTier(level, s.spotAt(i).MaxLevel)
 		}
-		return botclient.LowerTier(level, s.spotAt(i).MaxLevel)
+		if !s.readFits(s.spotAt(i), now) {
+			t++
+		}
+		return t
 	}
 	hunt := s.lowerWorth(cands, now)
 	if paying {

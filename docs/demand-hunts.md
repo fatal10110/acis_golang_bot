@@ -125,7 +125,9 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
 - **Band spots.** A want with room counts in the spot ranking of every bot that may hunt it.
 - **Lower spots** (solo bots only). `claimSpot` also ranks the spots under the bot's level window
   (`lowerFits`, every check kept: `spotOpen`, so Seven Signs stays members' only; the pack bounds;
-  the death breaker) that hold a source of such a want (`demandCands`). They are ranked with the
+  the death breaker) that hold a source of such a want (`demandCands`). The new brain also asks the
+  pack read with the neighbors added as attackers (`DemandFits`, #1659,
+  docs/unfamiliar-spot-deaths.md, "The golem mines"). They are ranked with the
   spots of its level, by adena an hour plus the hunt items' worth an hour (`huntValuesBy`); exp is
   not converted.
   - The fallbacks (`claimLower`, the trip, the overflow, farming beside) still see only the spots

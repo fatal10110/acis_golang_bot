@@ -44,8 +44,8 @@ import (
 //     are empty.
 //   - The demand is the run's items with a source (demand-final.json) as the open project's drop-only
 //     ingredients (Hooks.ProjectHunt: the reference price by 2), not the ledger's hunt worth, and the
-//     lower spots holding a source of one as market's DemandCands takes them (the near-level reading
-//     and share when the setting is on; the drops of a spoiling bot are left out).
+//     lower spots holding a source of one and passing the pack reading, as market's DemandCands takes
+//     them (the near-level share when the setting is on; the drops of a spoiling bot are left out).
 //   - The pick is claimSpot's order: the spots of the level and the demand spots ranked together
 //     (claimOrderWants), else claimLower's order; no trip, starter or earning mode.
 //
@@ -473,7 +473,7 @@ func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bo
 			own = append(own, c)
 		case s.lowerFits(sp, now):
 			lower = append(lower, c)
-			if s.demandSource(sp) && (!s.p.DemandNearLevel || s.readFits(sp, now)) {
+			if s.demandSource(sp) && s.readFits(sp, now) {
 				low = append(low, c)
 			}
 		}
