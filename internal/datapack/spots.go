@@ -71,7 +71,16 @@ type Spot struct {
 	// bot that walks in cannot walk out (brain/spots MarkGated, #1633), 0 for
 	// none. It is read from the geodata, so Spots leaves it unset.
 	Gated int
+	// HelperCaller is the helper caller (CallsHelpers) on whose ground the
+	// spot lies, so the helpers it has called stand about it (#1628,
+	// spots_callers.go), 0 for none.
+	HelperCaller int32
 }
+
+// Unfarmable reports whether the new brain never farms the spot, whatever
+// the bot: it lies behind siege gates (Gated) or on a helper caller's ground
+// (HelperCaller). The present brain does not ask it.
+func (s *Spot) Unfarmable() bool { return s.Gated != 0 || s.HelperCaller != 0 }
 
 // Mob is one kind of monster a spot spawns: its template, its level, its
 // combat stats, how many of it the spawn declares and the exp a kill
@@ -110,6 +119,7 @@ func (d *Datapack) Spots() []Spot {
 	for i := range spots {
 		spots[i].Neighbors, spots[i].NeighborPrivates = nm.neighborsOf(&spots[i], owners[i])
 	}
+	d.markHelperGround(spots)
 	return spots
 }
 
