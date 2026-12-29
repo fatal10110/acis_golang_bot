@@ -200,17 +200,16 @@ func nearRig(t *testing.T, near bool) (*rig, *spots.Spots, walk.NavPoint) {
 
 // TestDemandNearLevelSources holds that every monster that drops a want is a source of it,
 // however far under a solo bot, with the demand near its level or not (owner decision on
-// #1501 and #1365, 2026-12-28): a claim at its spot takes the want, and the spot is a demand
-// candidate. With the switch on the crowded spot alone is none, for its pack reading.
+// #1501 and #1365, 2026-12-28): a claim at its spot takes the want. The crowded spot alone
+// is no demand candidate, for its pack reading, with the switch on or off (#1659).
 func TestDemandNearLevelSources(t *testing.T) {
-	cast := []int32{mobGap1, mobGap2, mobGap3, mobFarLow, mobCrowd}
+	cands := []int32{mobGap1, mobGap2, mobGap3, mobFarLow}
 	for _, tt := range []struct {
-		name  string
-		near  bool
-		cands []int32
+		name string
+		near bool
 	}{
-		{"off", false, cast},
-		{"on", true, []int32{mobGap1, mobGap2, mobGap3, mobFarLow}},
+		{"off", false},
+		{"on", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r, _, here := nearRig(t, tt.near)
@@ -230,8 +229,8 @@ func TestDemandNearLevelSources(t *testing.T) {
 				got = append(got, sp[c.I].Monsters[0].NPCID)
 			}
 			slices.Sort(got)
-			if !slices.Equal(got, tt.cands) {
-				t.Errorf("DemandCands = %v, want the spots of %v", got, tt.cands)
+			if !slices.Equal(got, cands) {
+				t.Errorf("DemandCands = %v, want the spots of %v", got, cands)
 			}
 			// ClaimWantsAt agrees: a claim at any of the spots takes the want.
 			for i := range sp {

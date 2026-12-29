@@ -227,15 +227,15 @@ func logValue(line, key string) string {
 	return v
 }
 
-// The steps from the lower spots that fit a bot to those the demand near its level takes.
+// The steps from the lower spots that fit a bot to those its demand takes.
 const (
-	funnelSource = iota // hold a source of a want (near-level off)
-	funnelRead          // of them, passing the near-level reading of the pack: near-level on
+	funnelSource = iota // hold a source of a want
+	funnelRead          // of them, passing the demand's reading of the pack
 	funnelSteps
 )
 
 var funnelNames = [funnelSteps]string{
-	"with a source of a want (near-level off)", "of them passing the pack reading (near-level on)",
+	"with a source of a want", "of them passing the pack reading",
 }
 
 // nearFunnel counts the lower demand spots of a bot standing where stay b was, step by step. The

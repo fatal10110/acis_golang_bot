@@ -78,8 +78,8 @@ func (s *Spots) DemandFits(sp *datapack.Spot, now time.Time) bool {
 }
 
 // DemandReadFits reports whether sp still passes the reading of DemandFits at now: what a
-// lower demand spot the bot holds is judged by, so that it keeps the spot it took by the
-// rule it took it by. Off: true.
+// lower demand spot held by a bot that takes its demand near its level is judged by
+// (#1501), so that it keeps the spot it took by the rule it took it by. Off: true.
 func (s *Spots) DemandReadFits(sp *datapack.Spot, now time.Time) bool {
 	return !s.active() || sp == nil || s.readFits(sp, now)
 }

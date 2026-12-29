@@ -320,10 +320,11 @@ func (m *Market) wantSources(s *datapack.Spot, wants map[int32]int64) []int32 {
 	return out
 }
 
-// DemandCands are the lower spots (LowerFits: every check of the fallback stays) holding a
-// source of a want the bot hunts (DemandWants), as spot candidates the claim ranks with the
-// spots of its level for a solo bot. None for a bot in a bot party: DH5 owns a party's demand
-// spot. It is the spots' Hooks.DemandCands. Off: none.
+// DemandCands are the lower spots holding a source of a want the bot hunts (DemandWants)
+// whose pack it lasts against with the neighbors added as attackers (DemandFits), as spot
+// candidates the claim ranks with the spots of its level for a solo bot: every bot, with
+// the demand near its level or not (#1659). None for a bot in a bot party: DH5 owns a
+// party's demand spot. It is the spots' Hooks.DemandCands. Off: none.
 func (m *Market) DemandCands(here walk.NavPoint, now time.Time) []spots.Cand {
 	if !m.on() || m.inBotParty() || m.leadsBotMembers() {
 		return nil
@@ -333,16 +334,10 @@ func (m *Market) DemandCands(here walk.NavPoint, now time.Time) []spots.Cand {
 		return nil
 	}
 	sp := m.d.Spots
-	if m.nearLevel() {
-		// The sources first, which are map lookups; the fight model last, read with
-		// the neighbors as attackers (DemandFits), the same reading DemandHolds holds the
-		// spot by.
-		return sp.CandsNear(here, now, func(s *datapack.Spot, now time.Time) bool {
-			return len(m.wantSources(s, wants)) > 0 && sp.DemandFits(s, now)
-		})
-	}
+	// The sources first, which are map lookups; the fight model last. It is asked here, at
+	// the claim, and by DemandHolds only of a bot that takes its demand near its level.
 	return sp.CandsNear(here, now, func(s *datapack.Spot, now time.Time) bool {
-		return sp.LowerFits(s, now) && len(m.wantSources(s, wants)) > 0
+		return len(m.wantSources(s, wants)) > 0 && sp.DemandFits(s, now)
 	})
 }
 
