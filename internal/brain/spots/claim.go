@@ -53,7 +53,7 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	parts := s.riskyLast(order, n, here, now)
 	order = slices.Concat(parts[:]...)
 	var i int
-	var ok bool
+	var ok, over bool
 	for _, part := range parts {
 		if i, ok = r.ClaimN(part, w); ok {
 			break
@@ -136,6 +136,7 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 		}
 		if p.Overflow {
 			i, ok = r.ClaimOverN(order, w)
+			over = ok
 		}
 		if !ok {
 			if !v.held {
@@ -147,7 +148,7 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 			return
 		}
 	}
-	claim := routeClaim{i: i, at: candAt(all, i), kind: "pick"}
+	claim := routeClaim{i: i, at: candAt(all, i), kind: "pick", over: over}
 	if isLow(i) {
 		claim.kind = "demand"
 	}

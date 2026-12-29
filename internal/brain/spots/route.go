@@ -119,14 +119,15 @@ type routePass struct {
 	spared bool
 }
 
-// routeClaim is a claim as the route question takes it: the spot, where the bot walks for it
-// and the path that claimed it (kind). A refused one is kept with its answer (walk, level,
+// routeClaim is a claim as the route question takes it: the spot, where the bot walks for it,
+// the path that claimed it (kind) and whether it was taken past the spot's cap (over). A refused one is kept with its answer (walk, level,
 // risk, hard) and the number of spots its walk passes, for its line should the pick take it
 // after all.
 type routeClaim struct {
 	i      int
 	at     Point
 	kind   string
+	over   bool
 	walk   farRoute
 	level  int32
 	risk   int
@@ -344,8 +345,8 @@ func (s *Spots) routePassed(c *farRoute, now time.Time) int {
 }
 
 // logRoute writes the claim's line: what the walk to spot i is, and what was done about it
-// (answer: kept, refused, yielded, noted, routeHeldBack, routeLonger, routeShorter). crowded is set for a walk no spot
-// of which reads risky that passes too many of them.
+// (answer: kept, refused, yielded, noted, routeHeldBack, routeLonger, routeShorter). crowded is
+// set for a walk no spot of which reads risky that passes too many of them.
 func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, risk int, hard, crowded bool, now time.Time) {
 	sp := s.spotAt(i)
 	line := math.Sqrt(float64(horizontal2(c.from, c.at)))
@@ -452,7 +453,8 @@ func (s *Spots) routeAvoidSpot(i int) time.Time {
 
 // routeSpare takes, in place of the risky claim cl of the pick (weight w) that is past the
 // budget of refusals, the one of the run's refused claims whose walk passes the fewest spots,
-// when that is fewer than cl passes and the registry still has its place: cl is given back and
+// when that is fewer than cl passes and the registry still has its place, taken as it was
+// claimed (past the cap, within its limit, when over): cl is given back and
 // refused as the others were, the spare is no longer avoided, and both lines are written. The
 // number of spots passed, not the risk, is what told the walks that ended in a death from the
 // others (docs/unfamiliar-spot-deaths.md, "Past the budget"). On run ba0b716 the claim kept
@@ -463,7 +465,11 @@ func (s *Spots) routeSpare(cl routeClaim, w int) (routeClaim, bool) {
 	if !cl.picked() || !f.spared || b.passes >= cl.passes {
 		return cl, false
 	}
-	if _, ok := s.registry().ClaimN([]int{b.i}, w); !ok {
+	take := s.registry().ClaimN
+	if b.over {
+		take = s.registry().ClaimOverN
+	}
+	if _, ok := take([]int{b.i}, w); !ok {
 		return cl, false
 	}
 	s.logRoute(cl.i, cl.kind, routeLonger, cl.walk, cl.level, cl.risk, cl.hard, false, f.now)

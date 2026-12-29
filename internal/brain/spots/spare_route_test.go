@@ -118,6 +118,50 @@ func TestRouteOutOfRefusalsTakesTheFewestPassed(t *testing.T) {
 	}
 }
 
+// fill has other bots take places of spot i as take claims them, until it takes no more.
+func fill(take func([]int, int) (int, bool), i int) {
+	for {
+		if _, ok := take([]int{i}, 1); !ok {
+			return
+		}
+	}
+}
+
+// TestRouteSpareClaimedPastCap holds that a spare the pick took past its cap (every
+// candidate at its cap, or a party's weight over it) is taken back the same way.
+func TestRouteSpareClaimedPastCap(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		// full fills every candidate to its cap; party makes the bot a leader of one
+		// member, whose two places no candidate's cap of one takes.
+		full, party bool
+		places      int // held by the registry after the pick
+		atSpare     int // of them at c1
+	}{
+		{name: "every candidate at its cap", full: true, places: spareOver + 1, atSpare: 2},
+		{name: "a party's weight over the cap", party: true, places: 2, atSpare: 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, buf := spareRig(t, 3, 1, 2, 4)
+			if tt.party {
+				asLeader(s, 20)
+			}
+			if tt.full {
+				for i := range spareOver {
+					fill(s.registry().ClaimN, i)
+				}
+			}
+			s.pickSpot(at(0))
+			if f := s.Farm(); !f.Held || f.Spot != 1 {
+				t.Fatalf("farms %+v, want c1:\n%s", f, buf)
+			}
+			if held := heldPlaces(s); held != tt.places || s.registry().Held(1) != tt.atSpare {
+				t.Errorf("registry holds %d places, %d at c1, want %d and %d:\n%s", held, s.registry().Held(1), tt.places, tt.atSpare, buf)
+			}
+		})
+	}
+}
+
 // TestRouteSpareIsOfThisPick holds that a pick takes no spare of the one before.
 func TestRouteSpareIsOfThisPick(t *testing.T) {
 	s, buf := spareRig(t, 3, 2, 4, 5)
@@ -129,32 +173,41 @@ func TestRouteSpareIsOfThisPick(t *testing.T) {
 	}
 }
 
+// How far the other bots have filled the spare in TestRouteSpare.
+const (
+	toCap = iota + 1
+	toLimit
+)
+
 // TestRouteSpare holds what stops the spare from being taken: a claim of another path than
-// the pick's, and a spare another bot has filled meanwhile.
+// the pick's, and a spare another bot has filled meanwhile, to its cap for one claimed
+// under it and to its limit for one claimed past it.
 func TestRouteSpare(t *testing.T) {
 	for _, tt := range []struct {
 		name, kind string
-		full       bool
+		over       bool // the spare was claimed past its cap
+		full       int  // the other bots fill the spare: toCap, toLimit
 		want       int
 	}{
 		{name: "a pick takes it", kind: "pick", want: 1},
 		{name: "a demand claim takes it", kind: "demand", want: 1},
 		{name: "a lower claim keeps its own", kind: "lower", want: 3},
-		{name: "another bot filled it", kind: "pick", full: true, want: 3},
+		{name: "another bot filled it", kind: "pick", full: toCap, want: 3},
+		{name: "claimed past its cap, filled to it", kind: "pick", over: true, full: toCap, want: 1},
+		{name: "claimed past its cap, filled to its limit", kind: "pick", over: true, full: toLimit, want: 3},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			s, buf := spareRig(t, 3, 1, 2, 4)
 			f := &s.visit.route
 			f.now, f.refused = at(0), routeRefuseMax
-			f.spare, f.spared = routeClaim{i: 1, kind: "pick", walk: s.visit.far[1], passes: 1}, true
+			f.spare, f.spared = routeClaim{i: 1, kind: "pick", over: tt.over, walk: s.visit.far[1], passes: 1}, true
 			reg := s.registry()
 			reg.ClaimN([]int{3}, 1)
-			if tt.full {
-				for {
-					if _, ok := reg.ClaimN([]int{1}, 1); !ok {
-						break
-					}
-				}
+			switch tt.full {
+			case toCap:
+				fill(reg.ClaimN, 1)
+			case toLimit:
+				fill(reg.ClaimOverN, 1)
 			}
 			before := reg.Held(1)
 			got, ok := s.routeTake(routeClaim{i: 3, kind: tt.kind}, 1, false)

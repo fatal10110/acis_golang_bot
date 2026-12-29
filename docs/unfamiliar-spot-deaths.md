@@ -457,9 +457,9 @@ units of where it was planned, `farKnown`; the far walk's own plan is the same v
 plans twice), and writes one line, `spots: route`: the spot, the straight line, the path kind (`pick`,
 `demand`, `lower`, `starter`, `earn`, `own`, `far`, `beside`, `hunt`, `go`), how many aggressive spots the
 route passes, the packs among them (`near`, `pack`), the spot that makes it risky, `crowded` (below) and the
-answer (`kept`, `refused`, `yielded`, `noted`, `kept: out of refusals`, `refused: crowd first`, and since "Past the budget" below `refused: passes more` and
-`kept: passes fewer`). The line replaces the far walk's `spot: far
-walk`. The spot a bot holds is not asked again.
+answer (`kept`, `refused`, `yielded`, `noted`, `kept: out of refusals`, `refused: crowd first`, and since
+"Past the budget" below `refused: passes more` and `kept: passes fewer`). The line replaces the far walk's
+`spot: far walk`. The spot a bot holds is not asked again.
 
 The walk that follows a claim kept takes the route the question searched: the walker keeps the last
 `Hierarchy.Route` answer, route or error, and gives it back while the ends and their floors, the door
@@ -703,7 +703,10 @@ the night before (e99e52e, a second night with other bots' walks):
 
 **What is built** (`routeSpare`): past the budget a risky claim of the pick (`pick`, `demand`) is given
 back for the one of the run's refused claims of those kinds whose walk passes the fewest spots, when
-that is strictly fewer and the registry still has its place. The lines are `refused: passes more` for the
+that is strictly fewer and the registry still has its place. The place is taken back as it was claimed:
+under the spot's cap, or past it and within its limit for one the overflow claimed (every candidate at its
+cap, or a party whose places the cap does not take: 69 of the 221 leader claims that would take another on
+night ba0b716 take a spot of cap 1). The lines are `refused: passes more` for the
 one given back and `kept: passes fewer` for the one taken. The budget, the crowd's yielding first and the
 yield to a bot left without a spot are unchanged: no claim is refused for want of a reading, and no bot
 loses a spot.
@@ -717,8 +720,11 @@ that would be taken (same kinds only, the Gravekeeper spots left out):
 | e99e52e | 768 | 525 (12 to 6, 28,600 to 22,100) | 140 to about 111 |
 
 An estimate, and a small one: about 30 walk deaths a night. It assumes a refused walk ends like a kept one
-that passes as many, which no run can show (a refused walk is not walked). A later run's
-`kept: passes fewer` lines say it.
+that passes as many, which no run can show (a refused walk is not walked), and that the registry gives
+every one of those places back. It does not give one that other bots filled between its refusal and the
+end of the same pick (to the cap for a place claimed under it, to the limit for one past it): that claim
+keeps the fourth walk, and the night's log does not say how often. A later run's `kept: passes fewer`
+lines say it.
 
 **Cost** (#1613): no route is planned that was not planned before, the spare's verdict being in hand. A
 claim that takes another costs one claim and one release in the registry and a second and third line.
