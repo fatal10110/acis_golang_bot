@@ -44,9 +44,9 @@ func (s *Spots) preNuke(bd *Build) bool {
 }
 
 // SpotOpen reports whether the bot may farm sp at now: never an unfarmable
-// spot (datapack.Spot.Unfarmable), nor a day or night maker whose half is
-// switched off (halfOff); else a spot no event
-// switches on, or a Seven Signs dungeon spot its membership opens
+// spot (datapack.Spot.Unfarmable: behind siege gates, or on a helper caller's
+// ground), nor a day or night maker whose half is switched off (halfOff); else
+// a spot no event switches on, or a Seven Signs dungeon spot its membership opens
 // (Hooks.SignsFarms). Only a member ever farms one: the dungeon gatekeepers
 // admit no one else (server sevensigns/dungeon.go). A spot inside a running
 // battlefield the bot does not fight in waits for the siege's end
@@ -60,7 +60,7 @@ func (s *Spots) SpotOpen(sp *datapack.Spot, now time.Time) bool {
 }
 
 func (s *Spots) spotOpen(sp *datapack.Spot, now time.Time) bool {
-	if sp.Gated != 0 || s.halfOff(sp, now) {
+	if sp.Unfarmable() || s.halfOff(sp, now) {
 		return false
 	}
 	signs := sp.Event == "" || s.hooks.SignsFarms != nil && s.hooks.SignsFarms(sp.Event, now)

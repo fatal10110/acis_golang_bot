@@ -987,8 +987,8 @@ and night and Tomb spots (row three is what is left without them).
 
 The one place that does separate is the Imperial Tomb (`aden09_2518`): four spots have an Imperial Gravekeeper
 within reach, 8 and 7 leader claims with 6 and 4 beside deaths. The server's script calls the killing Slaves
-when the Gravekeeper is hit, so no datapack reading sees them, and a rule would name the place. It is its own
-issue (#1628), with every bot's deaths there.
+when the Gravekeeper is hit, so no reading of the spawnlist's monsters sees them. It is its own issue
+(#1628), with every bot's deaths there.
 
 The deaths of any kind at "more than 1 neighbor private" are also high: 44 against 9.8 expected at night, 20 against
 8.2 by day; without `oren28` and `oren21` 31 against 6.1 and 12 against 4.8. They give no rule. Without those camps
@@ -1139,21 +1139,35 @@ The Reserve: how a route leads in and none out is `docs/navigation.md`, "Spots b
 The 570 deaths on the way of #1539 end with the trips to these spots; the same route risk at other
 destinations past the `rune06_2115` makers is not changed.
 
-The Imperial Tomb: **the bots start the fight**. The log has no line for a target choice (of the 156
-deaths to the Slaves, 134 logged a Slave as the last attacker and 20 the Gravekeeper), so the server
-settles it. The Gravekeeper (27181) binds no see-creature hook (its script is `ATTACKED`,
-`CLAN_ATTACKED`, `CREATED`, `NO_DESIRE`, `OUT_OF_TERRITORY` and `PARTY_ATTACKED`), so it notices no
-player by sight, whatever its aggro range of 1,000 says, and its clan holds only itself and the
-Slaves. A bot that hunts over its ground takes it as the nearest monster (`brain/farming`, and a
-Damage member's pull), and the first hits to 80 % of its HP call the Slaves.
+The Imperial Tomb: **the Slaves themselves start the fight**, so the four spots about the Gravekeeper are
+left out (`aden09_2518_09m1`, `_10m1`, `_20m1`, `_21m1`, monster levels 51-52). #1638 first left none out:
+it had the new brain pick no fight with a monster that calls more when hit (`datapack.CallsHelpers`). The
+night run of build ba0b716 (12-28 21:00 to 12-29 07:31) showed that this was not enough: 125 deaths holding
+one of the four (132 the night before), 91 of them to a Slave or the Gravekeeper. From the server's code:
 
-So no spot is left out here. The new brain picks no fight with a monster that calls more when hit
-(`datapack.CallsHelpers`: a list of one template, from the server's script; no list of spots): it is
-no farm target and no pull, and one that already attacks the bot is answered like any attacker. The
-four spots around it (`aden09_2518_09m1`, `_10m1`, `_20m1`, `_21m1`, levels 51-52; in the night run
-claimed by 115 bots, 32 stays with 128 kills and 25 deaths, 132 deaths of 103 bots while holding one)
-keep their own monsters. Not covered: an area skill cast on another monster may still hit it, and a
-party's assist follows a leader of a player that chooses it.
+- The Gravekeeper (27181) binds no see-creature hook, so it notices no player by sight, whatever its aggro
+  range of 1,000 says. It calls four Slaves (27180) at 80, 40 and 20 % of its HP, with no despawn time.
+- A Slave is `aggressive_immediate`: it attacks every player it sees in its territory. When the Gravekeeper
+  dies the server lets its Slaves go, and a let-go private counts as in its territory anywhere
+  (`model/actor/npc/party_links.go`). So a Slave once called stands until a player kills it.
+- A Slave hit within clan range turns the Gravekeeper on the hitter, and a bot that answers it brings it
+  down to the next call (an inference: the log does not say how many Slaves stand at a time).
+
+Who hit the Gravekeeper first is not in the log, which has no line for a target choice. The first death to a
+Slave came at 21:03:09, three minutes into the run; Slaves called before the run may account for it (not
+proven).
+
+So the new brain farms no spot on a helper caller's ground (`Spot.HelperCaller`): one with a place within
+the caller's aggro range of a territory where a maker spawns it, in the plane and in height. The reading
+takes the caller's template from the server's script and its ground from the spawnlist
+(`aden01_qm2518_01m1`, `_02m1`); no spot is named. The next spots are over 1,400 from that ground
+(`14m1`, `12m1`), so the distance does not decide which four. No level loses all its spots: with the default
+persona's window the levels 52 to 55 keep 458 of 462, 413 of 417, 368 of 372 and 367 of 371, and the other
+levels are unchanged. The rule of #1638 stays for the places a bot can still meet the Gravekeeper without
+such a spot: a go order, and a party's pull about a leader that stands there.
+
+Not covered: Slaves wander from that ground. In night 5 another 41 deaths to a Slave or the Gravekeeper had
+no spot held and 14 held another spot (6 of them `14m1`).
 
 ## The golem mines: a demand claim read one attacker at a time (#1659; new brain)
 
