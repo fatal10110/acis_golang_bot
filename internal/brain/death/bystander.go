@@ -16,7 +16,7 @@ func (d *Death) soloReason(now time.Time) string {
 	wait := d.persona.Recover.BystanderWait
 	over := now.Sub(d.w.Prompts.Restart.At) >= wait
 	switch {
-	case wait > 0 && !over && d.bystander(now):
+	case !over && d.bystander(now):
 		return ""
 	case !d.waited:
 		return restartNoParty
@@ -37,8 +37,8 @@ func (d *Death) bystander(now time.Time) bool {
 		return false
 	}
 	from := s.Position(now)
-	for id, o := range d.w.Objects {
-		if id == s.ObjectID || o.Kind != botclient.KindPlayer || o.Dead || d.slayer != "" && o.Name == d.slayer {
+	for _, o := range d.w.Objects {
+		if o.Kind != botclient.KindPlayer || o.Dead || d.slayer != "" && o.Name == d.slayer {
 			continue
 		}
 		if dist2(from, o.Position(now)) <= reach*reach {

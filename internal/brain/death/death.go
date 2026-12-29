@@ -175,7 +175,8 @@ type Death struct {
 	answered  answer
 	// waited is set once the death held a solo bot for a player in reach
 	// (Rule), and slayer is the player who killed it, "" for none, who does
-	// not count among them; both are the death's, from its Die to its Revive.
+	// not count among them; waited ends with the bot's Revive, slayer is set by
+	// each Die.
 	waited bool
 	slayer string
 	// combatZone is whether the server last told the bot it entered a combat
@@ -355,7 +356,7 @@ func (d *Death) Revived(e botclient.Revive, now time.Time) {
 	d.restartedAt = time.Time{}
 	a := d.answered
 	d.answered, d.restarted = answer{}, false
-	d.waited, d.slayer = false, ""
+	d.waited = false
 	if a.ok {
 		p := d.w.Self.Position(now)
 		d.info("bot: resurrected", "character", d.w.Self.Name, "reviver", a.reviver,

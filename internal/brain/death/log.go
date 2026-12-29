@@ -45,7 +45,7 @@ func (d *Death) Died(e botclient.Die, now time.Time) {
 	if e.ObjectID != s.ObjectID || s.Dead {
 		return
 	}
-	d.slayer, d.waited = d.killer(now), false
+	d.slayer = d.killer(now)
 	spot, earning := "", false
 	if f := d.spots.Farm(); f.Held || f.Beside {
 		if sp := d.spots.Spot(f.Spot); sp != nil {

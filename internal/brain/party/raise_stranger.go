@@ -35,7 +35,7 @@ const (
 // a player is never raised as a stranger (strangers). A raise is no blow. Off:
 // nothing.
 func (p *Party) FoughtHit(attacker, target, skill int32, now time.Time) {
-	if !p.fights() || attacker == target || isRaise(skill) {
+	if !p.fights() || isRaise(skill) {
 		return
 	}
 	ours := func(id int32) bool { return id == p.w.Self.ObjectID || view.PartyMate(p.w, id) }
@@ -78,7 +78,6 @@ func (p *Party) strangerMarks() {
 	r := &p.follow.raise
 	for id, o := range p.w.Objects {
 		switch {
-		case o.Kind != botclient.KindPlayer:
 		case !o.Dead:
 			delete(r.tries, id)
 			delete(r.flagged, id)
@@ -96,31 +95,19 @@ func (p *Party) strangerMarks() {
 func (p *Party) strangerCorpse(id int32) bool {
 	o := p.w.Object(id)
 	_, member := p.w.Party.Members[id]
-	return o != nil && o.Kind == botclient.KindPlayer && o.Dead && !member && id != p.w.Self.ObjectID
-}
-
-// strangerTried counts a raise sent at id, when it is a stranger's corpse.
-func (p *Party) strangerTried(id int32) {
-	if !p.strangerCorpse(id) {
-		return
-	}
-	r := &p.follow.raise
-	if r.tries == nil {
-		r.tries = make(map[int32]int)
-	}
-	r.tries[id]++
+	return o != nil && o.Kind == botclient.KindPlayer && o.Dead && !member
 }
 
 // strangers are the corpses of strangers the bot may raise at now, the nearest
 // first. None while the bot is in combat or in a duel, in a combat zone (an
 // arena, a siege, the Olympiad), on a trip or a town errand, or in danger
 // (raiseWalkBar). A corpse is one within Recover.BystanderReach, so a raise
-// never takes the bot farther, of a player with no PvP flag and no karma, now or
-// when it was seen dead (the server flags who casts on such a corpse,
-// character_pvpflag.go), whom the PvP policy lets the bot support and whom
-// neither it nor its party fights (fights); not one it leaves alone
-// (RaiseProposed), has raised its bound of times, or that lies beside a deadly
-// monster.
+// never takes the bot farther, of a player with no PvP flag and no karma, now
+// or when it was seen dead: such a player every PvP policy lets the bot
+// support, and a raise of any other would flag it (server
+// character_pvpflag.go, skillTargetFlagsPvP). Neither the bot nor its party
+// fights it (foe), and it is not one the bot leaves alone (RaiseProposed), has
+// raised its bound of times, or that lies beside a deadly monster.
 func (p *Party) strangers(now time.Time) []int32 {
 	s := &p.w.Self
 	reach := int64(p.p.Recover.BystanderReach)
@@ -144,8 +131,7 @@ func (p *Party) strangers(now time.Time) []int32 {
 		}
 		at := o.Position(now)
 		d := horizontal2(from, at)
-		if d > reach*reach || now.Before(r.held[id]) || r.tries[id] >= bound || p.foe(id, now) ||
-			!p.follow.d.Combat.SupportAllowed(id, o, now) || p.deadlyAt(at, now) {
+		if d > reach*reach || now.Before(r.held[id]) || r.tries[id] >= bound || p.foe(id, now) || p.deadlyAt(at, now) {
 			continue
 		}
 		found = append(found, corpse{id, d})
@@ -210,7 +196,6 @@ func (p *Party) raiseStranger(now time.Time) (Action, bool) {
 	for _, id := range ids {
 		if p.raiseNeedsWalk(id, skill, now) {
 			p.raiseWhy([]int32{id}, "blocked", now)
-			p.cfg.Raises.Release(id, s.ObjectID)
 			continue
 		}
 		if !p.cfg.Raises.Claim(id, s.ObjectID, now) {

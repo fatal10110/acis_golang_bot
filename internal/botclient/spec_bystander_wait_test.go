@@ -7,6 +7,7 @@ import (
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
 )
 
@@ -27,6 +28,12 @@ func init() {
 		TestSpecStrangerAfterTheParty,
 		TestSpecStrangerCastIsNotInterrupted,
 		TestSpecStrangerBehindAWallIsLeft,
+		TestSpecBystanderWaitsOnceOutOfTheZone,
+		TestSpecStrangerOnceFoughtOrHelping,
+		TestSpecStrangerNearestFirst,
+		TestSpecStrangerOfferedAlready,
+		TestSpecStrangerBesideADeadlyMonsterIsLeft,
+		TestSpecStrangerAfterACutWalk,
 	)
 }
 
@@ -118,7 +125,7 @@ func TestSpecBystanderDeathWithNobodyRestarts(t *testing.T) {
 		{name: "karma", seen: []botclient.Event{passer(nearBy, false)}, before: []botclient.Event{botclient.UserInfo{ObjectID: selfID, Name: "bot1", Level: 20, HP: 100, MaxHP: 100, Karma: 100}}},
 		{name: "a combat zone", seen: []botclient.Event{passer(nearBy, false)}, before: []botclient.Event{botclient.SystemMessage{ID: botclient.MsgEnteredCombatZone}}},
 		{name: "no wait", config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderWait = 0 }, seen: []botclient.Event{passer(nearBy, false)}},
-		{name: "no reach", config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderReach = 0 }, seen: []botclient.Event{passer(nearBy, false)}},
+		{name: "no reach", config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderReach = 0 }, seen: []botclient.Event{passer(botclient.Point{}, false)}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := specConfig()
@@ -178,10 +185,21 @@ func TestSpecBystanderRaiseIsAccepted(t *testing.T) {
 	if r := l.record("bot: resurrected"); r["reviver"] != passerName || r["party"] != false {
 		t.Fatalf("resurrected record = %v", r)
 	}
-	// The next death waits anew.
+	// The next death is counted afresh: with nobody in reach it never waited.
+	l.feed(botclient.DeleteObject{ObjectID: passerID}, sessionDie(true))
+	l.want(3*time.Second, "dead", sessionRestart)
+	l.restartRecord("no_party", 300)
+}
+
+// Features: death.
+//
+// Out of the combat zone again, the bot waits.
+func TestSpecBystanderWaitsOnceOutOfTheZone(t *testing.T) {
+	l := soloBot(t, specConfig(), passer(nearBy, false))
+	l.feed(botclient.SystemMessage{ID: botclient.MsgEnteredCombatZone}, botclient.SystemMessage{ID: botclient.MsgLeftCombatZone})
 	l.feed(sessionDie(true))
-	if n := l.restarts(30 * time.Second); n != 0 {
-		t.Fatalf("%d restarts inside the second death's wait", n)
+	if n := l.restarts(20 * time.Second); n != 0 {
+		t.Fatalf("%d restarts out of the combat zone", n)
 	}
 }
 
@@ -227,6 +245,14 @@ func (l *logged) raiseSent(d time.Duration) (casts, reads int) {
 	return casts, reads
 }
 
+// heldStrangers are held, none where the bot logged nothing at all.
+func (l *logged) heldStrangers() []string {
+	if l.log.Len() == 0 {
+		return nil
+	}
+	return l.held()
+}
+
 // selectsAndCasts plays the raise of passer: its select and, once targeted, the
 // cast.
 func (l *logged) selectsAndCasts() {
@@ -250,6 +276,89 @@ func TestSpecStrangerIsRaised(t *testing.T) {
 	recs := l.recordsOf("bot: raise held")
 	if len(recs) != 1 || recs[0]["reason"] != "raising" || recs[0]["stranger"] != true || recs[0]["name"] != passerName {
 		t.Fatalf("raise held records = %v", recs)
+	}
+}
+
+// Features: party.
+//
+// A blow ten minutes old is forgotten, and a raise the stranger cast is no
+// blow.
+func TestSpecStrangerOnceFoughtOrHelping(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		event botclient.Event
+		pause time.Duration
+	}{
+		{"a blow long ago", botclient.Attack{AttackerID: passerID, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 5}}}, 11 * time.Minute},
+		{"raised the bot", botclient.MagicSkillUse{CasterID: passerID, TargetID: selfID, SkillID: raiseSkill}, time.Minute},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l := raiser(t, specConfig(), passer(nearBy, false))
+			l.feed(tt.event)
+			l.framesFor(tt.pause)
+			l.feed(botclient.Die{ObjectID: passerID})
+			l.selectsAndCasts()
+		})
+	}
+}
+
+// Features: party.
+//
+// Of two strangers the nearer is raised first.
+func TestSpecStrangerNearestFirst(t *testing.T) {
+	far := botclient.CharInfo{ObjectID: passerID - 1, Name: "Far", Pos: botclient.Point{X: 390}, Dead: true}
+	l := raiser(t, specConfig())
+	l.feed(far, passer(nearBy, true))
+	l.selectsAndCasts()
+}
+
+// Features: party.
+//
+// The server says an offer is open already: the corpse is left a minute.
+func TestSpecStrangerOfferedAlready(t *testing.T) {
+	l := raiser(t, specConfig())
+	l.feed(passer(nearBy, true))
+	l.selectsAndCasts()
+	l.feed(botclient.SystemMessage{ID: 1513})
+	if casts, _ := l.raiseSent(50 * time.Second); casts != 0 {
+		t.Fatalf("%d casts with an offer open", casts)
+	}
+}
+
+// Features: party.
+//
+// The server cut its walk to a stranger's corpse out of range: the bot does not
+// walk there itself, and asks no more from where it stands.
+func TestSpecStrangerAfterACutWalk(t *testing.T) {
+	l := raiser(t, specConfig())
+	l.feed(passer(botclient.Point{X: 600}, true))
+	l.selectsAndCasts()
+	l.feed(botclient.SystemMessage{ID: castTooFar})
+	if casts, _ := l.raiseSent(time.Minute); casts != 0 {
+		t.Fatalf("%d casts after the server cut the walk", casts)
+	}
+	if got := l.held(); !slices.Equal(got, []string{"raising", "walk_cut", "blocked"}) {
+		t.Fatalf("raise held reasons = %v", got)
+	}
+}
+
+// Features: party.
+//
+// A stranger's corpse beside an aggressive monster far over the bot is left.
+func TestSpecStrangerBesideADeadlyMonsterIsLeft(t *testing.T) {
+	const npc = 90001
+	cfg := specConfig()
+	cfg.Travel = botclient.NewTravelMap(&datapack.Datapack{
+		NPCs:      map[int32]datapack.NPC{npc: {ID: npc, Type: "Monster", Level: 60, AggroRange: 500}},
+		Spawnlist: &datapack.Spawnlist{},
+	}, botclient.DefaultSupplyConfig())
+	l := raiser(t, cfg)
+	l.feed(monster(0x20000001, npc, botclient.Point{X: 250}), passer(nearBy, true))
+	if casts, _ := l.raiseSent(20 * time.Second); casts != 0 {
+		t.Fatalf("%d casts beside a deadly monster", casts)
+	}
+	if got := l.heldStrangers(); len(got) != 0 {
+		t.Fatalf("raise held reasons = %v", got)
 	}
 }
 
@@ -286,6 +395,9 @@ func TestSpecStrangerIsLeft(t *testing.T) {
 		{name: "a combat zone", then: []botclient.Event{botclient.SystemMessage{ID: botclient.MsgEnteredCombatZone}, dead}},
 		{name: "no reach", config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderReach = 0 }, then: []botclient.Event{dead}},
 		{name: "claimed by another bot", then: []botclient.Event{dead}},
+		{name: "in a duel", then: []botclient.Event{botclient.ExDuelReady{}, dead}},
+		{name: "little HP", then: []botclient.Event{botclient.StatusUpdate{ObjectID: selfID, Set: botwire.StatusHP | botwire.StatusMaxHP, HP: 40, MaxHP: 100}, dead}},
+		{name: "too little MP", then: []botclient.Event{botclient.StatusUpdate{ObjectID: selfID, Set: botwire.StatusMP | botwire.StatusMaxMP, MP: 1, MaxMP: 100}, dead}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			cfg := specConfig()
@@ -303,6 +415,11 @@ func TestSpecStrangerIsLeft(t *testing.T) {
 			l.feed(tt.then...)
 			if casts, reads := l.raiseSent(20 * time.Second); casts != 0 || reads != 0 {
 				t.Fatalf("raised: %d casts, %d reads", casts, reads)
+			}
+			// What holds a corpse it would raise is logged, once.
+			want := map[string][]string{"claimed by another bot": {"claimed"}, "too little MP": {"mp"}}[tt.name]
+			if got := l.heldStrangers(); !slices.Equal(got, want) {
+				t.Fatalf("raise held reasons = %v, want %v", got, want)
 			}
 		})
 	}

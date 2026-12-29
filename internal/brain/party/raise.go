@@ -87,7 +87,8 @@ var raiseScrolls = []raiseScroll{
 // raiseApproach), why the reason it last logged for each fallen member (raiseWhy),
 // noWalk the corpses a walk to the reported position ended at with none found or no
 // way on, cut the corpses the server cut a walk to (RaiseProposed). Of the
-// strangers (raise_stranger.go): tries counts the raises sent at a corpse,
+// strangers (raise_stranger.go): tries counts the raises sent at a corpse (a
+// member's too, read only once it is a stranger),
 // flagged the corpses seen dead with a PvP flag or karma, and fought the players
 // the party traded blows with, until their time. The offer the bot as a dead
 // player accepted is death's. The brain's goroutine owns it.
@@ -447,8 +448,12 @@ func (p *Party) RaiseSent(a Action, now time.Time) {
 	if !p.fights() || !isRaise(a.Skill()) {
 		return
 	}
-	p.follow.raise.last = a.Object()
-	p.strangerTried(a.Object())
+	r := &p.follow.raise
+	r.last = a.Object()
+	if r.tries == nil {
+		r.tries = make(map[int32]int)
+	}
+	r.tries[a.Object()]++
 	if a.Kind() == botclient.ActUseItem {
 		p.follow.d.Combat.HoldCast(a, now)
 	}
