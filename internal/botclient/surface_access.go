@@ -473,6 +473,9 @@ func (m MarketHandover) Crafters() []int32 { return m.crafters }
 // Customer returns the customer of a MarketHandover.
 func (m MarketHandover) Customer() int32 { return m.customer }
 
+// Expires returns the expires of a MarketHandover: when the board drops it unless it moves on.
+func (m MarketHandover) Expires() time.Time { return m.expires }
+
 // ID returns the id of a MarketHandover.
 func (m MarketHandover) ID() int { return m.id }
 

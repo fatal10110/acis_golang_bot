@@ -70,6 +70,9 @@ type Run struct {
 	// Price its price; Sells is set when it is a customer sale's item instead (DH6).
 	Sale, Price int32
 	Sells       bool
+	// Taken is set once the customer's hand-over was seen claimed: one that ends without it
+	// expired unclaimed.
+	Taken bool
 	// Rows are the items of the customer's crafting hand-over, nil for any other.
 	Rows []BuyRow
 	// Claim is the board id of the hand-over the workshop claimed, 0 for none, of
@@ -280,6 +283,10 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	e, ok := t.boardHandover(h.ID, now)
+	h.Taken = h.Taken || ok && e.State() != botclient.HandoverPosted
+	if !ok && h.Sells && !h.Taken && !h.Failed && hk.ItemSaleUnclaimed != nil {
+		hk.ItemSaleUnclaimed(now)
+	}
 	if !ok && !h.Failed && h.Handed == 0 {
 		// The board dropped it with no trade. A failed request is recorded already, and a
 		// handed scroll's entry ends this way.
@@ -520,7 +527,7 @@ func (t *Trade) dropHandover(why string) {
 			f(h.Sale)
 		}
 	}
-	h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells, h.Crafter = 0, time.Time{}, false, 0, 0, 0, nil, false, 0
+	h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells, h.Taken, h.Crafter = 0, time.Time{}, false, 0, 0, 0, nil, false, false, 0
 }
 
 // DropHandover forgets the customer's hand-over for why: the party's crafting hand-over and

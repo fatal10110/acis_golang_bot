@@ -209,12 +209,16 @@ type Market struct {
 	// demand hunt's state (demandhunt.go), pdem what the bot last reported for the demand
 	// parties (demandparty.go) and ownKeeps is set while saleItems asks Keeps for what the
 	// bot keeps for its own use (customersale.go).
-	pub      publishedDemand
-	hunt     demandHunt
-	pdem     partyDemand
-	items    itemVisit
-	ownKeeps bool
-	scrolls  map[int32][]int32
+	pub   publishedDemand
+	hunt  demandHunt
+	pdem  partyDemand
+	items itemVisit
+	// posted is the customer sale posted last, unclaimed the items whose sales to customers
+	// alone expired unclaimed (saleunclaimed.go).
+	posted    postedSale
+	unclaimed map[int32]unclaimed
+	ownKeeps  bool
+	scrolls   map[int32][]int32
 	// inters are the scrolls of the ungraded intermediates (intermediates), built once.
 	inters map[int32]bool
 }

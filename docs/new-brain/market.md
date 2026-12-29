@@ -146,7 +146,7 @@ several, one after the other, a bot at most one post at a time (`market/salevisi
 | number | at most `itemVisitPosts`, 4 posts a visit, one unit each |
 | time | all posts wait within `itemVisitWait` (`SaleRosterTTL`, 20 min) of the first: the longest the one post of the present brain waits. A later post waits what is left, and none is made with less than `HandoverPostTTL` (5 min) left. A claim made late runs its own claim window past it, as before |
 | order | the found-only materials last, then the most over the merchant's price first |
-| the first post | any buyer, waiting the whole window; `HandoverPostTTL` for one that names no workshop while a workshop's want waits behind it |
+| the first post | any buyer. One that names a workshop waits the whole window; one that names only customers waits `itemCustomerWait` (10 min) at most, `HandoverPostTTL` while a workshop's want waits behind it, and `unclaimedWait` (1 min) for a piece that keeps going unclaimed ("A sale only customers are named in") |
 | a later post | only an item a workshop of the town wants, the same item again while one still does |
 | the next post | once the one before sold, expired, was released by its claimer, or ended unclaimed with no buyer it names offering its price any more (`ItemSaleStands`: a workshop's want filled), in the same decision |
 | the visit's sales end | a trade request ended without a trade, the bot died or left the town, or a decision found nothing to post |
@@ -168,9 +168,9 @@ seller goes on to the next offer.
 
 Why the first post's wait is cut: in night 5 (build ba0b716) 1,256 of the 3,450 expired posts were
 of three pieces at 1.0 to 1.5 million adena that only customers buy (7890: 926 expired, 48 sold).
-The most over the merchant first puts them ahead of every material. Of the customers' claims of a
-post that sold, 74 % came within 5 min; of the workshops', 53 %, so a workshop's post keeps the
-whole window.
+The most over the merchant first puts them ahead of every material. A customer that claims does so
+early, a workshop later: of the claims of a post that sold, within 5 min were 74 % of the
+customers' and 53 % of the workshops', so a workshop's post keeps the whole window.
 
 The workshops' side, from the same night: 30 workshops made 2,179 purchases; at 39 s a trade that
 is 24 of their 315 bot-hours. With at most 4 posts for the one of before, the ceiling is four times
@@ -181,6 +181,30 @@ beside the workshop already (the walk is most of a trade's time; not measured).
 A post costs a workshop more than its trade. A posted sale that names a hunting workshop cuts its
 hunting spell and sends it to town (`saleCalls`): 331 cuts in night 5, 30 workshops in 10.5 h, the
 home run's baseline. A claim also ends the workshop's store session (`HandoverStoreRule`).
+
+## A sale only customers are named in (#1671, new brain only)
+
+A post names every buyer at the highest price on the board, wherever that bot is: nothing says it
+can come. A workshop is called to town by such a post (`saleCalls`); a customer claims in the post's
+town, or takes a supply trip there from its spot (`buyTown`), at most one in 10 min.
+
+The night run of 2026-12-28 (build ba0b716): 1,256 posts of 7890, 278 and 279, pieces only
+customers buy, expired with their seller held 20 min each. 6 of them had ever been claimed, so a
+refused claim or a failed trade is not why. From 01:05 to 07:05 some 570 posts of 7890 named
+one buyer, all but 3 of the hours' posts, and none was claimed. Why a named customer stays away is not in that log: the post's
+line counted its buyers only, and nothing logs a published demand, a customer's trip or its adena.
+The line now names up to 8 buyers (`named`).
+
+| Rule | Value |
+| --- | --- |
+| the wait | `itemCustomerWait`, 10 min: 90 % of the customers' 131 claims came within it |
+| a piece that keeps going unclaimed | after `unclaimedPosts` (3) posts of it expired unclaimed, the next waits `unclaimedWait`, 1 min. A seller's post of one of the three pieces sold 35 times in 334 with no expired one before it, 20 in 235 after one, 10 in 190 after two and 6 in 611 after three or more, 5 of those 6 within 30 s |
+| the count starts afresh | a buyer none of those posts named, a sale of the piece, `unclaimedForget` (2 h) after the last of the first 3, a stop of the run |
+| what is not counted | a post that named a workshop; one claimed, ended with no buyer, or taken off the board by the seller (it died or left the town) |
+| the customer's call | a post with less than `itemCallLead` (2 min) left calls nobody to another town; the oldest with more does. A claim in the post's own town is as before |
+
+The trade tells the market of an expiry (`ItemSaleUnclaimed`). The present brain waits the whole
+window, as before.
 
 ## A buy store and the kept items (#1674, new brain only)
 
