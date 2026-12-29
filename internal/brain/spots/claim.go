@@ -454,22 +454,25 @@ func (s *Spots) logNoBandSpot(now time.Time) {
 // more than 5 levels under its killer cuts its drop and spoil chances by 18 % a
 // level (server item/drop.go LevelPenaltyMultiplier), and the highest that fits
 // is the one the model passes at its edge, where the recipe night's bots died
-// 3.8 times an hour. It claims run by run of the order (a run is the spots of
-// one MaxLevel next to each other) (SpotRegistry.ClaimTiers), so an empty spot is
-// taken before a shared one only among spots of one level. With every such
-// spot full it shares, past its cap, the one its bots fill least
-// (SpotPolicy.Overflow). A bot holding a spot of its level that fits keeps
+// 3.8 times an hour. It claims part by part of
+// the order (claimParts; a part is the spots of one trip tier and one reading,
+// below), and in a part run by run (a run is the spots of one MaxLevel next to
+// each other) (SpotRegistry.ClaimTiers), so an empty spot is taken before a
+// shared one only among spots of one level and one reading. With every such
+// spot full it shares, past its cap, in the first part with one within its
+// limit, the one its bots fill least (SpotPolicy.Overflow). A bot holding a spot of its level that fits keeps
 // it, and one holding a spot under its level window that fits (a fallback,
 // or the spot it outlevelled) keeps it until a higher one that fits has
 // room under its cap. A bot that took a lower trip (lowerTrip, #1457) ranks
 // the spots by the trip's tiers (LowerTier) first, the highest monsters within
-// a tier, and shares past a cap in the first tier with one within its limit
-// (ClaimOverLower): it claims the tier it went for where it lands, and leaves a
+// a tier: it claims the tier it went for where it lands, and leaves a
 // held spot only for a better tier or a higher one of its own, never for a spot
 // 4 to 10 levels under it from one further under. That order lasts until it
 // claims a spot of its level. A spot the pack reading with the neighbors added
 // fails (readFits, #1659) ranks after every one it passes, within its trip's
 // tier: a preference and no refusal, so no bot is left without a spot for it.
+// The caps come before the reading: a spot it fails that has room under its cap
+// goes before a passing one of its tier shared past its cap.
 // It reports whether the bot holds a fallback.
 func (s *Spots) claimLower(here walk.NavPoint, now time.Time) bool {
 	return s.claimLowerBy(here, now, false)
@@ -526,17 +529,15 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 			order = append(order, c.I)
 		}
 	}
-	i, ok := r.ClaimTiers(order, 1)
+	// A part for each value of tier: the registry reads caps and limits only, so a run or an overflow
+	// over both readings would take an empty or less filled crowded spot before a passing one.
+	i, ok := claimParts(order, tier, func(part []int) (int, bool) { return r.ClaimTiers(part, 1) })
 	if !ok && keep {
 		s.heldLower()
 		return true
 	}
 	if !ok && p.Overflow {
-		if tiered {
-			i, ok = r.ClaimOverLower(order, level)
-		} else {
-			i, ok = r.ClaimOverN(order, 1)
-		}
+		i, ok = claimParts(order, tier, func(part []int) (int, bool) { return r.ClaimOverN(part, 1) })
 	}
 	if !ok {
 		return false
@@ -548,6 +549,22 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	s.leaveSpot()
 	v.idx, v.held, v.lower, v.at = i, true, true, candAt(cands, i)
 	return true
+}
+
+// claimParts claims with claim one part of order at a time, a part being the spots next to each other
+// of one tier, and reports the first spot claimed.
+func claimParts(order []int, tier func(int) int, claim func([]int) (int, bool)) (int, bool) {
+	for lo := 0; lo < len(order); {
+		hi := lo + 1
+		for hi < len(order) && tier(order[hi]) == tier(order[lo]) {
+			hi++
+		}
+		if i, ok := claim(order[lo:hi]); ok {
+			return i, true
+		}
+		lo = hi
+	}
+	return 0, false
 }
 
 // lowerWorth is the value of each of cands for claimLower's order (the pick's value, huntValuesBy:

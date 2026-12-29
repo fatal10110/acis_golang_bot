@@ -92,3 +92,62 @@ func TestClaimLowerRanksCrowdedSpotsLast(t *testing.T) {
 		}
 	})
 }
+
+// TestClaimLowerPrefersPassingSpotsAtTheClaim holds the preference against the registry's caps
+// and limits (#1659), which know no reading: of two spots of one level the passing one with room
+// is shared before an empty crowded one is taken, and past the caps the passing one is shared
+// though the crowded one is filled less, on a lower trip as well. The caps come first: a crowded
+// spot with room goes before a passing one shared past its cap.
+func TestClaimLowerPrefersPassingSpotsAtTheClaim(t *testing.T) {
+	const crowdSpot, loneSpot = 0, 1
+	for _, c := range []struct {
+		name string
+		// The bots at each spot before the pick.
+		crowd, lone int
+		crowdLevel  int
+		tiered      bool
+		want        string
+	}{
+		{name: "a passing spot shared before an empty crowded one", lone: 1, crowdLevel: 5, want: "lone"},
+		{name: "past the caps the passing spot, though the crowded one is filled less", crowd: 3, lone: 4, crowdLevel: 7, want: "lone"},
+		{name: "past the caps on a lower trip", crowd: 3, lone: 4, crowdLevel: 4, tiered: true, want: "lone"},
+		{name: "a crowded spot with room before a passing one past its cap", crowd: 1, lone: 3, crowdLevel: 5, want: "crowd"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			crowd := crowded(8)
+			crowd.Maker, crowd.MinLevel, crowd.MaxLevel = "crowd", c.crowdLevel, c.crowdLevel
+			lone := tiToads27
+			lone.Maker, lone.MinLevel, lone.MaxLevel = "lone", 5, 5
+			for _, sp := range []*datapack.Spot{&crowd, &lone} {
+				// A cap of 3 and a limit of 9.
+				sp.MaximumNPCs, sp.Center = 9, datapack.Point{X: 2000, Y: 2000}
+			}
+			s := payBotOn(t, &datapack.Datapack{}, nil, crowd, lone)
+			s.p.Spots.Overflow, s.visit.tiered = true, c.tiered
+			if !s.lowerFits(&crowd, at(0)) || s.readFits(&crowd, at(0)) || !s.readFits(&lone, at(0)) {
+				t.Fatal("setup: want the crowded spot to pass the mean and fail the reading, the lone one to pass both")
+			}
+			level := int(s.w.Self.Level)
+			if c.tiered && botclient.LowerTier(level, crowd.MaxLevel) != botclient.LowerTier(level, lone.MaxLevel) {
+				t.Fatalf("setup: level %d, want both spots in one tier of the trip", level)
+			}
+			reg := s.registry()
+			if !reg.HasRoomFor(crowdSpot, 3) || reg.HasRoomFor(crowdSpot, 4) || !reg.WithinLimit(crowdSpot, 9) {
+				t.Fatal("setup: want a cap of 3 and a limit of 9")
+			}
+			for spot, bots := range map[int]int{crowdSpot: c.crowd, loneSpot: c.lone} {
+				for range bots {
+					if _, ok := reg.ClaimOverN([]int{spot}, 1); !ok {
+						t.Fatalf("setup: spot %d takes no other bot", spot)
+					}
+				}
+			}
+			if !s.claimLower(here(t, s), at(0)) {
+				t.Fatal("no lower spot claimed")
+			}
+			if got := s.spotAt(s.Farm().Spot).Maker; got != c.want {
+				t.Errorf("claimed %s, want %s", got, c.want)
+			}
+		})
+	}
+}

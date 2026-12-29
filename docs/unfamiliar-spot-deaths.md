@@ -1161,18 +1161,22 @@ The spots `schuttgart14_2214_*` (31 makers, golems, ants and spiders of level 46
 all deaths of run ba0b716 (night 5, 12-28 21:00 to 07:31) and of the run before (e99e52e, night 4, of
 which the new brain's half is counted here). The dead were level 65 to 69, on solo demand claims.
 
-**The cause: the monsters of several makers attack at once, and the fit reads one.** The solo fit of a
+**The cause: the monsters of the neighbor makers attack too, and the fit reads one.** The solo fit of a
 lower spot (`lowerFits`) reads the mean of the pack (`charmodel.ReadMean`): the bot lasts against the
 mean damage of one monster. A bot at a golem spot has about 4 aggressive monsters of its own maker and
 7.65 of the neighbor makers about it (medians of `Spot.OwnShare` and `Spot.NeighborCount`; 1.84
-neighbors at `aden25_2418`, 2.17 at `schuttgart11_2313`).
+neighbors at `aden25_2418`, 2.17 at `schuttgart11_2313`). The log holds neither the attackers at once
+nor the skill hits, so the cause is read from the neighbor count and from the death rates by the reading
+(below). What the log does hold of a death does not set the golems apart: two or more HP drops in the
+last 2 s of `hp_trail` are 86 % of the golem deaths (night 5; 91 % on night 4) against 80 % (80 %) at
+`aden25_2418`, 96 % (97 %) at `schuttgart11_2313` and 84 % (85 %) at all other spots, and the
+`outnumbered` rule is on 45 % (48 %) against 44 % (46 %) and 42 % (45 %) at the two.
 
 | Deaths at `schuttgart14_2214`, new brain | night 4 | night 5 |
 | --- | --- | --- |
 | all (`bot: died` with such a `spot`) | 262 | 771 |
 | before a stay record opened (not yet at the claim point) | 174 | 521 |
 | inside a territory of one of the 31 makers | 244 | 724 |
-| two or more HP drops in the last 2 s of `hp_trail` | 238 | 666 |
 | killed by a template of the family | 260 | 766 |
 | on a spot `ReadAdded` refuses for the dead bot's class and level | 229 (87 %) | 632 (82 %) |
 
@@ -1196,7 +1200,9 @@ golems.
 
 **The rule.** `DemandCands` takes a lower spot only where `DemandFits` passes it, with the demand near
 the bot's level or not, and `claimLower` ranks the spots the reading fails after the ones it passes,
-within a lower trip's tier. The second is a preference and no refusal: the claim is a fallback, and a
+within a lower trip's tier, and claims them so: a passing spot is shared, under its cap or past it,
+before a failing one of that tier is taken in the same way (a failing spot with room still goes before a
+passing one past its cap). The second is a preference and no refusal: the claim is a fallback, and a
 bot with only such spots in reach still takes one. In the replay of night 5 the demand rule alone sent
 52 of 3,564 picks through `claimLower` to a spot the reading fails (2 without it), none of them a golem
 spot. The reading is priced once a claim (the pick's memo); a held demand spot is not read again, but by
