@@ -213,7 +213,8 @@ func (p *Party) pullTarget(now time.Time) int32 {
 // gate is open: a Damage member with Pull on, following its party leader under no
 // order, out of combat with no assist or defence pending, in no duel and on no
 // party trip, its leader in sight, alive and not lost, and not moved past
-// Follow.Repath from where the bot took its slot (the follow re-path is due).
+// Follow.Repath from where the bot took its slot nor onto another floor than the
+// slot's (the follow re-path is due).
 func (p *Party) pullLeader(now time.Time) (Point, bool) {
 	pol, pt := &p.p.Party, &p.w.Party
 	if !pol.Pull || pol.PullRange <= 0 || p.p.Role != botclient.RoleDamage {
@@ -231,19 +232,20 @@ func (p *Party) pullLeader(now time.Time) (Point, bool) {
 	}
 	f, at := &p.follow.slot, l.Position(now)
 	repath := int64(p.p.Follow.Repath)
-	if f.leader != pt.LeaderID || !f.anchored || dist2(at, f.anchor) > repath*repath {
+	if f.leader != pt.LeaderID || !f.anchored || dist2(at, f.anchor) > repath*repath || p.otherFloor(l, at, f.dest, now) {
 		return Point{}, false
 	}
 	return at, true
 }
 
 // atSlot reports whether the bot stands at its follow slot at now: not walking to
-// it, no re-path pending, and no farther from the leader at lead than the follow's
-// drift distance (MaxDist plus Repath).
+// it, no re-path pending, no farther from the leader at lead than the follow's
+// drift distance (MaxDist plus Repath) and on its slot's floor.
 func (p *Party) atSlot(lead Point, now time.Time) bool {
 	f, pol := &p.follow.slot, &p.p.Follow
 	far := max(int64(pol.MaxDist)+int64(pol.Repath), 0)
-	return !f.traveling && !f.stuck && f.alarm.At.IsZero() && dist2(p.w.Self.Position(now), lead) <= far*far
+	return !f.traveling && !f.stuck && f.alarm.At.IsZero() && dist2(p.w.Self.Position(now), lead) <= far*far &&
+		!p.offSlotFloor(now)
 }
 
 // mayPull reports whether id is a monster the member may pull at now: one it may

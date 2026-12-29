@@ -467,7 +467,10 @@ func (w *Walker) walkStep(dest botclient.Point, arrive int32, purpose Purpose, n
 		return botclient.Action{}, Unreachable
 	}
 	if w.dest == (botclient.Point{}) || horizontal2(w.dest, dest) > walkSameDest*walkSameDest || w.purpose != purpose && !w.keepsRoute(purpose) ||
-		w.status == Unreachable && !w.endedAt.IsZero() && now.Sub(w.endedAt) >= walkRetry {
+		w.status == Unreachable && !w.endedAt.IsZero() && now.Sub(w.endedAt) >= walkRetry ||
+		// A follower's place on another floor is another place, however
+		// near on the map (#1672).
+		purpose.follows() && w.OtherFloor(dest, w.dest) {
 		w.reset(dest, arrive, purpose)
 	}
 	w.purpose = purpose
@@ -502,7 +505,9 @@ func (w *Walker) walkStep(dest botclient.Point, arrive int32, purpose Purpose, n
 		w.escaping = false
 	}
 	pos := w.Standing(now)
-	if horizontal2(pos, w.dest) <= int64(arrive)*int64(arrive) && !s.Moving(now) {
+	// A follower under or over its destination has not arrived (#1672).
+	if horizontal2(pos, w.dest) <= int64(arrive)*int64(arrive) && !s.Moving(now) &&
+		!(w.purpose.follows() && w.OtherFloor(w.dest, pos)) {
 		w.status, w.route = Arrived, nil
 		w.meterArrived(now)
 		return botclient.Action{}, Arrived
@@ -1147,6 +1152,27 @@ func (w *Walker) Open(p botclient.Point) bool {
 		}
 	}
 	return true
+}
+
+// OtherFloor reports whether a and b are on different floors: they are more
+// than openClear apart in height and the geodata cell of one of them holds
+// another layer toward the other's height, so that one's level runs under or
+// over there. A slope or a hill, one layer in its cells, is one floor however
+// high. Never without geodata.
+func (w *Walker) OtherFloor(a, b botclient.Point) bool {
+	if w.nav == nil || max(a.Z-b.Z, b.Z-a.Z) <= openClear {
+		return false
+	}
+	return w.layerToward(a, b.Z) || w.layerToward(b, a.Z)
+}
+
+// layerToward reports whether p's cell holds toward height z a layer more than
+// openClear from p's own.
+func (w *Walker) layerToward(p botclient.Point, z int32) bool {
+	x, y := engine.GeoX(int(p.X)), engine.GeoY(int(p.Y))
+	own := int(w.nav.Engine.HeightNearest(x, y, int(p.Z)))
+	other := int(w.nav.Engine.HeightNearest(x, y, int(z)))
+	return max(own-other, other-own) > openClear
 }
 
 // InSCC is p moved toward at onto ground of at's SCC: the first point of the

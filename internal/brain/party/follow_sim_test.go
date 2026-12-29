@@ -34,11 +34,22 @@ func simWalls() *geotest.Terrain {
 		Raise(448, 0, 449, 380, geotest.Wall)
 }
 
+// simHills is sloped ground of one layer: ridges along x, 1024 units apart and
+// 512 high, so a leader changes height by up to 250 within 250 units.
+func simHills() *geotest.Terrain {
+	t := &geotest.Terrain{}
+	for x := range 192 {
+		t.Raise(x, 0, x, 319, int16(16*min(x%64, 64-x%64)))
+	}
+	return t
+}
+
 // simScript is one leader: it wanders between points within radius of centre,
 // standing for rest (plus up to rest again) at each.
 type simScript struct {
 	name   string
 	walls  bool
+	hills  bool
 	start  Point // where the member starts
 	centre Point
 	radius int32
@@ -55,6 +66,8 @@ var simScripts = []simScript{
 	{name: "far", walls: true, start: Point{X: 1000, Y: 2000}, centre: Point{X: 9500, Y: 2500}, radius: 600, rest: 2 * time.Second, run: 3 * time.Minute},
 	// A leader that walks on and on over a wide ground far away.
 	{name: "farRoaming", walls: true, start: Point{X: 1000, Y: 2000}, centre: Point{X: 10500, Y: 3000}, radius: 2000, rest: 0, run: 3 * time.Minute},
+	// The hunter and its member of "near" over sloped ground.
+	{name: "hills", hills: true, start: Point{X: 1000, Y: 2000}, centre: Point{X: 1500, Y: 3000}, radius: 800, rest: 4 * time.Second, run: 5 * time.Minute},
 }
 
 // simResult is what one run of a script came to.
@@ -96,11 +109,19 @@ func runSim(t testing.TB, n *botclient.Nav, sc simScript) simResult {
 	f := newFrig(t, frigOpts{nav: true})
 	f.useNav(n)
 	f.w.Apply(botclient.UserInfo{ObjectID: selfID, Name: "Bot", RunSpeed: simSpeed, WalkSpeed: 50, Running: true, HP: 100, MaxHP: 100, MP: 100, MaxMP: 100, Level: 20}, t0)
+	// On sloped ground the script's places are put on it.
+	floor := func(p Point) Point {
+		if sc.hills {
+			p.Z = int32(n.Engine.Height(int(p.X), int(p.Y), int(p.Z)))
+		}
+		return p
+	}
+	sc.start, sc.centre = floor(sc.start), floor(sc.centre)
 	f.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: sc.start, Fast: true}, t0)
 	r := rand.New(rand.NewPCG(1, 2))
 	point := func() Point {
 		a, d := r.Float64()*2*math.Pi, math.Sqrt(r.Float64())*float64(sc.radius)
-		return Point{X: sc.centre.X + int32(d*math.Cos(a)), Y: sc.centre.Y + int32(d*math.Sin(a))}
+		return floor(Point{X: sc.centre.X + int32(d*math.Cos(a)), Y: sc.centre.Y + int32(d*math.Sin(a))})
 	}
 	l := &leaderSim{from: sc.centre, to: sc.centre, start: t0, end: t0, leave: t0}
 	char := func(p Point) botclient.CharInfo {
@@ -150,7 +171,7 @@ func runSim(t testing.TB, n *botclient.Nav, sc simScript) simResult {
 				f.w.Apply(botclient.MoveToLocation{ObjectID: leaderID, Origin: from, Dest: to}, now)
 			}
 		}
-		me, at := f.w.Self.Position(now), l.at(now)
+		me, at := f.w.Self.Position(now), floor(l.at(now))
 		switch in := dist(me, at) <= simSight; {
 		case in && !seen:
 			f.w.Apply(char(at), now)
@@ -203,10 +224,14 @@ func runSim(t testing.TB, n *botclient.Nav, sc simScript) simResult {
 // simNav is the navigation sc walks on.
 func simNav(tb testing.TB, sc simScript) *botclient.Nav {
 	tb.Helper()
-	if !sc.walls {
+	if !sc.walls && !sc.hills {
 		return openNav(tb)
 	}
-	n, err := buildTestNav(simWalls(), navWindow(0, 0, 3, 1))
+	terrain := simWalls()
+	if sc.hills {
+		terrain = simHills()
+	}
+	n, err := buildTestNav(terrain, navWindow(0, 0, 3, 1))
 	if err != nil {
 		tb.Fatal(err)
 	}

@@ -124,6 +124,10 @@ here as well.)
 11. **A far member plans less** (#1613): it keeps its slot and its route while the leader's shift is
     small against its way there, and keeps a capped route through the leader's stops
     ([walking](../walking.md#follower-and-moving-destinations-306)); the present brain does not.
+12. **A leader on another floor is followed there** (#1672): a new slot, the walker's arrival and
+    rule `pull`'s gate read the geodata layer as well as the map
+    ([walking](../walking.md#follower-and-moving-destinations-306)); the present brain reads the map
+    only.
 
 ## Exports added outside the lane's files (additive, nil-safe)
 
