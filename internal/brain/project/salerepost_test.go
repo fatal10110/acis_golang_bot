@@ -160,3 +160,42 @@ func TestPostScrollSaleFailedWorkshopNextVisit(t *testing.T) {
 		t.Fatalf("the next visit posted %v to %v, want %v", posted, named, shopA)
 	}
 }
+
+// TestPostScrollSaleReleasedNotRemembered: a post the seller takes off the board unclaimed, dead or out
+// of the town (#1658), had no whole window: the next visit names its workshop again.
+func TestPostScrollSaleReleasedNotRemembered(t *testing.T) {
+	tests := map[string]func(r *rig, now time.Time){
+		"died": func(r *rig, now time.Time) {
+			r.w.Self.Dead = true
+			r.tr.HandoverTick(now)
+			r.w.Self.Dead = false
+		},
+		"left town": func(r *rig, now time.Time) {
+			r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Pos: Point{X: 100000}, Fast: true}, now)
+			r.tr.HandoverTick(now)
+			r.tr.HandoverTick(now.Add(time.Minute))
+			r.w.Apply(botclient.TeleportToLocation{ObjectID: selfID, Fast: true}, now)
+		},
+	}
+	for name, end := range tests {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t, nil, noProject, adena(5000), scrollOf(10, scMid))
+			r.rosterOf(shopA, 0, 5, nil, nil)
+			r.armPost()
+			start := at(time.Minute)
+			if !r.pj.PostScrollSale(start) {
+				t.Fatal("no post")
+			}
+			id := r.tr.Hand().ID
+			end(r, start.Add(time.Second))
+			if r.tr.Hand().ID != 0 || slices.ContainsFunc(r.pj.d.Market.Board(start).Handovers(), func(h Handover) bool { return h.ID() == id }) {
+				t.Fatalf("slot %d: the post is still held or on the board", r.tr.Hand().ID)
+			}
+			next := start.Add(5 * time.Minute)
+			r.pj.Tick(next)
+			if posted, named := r.revisit(next); !posted || !slices.Equal(named, []int32{shopA}) {
+				t.Fatalf("the next visit posted %v to %v, want %v", posted, named, shopA)
+			}
+		})
+	}
+}

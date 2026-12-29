@@ -175,20 +175,28 @@ func TestProjectHandoverStays(t *testing.T) {
 }
 
 // TestLateWindowCancels: a window the server opened for a request whose sale ended is cancelled, not
-// traded as with any player; a later one with that player is an ordinary trade.
+// traded as with any player; a later one with that player, or one after the request's own window
+// ended, is an ordinary trade.
 func TestLateWindowCancels(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
+		came   bool // the request's window came and ended with no trade
 		opened time.Duration
 		cancel bool
 	}{
-		{"the request's", botclient.TradeRequestTimeout + time.Second, true},
-		{"a later one", lapseAfter, false},
+		{"the request's", false, botclient.TradeRequestTimeout + time.Second, true},
+		{"a later one", false, lapseAfter, false},
+		{"one after the request's ended", true, botclient.TradeRequestTimeout + time.Second, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r, _, _ := seller(t, 60)
 			r.persona.Trade.Exempt = func(*botclient.World, int32) bool { return true } // an ordinary trade waits for the partner
 			r.ask(t0)
+			if tt.came {
+				r.world.Apply(botclient.TradeStart{PartnerID: otherID}, t0)
+				r.tr.Done(botclient.SendTradeDone{}, t0)
+				r.world.Apply(botclient.SendTradeDone{}, t0)
+			}
 			r.tr.HandoverRule(at(botclient.TradeRequestTimeout))
 			r.tr.HandoverRule(at(botclient.TradeRequestTimeout))
 			if r.tr.Hand().ID != 0 {
