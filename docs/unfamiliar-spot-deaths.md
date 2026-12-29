@@ -1205,8 +1205,8 @@ a bot that takes its demand near its level, as before (#1613).
 **What it changes elsewhere.** The reading refuses spots of 58 of the 110 spot families with lower stays
 on night 5 (49 of 97 on night 4). The largest by refused hours, deaths an hour refused (night 4, night
 5): `schuttgart16_2214` 4.28, 1.90; `oren21_2220` 2.46, 1.60; `oren28_2219` 5.49, 6.53;
-`innadril04` 1.13, 1.54; `aden25_2418` -, 1.45; `aden22_2519` -, 3.75; `schuttgart11_2313` -, 2.22;
-`giran17_2322` 0.00, 0.00 (14 and 19 refused hours with no death: the reading is wrong there).
+`innadril04` 1.13, 1.54; `aden25_2418` 1.26, 1.45; `aden22_2519` 2.46, 3.75; `schuttgart11_2313` 3.09,
+2.22. Not all of it is right: `giran17_2322` refused 19 and 14 hours with no death.
 
 **What it takes away.** Counted over the class and level of every solo lower stay of each run (276 rows on
 night 5, 235 on night 4), with no distance limit:
