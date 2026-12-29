@@ -378,6 +378,11 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
   `PartyMemberPosition`, when the raiser could raise now and it is safe, the corpse within 20000 (#1277); a dead member
   waits `ResurrectWait` (5 min) while a member of its party lives, and restarts at once with none,
   logging its reason;
+- outside a party (#1604, owner decision 2026-12-28, the new brain only): a dead bot waits
+  `BystanderWait` (60 s) while a living player, a bot or not, is within `BystanderReach` (1500),
+  its killer not counted, and bots also raise dead strangers within that reach, never one that
+  would flag them or that they fight, a bounded number of times a corpse, keeping one scroll for
+  their party ([members](parties/members.md#events));
 - loot follows the leader's party loot rule, finders keepers included (owner decision on #940,
   2026-12-01; this replaces "under finders-keepers the support never loots"): a member picks up the
   drops of monsters it hit and of monsters a mate hit, which the server reserves to the party when

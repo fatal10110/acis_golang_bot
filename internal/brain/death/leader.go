@@ -165,6 +165,12 @@ func (d *Death) Event(ev botclient.Event, now time.Time) {
 			v.Seen = true
 		}
 	case botclient.SystemMessage:
+		switch e.ID {
+		case botclient.MsgEnteredCombatZone:
+			d.combatZone = true
+		case botclient.MsgLeftCombatZone:
+			d.combatZone = false
+		}
 		// The leader expelling the bot from a party of three or more sends
 		// this before PartySmallWindowDeleteAll: the bot was let go, its
 		// leader is not lost.
