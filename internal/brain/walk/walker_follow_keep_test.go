@@ -65,8 +65,8 @@ func TestFollowKeepsItsRouteWhenThePurposeChanges(t *testing.T) {
 	}
 }
 
-// TestFollowRouteOfNoRestIsNotKept: a walk with no rest of a route
-// keeps nothing for another purpose.
+// TestFollowRouteOfNoRestIsNotKept: a walk whose route has run out keeps
+// nothing for another purpose.
 func TestFollowRouteOfNoRestIsNotKept(t *testing.T) {
 	r, _, _ := newRig(t, testNav(t), Point{X: 1000, Y: 2000})
 	r.walk.GoTo(Point{X: 1300, Y: 2000}, 50, Follow, t0)

@@ -192,8 +192,9 @@ type leaderView struct {
 // at f.anchor, still serves at now a leader at lead, the member at from: the
 // leader moved little against the way the member still has, so a new slot would
 // plan the whole route again for much the same walk. The share shrinks the bound
-// as the member closes in; a leader that jumped (a teleport) or left the floor is
-// past it. The shift is measured from the anchor, so small steps add up.
+// as the member closes in; a leader that teleported farther than the bound, or
+// left the floor, is past it at once. The shift is measured from the anchor, so
+// small steps add up.
 func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 	shift := horizontal2(lead, f.anchor)
 	rise := int64(lead.Z) - int64(f.anchor.Z)

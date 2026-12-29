@@ -233,8 +233,8 @@ Table-driven, with an injected clock:
     one for a leader whose shift from where it was taken is at most a quarter of the member's
     straight distance to the slot and at most 1000 units, at most 128 up or down, for at most 45 s
     after the slot was taken (`followSlot.holdsSlot`). The bound shrinks as the member closes in,
-    so near its slot it takes a new one past `Repath` as before; a leader that teleported or
-    changed floor is past it at once. The shift is horizontal and height apart: a leader that
+    so near its slot it takes a new one past `Repath` as before; a leader that teleported farther
+    than that, or changed floor, is past it at once. The shift is horizontal and height apart: a leader that
     changes height without moving `Repath` horizontally is not noticed, as before.
   - **A kept route.** A change between `Follow` and `FollowStill` alone plans nothing while a
     route is under way (`Walker.keepsRoute`): a route cut to `movingSegment` stays through the
