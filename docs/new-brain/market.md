@@ -102,6 +102,39 @@ The package builds `Action`s only; the kernel's one writer sends them.
    the keep set among it) only of the carried, unequipped parts of the drive (`noteHeldParts`), not of the whole bag,
    and which scrolls are an intermediate's is worked out once from the travel map (`intermediates`).
 
+## A sale its seller ends (#1658, new brain only)
+
+A sale is a board hand-over with a sold item: the customer sale and the scroll sale. The present brain
+leaves a dead sale's entry to its claim's end (10 min); in night 5 (build ba0b716) claimers held such
+entries 40 of their 315 claim hours.
+
+| End of a side | What it does |
+| --- | --- |
+| the seller's request ends without a trade (unanswered, refused, unsettled, no way to the claimer) | takes the sale off the board (`StoreRegistry.ReleaseHandover`) |
+| the seller drops the sale (item gone, no buyer, refused) | the same; while the trade its request opened is open it drops nothing, the trade's end settles it |
+| the seller dies, or stands outside every board town for 15 s | `HandoverTick`, a call before the first rule, drops it; not with a trade open |
+| the seller's run ends or its connection is lost | `StoreRegistry.Leave`, as before |
+| a customer claimer waited `HandoverWait` (2 min) | releases the sale |
+| a workshop claimer's `HandoverWait` passed and the holder is not in its sight | releases the sale |
+
+The claimer reads the board at its next decision and goes on. The workshop's 2 minutes come from the hand-over
+both sides know: the holder waits in town for a ready claimer and walks to it at once, so it is in sight long
+before (claim to purchase in night 5: p50 30 s, p90 71 s), and past the wait the workshop may open a store,
+which refuses the holder's request.
+
+A release against an opening window: the server swaps only after both confirms, so a cancelled window moves
+nothing. A claimer keeps a claim the board dropped while the window with its holder is open, and the trade's
+end settles it. A seller cancels a window with the crafter it asked, within 20 s of its request (the server
+keeps a request answerable 15 s from its receipt), when the hand-over ended in between. A done entry is never
+released.
+
+The stall behind the unsettled trades: a window opened with the sides out of the confirm's range (120, 3D)
+had neither side confirm until the trade's timeout (1 min), as no rule walks during a trade. So a claimer
+marks ready only while it stands still, and a seller asks only a claimer that stands within range: it follows
+one that walks or stands farther off. A hand-over trade that times out logs `hand-over trade timed out` with
+the rows, the confirms, the distance and who walks. All hand-overs share these two gates; the releases are
+the sales' alone, so a project's and a crafting hand-over keep their entries.
+
 ## Specs the demand lane must register with its entry
 
 `spec_market_test.go` (16), `spec_market_board_test.go` (8), `spec_market_orders_test.go` (10),

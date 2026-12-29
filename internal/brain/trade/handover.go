@@ -9,6 +9,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
 
 // The recipe scroll hand-over (docs/crafter-market.md section 7.4, "Hand-over", D57 Q8): a
@@ -22,9 +23,30 @@ import (
 // runs the same way with item rows in place of the scroll (the party's rows), a scroll sale
 // and a customer sale with adena rows. Expiry on the board ends either side's part.
 //
+// A side that ends a sale takes it off the board (ReleaseHandover, #1658), so the other
+// goes on at its next decision: the seller when its request ends without a trade, when it
+// drops the sale, dies or leaves the town (HandoverTick); the claimer of a customer sale
+// when it waited HandoverWait for it, a workshop while the seller is out of its sight. The
+// customer asks only a crafter standing within trade range, and the workshop stands ready
+// only once it stands still: neither side's confirm waits on a walk.
+//
 // Pacing: one trade request per claim (RequestTimeout bounds the wait for its answer), one
 // add (the scroll; a crafting hand-over's one a row), one confirm per side; the claim TTL
 // bounds every retry. The walk to the crafter is paced as every walk.
+
+const (
+	// meetArrive is how near a crafter that is out of trade range or still on its way the
+	// customer walks before its trade request: with the walker's reused destination
+	// (walk.SameDest) added it stays inside the confirm's range (view.InTradeRange).
+	meetArrive = 40
+	// lapseAfter is how long after a trade request of a hand-over a window with its
+	// crafter is still that request's: the server keeps the request answerable for
+	// errand.RequestTimeout from its receipt, a little after the customer's send.
+	lapseAfter = errand.RequestTimeout + 5*time.Second
+	// leftTownAfter is how long the customer must stand outside every board town before
+	// its hand-over counts as left behind: a walk that clips a town zone's edge is not.
+	leftTownAfter = errand.RequestTimeout
+)
 
 // Run is a bot's part in recipe hand-overs, as the customer and as the crafter (the present
 // handoverRun). It is owned by the brain's goroutine; the board entries are the registry's
@@ -71,6 +93,16 @@ type Run struct {
 	// Buys is set when the claim is a customer sale's (DH6): Scroll holds its item, Pays its
 	// price.
 	Buys bool
+	// Asked is the crafter of the customer's last trade request and AskedAt when it went,
+	// 0 once the server ended a trade: a window with that crafter that is no hand-over's
+	// any more is cancelled (lapsed). Away is since when the customer stood outside every
+	// board town.
+	Asked         int32
+	AskedAt, Away time.Time
+	// Crafter is the ready crafter of the customer's hand-over, which the scroll sale
+	// passes over for its visit once the request failed: the failed hand-over is off the
+	// board, which no longer shows the workshop as busy.
+	Crafter int32
 }
 
 // customerErrand is what the customer's hand-over is recorded as when it gives up.
@@ -263,8 +295,14 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 	case botclient.HandoverPosted, botclient.HandoverClaimed, botclient.HandoverDone:
 		return Action{}, true
 	}
+	h.Crafter = e.Crafter()
 	if h.Failed {
 		return Action{}, false
+	}
+	if h.Sent.IsZero() {
+		if a, held := t.meet(e.Crafter(), now); held {
+			return a, !h.Failed
+		}
 	}
 	a, v := t.player().Turn(e.Crafter(), e.At(), h.Sent, now)
 	switch v {
@@ -293,13 +331,99 @@ func (t *Trade) postItemSale(now time.Time) bool {
 	return f != nil && f(now)
 }
 
+// meet holds the customer's request back while partner, in its sight, walks or stands out
+// of trade range: neither side of a window opened then would confirm before it timed out
+// (#1658). It follows partner to within meetArrive, waits while partner walks, and gives the
+// hand-over up when it cannot get in range. held is false once the approach may go on to its
+// request, and for a partner out of sight or with a window open (errand.Player's turn).
+func (t *Trade) meet(partner int32, now time.Time) (a Action, held bool) {
+	w := t.d.World
+	o := w.Objects[partner]
+	if o == nil || o.Kind != botclient.KindPlayer || w.Trade.Open() || t.d.Walker == nil {
+		return Action{}, false
+	}
+	walking := o.Moving(now)
+	if !walking && view.InTradeRange(w, partner, now) {
+		return Action{}, false
+	}
+	a, st := t.d.Walker.GoTo(o.Position(now), meetArrive, walk.Place, now)
+	switch {
+	case st == walk.Walking:
+		return a, true
+	case st == walk.Arrived && walking:
+		return Action{}, true
+	case st == walk.Arrived && view.InTradeRange(w, partner, now):
+		return Action{}, false
+	}
+	// Beside it and out of range (a floor apart), or no way to it.
+	t.handoverFailed(errand.StepWalk, errand.ReasonUnreachable)
+	return Action{}, true
+}
+
 // handoverFailed ends the customer's one trade request without a trade, recording the
-// give-up the first time.
+// give-up the first time, and takes the hand-over off the board.
 func (t *Trade) handoverFailed(step errand.Step, why errand.Reason) {
 	if h := &t.hand; !h.Failed {
 		t.giveUp(h.customerErrand(), step, why)
 		h.Failed = true
+		t.endSalePost()
 	}
+}
+
+// release takes hand-over id off the board for the bot, its seller or its claimer; a done one
+// stays.
+func (t *Trade) release(id int) {
+	if r := t.d.Cfg.Market; r != nil && id != 0 {
+		r.ReleaseHandover(id, t.d.World.Self.ObjectID)
+	}
+}
+
+// endSalePost takes the customer's own sale off the board (a customer sale's item, a scroll
+// sale's scroll). A project's and a crafting hand-over stay to their entry's end.
+func (t *Trade) endSalePost() {
+	if h := &t.hand; h.Sale != 0 {
+		t.release(h.ID)
+	}
+}
+
+// HandoverTick ends the customer's sale, before the rules of every decision, once the
+// bot died or has stood outside every board town for leftTownAfter: a rule ahead of
+// "handover" may hold the turn then, or walk the bot away, while its claimer waits. An open
+// trade settles or cancels first (its SendTradeDone). Off: nothing.
+func (t *Trade) HandoverTick(now time.Time) {
+	if !t.on() {
+		return
+	}
+	h := &t.hand
+	if h.ID == 0 || h.Sale == 0 {
+		h.Away = time.Time{}
+		return
+	}
+	if t.d.World.Trade.Open() {
+		return
+	}
+	why := "died"
+	if !t.d.World.Self.Dead {
+		if _, ok := t.BoardTown(now); ok {
+			h.Away = time.Time{}
+			return
+		}
+		if h.Away.IsZero() {
+			h.Away = now
+		}
+		if now.Sub(h.Away) < leftTownAfter {
+			return
+		}
+		why = "left town"
+	}
+	t.dropHandover(why)
+}
+
+// lapsed reports whether the open window answers a hand-over's trade request after the
+// hand-over ended: its holder cancels it rather than trade its goods as with any player.
+func (t *Trade) lapsed() bool {
+	h, tr := &t.hand, &t.d.World.Trade
+	return h.Asked != 0 && tr.PartnerID == h.Asked && tr.At.Sub(h.AskedAt) < lapseAfter
 }
 
 // handoverStands reports whether the customer's hand-over e still stands on its side: a
@@ -356,11 +480,13 @@ func (t *Trade) postProject(now time.Time) bool {
 	return true
 }
 
-// dropHandover forgets the customer's hand-over for why.
+// dropHandover forgets the customer's hand-over for why; a sale's goes off the board.
 func (t *Trade) dropHandover(why string) {
 	h := &t.hand
+	h.Away = time.Time{}
 	if h.ID != 0 {
 		t.log().Info("recipe hand-over over", "id", h.ID, "why", why)
+		t.endSalePost()
 	}
 	if h.Sale != 0 {
 		// The sale settled or failed: a found want claim on its scroll or item ends (DH1,
@@ -369,13 +495,14 @@ func (t *Trade) dropHandover(why string) {
 			f(h.Sale)
 		}
 	}
-	h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells = 0, time.Time{}, false, 0, 0, 0, nil, false
+	h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells, h.Crafter = 0, time.Time{}, false, 0, 0, 0, nil, false, 0
 }
 
 // DropHandover forgets the customer's hand-over for why: the party's crafting hand-over and
-// the posts of the market and the project end one this way. Off: nothing.
+// the posts of the market and the project end one this way. While the trade its request
+// opened is under way it does nothing: the trade's end settles it. Off: nothing.
 func (t *Trade) DropHandover(why string) {
-	if t.on() {
+	if t.on() && !(t.d.World.Trade.Open() && !t.hand.Sent.IsZero() && t.d.World.Trade.PartnerID == t.hand.Asked) {
 		t.dropHandover(why)
 	}
 }
@@ -391,7 +518,8 @@ func (t *Trade) HandoverHanded() bool {
 }
 
 // ClaimLive reports whether the workshop holds a live claim at now, forgetting one the board
-// dropped (expired, or its customer left). Off: false.
+// dropped (expired, or its customer ended it) once no trade with the customer is open, and
+// releasing a customer sale's whose holder is out of sight past HandoverWait. Off: false.
 func (t *Trade) ClaimLive(now time.Time) bool { return t.on() && t.claimLive(now) }
 
 func (t *Trade) claimLive(now time.Time) bool {
@@ -399,8 +527,17 @@ func (t *Trade) claimLive(now time.Time) bool {
 	if c.Claim == 0 {
 		return false
 	}
-	if e, ok := t.boardHandover(c.Claim, now); ok && e.Crafter() == t.d.World.Self.ObjectID {
+	w := t.d.World
+	if tr := &w.Trade; tr.Open() && tr.PartnerID == c.Customer && !c.Traded {
+		// Its end settles the claim (Done), whatever the board says by then.
 		return true
+	}
+	if e, ok := t.boardHandover(c.Claim, now); ok && e.Crafter() == w.Self.ObjectID {
+		if !t.holderGone(now) {
+			return true
+		}
+		t.log().Info("demand: item sale holder not in sight", "id", c.Claim, "item", c.Scroll, "holder", c.Customer)
+		t.release(c.Claim)
 	}
 	t.log().Info("recipe hand-over claim over", "id", c.Claim, "traded", c.Traded)
 	if !c.Traded {
@@ -408,6 +545,20 @@ func (t *Trade) claimLive(now time.Time) bool {
 	}
 	t.forgetClaim()
 	return false
+}
+
+// holderGone reports whether the holder of the workshop's claimed customer sale is not coming:
+// out of its sight HandoverWait after it stood ready. The holder walks to a ready claimer at
+// once and waits in town for it, so it is in sight long before; past the wait the workshop may
+// open a store, which refuses the holder's request, so the rest of the claim's time buys
+// nothing.
+func (t *Trade) holderGone(now time.Time) bool {
+	c := &t.hand
+	if !c.Buys || c.Traded || c.ReadyAt.IsZero() || now.Sub(c.ReadyAt) < botclient.HandoverWait {
+		return false
+	}
+	o := t.d.World.Objects[c.Customer]
+	return o == nil || o.Kind != botclient.KindPlayer
 }
 
 // forgetClaim forgets the bot's claim of a hand-over.
@@ -570,6 +721,11 @@ func (t *Trade) HandoverHolds(now time.Time) bool {
 		return true
 	}
 	if c.ReadyAt.IsZero() {
+		if w.Self.Moving(now) {
+			// Ready where it stands: a walk under way would carry it out of the
+			// customer's range (#1658).
+			return true
+		}
 		if !t.d.Cfg.Market.ReadyHandover(c.Claim, w.Self.ObjectID, w.Self.Position(now), now) {
 			return false
 		}
@@ -631,7 +787,11 @@ func (t *Trade) handoverTrade(now time.Time) (crafter, ok bool) {
 // CraftTakeStep). Anything else, a timeout or a fight cancels the trade.
 func (t *Trade) handoverStep(crafter bool, now time.Time) Action {
 	tr, p, hk, w := &t.d.World.Trade, &t.d.Persona.Trade, &t.d.Hooks, t.d.World
-	if (p.Timeout > 0 && now.Sub(tr.At) >= p.Timeout) || w.Self.InCombat {
+	if p.Timeout > 0 && now.Sub(tr.At) >= p.Timeout {
+		t.logTimedOut(crafter, now)
+		return botclient.TradeCancelAction()
+	}
+	if w.Self.InCombat {
 		return botclient.TradeCancelAction()
 	}
 	if crafter && t.hand.Takes != nil {
@@ -714,12 +874,15 @@ func (t *Trade) Done(e botclient.SendTradeDone, now time.Time) {
 	}
 	h := &t.hand
 	crafter, ok := t.handoverTrade(now)
+	// The server ended a trade: no request waits for a window any more.
+	h.Asked = 0
 	if !ok {
 		if h.ID != 0 && !h.Sent.IsZero() && h.Handed == 0 {
 			if !e.Success {
 				t.handoverFailed(errand.StepRequest, errand.ReasonUnsettled)
 			}
 			h.Failed = true
+			t.endSalePost()
 		}
 		return
 	}
@@ -789,6 +952,23 @@ func (t *Trade) handoverSent(partner int32, now time.Time) {
 		return
 	}
 	if e, ok := t.boardHandover(h.ID, now); ok && e.Crafter() == partner {
-		h.Sent = now
+		h.Sent, h.Asked, h.AskedAt = now, partner, now
 	}
+}
+
+// logTimedOut names what a hand-over trade that ran out of time waited for: each side's
+// rows and confirms, the distance to the partner and whether either side walks.
+func (t *Trade) logTimedOut(crafter bool, now time.Time) {
+	w := t.d.World
+	id, side := t.hand.ID, "customer"
+	if crafter {
+		id, side = t.hand.Claim, "crafter"
+	}
+	dist, walking := -1.0, false
+	if o := w.Objects[w.Trade.PartnerID]; o != nil {
+		dist, walking = botclient.Dist2D(w.Self.Position(now), o.Position(now)), o.Moving(now)
+	}
+	t.log().Info("hand-over trade timed out", "id", id, "side", side, "own", len(w.Trade.Own), "other", len(w.Trade.Other),
+		"own_ok", w.Trade.OwnOk, "other_ok", w.Trade.OtherOk, "distance", int(dist), "in_range", view.InTradeRange(w, w.Trade.PartnerID, now),
+		"walking", w.Self.Moving(now), "partner_walking", walking)
 }

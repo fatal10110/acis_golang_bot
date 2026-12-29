@@ -144,7 +144,9 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       ones that do not want it are named at the reference price. `offers`, `saleRows` (no withdrawal of a withheld scroll) and `SaleTown` read `offer`, so a
       supply trip already due may take a scroll withheld at home to another town's workshops. `refreshWanted` does not:
       a withheld wanted scroll stays `Wanted`, so it is no valuable. A post that was claimed is not remembered, whatever
-      became of the claim. The memory is the session's (`Project`), so a reconnect forgets it.
+      became of the claim. Nor is one the seller took off the board itself (it died or left the town, #1658): its workshops
+      had no whole window to claim it, and only a post that ran out, the slot still holding it, counts. The memory is
+      the session's (`Project`), so a reconnect forgets it.
     - *A workshop that cannot come (#1610).* A listing carries no book, so `saleOwners` named a workshop with a sell or buy
       store open for a recipe it knows; its roster entry's book now keeps it off every post, listed or not. A post still
       unclaimed whose named workshops all carry the scroll, had it refused or know its recipe by now is dropped

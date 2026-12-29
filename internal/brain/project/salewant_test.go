@@ -573,7 +573,7 @@ func TestPostScrollSaleBusyOwners(t *testing.T) {
 				if i == 0 {
 					advance(r, r.tr.Hand().ID, shopA, tt.first)
 				}
-				r.tr.Hand().Failed = true // the slot frees, the claim stays
+				r.tr.Hand().ID = 0 // the slot frees, the claim stays
 				r.pj.Tick(now)
 			}
 			if !slices.EqualFunc(got, tt.want, slices.Equal) {
@@ -589,7 +589,7 @@ func TestPostScrollSaleBusyOwners(t *testing.T) {
 		advance(r, r.tr.Hand().ID, shopA, claimed)
 		id := r.board().PostHandover(0x9002, rProd, 0, []int32{shopB}, 0, t0)
 		advance(r, id, shopB, ready)
-		r.tr.Hand().Failed = true
+		r.tr.Hand().ID = 0
 		r.pj.Tick(now)
 		if r.pj.PostScrollSale(now) {
 			t.Fatal("a scroll is posted to workshops that hold their claims")

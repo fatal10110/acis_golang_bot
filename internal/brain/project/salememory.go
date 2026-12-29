@@ -12,8 +12,9 @@ import (
 // the workshops it named until the board changes for one of them (a want new or higher than the one it
 // had, a listing in the town where it had none) or saleRemember passed. A post every one of whose
 // workshops can no longer buy the scroll is not waited for. Neither sends a frame: the first only
-// names fewer workshops (offer), the second drops the customer's slot (the trade's DropHandover). The
-// board keeps a dropped post to its end, so no sale of its recipe is offered until then (entryHeld).
+// names fewer workshops (offer), the second drops the customer's slot and takes the post off the board
+// (the trade's DropHandover, #1658). A done entry stays to its claim's end, so no sale of its recipe is
+// offered until then (entryHeld).
 
 // saleRemember is how long an unclaimed post keeps its workshops from the scroll's next post: a
 // workshop's longest hunting spell (WorkshopPolicy.HuntMax's default), so one that was out has been
@@ -61,10 +62,12 @@ func (p *Project) notePost(id int, o saleOffer, town int, ttl time.Duration, now
 }
 
 // watchPost follows the pending post on the board. Claimed, it is answered and forgotten. Gone
-// unclaimed with the scroll still carried, it expired: its workshops are remembered for saleRemember.
+// unclaimed with the scroll still carried and the slot still holding it, it expired (the read comes
+// before the decision's rules notice): its workshops are remembered for saleRemember. Gone with the
+// slot no longer holding it, the bot took it off the board (it died or left the town,
+// Trade.HandoverTick): its workshops had no whole window to claim, and nothing is remembered.
 // Still unclaimed with none of its workshops able to buy the scroll (dead), the customer's slot is
-// dropped at once ("no buyer"), so the next scroll may post; the board keeps the entry to its end, which
-// no workshop claims, and no sale of its recipe is offered until then (entryHeld).
+// dropped at once ("no buyer"), so the next scroll may post, and the post goes off the board.
 func (p *Project) watchPost(now time.Time) {
 	post := p.pending
 	if post.id == 0 {
@@ -74,7 +77,7 @@ func (p *Project) watchPost(now time.Time) {
 	i := slices.IndexFunc(board.Handovers(), func(h Handover) bool { return h.ID() == post.id })
 	if i < 0 {
 		p.pending = salePost{}
-		if p.carried(post.scroll) <= 0 {
+		if p.carried(post.scroll) <= 0 || p.d.Trade.Hand().ID != post.id {
 			return
 		}
 		if p.unsold == nil {

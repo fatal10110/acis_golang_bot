@@ -122,7 +122,8 @@ func TestSpecScrollSalesNext(t *testing.T) {
 // its sale, but it holds its claim: the bot posts the next scroll at once, not when the first post's
 // window ends, naming the workshops that hold none, and none when no other workshop is free (the scroll
 // is not spent, a next visit offers it). The present brain keeps the first post's slot until it expires
-// and posts no other.
+// and posts no other. The new brain takes the refused post off the board (#1658), so the workshop goes
+// on, and passes it over for the visit all the same.
 func TestSpecScrollSalesRefused(t *testing.T) {
 	free := botclient.ProjectBoardWorkshop(scrollSaleOther, botclient.SaleRecipeLvl)
 	workshop := botclient.ProjectBoardWorkshop(scrollSaleWorkshop, botclient.SaleRecipeLvl)
@@ -156,8 +157,14 @@ func TestSpecScrollSalesRefused(t *testing.T) {
 			}
 			v, _ := board.Snapshot(0, l.now)
 			hs := v.Handovers()
-			if last := hs[len(hs)-1]; len(tt.want) == 2 && !slices.Equal(last.Crafters(), tt.owners) {
-				t.Fatalf("the next post names %v, want %v: the workshop that holds a claim is passed over", last.Crafters(), tt.owners)
+			if len(tt.want) == 1 {
+				if len(hs) != 0 {
+					t.Fatalf("board %v, want the refused post off it", board.HandoverStates(l.now))
+				}
+				return
+			}
+			if len(hs) != 1 || !slices.Equal(hs[0].Crafters(), tt.owners) {
+				t.Fatalf("board %v, want the next post alone, naming %v: the refusing workshop is passed over", board.HandoverStates(l.now), tt.owners)
 			}
 		})
 	}

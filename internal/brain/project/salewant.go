@@ -39,6 +39,7 @@ func (p *Project) saleTick(now time.Time) {
 		p.fetching, p.again = false, true
 	}
 	if h := p.d.Trade.Hand(); h.Failed && h.ID != 0 && h.Sale != 0 && !h.Sells && h.Rows == nil && !p.d.World.Trade.Open() {
+		p.passed = append(p.passed, h.Crafter)
 		p.d.Trade.DropHandover("refused")
 	}
 	p.watchPost(now)

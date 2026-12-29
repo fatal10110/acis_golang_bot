@@ -218,6 +218,9 @@ func (t *Trade) step(now time.Time) Action {
 	if crafter, ok := t.handoverTrade(now); ok {
 		return t.handoverStep(crafter, now)
 	}
+	if t.lapsed() {
+		return botclient.TradeCancelAction()
+	}
 	if f := t.d.Hooks.Step; f != nil {
 		if a, ok := f(now); ok {
 			return a

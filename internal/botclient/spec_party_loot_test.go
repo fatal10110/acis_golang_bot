@@ -694,7 +694,8 @@ func plBoardReady(t *testing.T) (*logged, *botclient.StoreRegistry) {
 	standing.Pos = botclient.Point{X: plTown.X + 30}
 	l.feed(standing)
 	req := botwire.ClientTradeRequest{ObjectID: leaderID}
-	fs := l.plPlay(time.Minute)
+	// Within the request's life on the server, which the window answers.
+	fs := l.plPlay(10 * time.Second)
 	if n, rules := fs.count(req), fs.rulesOf(req); n != 1 || rules[0] != "handover" {
 		t.Fatalf("%d trade requests by %v, want one by handover", n, rules)
 	}
