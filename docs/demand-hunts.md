@@ -604,7 +604,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
     (`releaseHunt`). A found one stays for the receiver's sale.
 - **The demand keep** (`demand_keep`, `-demand-keep`, default 2 h, 0 to a week, 0 keeps
   none). A carried item whose ledger hunt worth is over what a merchant pays is kept from the
-  junk sale and every other sale round (`keeps`: `demandKept`). The keep lasts `demand_keep`
+  junk sale and every other sale round (`keeps`: `demandKept`). The new brain also reads the
+  price the hunt goes out for, the board's wants and demand pays (#1657): the ledger drops an
+  intermediate once a workshop can craft it, while workshops still want it. The keep lasts `demand_keep`
   from when the bot first carried it (`demandKeepTick`), and only while its load stays under
   the half-speed band. After that it sells as before. It applies now and is solo-brain only:
   the organizer does not read it.

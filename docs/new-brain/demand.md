@@ -83,6 +83,12 @@ its goal town; the project's hook, when it is in the set, replaces it with the s
    goroutine owns both). `TestDemandKept` pins it. The shop's `Keeps` reads every provider, where `keepsOwn` read the
    project, chain, sale scroll and crafting-aside keeps and the shop's own `uses`: the same set once those features are
    on the list.
+   **The keep reads the hunt's price** (new brain, #1657). `demandKeepTick` keeps an item while `buyerPrice` is over
+   the merchant's: the ledger's hunt worth, or the board's (`huntTotals`, what the hunt goes out for and the sale is
+   posted at) of an item with a sale route that the bot does not demand itself. The keep takes the board-wide price,
+   the post the buyers in its town, so the item lasts the way there. The load limit and `DemandSettings.Keep` are as
+   they were: a price that goes away ends the keep, and one posted again starts it afresh. The half-speed stash needs
+   no test of its own, it runs only while slowed, where nothing is `demandKept`. `TestDemandKeepPrice` pins it.
 3. **`sourcePieces` and `enchantNeeds` are the market's** (D71 row 7 names gear, but gear has no ledger and the
    `publishDemand` that sends them is the market's): written from downward reads (`Shop.ArrowWants`,
    `Multisell.Planned`, `Shop.Floor`, the travel map's gear), no gear edit.

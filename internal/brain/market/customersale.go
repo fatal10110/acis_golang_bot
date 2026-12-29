@@ -392,21 +392,23 @@ func (m *Market) BuyCalled(now time.Time) bool {
 }
 
 // demandKeepTick notes, at now, since when the bot carries each item DemandKept may hold: an
-// unequipped one whose hunt worth on the ledger (a buyer's posted price while units are
-// outstanding, Ledger.HuntWorth) is over what a merchant pays for it, for a bot with a
+// unequipped one a buyer posts more for than a merchant pays (buyerPrice), for a bot with a
 // customer sale route and a DemandSettings.Keep. One no longer carried or worth it is
-// forgotten, so a later loot of it starts afresh.
+// forgotten, so a later loot of it, or a want posted again, starts afresh.
 func (m *Market) demandKeepTick(now time.Time) {
 	d := &m.hunt
 	if m.demandSettings().Keep <= 0 || !m.itemSaleOn() {
 		d.kept = nil
 		return
 	}
-	l := m.registry().Ledger()
 	seen := make(map[int32]bool)
 	for _, it := range m.d.World.Inventory.Items {
 		t := it.TemplateID
-		if it.Equipped || it.Count <= 0 || t == adenaID || seen[t] || l.HuntWorth(t) <= m.merchantPays(t) {
+		if it.Equipped || it.Count <= 0 || t == adenaID || seen[t] {
+			continue
+		}
+		price := m.buyerPrice(t, now)
+		if price <= m.merchantPays(t) {
 			continue
 		}
 		seen[t] = true
@@ -415,10 +417,25 @@ func (m *Market) demandKeepTick(now time.Time) {
 				d.kept = make(map[int32]time.Time)
 			}
 			d.kept[t] = now
-			m.log().Info("demand: item kept for a buyer", "item", t, "hunt", l.HuntWorth(t), "keep", m.demandSettings().Keep)
+			m.log().Info("demand: item kept for a buyer", "item", t, "hunt", price, "keep", m.demandSettings().Keep)
 		}
 	}
 	maps.DeleteFunc(d.kept, func(t int32, _ time.Time) bool { return !seen[t] })
+}
+
+// buyerPrice is the price item template t is kept for at now: its hunt worth on the ledger (a
+// buyer's posted price while units are outstanding, Ledger.HuntWorth) or, when higher, the
+// price the hunt goes out for and the sale is posted at, the board's (huntTotals), of an item
+// with a sale route (demandRoute) that the bot does not demand itself. The ledger alone
+// drops an intermediate once a workshop can craft it, while the workshops still want it
+// (#1657). 0 for none.
+func (m *Market) buyerPrice(t int32, now time.Time) int64 {
+	price := m.registry().Ledger().HuntWorth(t)
+	m.huntTotals(now)
+	if want := m.hunt.totalPrices[t]; want > price && m.demandRoute(t) && !m.demands(t) {
+		return want
+	}
+	return price
 }
 
 // demandKept reports whether the bot keeps item template t from the junk sale and every other
