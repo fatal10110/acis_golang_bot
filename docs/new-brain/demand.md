@@ -76,8 +76,9 @@ its goal town; the project's hook, when it is in the set, replaces it with the s
 1. **`PublishDemand` is a method, not a hook.** Market-core left a nil `Hooks.PublishDemand` for this lane; the demand
    is the market's own, so the visit's plan calls `m.PublishDemand(now)` and the hook field is gone.
 2. **`demandKept` is in the provider's `Keeps`, with a flag for `keepsOwn`.** The shop's `Keeps` reads the needs list,
-   so adding `demandKept` to `Market.Keeps` keeps the item from the junk sale and every other sale round (but the
-   buy store's take of a found-only material, `storeJunk`, #1575). The present
+   so adding `demandKept` to `Market.Keeps` keeps the item from the junk sale and every other sale round (but not from
+   a buy store, which takes a kept item less what the visit's customer sales may still take, `storeJunk`,
+   [market](market.md), "A buy store and the kept items", #1575, #1674). The present
    `saleItems` asks `keepsOwn` (keeps without `demandKept`), or the item kept for this very sale would never post;
    `keepsOwn` sets a market-private flag around `Shop.Keeps` that makes the provider skip `demandKept` (the brain's
    goroutine owns both). `TestDemandKept` pins it. The shop's `Keeps` reads every provider, where `keepsOwn` read the

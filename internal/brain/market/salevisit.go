@@ -84,6 +84,61 @@ func (m *Market) saleOffers(town int, now time.Time) []saleOffer {
 	return out
 }
 
+// visitHolds are the units, by template, the town visit's customer sales may still take at now,
+// as PostItemSale would post them: the unit of the sale posted and standing, the visit's first
+// post (the trade's armed Run.Post), one unit of the first of saleOffers, and each later one a
+// unit a workshop of the town wants. None outside a visit. It changes nothing.
+func (m *Market) visitHolds(now time.Time) map[int32]int64 {
+	held := make(map[int32]int64)
+	h, v := m.d.Trade.Hand(), &m.items
+	if h.Sells && h.ID != 0 {
+		held[h.Sale] = 1
+	}
+	first, posts := h.Post, itemVisitPosts
+	if !first {
+		if !v.more() {
+			return held
+		}
+		posts -= v.posts
+	}
+	town, ok := m.d.Trade.BoardTown(now)
+	if !ok || !first && (town != v.town || v.end.Sub(now) < botclient.HandoverPostTTL) {
+		return held
+	}
+	offers := m.saleOffers(town, now)
+	if first && len(offers) > 0 {
+		held[offers[0].item]++
+		posts--
+	}
+	for _, o := range offers {
+		if !o.shop {
+			continue
+		}
+		var carried int64
+		for _, it := range m.d.World.Inventory.Items {
+			if it.TemplateID == o.item && !it.Equipped {
+				carried += int64(it.Count)
+			}
+		}
+		n := min(int64(posts), min(carried, m.shopUnits(o.item, town, now))-held[o.item])
+		held[o.item] += n
+		posts -= int(n)
+	}
+	return held
+}
+
+// shopUnits are the units of item the workshops of town want at now.
+func (m *Market) shopUnits(item int32, town int, now time.Time) int64 {
+	offers := m.itemOffers(item, town, now)
+	var units int64
+	for _, w := range m.readBoard(now).Wants() {
+		if _, ok := offers[w.Owner()]; ok && w.Item() == item {
+			units += int64(w.Units())
+		}
+	}
+	return units
+}
+
 // PostItemSale posts a customer sale of a carried item and reports whether it did: the bot in
 // a town of the board with a customer sale route (itemSaleOn). The visit's first post is the
 // trade's armed Run.Post: the first of saleOffers, waiting the whole window (itemVisitWait),

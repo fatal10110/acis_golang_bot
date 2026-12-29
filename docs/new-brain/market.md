@@ -182,6 +182,31 @@ A post costs a workshop more than its trade. A posted sale that names a hunting 
 hunting spell and sends it to town (`saleCalls`): 331 cuts in night 5, 30 workshops in 10.5 h, the
 home run's baseline. A claim also ends the workshop's store session (`HandoverStoreRule`).
 
+## A buy store and the kept items (#1674, new brain only)
+
+`demandKept` holds an item a buyer posts more for than a merchant pays from the merchant and every
+other sale round. A buy store is not one of them (`storeJunk`, `market/material.go`): it takes a
+kept stack, over the merchant's price and also under the price the item is kept for, less the units
+a customer sale of this town visit may still take (`visitHolds`, `market/salevisit.go`):
+
+| State | Held from the buy store |
+| --- | --- |
+| a supply trip under way | every kept item: the visit is still to plan |
+| a sale posted and standing | its unit |
+| the visit's first post still to make, in a board town | one unit of the first of `saleOffers`, and for each of the 3 posts after it a unit a workshop of the town wants |
+| between posts | the same for the posts left, while the next one can still be made (same town, `HandoverPostTTL` left) |
+| no visit, or its sales are over | none |
+
+A found-only material is never held (#1575). One sale takes at most the units left free, over all
+the store's rows.
+
+Why: a customer sale moves one unit a trade at the reference price, a buy store the stack at once at
+60 to 80 % of it, the merchant at 50 %. In night 5 (build ba0b716, 2026-12-28) 93 % of the 24,386
+(bot, item) pairs ever kept saw no customer sale posted, and 39 % of the 5,922 posts sold, one unit
+each. For a unit that is posted the sale is worth holding (0.39 of a sale at the whole price and the
+rest at the merchant's make about 0.70 of the reference); for one that is not, the store's price now
+beats the wait. That night predates #1668 and #1675, and no log counts the sales to buy stores.
+
 ## Specs the demand lane must register with its entry
 
 `spec_market_test.go` (16), `spec_market_board_test.go` (8), `spec_market_orders_test.go` (10),

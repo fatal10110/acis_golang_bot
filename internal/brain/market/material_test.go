@@ -133,9 +133,9 @@ func (r *rig) shopKeeps() {
 	r.m.d.Now = func() time.Time { return t0 }
 }
 
-// TestSpecStoreTakesKeptMaterial: a found-only material kept for a buyer still goes to a buy
-// store that pays over the merchant; another kept item waits for its customer; the merchant
-// gets neither.
+// TestSpecStoreTakesKeptMaterial: a material kept for a buyer, found-only or not, goes to a buy
+// store that pays over the merchant when no town visit's customer sale can take it (#1674); the
+// merchant gets neither.
 func TestSpecStoreTakesKeptMaterial(t *testing.T) {
 	found := botclient.Item{ObjectID: 401, TemplateID: chainY, Count: 5, SubCategory: 5}
 	other := botclient.Item{ObjectID: 402, TemplateID: chainZ, Count: 5, SubCategory: 5}
@@ -157,8 +157,8 @@ func TestSpecStoreTakesKeptMaterial(t *testing.T) {
 				if path != "listed out of sight" {
 					r.store(buyer, 60, botclient.StoreTypeBuy)
 				}
-				if got, want := r.m.startSale(at(time.Second)), it == found; got != want {
-					t.Fatalf("item %d: startSale = %v, want %v", it.TemplateID, got, want)
+				if !r.m.startSale(at(time.Second)) {
+					t.Fatalf("item %d: no sale started", it.TemplateID)
 				}
 			})
 		}
@@ -170,7 +170,8 @@ func TestSpecStoreTakesKeptMaterial(t *testing.T) {
 		return botclient.BuyStoreItem{ObjectID: it.ObjectID, TemplateID: it.TemplateID, Count: it.Count, ReferencePrice: price[it.TemplateID], Price: price[it.TemplateID], Wanted: 20}
 	}
 	got := r.m.saleRows(botclient.PrivateStoreListBuy{OwnerID: buyer, Items: []botclient.BuyStoreItem{row(found), row(other)}})
-	if want := []botwire.SaleRow{{Object: found.ObjectID, TemplateID: chainY, Count: 5, Price: price[chainY]}}; !slices.Equal(got, want) {
+	want := []botwire.SaleRow{{Object: found.ObjectID, TemplateID: chainY, Count: 5, Price: price[chainY]}, {Object: other.ObjectID, TemplateID: chainZ, Count: 5, Price: price[chainZ]}}
+	if !slices.Equal(got, want) {
 		t.Fatalf("saleRows = %+v, want %+v", got, want)
 	}
 }

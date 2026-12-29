@@ -158,8 +158,8 @@ func (m *Market) keepsOwn(t int32) bool {
 
 // saleItems are the templates of the carried items the bot may post a customer sale of:
 // those of an unequipped stack that sells, lowest first, the found-only materials after the
-// rest: their low ids would hold back every other item's, and a buy store takes them besides
-// (storeJunk). A town visit posts them in the order of saleOffers.
+// rest: their low ids would hold back every other item's, and a buy store takes them whole
+// besides (storeRoom). A town visit posts them in the order of saleOffers.
 func (m *Market) saleItems() []int32 {
 	var out []int32
 	for _, it := range m.d.World.Inventory.Items {

@@ -51,7 +51,7 @@ func (m *Market) startSale(now time.Time) bool {
 		switch {
 		case ok:
 			if junk == nil {
-				junk = m.storeJunk()
+				junk, _ = m.storeJunk(now)
 			}
 			if (d < bestDist || d == bestDist && id < best) && m.boardBuys(rows, junk) {
 				best, bestDist = id, d
@@ -66,7 +66,7 @@ func (m *Market) startSale(now time.Time) bool {
 			continue
 		}
 		if junk == nil {
-			junk = m.storeJunk()
+			junk, _ = m.storeJunk(now)
 		}
 		if m.boardBuys(l.Buy(), junk) {
 			best, bestAt, bestDist = l.Owner(), l.At(), d
@@ -74,7 +74,7 @@ func (m *Market) startSale(now time.Time) bool {
 	}
 	if best == 0 && peeked != 0 {
 		if junk == nil {
-			junk = m.storeJunk()
+			junk, _ = m.storeJunk(now)
 		}
 		if len(junk) == 0 {
 			return false
@@ -125,14 +125,15 @@ func overBuyBack(price, ref int32) bool {
 // stack still holds and the store still wants at the first row of its item, enchant and
 // price (the row the server counts), never more than the int32 total the server takes. The
 // server refuses the whole sale for any row off its list (privatestore.Store.Sell), so
-// object ids and prices come only from l. A kept item is not junk and is never sold.
+// object ids and prices come only from l. A kept item is not junk and is never sold, but one
+// DemandKept alone holds is, up to its room over all rows (storeJunk).
 func (m *Market) saleRows(l botclient.PrivateStoreListBuy) []botwire.SaleRow {
 	type wantKey struct {
 		item    int32
 		enchant uint16
 		price   int32
 	}
-	junk := m.storeJunk()
+	junk, room := m.storeJunk(m.now())
 	// left is what the store still wants per (item, enchant, price): the server counts
 	// every sale row against the first buy row of that key (privatestore.Store.Sell,
 	// buyRowLocked), so a later duplicate row's own Wanted does not count.
@@ -152,8 +153,15 @@ func (m *Market) saleRows(l botclient.PrivateStoreListBuy) []botwire.SaleRow {
 			left[key] = want
 		}
 		n := min(int64(it.Count), int64(j.Count)-used[it.ObjectID], want, (math.MaxInt32-total)/int64(it.Price))
+		free, kept := room[it.TemplateID]
+		if kept {
+			n = min(n, free)
+		}
 		if n < 1 {
 			continue
+		}
+		if kept {
+			room[it.TemplateID] -= n
 		}
 		left[key] -= n
 		used[it.ObjectID] += n

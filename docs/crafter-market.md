@@ -602,7 +602,8 @@ the `cheapest <= 0` skip (`gear.go:786-791,845-849`), `gearPaid` (`supplytrip.go
 #### 7.2 Selling materials to buy stores
 
 A step of the market errand: a bot carrying junk (what it would sell to a merchant: not kept, not
-worn) that a buy store wants at a price over the NPC buy-back walks there, clicks (0xb8), and sends
+worn; on the new brain also what is kept for a customer sale no town visit will post, #1674,
+[new brain, market](new-brain/market.md), "A buy store and the kept items") that a buy store wants at a price over the NPC buy-back walks there, clicks (0xb8), and sends
 one `RequestPrivateStoreSell` with its matching rows at the listed price exactly, counts within
 what is still wanted. Buy stores are found on the board, or by peeking a store type 3 in sight
 (same `PeekGap`); one request per list the server opened; the owner is cooled down per
