@@ -1,0 +1,418 @@
+package botclient_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/geo/geotest"
+)
+
+// The specs of #1604, the new brain's: a dead bot in no party waits for a
+// player in reach to raise it, and bots raise dead strangers.
+
+func init() {
+	registerSpecs(
+		TestSpecBystanderDeathWaits,
+		TestSpecBystanderDeathWithNobodyRestarts,
+		TestSpecBystanderGoneRestartsEarly,
+		TestSpecBystanderRaiseIsAccepted,
+		TestSpecBystanderAfterTheRestartHoldsNoRetry,
+		TestSpecStrangerIsRaised,
+		TestSpecStrangerIsLeft,
+		TestSpecStrangerRaisesAreBounded,
+		TestSpecStrangerScrollKeepsOne,
+		TestSpecStrangerAfterTheParty,
+		TestSpecStrangerCastIsNotInterrupted,
+		TestSpecStrangerBehindAWallIsLeft,
+	)
+}
+
+const (
+	passerID    = int32(0x30000050)
+	passerName  = "Passer"
+	passerPetID = int32(0x20000050)
+	// The raise's other numbers: the Scroll of Resurrection and the Blessed one.
+	scrollItemID, blessedItemID = int32(737), int32(3936)
+)
+
+// passer is another player at at, alive or dead.
+func passer(at botclient.Point, dead bool) botclient.CharInfo {
+	return botclient.CharInfo{ObjectID: passerID, Name: passerName, Pos: at, Dead: dead}
+}
+
+// nearBy is a passer's position well inside the reach.
+var nearBy = botclient.Point{X: 200}
+
+// soloBot is a level 20 bot in no party that has played past its entry, the
+// events of seen in its sight.
+func soloBot(t *testing.T, cfg botclient.BrainConfig, seen ...botclient.Event) *logged {
+	t.Helper()
+	if !onNewBrain(t) {
+		t.Skip("the bystander wait is the new brain's")
+	}
+	l := newLogged(t, cfg)
+	l.enter(append([]botclient.Event{me(0, 20, 0)}, seen...)...)
+	l.settle()
+	return l
+}
+
+// restarts counts the restart requests of the next d.
+func (l *logged) restarts(d time.Duration) int {
+	l.t.Helper()
+	return countFrames[botwire.ClientRequestRestartPoint](l.framesFor(d))
+}
+
+// restartRecord is the one "bot: restart" record, which must carry reason and
+// wait_s.
+func (l *logged) restartRecord(reason string, waitS float64) {
+	l.t.Helper()
+	r := l.record("bot: restart")
+	if r["reason"] != reason || r["wait_s"] != waitS {
+		l.t.Fatalf("restart record = %v, want reason %q and wait_s %v", r, reason, waitS)
+	}
+}
+
+// Features: death.
+//
+// A solo bot that dies with a living player in reach asks for no restart before
+// the minute is over, and asks on the first decision after.
+func TestSpecBystanderDeathWaits(t *testing.T) {
+	l := soloBot(t, specConfig(), passer(nearBy, false))
+	died := l.now
+	l.feed(sessionDie(true))
+	if n := l.restarts(59 * time.Second); n != 0 {
+		t.Fatalf("%d restarts inside the wait", n)
+	}
+	l.want(3*time.Second, "dead", sessionRestart)
+	if d := l.now.Sub(died); d < time.Minute {
+		t.Fatalf("restart %s after the death, want a minute or more", d)
+	}
+	l.restartRecord("bystander_elapsed", 60)
+}
+
+// Features: death.
+//
+// With nobody living in reach other than its killer the bot restarts as before:
+// at once. The wait also leaves a death with karma and one in a combat zone as
+// they were, and a wait of 0 is none.
+func TestSpecBystanderDeathWithNobodyRestarts(t *testing.T) {
+	hit := botclient.Attack{AttackerID: passerID, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 50}}}
+	for _, tt := range []struct {
+		name   string
+		config func(*botclient.BrainConfig)
+		seen   []botclient.Event
+		before []botclient.Event
+	}{
+		{name: "nobody in sight"},
+		{name: "out of reach", seen: []botclient.Event{passer(botclient.Point{X: 1600}, false)}},
+		{name: "a dead player", seen: []botclient.Event{passer(nearBy, true)}},
+		{name: "a monster", seen: []botclient.Event{monster(passerPetID, 20001, nearBy)}},
+		{name: "only the killer", seen: []botclient.Event{passer(nearBy, false)}, before: []botclient.Event{hit}},
+		{name: "only the killer's summon", seen: []botclient.Event{passer(nearBy, false)}, before: []botclient.Event{
+			botclient.NPCInfo{ObjectID: passerPetID, NPCID: 12077, Summon: true, Attackable: true, Title: passerName, Pos: nearBy},
+			botclient.Attack{AttackerID: passerPetID, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 50}}},
+		}},
+		{name: "karma", seen: []botclient.Event{passer(nearBy, false)}, before: []botclient.Event{botclient.UserInfo{ObjectID: selfID, Name: "bot1", Level: 20, HP: 100, MaxHP: 100, Karma: 100}}},
+		{name: "a combat zone", seen: []botclient.Event{passer(nearBy, false)}, before: []botclient.Event{botclient.SystemMessage{ID: botclient.MsgEnteredCombatZone}}},
+		{name: "no wait", config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderWait = 0 }, seen: []botclient.Event{passer(nearBy, false)}},
+		{name: "no reach", config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderReach = 0 }, seen: []botclient.Event{passer(nearBy, false)}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := specConfig()
+			if tt.config != nil {
+				tt.config(&cfg)
+			}
+			l := soloBot(t, cfg, tt.seen...)
+			l.feed(tt.before...)
+			l.feed(sessionDie(true))
+			l.want(3*time.Second, "dead", sessionRestart)
+			l.restartRecord("no_party", 300)
+		})
+	}
+}
+
+// Features: death.
+//
+// The bot restarts early once everyone in reach has left or died.
+func TestSpecBystanderGoneRestartsEarly(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		gone botclient.Event
+	}{
+		{"leaves", botclient.DeleteObject{ObjectID: passerID}},
+		{"dies", botclient.Die{ObjectID: passerID}},
+		{"walks out of reach", passer(botclient.Point{X: 1600}, false)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l := soloBot(t, specConfig(), passer(nearBy, false))
+			l.feed(sessionDie(true))
+			if n := l.restarts(20 * time.Second); n != 0 {
+				t.Fatalf("%d restarts with a player in reach", n)
+			}
+			l.feed(tt.gone)
+			l.want(3*time.Second, "dead", sessionRestart)
+			l.restartRecord("bystander_gone", 60)
+		})
+	}
+}
+
+// Features: death.
+//
+// A raise offered during the wait is accepted, the bot asks for no restart, and
+// its revival is logged with who raised it.
+func TestSpecBystanderRaiseIsAccepted(t *testing.T) {
+	l := soloBot(t, specConfig(), passer(nearBy, false))
+	l.feed(sessionDie(true))
+	if n := l.restarts(20 * time.Second); n != 0 {
+		t.Fatalf("%d restarts inside the wait", n)
+	}
+	l.feed(botclient.ConfirmDlg{MessageID: 1510, Name: passerName, RequesterID: passerID})
+	l.want(3*time.Second, "dead", botwire.ClientDlgAnswer{MessageID: 1510, Accept: true, RequesterID: passerID})
+	l.feed(botclient.Revive{ObjectID: selfID})
+	if n := l.restarts(2 * time.Minute); n != 0 {
+		t.Fatalf("%d restarts after the revival", n)
+	}
+	if r := l.record("bot: resurrected"); r["reviver"] != passerName || r["party"] != false {
+		t.Fatalf("resurrected record = %v", r)
+	}
+	// The next death waits anew.
+	l.feed(sessionDie(true))
+	if n := l.restarts(30 * time.Second); n != 0 {
+		t.Fatalf("%d restarts inside the second death's wait", n)
+	}
+}
+
+// Features: death.
+//
+// A player who comes into reach after the restart went out holds back no retry.
+func TestSpecBystanderAfterTheRestartHoldsNoRetry(t *testing.T) {
+	l := soloBot(t, specConfig())
+	l.feed(sessionDie(true))
+	l.want(3*time.Second, "dead", sessionRestart)
+	l.feed(passer(nearBy, false))
+	if n := l.restarts(botclient.SessionRestartRetry + 3*time.Second); n != 1 {
+		t.Fatalf("%d retries of the unanswered restart, want 1", n)
+	}
+}
+
+// raiser is a solo level 20 Cleric with Resurrection, settled.
+func raiser(t *testing.T, cfg botclient.BrainConfig, seen ...botclient.Event) *logged {
+	t.Helper()
+	if !onNewBrain(t) {
+		t.Skip("the raise of a stranger is the new brain's")
+	}
+	l := newLogged(t, cfg)
+	l.enter(append([]botclient.Event{me(botclient.ClassCleric, 20, 0), knows(raiseSkill)}, seen...)...)
+	l.settle()
+	return l
+}
+
+// raiseSent counts the casts of Resurrection and the items used by rule "raise"
+// in the next d.
+func (l *logged) raiseSent(d time.Duration) (casts, reads int) {
+	l.t.Helper()
+	for _, p := range raiseFrames(l.t, l.played(d)) {
+		switch p := p.(type) {
+		case botwire.ClientRequestMagicSkillUse:
+			if p.SkillID == raiseSkill {
+				casts++
+			}
+		case botwire.ClientUseItem:
+			reads++
+		}
+	}
+	return casts, reads
+}
+
+// selectsAndCasts plays the raise of passer: its select and, once targeted, the
+// cast.
+func (l *logged) selectsAndCasts() {
+	l.t.Helper()
+	rule, p := l.next(5 * time.Second)
+	if sel, ok := p.(botwire.ClientAction); rule != "raise" || !ok || sel.ObjectID != passerID {
+		l.t.Fatalf("rule %q %#v, want the stranger's corpse selected", rule, p)
+	}
+	l.feed(botclient.MyTargetSelected{ObjectID: passerID})
+	l.want(5*time.Second, "raise", castOf(raiseSkill))
+}
+
+// Features: party.
+//
+// A bot raises a dead player of no party of its own that lies in reach, and
+// raises it again after it died again.
+func TestSpecStrangerIsRaised(t *testing.T) {
+	l := raiser(t, specConfig(), passer(nearBy, false))
+	l.feed(botclient.Die{ObjectID: passerID})
+	l.selectsAndCasts()
+	recs := l.recordsOf("bot: raise held")
+	if len(recs) != 1 || recs[0]["reason"] != "raising" || recs[0]["stranger"] != true || recs[0]["name"] != passerName {
+		t.Fatalf("raise held records = %v", recs)
+	}
+}
+
+// Features: party.
+//
+// A corpse the bot must not raise: one that would flag it, one out of reach or
+// that it fights or fought, and any at all while it is in combat or in a combat
+// zone.
+func TestSpecStrangerIsLeft(t *testing.T) {
+	flagged := passer(nearBy, true)
+	flagged.PvPFlag = 1
+	karma := passer(nearBy, true)
+	karma.Karma = 100
+	hit := func(from, to int32) botclient.Attack {
+		return botclient.Attack{AttackerID: from, Hits: []botclient.AttackHit{{TargetID: to, Damage: 5}}}
+	}
+	pet := botclient.NPCInfo{ObjectID: passerPetID, NPCID: 12077, Summon: true, Attackable: true, Title: passerName, Pos: nearBy}
+	supportFlagged := func(cfg *botclient.BrainConfig) { cfg.Persona.PvP.SupportFlagged = true }
+	dead := passer(nearBy, true)
+	for _, tt := range []struct {
+		name   string
+		config func(*botclient.BrainConfig)
+		events []botclient.Event // before the pause
+		then   []botclient.Event // after it
+	}{
+		{name: "flagged", config: supportFlagged, then: []botclient.Event{flagged}},
+		{name: "karma", config: supportFlagged, then: []botclient.Event{karma}},
+		{name: "a flag that lapsed on the corpse", events: []botclient.Event{flagged}, then: []botclient.Event{dead}},
+		{name: "out of reach", then: []botclient.Event{passer(botclient.Point{X: 1600}, true)}},
+		{name: "hit the bot", events: []botclient.Event{passer(nearBy, false), hit(passerID, selfID)}, then: []botclient.Event{dead}},
+		{name: "was hit by the bot", events: []botclient.Event{passer(nearBy, false), hit(selfID, passerID)}, then: []botclient.Event{dead}},
+		{name: "its summon hit the bot", events: []botclient.Event{passer(nearBy, false), pet, hit(passerPetID, selfID)}, then: []botclient.Event{botclient.DeleteObject{ObjectID: passerPetID}, dead}},
+		{name: "the bot in combat", then: []botclient.Event{botclient.AutoAttackStart{ObjectID: selfID}, dead}},
+		{name: "a combat zone", then: []botclient.Event{botclient.SystemMessage{ID: botclient.MsgEnteredCombatZone}, dead}},
+		{name: "no reach", config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderReach = 0 }, then: []botclient.Event{dead}},
+		{name: "claimed by another bot", then: []botclient.Event{dead}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := specConfig()
+			cfg.Raises = botclient.NewRaiseClaims()
+			if tt.config != nil {
+				tt.config(&cfg)
+			}
+			l := raiser(t, cfg)
+			l.feed(tt.events...)
+			// Past the attacker window: what is left of the fight is the bot's memory.
+			l.framesFor(time.Minute)
+			if tt.name == "claimed by another bot" {
+				cfg.Raises.Claim(passerID, selfID+7, l.now)
+			}
+			l.feed(tt.then...)
+			if casts, reads := l.raiseSent(20 * time.Second); casts != 0 || reads != 0 {
+				t.Fatalf("raised: %d casts, %d reads", casts, reads)
+			}
+		})
+	}
+}
+
+// Features: party.
+//
+// A corpse behind a wall is left: the bot walks no route of its own to a
+// stranger.
+func TestSpecStrangerBehindAWallIsLeft(t *testing.T) {
+	cfg := specConfig()
+	cfg.Nav = botclient.FixtureNav(t)
+	self := me(botclient.ClassCleric, 20, 0)
+	self.Pos = scene(geotest.UInside, 0, 0)
+	if !onNewBrain(t) {
+		t.Skip("the raise of a stranger is the new brain's")
+	}
+	l := newLogged(t, cfg)
+	l.enter(self, knows(raiseSkill))
+	l.settle()
+	l.feed(passer(scene(geotest.UBehind, 0, 0), true))
+	if got := raiseFrames(t, l.played(20*time.Second)); len(got) != 0 {
+		t.Fatalf("raise frames for a corpse behind a wall: %#v", got)
+	}
+	if got := l.held(); !slices.Equal(got, []string{"blocked"}) {
+		t.Fatalf("raise held reasons = %v, want [blocked]", got)
+	}
+}
+
+// Features: party.
+//
+// A dead player may decline or be away, and the server says neither: the bot
+// casts at one corpse twice and then leaves it, until it is seen alive again.
+func TestSpecStrangerRaisesAreBounded(t *testing.T) {
+	l := raiser(t, specConfig(), passer(nearBy, false))
+	l.feed(botclient.Die{ObjectID: passerID})
+	l.selectsAndCasts()
+	if casts, _ := l.raiseSent(5 * time.Minute); casts != 1 {
+		t.Fatalf("%d more casts at the corpse, want 1", casts)
+	}
+	l.feed(passer(nearBy, false))
+	l.framesFor(5 * time.Second)
+	l.feed(botclient.Die{ObjectID: passerID})
+	if casts, _ := l.raiseSent(5 * time.Minute); casts != 2 {
+		t.Fatalf("%d casts after the player was alive again, want 2", casts)
+	}
+}
+
+// Features: party.
+//
+// A scroll is read on a stranger only while one more stays for the party, only
+// the plain one, and once a corpse.
+func TestSpecStrangerScrollKeepsOne(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		items []botclient.Item
+		reads int
+	}{
+		{"the last scroll", []botclient.Item{{ObjectID: 1, TemplateID: scrollItemID, Count: 1}}, 0},
+		{"two", []botclient.Item{{ObjectID: 1, TemplateID: scrollItemID, Count: 2}}, 1},
+		{"one and a blessed one", []botclient.Item{{ObjectID: 1, TemplateID: scrollItemID, Count: 1}, {ObjectID: 2, TemplateID: blessedItemID, Count: 1}}, 1},
+		{"blessed ones only", []botclient.Item{{ObjectID: 2, TemplateID: blessedItemID, Count: 2}}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if !onNewBrain(t) {
+				t.Skip("the raise of a stranger is the new brain's")
+			}
+			l := newLogged(t, specConfig())
+			l.enter(me(0, 20, 0), botclient.ItemList{Items: tt.items}, passer(nearBy, false))
+			l.settle()
+			l.feed(botclient.Die{ObjectID: passerID}, botclient.MyTargetSelected{ObjectID: passerID})
+			if _, reads := l.raiseSent(5 * time.Minute); reads != tt.reads {
+				t.Fatalf("%d scrolls read, want %d", reads, tt.reads)
+			}
+		})
+	}
+}
+
+// Features: party.
+//
+// A dead member of the bot's party comes before a stranger, the nearer one too.
+func TestSpecStrangerAfterTheParty(t *testing.T) {
+	if !onNewBrain(t) {
+		t.Skip("the raise of a stranger is the new brain's")
+	}
+	l := clericBehindLeader(t)
+	l.feed(passer(botclient.Point{X: 10}, true), botclient.Die{ObjectID: leaderID}, leaderDown)
+	rule, p := l.next(5 * time.Second)
+	if sel, ok := p.(botwire.ClientAction); rule != "raise" || !ok || sel.ObjectID != leaderID {
+		t.Fatalf("rule %q %#v, want the leader's corpse selected", rule, p)
+	}
+}
+
+// Features: party.
+//
+// Nothing moves the bot out of the cast on a stranger: its party leader walking
+// off is followed only after it.
+func TestSpecStrangerCastIsNotInterrupted(t *testing.T) {
+	if !onNewBrain(t) {
+		t.Skip("the raise of a stranger is the new brain's")
+	}
+	l := clericBehindLeader(t)
+	l.feed(passer(nearBy, true))
+	l.selectsAndCasts()
+	l.feed(botclient.MagicSkillUse{CasterID: selfID, TargetID: passerID, SkillID: raiseSkill, Level: 1, HitTime: 6 * time.Second, Reuse: 2 * time.Minute},
+		botclient.CharInfo{ObjectID: leaderID, Name: leaderName, Pos: botclient.Point{X: 1200}})
+	if n := countFrames[botwire.ClientMoveBackwardToLocation](l.framesFor(5 * time.Second)); n != 0 {
+		t.Fatalf("%d moves during the cast", n)
+	}
+	if n := countFrames[botwire.ClientMoveBackwardToLocation](l.framesFor(10 * time.Second)); n == 0 {
+		t.Fatal("the bot did not follow after the cast")
+	}
+}

@@ -57,6 +57,9 @@ const (
 	restartNoWait   = "no_wait"      // ResurrectWait is 0
 	restartWaitOut  = "wait_elapsed" // a member lived, and none raised it in ResurrectWait
 	restartPolicy   = "policy"       // its death policy, while the wait still ran
+	// The two ends of a solo bot's wait for a bystander (soloReason).
+	restartBystanderWaitOut = "bystander_elapsed" // a player stayed in reach, and none raised it in BystanderWait
+	restartBystanderGone    = "bystander_gone"    // nobody living was left in reach before BystanderWait
 )
 
 // Hooks are what death reads from features above it (docs/new-brain.md
@@ -170,6 +173,15 @@ type Death struct {
 	// last (offerAnswered), for the record of the revival.
 	restarted bool
 	answered  answer
+	// waited is set once the death held a solo bot for a player in reach
+	// (Rule), and slayer is the player who killed it, "" for none, who does
+	// not count among them; both are the death's, from its Die to its Revive.
+	waited bool
+	slayer string
+	// combatZone is whether the server last told the bot it entered a combat
+	// zone (283: an arena, a running siege's battlefield, an Olympiad
+	// stadium) and not that it left it (284).
+	combatZone bool
 	// deaths are the bot's own deaths of the breaker's window (#773).
 	deaths []mark
 	trail  trail
@@ -219,9 +231,11 @@ func (d *Death) info(msg string, args ...any) {
 
 // Rule is the rule "dead", rule 1: a dead bot answers a resurrection offer
 // first (the persona's AcceptResurrection), then holds where it lies while it
-// waits for a party member to raise it (restartReason), then runs the
-// persona's death policy, whose restart is not repeated within restartRetry of
-// the last request or answer. A bot alive matches nothing. Off: no match.
+// waits for a party member to raise it, or in no party for a player in reach
+// (restartReason), then runs the persona's death policy, whose restart is not
+// repeated within restartRetry of the last request or answer. A solo bot that
+// sent its restart waits for nobody again: a player who comes into reach does
+// not hold back its retry. A bot alive matches nothing. Off: no match.
 func (d *Death) Rule(now time.Time) (Action, bool) {
 	if d == nil || !d.w.Self.Dead {
 		return Action{}, false
@@ -229,7 +243,8 @@ func (d *Death) Rule(now time.Time) (Action, bool) {
 	if o := d.w.Prompts.Resurrect; o.Open {
 		return answerResurrect(o, d.persona.Recover.AcceptResurrection), true
 	}
-	if d.w.Party.In() && d.restartReason(now) == "" {
+	if in := d.w.Party.In(); (in || !d.restarted) && d.restartReason(now) == "" {
+		d.waited = d.waited || !in
 		return Action{}, true
 	}
 	if d.persona.Death == nil {
@@ -261,12 +276,13 @@ func escapeAction() Action {
 // restartReason is why a dead bot may restart at now: "" while it still waits
 // for a resurrection. A bot in a party waits Recover.ResurrectWait from its
 // death while a member lives to raise it (#1277); with none alive it restarts
-// at once, and every restart gives its reason (restartLog).
+// at once. A bot in no party waits for a bystander (soloReason). Every restart
+// gives its reason (restartLog).
 func (d *Death) restartReason(now time.Time) string {
 	w, r := d.w, &d.persona.Recover
 	switch {
 	case !w.Party.In():
-		return restartNoParty
+		return d.soloReason(now)
 	case w.MembersAlive() == 0:
 		return restartNoRaiser
 	case r.ResurrectWait <= 0:
@@ -296,9 +312,13 @@ func (d *Death) RestartSent(now time.Time) {
 		if reason == "" {
 			reason = restartPolicy
 		}
+		wait := d.persona.Recover.ResurrectWait
+		if reason == restartBystanderWaitOut || reason == restartBystanderGone {
+			wait = d.persona.Recover.BystanderWait
+		}
 		p := w.Self.Position(now)
 		d.info("bot: restart", "character", w.Self.Name, "reason", reason,
-			"dead_s", int(now.Sub(w.Prompts.Restart.At).Seconds()), "wait_s", int(d.persona.Recover.ResurrectWait.Seconds()),
+			"dead_s", int(now.Sub(w.Prompts.Restart.At).Seconds()), "wait_s", int(wait.Seconds()),
 			"x", p.X, "y", p.Y, "z", p.Z, "members", len(w.Party.Members), "members_alive", w.MembersAlive(),
 			"party", d.partyDetail())
 	}
@@ -335,6 +355,7 @@ func (d *Death) Revived(e botclient.Revive, now time.Time) {
 	d.restartedAt = time.Time{}
 	a := d.answered
 	d.answered, d.restarted = answer{}, false
+	d.waited, d.slayer = false, ""
 	if a.ok {
 		p := d.w.Self.Position(now)
 		d.info("bot: resurrected", "character", d.w.Self.Name, "reviver", a.reviver,

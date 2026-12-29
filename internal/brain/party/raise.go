@@ -86,15 +86,21 @@ var raiseScrolls = []raiseScroll{
 // asked last, held the corpses it leaves alone until their time (RaiseProposed,
 // raiseApproach), why the reason it last logged for each fallen member (raiseWhy),
 // noWalk the corpses a walk to the reported position ended at with none found or no
-// way on, cut the fallen members the server cut a walk to (RaiseProposed). The
-// offer the bot as a dead player accepted is death's. The brain's goroutine
-// owns it.
+// way on, cut the corpses the server cut a walk to (RaiseProposed). Of the
+// strangers (raise_stranger.go): tries counts the raises sent at a corpse,
+// flagged the corpses seen dead with a PvP flag or karma, and fought the players
+// the party traded blows with, until their time. The offer the bot as a dead
+// player accepted is death's. The brain's goroutine owns it.
 type raiseState struct {
 	last   int32
 	held   map[int32]time.Time
 	why    map[int32]string
 	noWalk map[int32]walkEnd
 	cut    map[int32]bool
+
+	tries   map[int32]int
+	flagged map[int32]bool
+	fought  map[int32]time.Time
 }
 
 // walkEnd is a walk to a corpse that led nowhere: the position it went to and when
@@ -123,7 +129,8 @@ type walkEnd struct {
 // (RaiseClaims); one the server refused as already offered is left alone for
 // raiseProposedHold. With MP under SitMP a skill raiser leaves the corpse to rule
 // "rest", as the heal does. A cast in flight is waited out while a member lies dead,
-// so nothing moves the bot out of the cast.
+// so nothing moves the bot out of the cast. With no member of its party dead it
+// raises a stranger lying dead near it (raiseStranger, #1604).
 //
 // Pacing: one cast at a time, until its MagicSkillUse or the cast timeout, then the
 // skill's reuse; a scroll the same, its cast held by RaiseSent; the walk is the
@@ -136,6 +143,7 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 	if !p.knowsRaise() && !p.carriesRaiseScroll() {
 		return Action{}, false
 	}
+	p.strangerMarks()
 	fallen := p.fallen()
 	p.raiseForget(fallen)
 	if s.InCombat && (below(s.HP, s.MaxHP, raiseWalkHP) || !view.SafeToEscape(p.w, now)) {
@@ -145,6 +153,16 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		// breaks the raiser's escape either.
 		p.raiseWhy(fallen, "in_combat", now)
 		return Action{}, false
+	}
+	if s.Casting(now) || c.CastPending(now) {
+		// A stranger's raise is finished first: nothing may move the bot out of it.
+		if skill, object, _ := c.LastCast(); isRaise(skill) && p.strangerCorpse(object) {
+			p.cfg.Raises.Claim(object, s.ObjectID, now)
+			return Action{}, true
+		}
+	}
+	if len(fallen) == 0 {
+		return p.raiseStranger(now)
 	}
 	dead := p.raisable(now)
 	switch {
@@ -187,18 +205,24 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 			continue
 		}
 		p.raiseWhy([]int32{id}, "raising", now)
-		a := c.CastOn(id, skill, true, now)
-		if scroll.ObjectID != 0 && a.Kind() == botclient.ActCast {
-			a = Action{}
-			a.SetKind(botclient.ActUseItem)
-			a.SetPayload(botwire.EncodeUseItem(scroll.ObjectID))
-			a.SetItem(scroll.TemplateID)
-			a.SetObject(id)
-			a.SetSkill(skill)
-		}
-		return a, true
+		return p.raiseCast(id, skill, scroll, now), true
 	}
 	return Action{}, false
+}
+
+// raiseCast is the next frame of the raise of corpse id by skill: the select or
+// the cast, which a scroll (scroll.ObjectID not 0) turns into its read.
+func (p *Party) raiseCast(id, skill int32, scroll botclient.Item, now time.Time) Action {
+	a := p.follow.d.Combat.CastOn(id, skill, true, now)
+	if scroll.ObjectID != 0 && a.Kind() == botclient.ActCast {
+		a = Action{}
+		a.SetKind(botclient.ActUseItem)
+		a.SetPayload(botwire.EncodeUseItem(scroll.ObjectID))
+		a.SetItem(scroll.TemplateID)
+		a.SetObject(id)
+		a.SetSkill(skill)
+	}
+	return a
 }
 
 // noRaiseReason is why raiseMeans found no raise: MP under SitMP (a skill raiser
@@ -235,8 +259,8 @@ func (p *Party) fallen() []int32 {
 }
 
 // raiseWhy logs, once for each change of reason, why the bot has not raised the
-// fallen members ids yet (INFO "bot: raise held"; "raising" is the cast it asks), so
-// a home run can tell a raise that never came from one that did. A fallen member is
+// corpses ids, fallen members or strangers, yet (INFO "bot: raise held"; "raising" is the cast it asks), so
+// a home run can tell a raise that never came from one that did. A corpse is
 // forgotten once raised (raiseForget).
 func (p *Party) raiseWhy(ids []int32, reason string, now time.Time) {
 	r := &p.follow.raise
@@ -249,27 +273,32 @@ func (p *Party) raiseWhy(ids []int32, reason string, now time.Time) {
 		}
 		r.why[id] = reason
 		name, dist := "", int64(-1)
-		if m := p.w.Party.Members[id]; m != nil {
+		m, o := p.w.Party.Members[id], p.w.Object(id)
+		switch {
+		case o != nil:
+			name = o.Name
+			dist = int64(math.Sqrt(float64(horizontal2(p.w.Self.Position(now), o.Position(now)))))
+		case m != nil && !m.PosAt.IsZero():
+			dist = int64(math.Sqrt(float64(horizontal2(p.w.Self.Position(now), m.Pos))))
+		}
+		if m != nil {
 			name = m.Name
-			if o := p.w.Object(id); o != nil {
-				dist = int64(math.Sqrt(float64(horizontal2(p.w.Self.Position(now), o.Position(now)))))
-			} else if !m.PosAt.IsZero() {
-				dist = int64(math.Sqrt(float64(horizontal2(p.w.Self.Position(now), m.Pos))))
-			}
 		}
 		_, insight := p.w.Objects[id]
 		p.info("bot: raise held", "character", p.w.Self.Name, "corpse", id, "name", name,
 			"reason", reason, "in_sight", insight, "distance", dist, "in_combat", p.w.Self.InCombat,
-			"mp", p.w.Self.MP, "max_mp", p.w.Self.MaxMP)
+			"mp", p.w.Self.MP, "max_mp", p.w.Self.MaxMP, "stranger", m == nil)
 	}
 }
 
-// raiseForget drops the reasons of members no longer fallen.
+// raiseForget drops the reasons of the corpses that are no longer one: members
+// no longer fallen and strangers no longer dead in sight.
 func (p *Party) raiseForget(fallen []int32) {
 	r := &p.follow.raise
-	maps.DeleteFunc(r.why, func(id int32, _ string) bool { return !slices.Contains(fallen, id) })
+	gone := func(id int32) bool { return !slices.Contains(fallen, id) && !p.strangerCorpse(id) }
+	maps.DeleteFunc(r.why, func(id int32, _ string) bool { return gone(id) })
 	maps.DeleteFunc(r.noWalk, func(id int32, _ walkEnd) bool { return !slices.Contains(fallen, id) })
-	maps.DeleteFunc(r.cut, func(id int32, _ bool) bool { return !slices.Contains(fallen, id) })
+	maps.DeleteFunc(r.cut, func(id int32, _ bool) bool { return gone(id) })
 }
 
 // raiseWalk walks the raiser to a fallen member out of its sight, to the position
@@ -419,6 +448,7 @@ func (p *Party) RaiseSent(a Action, now time.Time) {
 		return
 	}
 	p.follow.raise.last = a.Object()
+	p.strangerTried(a.Object())
 	if a.Kind() == botclient.ActUseItem {
 		p.follow.d.Combat.HoldCast(a, now)
 	}

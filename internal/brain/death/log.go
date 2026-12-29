@@ -45,6 +45,7 @@ func (d *Death) Died(e botclient.Die, now time.Time) {
 	if e.ObjectID != s.ObjectID || s.Dead {
 		return
 	}
+	d.slayer, d.waited = d.killer(now), false
 	spot, earning := "", false
 	if f := d.spots.Farm(); f.Held || f.Beside {
 		if sp := d.spots.Spot(f.Spot); sp != nil {
@@ -69,7 +70,7 @@ func (d *Death) Died(e botclient.Die, now time.Time) {
 		"x", p.X, "y", p.Y, "z", p.Z,
 		"spot", spot, "earning", earning, "rule", rule,
 		"npc", npc, "npc_level", level, "npc_of_spot", ofSpot,
-		"npc_aggro", d.cfg.Travel.AggroOf(npc) > 0, "player", d.killer(now),
+		"npc_aggro", d.cfg.Travel.AggroOf(npc) > 0, "player", d.slayer,
 		"death_penalty", s.DeathPenalty,
 		"hp_trail", d.trail.hpTrail(now), "in_combat", s.InCombat, "moving", s.Moving(now),
 		"last_rule", d.trail.rule, "last_rule_ago", d.trail.lastRuleAgo(now),
