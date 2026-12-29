@@ -119,6 +119,21 @@ func TestStrangerCasts(t *testing.T) {
 			t.Fatalf("during another cast: %v, want the rule to leave the turn", a.Kind())
 		}
 	})
+	t.Run("a blow's cast on a player who dies", func(t *testing.T) {
+		f, _ := strangerRig(t)
+		var nuke Action
+		nuke.SetKind(botclient.ActCast)
+		nuke.SetSkill(1177)
+		nuke.SetObject(passerID)
+		f.c.HoldCast(nuke, at(time.Second))
+		f.w.Apply(botclient.Die{ObjectID: passerID}, t0)
+		if a, ok := f.p.Raise(at(time.Second)); ok {
+			t.Fatalf("with a nuke in flight: %v, want the rule to leave the turn", a.Kind())
+		}
+		if !f.cfg.Raises.Claim(passerID, selfID+7, at(time.Second)) {
+			t.Error("the corpse was claimed")
+		}
+	})
 	t.Run("the scroll on reuse", func(t *testing.T) {
 		f, _ := strangerRig(t)
 		f.w.Apply(botclient.MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: skillScrollResurrection, Reuse: time.Minute}, t0)

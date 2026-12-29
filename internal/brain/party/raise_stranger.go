@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/combat"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
@@ -98,10 +99,41 @@ func (p *Party) strangerCorpse(id int32) bool {
 	return o != nil && o.Kind == botclient.KindPlayer && o.Dead && !member
 }
 
+// strangerWalking reports whether the bot is still on the server's walk to a
+// stranger's corpse for the raise it asked last. The server sends no
+// MagicSkillUse for a raise out of cast range until it walked the bot there
+// (magic_skill.go walkToCastTarget), which from BystanderReach away outlasts
+// the cast timeout; the turn is held meanwhile (Raise), so nothing replaces the
+// parked cast and no second try is spent. The walk is over with the
+// MagicSkillUse, the server's answer to the raise (RaiseProposed) or another
+// cast, in combat or with an attacker, a cast timeout past its modeled end, and
+// at the latest a cast timeout past the time the reach takes at the bot's pace.
+func (p *Party) strangerWalking(now time.Time) bool {
+	s := &p.w.Self
+	skill, object, at := p.follow.d.Combat.LastCast()
+	if at.IsZero() || !isRaise(skill) || !p.strangerCorpse(object) || p.follow.raise.cut[object] {
+		return false
+	}
+	if s.InCombat || !view.SafeToEscape(p.w, now) {
+		return false
+	}
+	speed := s.WalkSpeed
+	if s.Running {
+		speed = s.RunSpeed
+	}
+	if speed <= 0 {
+		return false
+	}
+	run := time.Duration(p.p.Recover.BystanderReach) * time.Second / time.Duration(speed)
+	return now.Before(s.Arrival().Add(combat.CastTimeout)) && now.Sub(at) < run+combat.CastTimeout
+}
+
 // strangers are the corpses of strangers the bot may raise at now, the nearest
 // first. None while the bot is in combat or in a duel, in a combat zone (an
-// arena, a siege, the Olympiad), on a trip or a town errand, or in danger
-// (raiseWalkBar). A corpse is one within Recover.BystanderReach, so a raise
+// arena, a siege, the Olympiad), or where raiseWalkBar bars a walk: a member's
+// gatekeeper trip after its leader, a town errand of a member of a player's
+// party, low HP or an attacker (a solo bot or a leader on its own trip does
+// raise a stranger on its way). A corpse is one within Recover.BystanderReach, so a raise
 // never takes the bot farther, of a player with no PvP flag and no karma, now
 // or when it was seen dead: such a player every PvP policy lets the bot
 // support, and a raise of any other would flag it (server
@@ -163,14 +195,18 @@ func (p *Party) strangerMeans(now time.Time) (skill int32, scroll botclient.Item
 	if p.knowsRaise() {
 		return p.raiseMeans(now)
 	}
-	if view.Carried(p.w, scrollResurrection)+view.Carried(p.w, scrollBlessedResurrection) <= scrollsKept {
-		return 0, botclient.Item{}
-	}
 	it, ok := p.w.Inventory.ByTemplate(scrollResurrection)
-	if !ok || now.Before(p.w.SkillReadyAt()[skillScrollResurrection]) {
+	if !ok || !p.sparesScroll() || now.Before(p.w.SkillReadyAt()[skillScrollResurrection]) {
 		return 0, botclient.Item{}
 	}
 	return skillScrollResurrection, it
+}
+
+// sparesScroll reports whether the bot carries a Scroll of Resurrection it may
+// read on a stranger: more than scrollsKept scrolls, either kind.
+func (p *Party) sparesScroll() bool {
+	plain := view.Carried(p.w, scrollResurrection)
+	return plain > 0 && plain+view.Carried(p.w, scrollBlessedResurrection) > scrollsKept
 }
 
 // raiseStranger raises the nearest corpse of strangers, claimed (RaiseClaims)
@@ -187,7 +223,7 @@ func (p *Party) raiseStranger(now time.Time) (Action, bool) {
 	skill, scroll := p.strangerMeans(now)
 	if skill == 0 {
 		reason := "last_scroll"
-		if p.knowsRaise() {
+		if p.knowsRaise() || p.sparesScroll() {
 			reason = p.noRaiseReason()
 		}
 		p.raiseWhy(ids, reason, now)

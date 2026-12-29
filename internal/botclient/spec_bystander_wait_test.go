@@ -34,6 +34,9 @@ func init() {
 		TestSpecStrangerOfferedAlready,
 		TestSpecStrangerBesideADeadlyMonsterIsLeft,
 		TestSpecStrangerAfterACutWalk,
+		TestSpecStrangerWalkIsHeld,
+		TestSpecStrangerWalkEnds,
+		TestSpecStrangerScrollOnReuse,
 	)
 }
 
@@ -536,5 +539,153 @@ func TestSpecStrangerCastIsNotInterrupted(t *testing.T) {
 	}
 	if n := countFrames[botwire.ClientMoveBackwardToLocation](l.framesFor(10 * time.Second)); n == 0 {
 		t.Fatal("the bot did not follow after the cast")
+	}
+}
+
+// walkingRaiser is a member behind a player leader that asked the raise of
+// passer, dead at x, and was answered with the server's walk to it: a Cleric by
+// its skill, else a bot that reads one of its two scrolls. Its leader has hit a
+// wolf.
+func walkingRaiser(t *testing.T, cleric bool, x int32) *logged {
+	t.Helper()
+	cfg := specConfig()
+	cfg.Nav = botclient.FixtureNav(t)
+	l := newLogged(t, cfg)
+	self, has := me(botclient.ClassCleric, 20, 0), botclient.Event(knows(raiseSkill))
+	if !cleric {
+		self, has = me(0, 20, 0), botclient.ItemList{Items: []botclient.Item{{ObjectID: 1, TemplateID: scrollItemID, Count: 2}}}
+	}
+	l.enter(self, has, leader, passer(botclient.Point{X: x}, false))
+	l.feed(botclient.AskJoinParty{Requester: leaderName})
+	l.want(10*time.Second, "prompt", botwire.ClientRequestAnswerJoinParty{Accept: true})
+	l.feed(botclient.PartySmallWindowAll{LeaderID: leaderID, Members: []botclient.PartyMember{leaderRow}})
+	l.settle()
+	l.feed(botclient.Die{ObjectID: passerID})
+	if rule, p := l.next(5 * time.Second); rule != "raise" {
+		t.Fatalf("rule %q %#v, want the corpse selected", rule, p)
+	}
+	l.feed(botclient.MyTargetSelected{ObjectID: passerID})
+	rule, p := l.next(5 * time.Second)
+	if _, read := p.(botwire.ClientUseItem); rule != "raise" || read == cleric {
+		t.Fatalf("rule %q %#v, want the raise", rule, p)
+	}
+	// Past the select the wolf is the leader's: the assist is due.
+	l.feed(botclient.MoveToPawn{ObjectID: selfID, TargetID: passerID, Distance: 400},
+		wolf(followFoe, 200), followStrikes(leaderID, followFoe))
+	return l
+}
+
+// fights plays d with the leader hitting its wolf, and reports whether the bot
+// went for it, and how many raises it sent.
+func (l *logged) fights(d time.Duration) (went bool, raises int) {
+	l.t.Helper()
+	for end := l.now.Add(d); l.now.Before(end); {
+		l.feed(followStrikes(leaderID, followFoe))
+		for _, f := range l.played(time.Second) {
+			p, err := botwire.DecodeClientPacket(f.Frame)
+			if err != nil {
+				l.t.Fatal(err)
+			}
+			switch p := p.(type) {
+			case botwire.ClientAction:
+				went = went || p.ObjectID == followFoe
+			case botwire.ClientRequestMagicSkillUse:
+				if p.SkillID == raiseSkill {
+					raises++
+				}
+			case botwire.ClientUseItem:
+				raises++
+			}
+		}
+	}
+	return went, raises
+}
+
+// Features: party.
+//
+// The server walks a raiser into cast range before it casts, longer than the
+// cast timeout from near the reach: the bot holds its turn for the walk and
+// asks no second time, so its party's fight waits for the cast.
+func TestSpecStrangerWalkIsHeld(t *testing.T) {
+	for _, tt := range []struct {
+		name         string
+		cleric       bool
+		x            int32
+		walk         time.Duration
+		skill, onUse int32
+	}{
+		{"a skill", true, 1450, 10 * time.Second, raiseSkill, raiseSkill},
+		{"a scroll", false, 1000, 5 * time.Second, 2014, 2014},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if !onNewBrain(t) {
+				t.Skip("the raise of a stranger is the new brain's")
+			}
+			l := walkingRaiser(t, tt.cleric, tt.x)
+			if went, raises := l.fights(tt.walk); went || raises != 0 {
+				t.Fatalf("on the walk: went for the wolf %v, %d raises, want the turn held", went, raises)
+			}
+			l.feed(botclient.MagicSkillUse{CasterID: selfID, TargetID: passerID, SkillID: tt.skill, Level: 1, HitTime: 3 * time.Second, Reuse: time.Minute})
+			if went, _ := l.fights(10 * time.Second); !went {
+				t.Fatal("the bot did not assist after the cast")
+			}
+		})
+	}
+}
+
+// Features: party.
+//
+// The walk is given up once the server answers the raise (1513, another offer
+// open; 748, the walk cut), an attacker comes, or nothing was cast past its end.
+func TestSpecStrangerWalkEnds(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		event []botclient.Event
+		d     time.Duration
+	}{
+		{"another offer open", []botclient.Event{botclient.SystemMessage{ID: 1513}}, 4 * time.Second},
+		{"the walk cut", []botclient.Event{botclient.SystemMessage{ID: 748}}, 4 * time.Second},
+		{"an attacker", []botclient.Event{followStrikes(followFoe, selfID)}, 4 * time.Second},
+		{"the combat stance", []botclient.Event{botclient.AutoAttackStart{ObjectID: selfID}}, 4 * time.Second},
+		{"no cast past the walk", nil, 10 * time.Second},
+		// The bot moved off: that move's end is no end of this walk, so the
+		// time the reach takes is.
+		{"past the time the reach takes", []botclient.Event{botclient.MoveToLocation{ObjectID: selfID, Dest: botclient.Point{Y: 30000}}}, 17 * time.Second},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if !onNewBrain(t) {
+				t.Skip("the raise of a stranger is the new brain's")
+			}
+			l := walkingRaiser(t, false, 1000)
+			if went, _ := l.fights(4 * time.Second); went {
+				t.Fatal("went for the wolf on the walk")
+			}
+			if tt.event != nil {
+				l.feed(tt.event...)
+			}
+			if went, raises := l.fights(tt.d); !went || raises != 0 {
+				t.Fatalf("went for the wolf %v, %d raises, want the fight and no second read", went, raises)
+			}
+		})
+	}
+}
+
+// Features: party.
+//
+// A bot with a scroll to spare whose read is on reuse says so, not that it
+// keeps its last one.
+func TestSpecStrangerScrollOnReuse(t *testing.T) {
+	if !onNewBrain(t) {
+		t.Skip("the raise of a stranger is the new brain's")
+	}
+	l := newLogged(t, specConfig())
+	l.enter(me(0, 20, 0), botclient.ItemList{Items: []botclient.Item{{ObjectID: 1, TemplateID: scrollItemID, Count: 2}}}, passer(nearBy, false))
+	l.settle()
+	l.feed(botclient.MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: 2014, Reuse: time.Minute}, botclient.Die{ObjectID: passerID})
+	if _, reads := l.raiseSent(10 * time.Second); reads != 0 {
+		t.Fatalf("%d scrolls read on reuse", reads)
+	}
+	if got := l.heldStrangers(); !slices.Equal(got, []string{"reuse"}) {
+		t.Fatalf("raise held reasons = %v, want [reuse]", got)
 	}
 }

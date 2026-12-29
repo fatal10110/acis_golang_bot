@@ -155,9 +155,10 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		p.raiseWhy(fallen, "in_combat", now)
 		return Action{}, false
 	}
-	if s.Casting(now) || c.CastPending(now) {
-		// A stranger's raise is finished first: nothing may move the bot out of it.
-		if _, object, _ := c.LastCast(); p.strangerCorpse(object) {
+	if s.Casting(now) || c.CastPending(now) || p.strangerWalking(now) {
+		// A stranger's raise is finished first: nothing may move the bot out of it,
+		// the server's walk to the corpse included.
+		if skill, object, _ := c.LastCast(); isRaise(skill) && p.strangerCorpse(object) {
 			p.cfg.Raises.Claim(object, s.ObjectID, now)
 			return Action{}, true
 		}
@@ -472,7 +473,7 @@ func (p *Party) RaiseProposed(id int32, now time.Time) {
 	}
 	r, c := &p.follow.raise, p.follow.d.Combat
 	skill, object, _ := c.LastCast()
-	pending := c.CastPending(now) && object == r.last && isRaise(skill)
+	pending := (c.CastPending(now) || p.strangerWalking(now)) && object == r.last && isRaise(skill)
 	if id == msgCastTooFar {
 		if pending {
 			if r.cut == nil {
