@@ -572,7 +572,7 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   the workshops of that town that want it, those at the highest price: a customer at its
   `pays`, a workshop at its want's price. The holder posts only above what a merchant pays
   (half the reference price). The post waits `saleRosterTTL` (the new brain's may wait less,
-  see that section). A second post of an item after its sale is a new board entry, not the done
+  see that section and "A sale only customers are named in", #1671). A second post of an item after its sale is a new board entry, not the done
   one (#1669).
   - A workshop claims in its town spell (`takesHandover`: `buysItem`), and `saleCalls` calls it
     home.
@@ -581,7 +581,8 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
     gear floor pays it (`salePays`), and the item fits its load. It then stands ready for
     `handoverWait`. It does not claim a piece it already carries (a piece bought within
     `demandGap` of its demand's refresh). A post that names a customer at its spot calls it to
-    that town: the supply trip's `causeBuy` (`buyTown`).
+    that town: the supply trip's `causeBuy` (`buyTown`; the new brain's passes over a post
+    with less than 2 min left).
   - A found item takes the supply trip to a town with a buyer (`saleTown`, as for a sale
     scroll): the own town when a buyer there offers more than a merchant pays (a customer is a
     buyer in any town), else the board town with the cheapest fare, paid from the adena past

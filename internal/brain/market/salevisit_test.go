@@ -149,8 +149,8 @@ func TestSaleVisitWindow(t *testing.T) {
 	}
 }
 
-// TestSaleVisitFirstWait: a first post waits the whole window, but for a customer's with a
-// workshop's want behind it.
+// TestSaleVisitFirstWait: a first post naming a workshop waits the whole window, one naming
+// customers alone itemCustomerWait, and HandoverPostTTL with a workshop's want behind it.
 func TestSaleVisitFirstWait(t *testing.T) {
 	tests := []struct {
 		name string
@@ -158,7 +158,7 @@ func TestSaleVisitFirstWait(t *testing.T) {
 		item int32
 		ttl  time.Duration
 	}{
-		{"a customer's with no want behind it", func(reg *botclient.StoreRegistry) { shopWants(reg) }, visitGear, itemVisitWait},
+		{"a customer's with no want behind it", func(reg *botclient.StoreRegistry) { shopWants(reg) }, visitGear, itemCustomerWait},
 		{"a workshop's", func(reg *botclient.StoreRegistry) { reg.SetDemand(selfID, nil) }, visitDear, itemVisitWait},
 		{"a customer's with a want behind it", func(*botclient.StoreRegistry) {}, visitGear, botclient.HandoverPostTTL},
 	}

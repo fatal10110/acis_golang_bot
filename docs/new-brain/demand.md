@@ -15,6 +15,7 @@ the known misbehavior of the demand party with them (#1172, #1177 and #1072 wait
 | `market/demandhunt.go` | `demandTick`, `publishWants`, `wantPieces`, `demandWants`, `wantSources`, `demandCands`, `claimWantsAt`, `demandHolds`, `releaseWants`, `wantSaleOver`, `wantChecks`, `demandFound`, `demandTripped`, `noteScroll` | `DemandTick`, `DemandWants`, `DemandCands`, `ClaimWantsAt`, `DemandHolds`, `ReleaseWants`, `WantSaleOver`, `DemandFound`, `DemandTripped` |
 | `market/demandparty.go` | `demandStatus`, `earnHour`, `orderKills`, `huntMoves`, `claimHuntSpot`, `refuseHunt`, `partyClaims`, `walkSpots` | `DemandStatus`, `HuntMoves`, `ClaimHuntSpot` |
 | `market/customersale.go` | `saleScroll`, `demandRoute`, `saleItems`, `itemBuyers`, `postItemSale`, `buysItem`, `ruleItemBuy`, `claimItemSale`, `buyTown`, `demandKeepTick`, `demandKept` | `PostItemSale`, `BuysItem`, `ItemBuy`, `BuyTown`, `BuyCalled` |
+| `market/saleunclaimed.go` (new, #1671) | none: the new brain's alone | `ItemSaleUnclaimed` |
 | `market/covers.go` | the trade's `handoverTarget` test (`boardWorkshop`, `workshopNeed`, `covered`) | `WorkshopCovers` |
 
 Outside the lane's listed paths, each a new file so that #1496 (party-fares, which edits `feature_party.go`,

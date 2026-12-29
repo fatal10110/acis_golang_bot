@@ -62,6 +62,7 @@ func (m *Market) Stop() {
 		r.NoteHeldParts(m.d.World.Self.ObjectID, nil, time.Time{})
 	}
 	m.pub = publishedDemand{}
+	m.posted, m.unclaimed = postedSale{}, nil
 	m.hunt.pubNext, m.hunt.pubSent, m.hunt.bought, m.hunt.lootWants, m.hunt.interScrolls = time.Time{}, nil, nil, nil, nil
 	m.hunt.heldSent, m.hunt.heldAt = nil, time.Time{}
 	m.hunt.partsSent, m.hunt.partsAt = nil, time.Time{}
