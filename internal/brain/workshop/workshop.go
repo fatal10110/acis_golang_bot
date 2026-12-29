@@ -236,6 +236,8 @@ type Workshop struct {
 	parts map[int32]bool
 	// craftHold is until when the craft breaker holds the craft step.
 	craftHold time.Time
+	// settled is from when a recipe may be deleted (rosterSettle), set by Start.
+	settled time.Time
 	// againBase is the carried units of each chain material as the craft step planned, lowered
 	// on falls (trackAgain), againSeen set once taken, agains how many re-runs of the craft step
 	// started a make loop in this spell (craftAgain).
@@ -335,11 +337,12 @@ func (w *Workshop) Wire() {
 }
 
 // Start takes the craft breaker's hold the Bot kept across sessions (#233): a new session
-// holds the craft step too.
-func (w *Workshop) Start(time.Time) {
+// holds the craft step too. It starts the wait for the roster (rosterSettle).
+func (w *Workshop) Start(now time.Time) {
 	if !w.on() {
 		return
 	}
+	w.settled = now.Add(rosterSettle)
 	if l := w.d.Cfg.Link(); l != nil {
 		w.craftHold = l.WorkshopHold()
 	}
