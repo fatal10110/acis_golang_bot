@@ -148,7 +148,7 @@ several, one after the other, a bot at most one post at a time (`market/salevisi
 | order | the found-only materials last, then the most over the merchant's price first |
 | the first post | any buyer, waiting the whole window; `HandoverPostTTL` for one that names no workshop while a workshop's want waits behind it |
 | a later post | only an item a workshop of the town wants, the same item again while one still does |
-| the next post | once the one before sold, or expired or was released by its claimer, in the same decision |
+| the next post | once the one before sold, expired, was released by its claimer, or ended unclaimed with no buyer it names offering its price any more (`ItemSaleStands`: a workshop's want filled), in the same decision |
 | the visit's sales end | a trade request ended without a trade, the bot died or left the town, or a decision found nothing to post |
 
 The trade's end comes before the `InventoryUpdate` that takes the sold unit out of the bag, so the
@@ -159,9 +159,12 @@ A workshop claims the customer sale at the highest price first (`itemSalesByPric
 a price first; every other post keeps its place in the board's order. So a cheap material's post
 holds back no crafted one's.
 
-A workshop that bought a unit takes it off its published want at once (`ItemBought`) and publishes
-again 5 s later, once its bag shows the unit. Its claim of a post reads the want it last sent, a
-minute old at most: one seller posting again would else sell it several units of a want of one.
+A workshop that bought a unit counts it against its want at once (`ItemBought`): its claim of a
+post reads the want it last sent, a minute old at most, and one seller posting again would else
+sell it several units of a want of one. The want stays on the board until the workshop publishes
+again 5 to 10 s later, once its bag shows the unit, so the seller's next post finds it. While the
+shortfall lasts that post is then claimed; once it is filled the want goes, the post ends and the
+seller goes on to the next offer.
 
 Why the first post's wait is cut: in night 5 (build ba0b716) 1,256 of the 3,450 expired posts were
 of three pieces at 1.0 to 1.5 million adena that only customers buy (7890: 926 expired, 48 sold).

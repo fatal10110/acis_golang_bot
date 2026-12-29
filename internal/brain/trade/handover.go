@@ -289,9 +289,13 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 		}
 		t.giveUp(h.customerErrand(), step, errand.ReasonTimeout)
 	}
-	if !ok || e.Customer() != t.d.World.Self.ObjectID || !t.handoverStands(e) {
-		sells := h.Sells
-		t.dropHandover("expired")
+	unwanted := ok && t.saleUnwanted(e, now)
+	if !ok || e.Customer() != t.d.World.Self.ObjectID || !t.handoverStands(e) || unwanted {
+		sells, why := h.Sells, "expired"
+		if unwanted {
+			why = "no buyer"
+		}
+		t.dropHandover(why)
 		// The visit's next customer sale goes in this decision: a rule below could start
 		// the return leg between the two.
 		return Action{}, sells && t.postItemSale(now)
@@ -452,6 +456,13 @@ func (t *Trade) handoverStands(e Handover) bool {
 		return t.carried(h.Sale) > 0
 	}
 	return t.projectsOn() && hk.ProjectRecipe != nil && hk.ProjectRecipe() == e.Recipe()
+}
+
+// saleUnwanted reports whether the posted customer sale e, still unclaimed, has no buyer
+// left (Hooks.ItemSaleStands): a claimed one is the claimer's to end.
+func (t *Trade) saleUnwanted(e Handover, now time.Time) bool {
+	f := t.d.Hooks.ItemSaleStands
+	return t.hand.Sells && e.State() == botclient.HandoverPosted && f != nil && !f(e, now)
 }
 
 func (t *Trade) projectsOn() bool {

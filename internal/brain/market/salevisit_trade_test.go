@@ -22,7 +22,7 @@ func saleRule(t *testing.T) (*tradeRig, *botclient.StoreRegistry, time.Time) {
 	h.m.d.Trade = h.tr
 	h.tr.Arrived()
 	hk := h.tr.Hooks()
-	hk.PostItemSale, hk.ItemSaleOver = h.m.PostItemSale, h.m.ItemSaleOver
+	hk.PostItemSale, hk.ItemSaleOver, hk.ItemSaleStands = h.m.PostItemSale, h.m.ItemSaleOver, h.m.ItemSaleStands
 	start := at(time.Second)
 	if _, ok := h.tr.HandoverRule(start); !ok || h.tr.Hand().Sale != visitGear {
 		t.Fatalf("first decision: held %v, sale %d", ok, h.tr.Hand().Sale)
@@ -90,5 +90,19 @@ func TestSaleVisitTradeEnds(t *testing.T) {
 				t.Fatalf("sale %d after it, want %d", got, tt.next)
 			}
 		})
+	}
+}
+
+// TestSaleClaimedPostStands: a claimed sale whose want goes is the claimer's to end: the holder
+// holds it.
+func TestSaleClaimedPostStands(t *testing.T) {
+	h, reg, now := saleRule(t)
+	id := h.tr.Hand().ID
+	if !reg.ClaimHandover(id, visitShop, 0, now) {
+		t.Fatal("the workshop could not claim the sale")
+	}
+	reg.SetWants(visitShop, nil)
+	if _, ok := h.tr.HandoverRule(now.Add(time.Second)); !ok || h.tr.Hand().ID != id {
+		t.Fatalf("held %v, hand %+v, want the claimed post %d", ok, h.tr.Hand(), id)
 	}
 }

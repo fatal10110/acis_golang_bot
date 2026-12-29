@@ -112,6 +112,6 @@ func wireMarket(b *Brain) {
 		h.ReadBoard, h.ChainStock = m.Board, m.ChainStock
 		h.WorkshopCovers, h.WantSaleOver = m.WorkshopCovers, m.WantSaleOver
 		h.ItemBuy, h.BuysItem, h.PostItemSale, h.ItemSaleOver = m.ItemBuy, m.BuysItem, m.PostItemSale, m.ItemSaleOver
-		h.ItemBought = m.ItemBought
+		h.ItemBought, h.ItemSaleStands = m.ItemBought, m.ItemSaleStands
 	}
 }

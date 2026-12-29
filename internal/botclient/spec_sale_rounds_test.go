@@ -13,7 +13,7 @@ import (
 // visit's sales"), on the new brain: the present brain posts one a visit, and a spec says so where
 // the brains differ (onNewBrain).
 func init() {
-	registerSpecs(TestSpecSaleRoundsSold, TestSpecSaleRoundsExpired, TestSpecSaleRoundsFailed)
+	registerSpecs(TestSpecSaleRoundsSold, TestSpecSaleRoundsExpired, TestSpecSaleRoundsFailed, TestSpecSaleRoundsUnwanted)
 }
 
 // saleRoundsGear is a piece a customer demands at far more over a merchant than the hide.
@@ -117,5 +117,22 @@ func TestSpecSaleRoundsFailed(t *testing.T) {
 	l.framesFor(time.Minute)
 	if got := salesPosted(l); !slices.Equal(got, []int32{saleHide}) {
 		t.Fatalf("posts %v, want the one", got)
+	}
+}
+
+// Features: market, supplytrip, trade.
+//
+// A sale whose workshop wants the hide no longer is taken off the board before its window ends;
+// the present brain leaves its post there.
+func TestSpecSaleRoundsUnwanted(t *testing.T) {
+	l, market := saleRoundsBot(t, nil, itemGained(saleHeld, saleHide, 3))
+	botclient.BoardWant(market, saleBuyer, saleHide, 0, 0, l.now)
+	l.framesFor(10 * time.Second)
+	want := []string{}
+	if !onNewBrain(t) {
+		want = []string{"posted"}
+	}
+	if st := market.HandoverStates(l.now); !slices.Equal(st, want) {
+		t.Fatalf("board %v, want %v", st, want)
 	}
 }

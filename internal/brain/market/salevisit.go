@@ -132,6 +132,17 @@ func (m *Market) PostItemSale(now time.Time) bool {
 	return true
 }
 
+// ItemSaleStands reports whether a buyer the posted customer sale e names still offers its
+// price at now (itemOffers): a post no buyer would claim, a workshop's want filled, ends and
+// the visit's next one follows. It is the trade's Hooks.ItemSaleStands. Off: true.
+func (m *Market) ItemSaleStands(e botclient.MarketHandover, now time.Time) bool {
+	if !m.on() {
+		return true
+	}
+	offers := m.itemOffers(e.Item(), e.Town(), now)
+	return slices.ContainsFunc(e.Crafters(), func(o int32) bool { return offers[o] >= int64(e.Price()) })
+}
+
 // ItemSaleOver is the end of the visit's posted sale of item, told by the trade: a sold one
 // leaves one unit fewer for the next post, a failed or dropped one ends the visit's sales. It
 // is the trade's Hooks.ItemSaleOver. Off: nothing.

@@ -73,7 +73,7 @@ func TestMarketEntry(t *testing.T) {
 		t.Error("the trip's BuyTown or SaleTown (the customer sale's item half, #1163) is not the market's")
 	}
 	if h := peek[*trade.Trade](on.b, "trade").Hooks(); h == nil || h.ReadBoard == nil || h.WorkshopCovers == nil || h.ChainStock == nil ||
-		h.WantSaleOver == nil || h.ItemBuy == nil || h.BuysItem == nil || h.PostItemSale == nil || h.ItemSaleOver == nil || h.ItemBought == nil {
+		h.WantSaleOver == nil || h.ItemBuy == nil || h.BuysItem == nil || h.PostItemSale == nil || h.ItemSaleOver == nil || h.ItemBought == nil || h.ItemSaleStands == nil {
 		t.Error("a market hook of the trade is not the market's")
 	}
 	// A town arrival makes the chain's withdrawal due, and the derived events reach the handlers.
@@ -108,7 +108,7 @@ func TestMarketEntry(t *testing.T) {
 	if peek[*status.Status](off.b, "status").Hooks().Demand != nil || sh.DemandWants != nil || sh.DemandCands != nil || sh.DemandHolds != nil ||
 		sh.HuntMoves != nil || sh.ClaimWantsAt != nil || sh.ReleaseWants != nil || sh.ClaimHuntSpot != nil ||
 		peek[*supplytrip.SupplyTrip](off.b, "supplytrip").Hooks().DemandFound != nil || peek[*trip.Trip](off.b, "trip").Hooks().BuyTown != nil || peek[*trip.Trip](off.b, "trip").Hooks().SaleTown != nil ||
-		th.ReadBoard != nil || th.ItemBuy != nil || th.BuysItem != nil || th.PostItemSale != nil || th.ItemSaleOver != nil || th.ItemBought != nil || th.WantSaleOver != nil {
+		th.ReadBoard != nil || th.ItemBuy != nil || th.BuysItem != nil || th.PostItemSale != nil || th.ItemSaleOver != nil || th.ItemBought != nil || th.ItemSaleStands != nil || th.WantSaleOver != nil {
 		t.Error("a hook is set with the feature off")
 	}
 }

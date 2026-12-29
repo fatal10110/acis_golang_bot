@@ -192,11 +192,10 @@ func (m *Market) sells(t int32) bool {
 	return !scroll
 }
 
-// itemBuyers are the buyers a customer sale of item in town names at now, and its price: of
-// the customers but the bot whose demand piece of it has a pays, and the workshops of town (a
-// listing or a roster entry there) that want it, those offering the highest price, a customer
-// its pays, a workshop its want's price. None for no offer.
-func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64) {
+// itemOffers are what the buyers of item in town offer at now, by buyer: the customers but
+// the bot whose demand piece of it has a pays, and the workshops of town (a listing or a
+// roster entry there) that want it, a customer its pays, a workshop its want's price.
+func (m *Market) itemOffers(item int32, town int, now time.Time) map[int32]int64 {
 	v, self := m.readBoard(now), m.d.World.Self.ObjectID
 	offers := make(map[int32]int64)
 	for _, d := range v.Demand() {
@@ -213,6 +212,13 @@ func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64
 			offers[w.Owner()] = max(offers[w.Owner()], w.Price())
 		}
 	}
+	return offers
+}
+
+// itemBuyers are the buyers a customer sale of item in town names at now, and its price:
+// those of itemOffers that offer the highest price. None for no offer.
+func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64) {
+	offers := m.itemOffers(item, town, now)
 	if len(offers) == 0 {
 		return nil, 0
 	}
@@ -228,7 +234,7 @@ func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64
 }
 
 // BuysItem reports whether the bot claims customer sale e: its own posted price for e's item
-// (a workshop's want price, a unit it bought off it until the next publish (ItemBought); a
+// (a workshop's want price, while its want has units it has not bought (ItemBought); a
 // customer's demand piece's pays, the piece's units not carried
 // yet: a piece bought within demandGap of the demand's refresh is no second purchase) is at
 // least e's price, the adena past its floor pays it now and the item fits its load. It is the
@@ -240,7 +246,7 @@ func (m *Market) BuysItem(e botclient.MarketHandover) bool {
 	var posted int64
 	if m.workshops() {
 		for _, w := range m.hunt.pubSent {
-			if w.Item() == e.Item() {
+			if w.Item() == e.Item() && m.hunt.bought[e.Item()] < w.Units() {
 				posted = max(posted, w.Price())
 			}
 		}

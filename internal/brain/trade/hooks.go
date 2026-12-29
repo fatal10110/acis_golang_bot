@@ -78,6 +78,9 @@ type Hooks struct {
 	// PostItemSale posts a customer sale of an item the bot holds (postItemSale): false with
 	// the market off.
 	PostItemSale func(now time.Time) bool
+	// ItemSaleStands reports whether a buyer unclaimed customer sale e names still offers its
+	// price: a post none does ends. It stands with the market off.
+	ItemSaleStands func(e Handover, now time.Time) bool
 	// ItemSaleOver ends the posted customer sale of item: sold, before the world applies the
 	// trade's end, or failed or dropped, the bot dead or out of town. Nothing with the market
 	// off.
