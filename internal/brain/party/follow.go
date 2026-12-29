@@ -188,13 +188,28 @@ type leaderView struct {
 	obj *botclient.Object
 }
 
+// otherFloor reports whether the leader at pos stands on another floor than the
+// level of p at now (walk.Walker.OtherFloor, #1672). Never while obj, the leader
+// in sight, moves: its height then lies between those of its move's ends.
+func (p *Party) otherFloor(obj *botclient.Object, pos, at Point, now time.Time) bool {
+	return (obj == nil || !obj.Moving(now)) && p.follow.d.Walker.OtherFloor(pos, at)
+}
+
+// offSlotFloor reports whether the bot stands at now on another floor than its
+// slot's. It compares the slot with where the walker says the bot stands, as the
+// walker judges arrival, so a bot that arrived at its slot is never off it.
+func (p *Party) offSlotFloor(now time.Time) bool {
+	w := p.follow.d.Walker
+	return w.OtherFloor(p.follow.slot.dest, w.Standing(now))
+}
+
 // holdsSlot reports whether the walk under way to the slot, taken with the leader
 // at f.anchor, still serves at now a leader at lead, the member at from: the
 // leader moved little against the way the member still has, so a new slot would
 // plan the whole route again for much the same walk. The share shrinks the bound
 // as the member closes in; a leader that teleported farther than the bound, or
-// left the floor, is past it at once. The shift is measured from the anchor, so
-// small steps add up.
+// went more than followFloor up or down, is past it at once. The shift is
+// measured from the anchor, so small steps add up.
 func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 	shift := horizontal2(lead, f.anchor)
 	rise := int64(lead.Z) - int64(f.anchor.Z)
@@ -206,10 +221,12 @@ func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 // Follow keeps a party member in its slot behind a leader other than itself, or
 // any bot behind the commander a GM told it to follow (Orders.Followed): it takes
 // the slot when it joins, and again only once the leader moved Repath away from
-// where it stood then (or the bot drifted farther than MaxDist+Repath from it,
-// after a fight), DelayMin to DelayMax after noticing. A bot with a long way
-// still to its slot keeps walking to it for a while when the leader's shift is
-// small against that way (holdsSlot). A bot still walking to its
+// where it stood then or stands on another floor than the slot (or the bot drifted
+// farther than MaxDist+Repath from it, or off its slot's floor, after a fight),
+// DelayMin to DelayMax after noticing. Another floor is another geodata layer,
+// not a height a slope climbs (walk.Walker.OtherFloor, #1672). A bot with a long
+// way still to its slot keeps walking to it for a while when the leader's shift
+// is small against that way (holdsSlot). A bot still walking to its
 // last slot when the leader moves on keeps walking there through the delay, and
 // turns to the new slot once it ends (the segment in flight runs out first). It
 // matches the leader's walk or run, and stands up before it moves. A leader out of
@@ -221,8 +238,9 @@ func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 // leader's town holds the turn without a slot (townErrand), but for a visit whose
 // rule runs below it (the Newbie Guide's, Seven Signs'): that one has the turn.
 //
-// The slot is snapped into the leader's SCC (Walker.InSCC) and walked through the
-// walker (D13), which may take one-way drops toward it: a slot across a wall is
+// The slot is snapped into the leader's SCC (Walker.InSCC), the leader's own
+// point when that lands on another floor, and walked through the walker (D13),
+// which may take one-way drops toward it: a slot across a wall is
 // routed around it, a leader below a ledge is followed down, and a leader on
 // ground the bot cannot climb to is not chased: the walk ends unreachable and the
 // bot waits for the leader to move on. The walk takes segments of at most
@@ -276,9 +294,12 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 		return walkRunAction(), true
 	}
 	from := s.Position(now)
-	moved := !f.anchored || dist2(lead.pos, f.anchor) > int64(pol.Repath)*int64(pol.Repath) && !f.holdsSlot(lead.pos, from, now)
+	moved := !f.anchored ||
+		(dist2(lead.pos, f.anchor) > int64(pol.Repath)*int64(pol.Repath) || p.otherFloor(lead.obj, lead.pos, f.dest, now)) &&
+			!f.holdsSlot(lead.pos, from, now)
 	far := max(int64(pol.MaxDist)+int64(pol.Repath), 0)
-	drifted := !f.traveling && !f.stuck && !s.Moving(now) && dist2(from, lead.pos) > far*far
+	drifted := !f.traveling && !f.stuck && !s.Moving(now) &&
+		(dist2(from, lead.pos) > far*far || p.offSlotFloor(now))
 	if (moved || drifted) && f.alarm.At.IsZero() {
 		f.alarm = kit.Alarm{At: now.Add(p.followDelay()), Armed: true}
 	}
@@ -291,6 +312,11 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 		}
 		slot := offset(lead.pos, p.behind(lead, from, now)+f.angle, f.radius)
 		f.dest = p.follow.d.Walker.InSCC(lead.pos, slot)
+		// Stairs put two floors in one SCC: a slot drawn off a deck's edge can
+		// land under it.
+		if p.follow.d.Walker.OtherFloor(lead.pos, f.dest) {
+			f.dest = p.follow.d.Walker.InSCC(lead.pos, lead.pos)
+		}
 		f.alarm, f.anchor, f.anchored, f.takenAt = kit.Alarm{}, lead.pos, true, now
 		f.traveling, f.stuck = true, false
 	}
