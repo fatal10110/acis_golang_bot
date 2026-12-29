@@ -30,7 +30,7 @@ func TestSpecWorkshopFullBookDeletesToLearn(t *testing.T) {
 	rosterKnows(reg, botclient.ArmorOldRecipe, 0x10000f21, 0x10000f22)
 	s.feed(botclient.ExStorageMaxCount{DwarfRecipe: 2, CommonRecipe: 50})
 
-	for _, f := range s.played(10 * time.Minute) {
+	for _, f := range s.played(12 * time.Minute) {
 		if p, err := botwire.DecodeClientPacket(f.Frame); err == nil {
 			if _, ok := p.(botwire.ClientRequestRecipeBookDestroy); ok {
 				t.Fatalf("rule %q deletes a recipe with no scroll in the bag", f.Rule)
