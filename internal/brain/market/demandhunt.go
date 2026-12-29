@@ -77,10 +77,11 @@ type demandHunt struct {
 	huntAt     time.Time
 	refused    *botclient.PartyHunt
 	refusedWhy string
-	// totals are the board's hunt totals as last worked out and totalsOf what of
-	// (huntTotals); both zero for an empty board.
-	totals   []huntTotal
-	totalsOf totalsKey
+	// totals are the board's hunt totals as last worked out, totalPrices their price by item
+	// and totalsOf what of (huntTotals); all zero for an empty board.
+	totals      []huntTotal
+	totalPrices map[int32]int64
+	totalsOf    totalsKey
 }
 
 // huntTotal is one wanted item of the board's hunt totals (MarketView.HuntTotals) as the
@@ -108,8 +109,14 @@ func (m *Market) huntTotals(now time.Time) []huntTotal {
 	d := &m.hunt
 	if key := (totalsKey{version: v.Version(), self: self}); key != d.totalsOf {
 		d.totals, d.totalsOf = nil, key
+		// Refilled in place, unlike totals: no caller keeps it.
+		if d.totalPrices == nil {
+			d.totalPrices = make(map[int32]int64)
+		}
+		clear(d.totalPrices)
 		for item, t := range v.HuntTotals() {
 			d.totals = append(d.totals, huntTotal{item: item, price: t.Price(), open: !slices.Contains(t.Found(), self) && t.Room(self)})
+			d.totalPrices[item] = t.Price()
 		}
 	}
 	return d.totals
