@@ -369,7 +369,9 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
   the combat stance with nothing hitting it and HP at 50 % or over (#1277), a
   member raises a dead member in sight, the leader first, with Resurrection (1016) or, knowing no
   raise skill, a Scroll of Resurrection it carries (737, then a looted Blessed one, 3936); a corpse
-  out of cast range is walked to (the server walks a cast asked without shift); one bot of the
+  out of cast range is walked to (the server walks a cast asked without shift, in a straight line:
+  with that line closed by geodata the new brain walks its own route first; the new brain raises no
+  corpse, near or far, with an aggressive monster it could not take on it, #1277); one bot of the
   process raises a corpse. A member of level 20 or over with no raise skill keeps 2 x 737
   (`Supply.RaiseScrolls`), bought only while in a party, in a visit due anyway, from the adena its
   supplies leave; 3936 is never bought. A corpse out of sight is walked back to, from its last
