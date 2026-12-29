@@ -127,12 +127,14 @@ func (s *Spots) fightOdds(sp *datapack.Spot, now time.Time) (margin, kill, die f
 	return margin, kill, die, ok
 }
 
-// demandReading is the pack reading a lower demand spot is judged by when the persona
-// takes the demand near its level (Persona.DemandNearLevel, #1501): the neighbors added
-// as attackers beside the spot's own pack (charmodel.ReadAdded), their privates among
-// them. ReadSum would refuse 98-99 % of the spots a bot passes on its own monsters
-// (docs/unfamiliar-spot-deaths.md), ReadAdded 86-88 %: the pool of demand spots is
-// small, and what it leaves out is what killed.
+// demandReading is the pack reading a solo bot's lower demand spot is claimed by (DemandFits,
+// #1659): the neighbors added as attackers beside the spot's own pack (charmodel.ReadAdded),
+// their privates among them. The mean reads one attacker at a time, and where several makers'
+// monsters turn on a bot together it passes spots that kill it (the golem mines at
+// schuttgart14_2214, docs/unfamiliar-spot-deaths.md). claimLower ranks the spots it fails after
+// the ones it passes, and no spot of the bot's level is read by it: ReadAdded refuses 86-88 %
+// of the spots a bot passes on its own monsters at level 40 to 75. ReadSum would refuse
+// 98-99 % of them.
 const demandReading = charmodel.ReadAdded
 
 // readOdds is PackOdds's terms read as demandReading, for a lower demand spot: the

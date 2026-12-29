@@ -284,7 +284,9 @@ on, an experiment, not shipped):
 At level 40 to 75 neither reading is a rule for every spot: `ReadAdded` refuses 86 to 88 % of the
 spots the bot passes on its own monsters, `ReadSum` 98 to 99 %, and no weight that keeps a neighbor
 a fair share of an attacker brings it near the mean's 1 to 17 %; the home run's 300 idle bots
-(#1425) would come back. So no brain reads either, and nothing here is a default.
+(#1425) would come back. So neither is the fit of a spot of the bot's level. The new brain reads
+`ReadAdded` for a lower spot only: the demand claim near the bot's level (#1501), and since #1659
+every solo demand claim, with `claimLower` ranking by it ("The golem mines", below).
 
 Against the deaths of run 54a3822 (`TestPackThreatsDeathReplay`, `BOT_DATAPACK_XML` and
 `BOT_DEATHS_LOG`, the run's `ui.log.final`, 12-23 19:10 to 12-24 19:14). It reads the `bot: died`
@@ -1152,3 +1154,78 @@ four spots around it (`aden09_2518_09m1`, `_10m1`, `_20m1`, `_21m1`, levels 51-5
 claimed by 115 bots, 32 stays with 128 kills and 25 deaths, 132 deaths of 103 bots while holding one)
 keep their own monsters. Not covered: an area skill cast on another monster may still hit it, and a
 party's assist follows a leader of a player that chooses it.
+
+## The golem mines: a demand claim read one attacker at a time (#1659; new brain)
+
+The spots `schuttgart14_2214_*` (31 makers, golems, ants and spiders of level 46 to 51) took a fifth of
+all deaths of run ba0b716 (night 5, 12-28 21:00 to 07:31) and of the run before (e99e52e, night 4, of
+which the new brain's half is counted here). The dead were level 65 to 69, on solo demand claims.
+
+**The cause: the monsters of the neighbor makers attack too, and the fit reads one.** The solo fit of a
+lower spot (`lowerFits`) reads the mean of the pack (`charmodel.ReadMean`): the bot lasts against the
+mean damage of one monster. A bot at a golem spot has about 4 aggressive monsters of its own maker and
+7.65 of the neighbor makers about it (medians of `Spot.OwnShare` and `Spot.NeighborCount`; 1.84
+neighbors at `aden25_2418`, 2.17 at `schuttgart11_2313`). The log holds neither the attackers at once
+nor the skill hits, so the cause is read from the neighbor count and from the death rates by the reading
+(below). What the log does hold of a death does not set the golems apart: two or more HP drops in the
+last 2 s of `hp_trail` are 86 % of the golem deaths (night 5; 91 % on night 4) against 80 % (80 %) at
+`aden25_2418`, 96 % (97 %) at `schuttgart11_2313` and 84 % (85 %) at all other spots, and the
+`outnumbered` rule is on 45 % (48 %) against 44 % (46 %) and 42 % (45 %) at the two.
+
+| Deaths at `schuttgart14_2214`, new brain | night 4 | night 5 |
+| --- | --- | --- |
+| all (`bot: died` with such a `spot`) | 262 | 771 |
+| before a stay record opened (not yet at the claim point) | 174 | 521 |
+| inside a territory of one of the 31 makers | 244 | 724 |
+| killed by a template of the family | 260 | 766 |
+| on a spot `ReadAdded` refuses for the dead bot's class and level | 229 (87 %) | 632 (82 %) |
+
+The issue's 5.5 deaths an hour counts the deaths inside stay records only, so the place is worse than
+that: two deaths of three came before a stay opened.
+
+**The measure that separates.** Deaths an hour of the solo stays at lower spots (`outcomes.jsonl`), by
+whether `ReadAdded` refuses the spot for the stay's class and level (the replay's reference gear, no
+potions):
+
+| Lower stays | night 4 | night 5 |
+| --- | --- | --- |
+| golem spots, refused | 7.14 (133 stays) | 7.41 (372) |
+| golem spots, kept | 1.88 (56) | 3.14 (232) |
+| every other spot, refused | 2.57 (1,467) | 2.42 (2,022) |
+| every other spot, kept | 0.34 (4,904) | 0.32 (9,562) |
+
+The stays' own model terms in place of the reference gear's (the recorded die/kill times the replay's
+`ReadAdded` over mean) separate the same way: 3.04 against 0.26 and 2.60 against 0.25 away from the
+golems.
+
+**The rule.** `DemandCands` takes a lower spot only where `DemandFits` passes it, with the demand near
+the bot's level or not, and `claimLower` ranks the spots the reading fails after the ones it passes,
+within a lower trip's tier, and claims them so: a passing spot is shared, under its cap or past it,
+before a failing one of that tier is taken in the same way (a failing spot with room still goes before a
+passing one past its cap). The second is a preference and no refusal: the claim is a fallback, and a
+bot with only such spots in reach still takes one. In the replay of night 5 the demand rule alone sent
+52 of 3,564 picks through `claimLower` to a spot the reading fails (2 without it), none of them a golem
+spot. The reading is priced once a claim (the pick's memo); a held demand spot is not read again, but by
+a bot that takes its demand near its level, as before (#1613).
+
+**What it changes elsewhere.** The reading refuses spots of 58 of the 110 spot families with lower stays
+on night 5 (49 of 97 on night 4). The largest by refused hours, deaths an hour refused (night 4, night
+5): `schuttgart16_2214` 4.28, 1.90; `oren21_2220` 2.46, 1.60; `oren28_2219` 5.49, 6.53;
+`innadril04` 1.13, 1.54; `aden25_2418` 1.26, 1.45; `aden22_2519` 2.46, 3.75; `schuttgart11_2313` 3.09,
+2.22. Not all of it is right: `giran17_2322` refused 19 and 14 hours with no death.
+
+**What it takes away.** Counted over the class and level of every solo lower stay of each run (276 rows on
+night 5, 235 on night 4), with no distance limit:
+
+- Each row keeps about 70 % of its lower spots holding a want's source (0.65 to 0.72 by five levels), and
+  no row is left with none.
+- All 31 golem makers still pass some row, so the only sources of Recipe: Dwarven Hammer (8318, golem
+  22055) and Recipe: Pa'agrian Sword (8296, golem 22052) stay claimed, by fewer bots: row and spot pairs
+  3,068 to 719 and 1,976 to 615 on night 5.
+- Some wanted items (the items the runs' bots claimed spots for) have no lower spot left for any row, so
+  no solo demand claim of those bots hunts them: 1808, 3036, 3957, 5350 and 6329 of 567 on night 5;
+  1808, 3036, 3957, 4166, 4195, 4198, 8308, 8321 and 8329 of 446 on night 4. Each still drops from
+  monsters of level 52 to 80 at 4 to 142 spots, farmed by bots of their level.
+
+**Left.** The golem spots the reading passes still killed 3.14 (night 5) and 1.88 (night 4) times an hour
+in the recorded stays: the place is not safe, only less deadly. Potions left and buffs are in no log.

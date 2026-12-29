@@ -2,9 +2,10 @@
 
 Notes of the `demand-spots` lane (part of #1501 and #1365). The switch is `Persona.DemandNearLevel` (cmd/bots
 `-demand-near-level-share`, `switches=demand-near-level` in the meter line), off unless set and read by the new brain
-only (PQ11): with it off every answer below is the one of `docs/demand-hunts.md` DH1, and `TestDemandNearLevelSources`
-(off), `TestNearerWants` (off), `TestLowerFallbackIgnoresTheSwitch` and the off rows of
-`TestSpecMarketDemandNearLevel` hold that.
+only (PQ11): with it off every answer below is the one of `docs/demand-hunts.md` DH1 but the second, and
+`TestNearerWants` (off), `TestLowerFallbackIgnoresTheSwitch` and the off rows of
+`TestSpecMarketDemandNearLevel` hold that. The second, the pack reading at the claim, holds with the switch on
+or off since #1659 (`TestDemandNearLevelSources`).
 
 ## The rule
 
@@ -18,7 +19,8 @@ A solo bot (DemandCands is none for a bot in or leading a bot party, DH5) takes 
    mean by spot, and a pick that asks a spot both ways gets each its own). `ReadAdded` over `ReadSum`: by
    docs/unfamiliar-spot-deaths.md `ReadSum` refuses 98-99 % of the spots a bot passes on its own monsters, `ReadAdded`
    86-88 %; the pool of demand spots is small and the readings are for its choice (#1108, #1501). `lowerFits` itself, which
-   the fallback and the lower trip use, does not read it.
+   the fallback and the lower trip use, does not read it; `claimLower` only ranks the spots the reading fails after the
+   others (#1659, docs/unfamiliar-spot-deaths.md, "The golem mines").
 3. **Nearer level first among want spots** (`Spots.claimOrderWants`, `nearerWants`): the order the spot value gave
    (`claimOrder`) is kept, then each run of consecutive demand spots in it is put nearest the bot's level first (the gap
    to the highest monster of the spot). A far spot is ordered after a nearer one of its run, never dropped. A plain spot
@@ -46,6 +48,7 @@ before the switch goes on.
 The same rule judges it, or the bot would take a spot and give it back, or keep one it would not take. `DemandHolds`
 (the hook that keeps a lower spot past the outlevelled and fallback re-picks while a want claim holds it) asks
 `heldNear`: a monster of the held spot that is a source of a hunting claim's item, and the reading of `DemandReadFits`.
+Only a bot that takes its demand near its level asks it; another keeps the spot it claimed till the hold ends (#1659).
 A level gained does not end the hold by itself. A reading that now refuses, or no monster of the spot giving a claimed
 item, does: the re-pick moves the bot and its claims go back with the spot (`ReleaseWants`); with no other spot it keeps
 the one it holds, as any lower spot it cannot leave.
@@ -54,7 +57,7 @@ the one it holds, as any lower spot it cannot leave.
 
 - A demand party's hunt claim (DH5, `ClaimWantsAt(i, false)` after `ClaimHuntSpot`) takes the wants of its hunt's monster
   whatever its level: `nearLevel` is a solo bot's. #1172 and #1177 are the owner's.
-- The fallback of #1425 (`claimLower`, `lowerTrip`, `lowerFits`).
+- The fallback of #1425 (`lowerTrip`, `lowerFits`; `claimLower` ranks by the reading since #1659, switch or not).
 - The plain spots' order, and the want price and the hold (`DemandSettings`).
 
 ## Files
