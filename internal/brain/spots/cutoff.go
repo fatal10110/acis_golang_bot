@@ -1,7 +1,6 @@
 package spots
 
 import (
-	"math"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -49,8 +48,9 @@ func (s *Spots) CutOff(now time.Time) bool {
 //
 // Cost: a gatekeeper's place is located once for the process
 // (Hierarchy.LocatePlace), and a spot's point once for its SCC in the shared
-// registry, the points the pick itself asks for. No place beyond the reach is
-// located: asking every spot of the map took 34 s on the owner's geodata.
+// registry, the points the pick itself asks for (spotsFrom). No place beyond the
+// reach is located: asking every spot of the map took 34 s on the owner's
+// geodata.
 func (s *Spots) wayFrom(here walk.NavPoint) bool {
 	h, m := s.walker.Size().Nav().Hier, s.travel()
 	for gi := range m.Gates() {
@@ -58,18 +58,7 @@ func (s *Spots) wayFrom(here walk.NavPoint) bool {
 			return true
 		}
 	}
-	far := max(float64(s.p.Spots.MaxTravel), float64(s.p.Spots.Wander))
-	spots := s.registry().Spots()
-	for i := range spots {
-		center := Point{X: spots[i].Center.X, Y: spots[i].Center.Y}
-		if math.Sqrt(float64(horizontal2(here.At, center))) > far {
-			continue
-		}
-		if _, ok := s.spotPoint(i, here); ok {
-			return true
-		}
-	}
-	return false
+	return s.spotsFrom(here)
 }
 
 // noteCutOff records cut off ground as why the bot holds no spot (Status.NoSpot)

@@ -44,7 +44,8 @@ func (w *Walker) InWater(now time.Time) bool {
 // carries one and nothing attacks it (view.SafeToEscape), once until its next
 // teleport (walker.scrollAt): the server recalls it to the nearest town after
 // the item's 20 s cast (skill 2013). Else, or after a read that took it
-// nowhere, it asks /unstuck as the walker does, under the shared breaker and
+// nowhere, it asks /unstuck as the walker does (standing a seated bot up
+// first), under the shared breaker and
 // the walker's petition refusal (walker.escaping, escapeRefused): a 5 minute
 // cast (skill 2099) to the nearest town. It holds while the recall cast runs
 // and for escapeRetry after its end, the teleport landing just after it, or
@@ -86,6 +87,12 @@ func (w *Walker) recall(pos botclient.Point, why string, now time.Time) (botclie
 	}
 	if w.escapeRefused || w.escape.Open(now) {
 		return botclient.Action{}, false
+	}
+	// The server refuses a seated caster (model/actor/cast/player_gate.go
+	// playerStateBlocksCast, ErrSitting): stand first. It queues the cast
+	// behind the stand-up.
+	if s.Sitting {
+		return w.stand(now), true
 	}
 	w.escaping = true
 	w.log.Info(why+": asking /unstuck", "at", logPoint(pos))

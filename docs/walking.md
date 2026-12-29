@@ -422,14 +422,16 @@ Seven supports gained nothing in the whole night run of build `ba0b716` (2026-12
 | hz242 | in water zone `23_24_water22` off Innadril (116887, 218480) | rule `rest` held it |
 
 **Cut off ground.** `spots.CutOff` is true on dry ground from which the abstract graph reaches, one
-way drops included, no gatekeeper and no spot (`Hierarchy.Reachable`). Distance, price and the
-model play no part, so ground with a gatekeeper the bot cannot pay is not cut off. The bot takes
-the walker's recall (`Walker.LeaveGround`, the same as `LeaveWater`): a carried Scroll of Escape
-(item 736, a 20 s cast) when nothing attacks it, else `/unstuck` (`RequestUserCommand` 52, skill
-2099, a 5 minute cast), both to the nearest town; the server refuses `/unstuck` only in the
-Olympiad, observer mode, the festival, jail and boss zones. A scroll is not bought: no merchant is
-reachable from such ground. `RequestRestartPoint` is refused to the living, and a bot never dies on
-purpose.
+way drops included, no gatekeeper and no spot within the pick's reach (`Hierarchy.Reachable`). A
+reachable gatekeeper counts at any distance, a spot only within the pick's straight-line reach (the
+larger of `MaxTravel` and `Wander`), and price and the model play no part, so ground with a
+gatekeeper the bot cannot pay is not cut off. The bot takes the walker's recall
+(`Walker.LeaveGround`, the same as `LeaveWater`): a carried Scroll of Escape (item 736, a 20 s cast)
+when nothing attacks it, else `/unstuck` (`RequestUserCommand` 52, skill 2099, a 5 minute cast),
+both to the nearest town; the server refuses `/unstuck` only in the Olympiad, observer mode, the
+festival, jail and boss zones. A seated bot stands up first: the server refuses a seated caster
+(`ErrSitting`). A scroll is not bought: no merchant is reachable from such ground.
+`RequestRestartPoint` is refused to the living, and a bot never dies on purpose.
 
 The spot rule asks it for a solo bot that holds no spot, before the town preparation gate (the
 errands that gate waits for cannot walk either), and rule `follow` for a member whose walk to its
