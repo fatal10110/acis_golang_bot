@@ -1,6 +1,7 @@
 package trade
 
 import (
+	"cmp"
 	"log/slog"
 	"slices"
 	"time"
@@ -54,7 +55,8 @@ const (
 // project posts read and write it through Hand.
 type Run struct {
 	// Post is armed by a supply trip's arrival in town (Arrived): the visit may post one
-	// hand-over.
+	// hand-over. Further customer sales after a customer sale are the market's
+	// (Hooks.PostItemSale).
 	Post bool
 	// ID is the board id of the customer's own hand-over, 0 for none; Sent is when its one
 	// trade request went out, Failed set once that request ended without a trade. Handed is
@@ -258,8 +260,8 @@ func (t *Trade) handoverTarget(town int, inv, stock StockByItem, now time.Time) 
 // run in town.
 //
 // A customer's claim of a customer sale (Hooks.ItemBuy, DH6) goes first; the visit's post may
-// be a customer sale of an item the bot holds, which it runs as a scroll sale. Off: no
-// decision.
+// be a customer sale of an item the bot holds, which it runs as a scroll sale, and further
+// ones may follow it (Hooks.PostItemSale). Off: no decision.
 func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 	if !t.on() {
 		return Action{}, false
@@ -287,9 +289,16 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 		}
 		t.giveUp(h.customerErrand(), step, errand.ReasonTimeout)
 	}
-	if !ok || e.Customer() != t.d.World.Self.ObjectID || !t.handoverStands(e) {
-		t.dropHandover("expired")
-		return Action{}, false
+	unwanted := ok && t.saleUnwanted(e, now)
+	if !ok || e.Customer() != t.d.World.Self.ObjectID || !t.handoverStands(e) || unwanted {
+		sells, why := h.Sells, "expired"
+		if unwanted {
+			why = "no buyer"
+		}
+		t.dropHandover(why)
+		// The visit's next customer sale goes in this decision: a rule below could start
+		// the return leg between the two.
+		return Action{}, sells && t.postItemSale(now)
 	}
 	switch e.State() {
 	case botclient.HandoverPosted, botclient.HandoverClaimed, botclient.HandoverDone:
@@ -366,7 +375,15 @@ func (t *Trade) handoverFailed(step errand.Step, why errand.Reason) {
 	if h := &t.hand; !h.Failed {
 		t.giveUp(h.customerErrand(), step, why)
 		h.Failed = true
+		t.itemSaleOver(false)
 		t.endSalePost()
+	}
+}
+
+// itemSaleOver tells the market that the posted customer sale, if it is one, is over.
+func (t *Trade) itemSaleOver(sold bool) {
+	if h, f := &t.hand, t.d.Hooks.ItemSaleOver; h.Sells && f != nil {
+		f(h.Sale, sold)
 	}
 }
 
@@ -416,6 +433,7 @@ func (t *Trade) HandoverTick(now time.Time) {
 		}
 		why = "left town"
 	}
+	t.itemSaleOver(false)
 	t.dropHandover(why)
 }
 
@@ -438,6 +456,13 @@ func (t *Trade) handoverStands(e Handover) bool {
 		return t.carried(h.Sale) > 0
 	}
 	return t.projectsOn() && hk.ProjectRecipe != nil && hk.ProjectRecipe() == e.Recipe()
+}
+
+// saleUnwanted reports whether the posted customer sale e, still unclaimed, has no buyer
+// left (Hooks.ItemSaleStands): a claimed one is the claimer's to end.
+func (t *Trade) saleUnwanted(e Handover, now time.Time) bool {
+	f := t.d.Hooks.ItemSaleStands
+	return t.hand.Sells && e.State() == botclient.HandoverPosted && f != nil && !f(e, now)
 }
 
 func (t *Trade) projectsOn() bool {
@@ -617,7 +642,7 @@ func (t *Trade) handoverClaim(now time.Time) bool {
 	if hk.HandoverOrder != nil {
 		posted = hk.HandoverOrder(posted)
 	}
-	for _, e := range posted {
+	for _, e := range itemSalesByPrice(posted) {
 		if e.State() != botclient.HandoverPosted || e.Town() != town || e.Customer() == self || !slices.Contains(e.Crafters(), self) || !t.takesHandover(e) {
 			continue
 		}
@@ -627,6 +652,25 @@ func (t *Trade) handoverClaim(now time.Time) bool {
 		}
 	}
 	return false
+}
+
+// itemSalesByPrice is posted with its customer sales ordered among their own places, the
+// highest price first and the oldest of a price first, so a cheap material's post holds back
+// no crafted one's; every other post keeps its place.
+func itemSalesByPrice(posted []Handover) []Handover {
+	var at []int
+	var sales []Handover
+	for i, e := range posted {
+		if e.Item() != 0 {
+			at, sales = append(at, i), append(sales, e)
+		}
+	}
+	slices.SortStableFunc(sales, func(a, b Handover) int { return cmp.Compare(b.Price(), a.Price()) })
+	out := slices.Clone(posted)
+	for i, e := range sales {
+		out[at[i]] = e
+	}
+	return out
 }
 
 // takesHandover reports whether the workshop would claim posted hand-over e: a crafting
@@ -901,6 +945,9 @@ func (t *Trade) Done(e botclient.SendTradeDone, now time.Time) {
 		r.DoneHandover(h.Claim, self, now)
 		if h.Buys {
 			t.log().Info("demand: item bought", "id", h.Claim, "item", h.Scroll, "holder", h.Customer, "price", h.Pays)
+			if f := t.d.Hooks.ItemBought; f != nil {
+				f(h.Scroll, now)
+			}
 			t.forgetClaim()
 			return
 		}
@@ -918,6 +965,7 @@ func (t *Trade) Done(e botclient.SendTradeDone, now time.Time) {
 	case h.Sells:
 		r.DoneHandover(h.ID, self, now)
 		t.log().Info("demand: item sold", "id", h.ID, "item", h.Sale, "customer", t.d.World.Trade.PartnerID, "price", h.Price)
+		t.itemSaleOver(true)
 		t.dropHandover("sold")
 	case h.Sale != 0:
 		r.DoneHandover(h.ID, self, now)

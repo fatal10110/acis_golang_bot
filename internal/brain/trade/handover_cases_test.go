@@ -1,6 +1,7 @@
 package trade
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -208,6 +209,12 @@ func TestHandoverDoneCrafter(t *testing.T) {
 			if tt.edit != nil {
 				tt.edit(r)
 			}
+			var bought []int32
+			r.tr.Hooks().ItemBought = func(item int32, _ time.Time) { bought = append(bought, item) }
+			var want []int32
+			if tt.name == "an item bought" {
+				want = []int32{r.tr.Hand().Scroll}
+			}
 			r.world.Apply(botclient.TradeStart{PartnerID: otherID}, t0)
 			r.tr.Done(botclient.SendTradeDone{Success: tt.success}, t0)
 			e, _ := r.tr.boardHandover(id, t0)
@@ -216,6 +223,9 @@ func TestHandoverDoneCrafter(t *testing.T) {
 			}
 			if h := r.tr.Hand(); h.Traded != tt.traded || (h.Claim != 0) != tt.claimed {
 				t.Errorf("traded %v claim %d, want traded %v claimed %v", h.Traded, h.Claim, tt.traded, tt.claimed)
+			}
+			if !slices.Equal(bought, want) {
+				t.Errorf("items bought %v, want %v", bought, want)
 			}
 		})
 	}

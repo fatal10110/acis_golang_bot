@@ -563,13 +563,17 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   workshop, no clan member under a crafter). A bot never hunts a piece it demands itself.
 - **The customer sale** (`customersale.go`). It is a board hand-over of its own kind
   (`marketHandover.item`, `StoreRegistry.postItemSale`). On a supply trip's arrival in a board
-  town, a holder posts the sale of one carried item a buyer posts a price for
-  (`postItemSale`), once a visit. An item the bot keeps for its own use, a project or a party's
+  town, a holder posts the sale of one unit of one carried item a buyer posts a price for
+  (`postItemSale`), once a visit on the present brain; the new brain posts up to 4 a visit,
+  one after the other ([new brain, market](new-brain/market.md), "A town visit's sales",
+  #1667). An item the bot keeps for its own use, a project or a party's
   workshop (`keepsOwn`: `Shop.Keep`, `uses`, `projectKeeps`, `chainKeeps`, `craftAside`) is
   never posted. The buyers named are the customers with a `pays` for it and
   the workshops of that town that want it, those at the highest price: a customer at its
   `pays`, a workshop at its want's price. The holder posts only above what a merchant pays
-  (half the reference price). The post waits `saleRosterTTL`.
+  (half the reference price). The post waits `saleRosterTTL` (the new brain's may wait less,
+  see that section). A second post of an item after its sale is a new board entry, not the done
+  one (#1669).
   - A workshop claims in its town spell (`takesHandover`: `buysItem`), and `saleCalls` calls it
     home.
   - A customer claims in the post's town (`ruleItemBuy`, at the head of rule `handover`). It
@@ -610,10 +614,10 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   from when the bot first carried it (`demandKeepTick`), and only while its load stays under
   the half-speed band. After that it sells as before. It applies now and is solo-brain only:
   the organizer does not read it.
-- **Found-only materials** (new brain, #1575). A town visit posts one customer sale of one
-  unit, and these materials drop in stacks. So a buy store that pays over the merchant's
-  price takes a kept one too (`storeJunk`); the merchant still does not. Their sales are
-  posted after every other item's (`saleItems`), whatever their ids, so they hold none back.
+- **Found-only materials** (new brain, #1575). A town visit sells few units, one a post, and
+  these materials drop in stacks. So a buy store that pays over the merchant's price takes a
+  kept one too (`storeJunk`); the merchant still does not. Their sales are posted after every
+  other item's (`saleOffers`), whatever their price, so they hold none back.
 - **Counting.** A handed or sold unit leaves the board's supply and demand at the next publish
   and ledger build, as DH3 counts them: no code of its own.
 

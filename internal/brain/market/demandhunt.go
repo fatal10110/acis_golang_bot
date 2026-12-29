@@ -35,9 +35,11 @@ const (
 // receiver, and the leader's hunt spot's own clocks.
 type demandHunt struct {
 	// next is the next demand tick check; pubNext the next want publish (publishWants) and
-	// pubSent what it last sent.
+	// pubSent what it last sent; bought the units of those wants a workshop bought since its
+	// last publish, by item (ItemBought).
 	next, pubNext time.Time
 	pubSent       []botclient.WantPiece
+	bought        map[int32]int32
 	// lootWants are the items the loot takes before the rest of a corpse (LootWants):
 	// the board's wants the bot hunts (DemandWants) and a workshop's own published wants,
 	// refreshed by the demand tick, so a read per queued item is a map lookup.
@@ -181,12 +183,34 @@ func (m *Market) publishWants(now time.Time) {
 		return
 	}
 	d.pubNext = now.Add(demandGap)
+	// The bag the wants are worked out of shows the bought units now.
+	clear(d.bought)
 	pieces := m.wantPieces()
 	if slices.Equal(pieces, d.pubSent) {
 		return
 	}
 	m.registry().SetWants(m.d.World.Self.ObjectID, pieces)
 	d.pubSent = pieces
+}
+
+// ItemBought counts the unit a workshop bought of item against its published want, at once:
+// BuysItem reads it, and a seller posts the same item again within the publish gap (#1667).
+// The want stays on the board, where a seller's next post finds it, until the publish it
+// brings demandCheck on, once the bag shows the unit, asks for what still lacks. It is the
+// trade's Hooks.ItemBought. Off, or for an item it has not published: nothing.
+func (m *Market) ItemBought(item int32, now time.Time) {
+	if !m.on() {
+		return
+	}
+	d := &m.hunt
+	if !slices.ContainsFunc(d.pubSent, func(w botclient.WantPiece) bool { return w.Item() == item }) {
+		return
+	}
+	if d.bought == nil {
+		d.bought = make(map[int32]int32)
+	}
+	d.bought[item]++
+	d.pubNext = now.Add(demandCheck)
 }
 
 // wantPieces are a workshop's wants, by item: one of each recipe scroll it hunts
