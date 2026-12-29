@@ -853,7 +853,9 @@ var deeds = []deed{
 			itemGained(heavyObj, heavyTpl, 5))
 		return s.says(5*time.Second, botwire.ClientRequestDropItem{ObjectID: heavyObj, Count: 5})
 	}},
-	{name: "restarts at once after its death", free: true, done: func(s *spec) bool {
+	// No bystander wait (#1604, the new brain's): the leader and the stranger in sight would hold a bot in no
+	// party, which is not what the states here end or keep.
+	{name: "restarts at once after its death", free: true, config: func(cfg *botclient.BrainConfig) { cfg.Persona.Recover.BystanderWait = 0 }, done: func(s *spec) bool {
 		s.feed(botclient.Die{ObjectID: selfID, Restart: botclient.RestartPoints{Village: true}})
 		return s.does(5*time.Second, func(_ string, p botwire.ClientPacket) bool {
 			_, ok := p.(botwire.ClientRequestRestartPoint)

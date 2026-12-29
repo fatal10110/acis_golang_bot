@@ -68,6 +68,15 @@ type RecoverPolicy struct {
 	// member of its party lives who could raise it; 0 waits none. With no
 	// member alive the bot does not wait (restartReason).
 	ResurrectWait time.Duration
+	// BystanderWait is how long a dead bot in no party waits for a
+	// resurrection while a living player, a bot or not, is within
+	// BystanderReach of it (#1604); 0 waits none. The player who killed it
+	// does not count. Only the new brain reads the two (death's Rule).
+	BystanderWait time.Duration
+	// BystanderReach is that reach, and how far from itself a bot raises a
+	// dead player who is in no party of its own (the new brain's rule
+	// "raise"); 0 waits none and raises no stranger.
+	BystanderReach int32
 	// SitByLeader has the bot sit by the body of the leader it follows
 	// while the leader lies dead in sight, and stand once it revives.
 	SitByLeader bool
@@ -98,7 +107,8 @@ type RecoverPolicy struct {
 
 // defaultRecoverPolicy is the support persona's (docs/plan.md, personas):
 // a party member waits five minutes for a resurrection (a raiser out of
-// combat may walk back to it first, ruleRaise), a bot whose leader
+// combat may walk back to it first, ruleRaise), a bot in no party a minute
+// while a player is within 1500, a bot whose leader
 // is gone waits five minutes before it gives up on it, a member of a bot
 // party out of it waits six (the organizer's LeaderGone plus two of its
 // ticks) for its leader's invitation, and a death penalty is lifted with
@@ -107,6 +117,8 @@ func defaultRecoverPolicy() RecoverPolicy {
 	return RecoverPolicy{
 		AcceptResurrection: true,
 		ResurrectWait:      5 * time.Minute,
+		BystanderWait:      time.Minute,
+		BystanderReach:     1500,
 		SitByLeader:        true,
 		LeaderWait:         5 * time.Minute,
 		Whisper:            "where did you go?",

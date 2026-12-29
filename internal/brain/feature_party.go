@@ -121,9 +121,11 @@ func wireParty(b *Brain) {
 		case botclient.Attack:
 			for _, h := range e.Hits {
 				pt.MateHit(e.AttackerID, h.TargetID, now)
+				pt.FoughtHit(e.AttackerID, h.TargetID, 0, now)
 			}
 		case botclient.MagicSkillUse:
 			pt.MateHit(e.CasterID, e.TargetID, now)
+			pt.FoughtHit(e.CasterID, e.TargetID, e.SkillID, now)
 		}
 	}, botclient.Attack{}, botclient.MagicSkillUse{})
 

@@ -168,8 +168,13 @@ workshop, `ArenaTrip` by the arena, `StoreOpen` by the store, `Hunted` by player
 `Record.Member`, the membership as it stood), `partyLead` (SystemMessage, JoinParty, the two deletions),
 `partyTrip` (TeleportToLocation, in the dying slot). After: `slotParty`, `spotJoin` (reads `Record.InParty`),
 `partyEnd` (a template name: reads both fields of the record), `raiseProposed`, `mateHit` (every hit of an
-Attack, one for a MagicSkillUse). `TestPartyHoldsTheMembershipBeforeApply` feeds a deletion and asserts the
+Attack, one for a MagicSkillUse: `MateHit` and `FoughtHit`, the party's memory of the players it traded blows
+with, #1604). `TestPartyHoldsTheMembershipBeforeApply` feeds a deletion and asserts the
 head back is armed from the record, not from the applied world.
+
+**The raise of a stranger** (#1604, `party/raise_stranger.go`, the new brain's alone) is rule `raise` too:
+it runs with no member of the party dead ([members](../parties/members.md#events)). It reads death's combat
+zone fact (`InCombatZone`) and pvp's war mark and opponent records.
 
 **Before the first rule.** `endJoinTrip`, `partyStrandTick`, `carryTick`, `headBackTick`, the filter
 `playerTown` (`TownTick`: the errands marked stays wait) and `tripToBotLeader`, in the slots of
