@@ -162,6 +162,9 @@ type Gear struct {
 	// planning is set while planGear runs: the keep set it asks (multisell's
 	// plannedExchange) reads the last plan kept instead of planning again.
 	planning bool
+	// memo is what the plan being computed has worked out (planMemo), nil outside
+	// freshPlan.
+	memo *planMemo
 	// spot is the spot the bot values its armor sets against (setSpot), its index
 	// plus one; 0 before it farms one.
 	spot int

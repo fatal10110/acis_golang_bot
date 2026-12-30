@@ -168,7 +168,8 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       warehouse, `SaleScroll`, `CraftAside`), the bot's object id and the room of each recipe page (`view.BookRoom`,
       which says whose book is full). The board is read either way, at the same times, as the read takes its sell
       listings into the market's cache. A live board's version mostly moves between two readings, so a reading that is
-      worked out asks only the workshops that want a held scroll (`ownersAmong`), and which recipe pages of a roster
+      worked out passes over the board's wants once, behind a 64-bit mask of the held scrolls' ids that leaves out most
+      of them unread (`wantedOf`), asks only the workshops that want a held scroll (`ownersAmong`), and which recipe pages of a roster
       entry's book are full is counted once, until the book or the room changes (`bookFull`). A workshop of the new brain with a full
       book is named all the same for a scroll its entry does not skip: it deletes a recipe for it (`shut`, #1614,
       `workshop.md`).

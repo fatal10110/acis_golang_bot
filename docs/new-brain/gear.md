@@ -91,6 +91,13 @@ callers, which use `armorGainBy` directly. The errand lane adds it if `ruleGear`
   lane's export) is the same function with its own cache, and `Gear` owns one.
 - **`refused`.** The errand writes it, but the beats, the pools, the plan and its cache read it. It lives on
   `Gear` (`Refuse`, `Refused`), not in the errand's state, so the plan cache sees it.
+- **One computation asks each thing once** (#1613, `planmemo.go`). No event is applied while a plan is computed,
+  so for the length of one `freshPlan` (`planMemo`, made by `planGear`, dropped with it, nil outside) the set worn
+  over an arrangement (`wearSet`, asked by every armor piece), the weapon a worn shadow weapon stands for
+  (`keptWeapon`) and the shots' answers for a weapon template (`Shots.Backed`, `Fires`, `ShotsFor`) are kept, and
+  the final sort scores each piece once, not at every comparison. The plan is the same, and so is the cache's key:
+  this makes a computation cheaper, not rarer. A new read of the plan that depends on more than what it is keyed by
+  does not belong in the memo.
 - **The price hooks.** A hook that answers a snapshot (`Listings`, `ExchangeRefused`, `Warehouse`,
   `MemberInputs`) is compared by value in the plan cache; a hook asked per template would hide a change.
   `Listings`' prices are the whole listing cache (shots and materials too, the map the shots' `MarketPrices`
@@ -145,7 +152,8 @@ and the exports the lanes after `gear` read (`PieceScore`, `BeatsAs`, `ShotValue
 
 Table-driven, the fixtures a datapack through `botclient.NewTravelMap` (no export of the present tests):
 `TestBeats` (kind, score, refusal, `Equip`), `TestBeatsWithoutTheModel`, `TestWeaponGrade`, `TestBeatsWorn`,
-`TestPlanBuysTheBetterPiece`, `TestPlanOff`, `TestNoMarket` (the price hook's off answer and a market),
+`TestPlanBuysTheBetterPiece`, `TestPlanOff`, `TestPlanMemoReads`, `TestPlanWithMemo`, `TestPlanMemoDropped`,
+`TestPlanRemembers`, `TestPlanMemoKept` (`planmemo_test.go`: random bots, with and without the memo), `TestNoMarket` (the price hook's off answer and a market),
 `TestExchangePrice`, `TestPlanCache` (one row per input of the cache: inventory, skills, refusals, the policy,
 the travel map, the level, the load, the clan, the listings, the exchange's refusals, the warehouse, the keep
 hook, the member inputs, a caller writing the plan), `TestPlanningFlag`, `TestPlanBuysTheSet`,
