@@ -55,7 +55,8 @@ that wire call sets a field.
    (the present one tests the zone of the nearest town only and the restart points past the radius, #1060).
 3. **The store's off answers** are the present brain's with the store off. `StoreLoot` is not store-gated in the
    present brain: false for no travel map, equipped, quest, augmented, kept (`Shop.KeepsItem`), worn next (gear),
-   a valuable (hook), a piece of the set bought towards (gear), or an item an NPC shop sells. The loot price off the
+   a valuable (hook), a piece of the set bought towards (gear), or an item an NPC shop sells; and, unlike the
+   present brain, false for the weapon the gear errand falls back to (`Gear.FallsBack`, #1685). The loot price off the
    store is `markupPrice(ref, markup)` with the session's markup drawn once from `Persona.Store`'s range with the
    brain's rng (`Deps.Rand`), as `storePrice` does; `StoreStands` off is false, so a claim ends the session of a
    store that is not on its stand (there is none off).

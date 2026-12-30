@@ -49,13 +49,13 @@ func storeOf(b *Brain) *store.Store {
 // storeDeps is what the store reads of the packages below it, each by peek: a package that is off
 // is a nil, which the store reads as that feature off.
 func storeDeps(b *Brain) store.Deps {
-	var wears, keeps func(botclient.Item) bool
+	var wears, keeps, falls func(botclient.Item) bool
 	if g := peek[*gear.Gear](b, "gear"); g != nil {
-		wears, keeps = g.WearsNext, g.KeepsForSet
+		wears, keeps, falls = g.WearsNext, g.KeepsForSet, g.FallsBack
 	}
 	return store.Deps{
 		World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log, Metrics: b.metrics, Rand: b.rng,
-		Shop: peek[*shop.Shop](b, "shop"), WearsNext: wears, KeepsForSet: keeps,
+		Shop: peek[*shop.Shop](b, "shop"), WearsNext: wears, KeepsForSet: keeps, FallsBack: falls,
 		Orders: peek[*orders.Orders](b, "orders"), Trade: peek[*trade.Trade](b, "trade"),
 		Visits:  b.storeVisits,
 		Cast:    peek[*combat.Combat](b, "combat").CastPending,

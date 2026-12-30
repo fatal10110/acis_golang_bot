@@ -158,6 +158,7 @@ func TestRowsAreLoot(t *testing.T) {
 		{name: "worn next", item: skinLoot, setup: func(r *rig) { r.s.d.WearsNext = func(botclient.Item) bool { return true } }},
 		{name: "kept for a set", item: skinLoot, setup: func(r *rig) { r.s.d.KeepsForSet = func(botclient.Item) bool { return true } }},
 		{name: "a valuable", item: skinLoot, setup: func(r *rig) { r.s.Hooks().Valuable = func(botclient.Item) bool { return true } }},
+		{name: "fallen back to", item: skinLoot, setup: func(r *rig) { r.s.d.FallsBack = func(botclient.Item) bool { return true } }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

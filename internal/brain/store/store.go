@@ -84,10 +84,10 @@ type Deps struct {
 	// shortest session.
 	Rand *rand.Rand
 	// Shop keeps what the bot keeps rather than sell (KeepsItem); nil is the shop off, which
-	// keeps nothing. WearsNext and KeepsForSet are gear's answers about a carried item; nil: the
-	// gear off.
-	Shop                   *shop.Shop
-	WearsNext, KeepsForSet func(it Item) bool
+	// keeps nothing. WearsNext, KeepsForSet and FallsBack are gear's answers about a carried
+	// item; nil: the gear off.
+	Shop                              *shop.Shop
+	WearsNext, KeepsForSet, FallsBack func(it Item) bool
 	// Orders say whom the bot follows or assists (a GM's order; nil: the panel orders off, and
 	// the bot's party leader only). Trade holds the hand-over's claim; nil: the trade off.
 	Orders *orders.Orders

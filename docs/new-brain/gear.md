@@ -123,7 +123,7 @@ callers, which use `armorGainBy` directly. The errand lane adds it if `ruleGear`
 
 `Wire(shop, loot, shots)` sets the hooks gear owns in full: shop's `GearGoal`, `JumpGoal`, `Spend`,
 `NextWeapon`, `WearsNext` (= `WearsKept`), `FallsBack` and `KeepsForSet`; loot's `BeatsWorn`, `WearsNext` and
-`KeepsForSet`; shots' `FallsBack`. They are read at call time. The entry calls it with `peek` values after
+`KeepsForSet`; shots' `FallsBack`. The store's and trade's entries hand `FallsBack` to their `Deps` themselves (#1685). They are read at call time. The entry calls it with `peek` values after
 building the gear with `valueOf`. Not set here: supplytrip's `GearPaid`, status' `PaidTowns`, trip's
 `GearTown` (the town side, the `gear` lane), and shop's `ShadowNext`, `Valuable`, `PlannedDye`,
 `ExchangeKeeps`, `MerchantGoal` (other features').
