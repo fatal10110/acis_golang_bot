@@ -151,6 +151,10 @@ the store's: the lowered markup of an unsold template, else the session's markup
    are the crafter's hand-over specs (`TestSpecHandoverCrafterClaims`, `...Trade`,
    `TestSpecHandoverClaimEndsTheStore` and the rest); the customer's side is in
    `spec_brains_market_test.go` and the scroll sale's in `spec_brains_project_test.go`.
+6. **#1685**: the loot rows (and trade's `StoreLoot`, the same `Loot`) leave out the weapon the gear errand falls
+   back to (`Deps.FallsBack`, gear's `FallsBack`: the one kept for a worn shadow weapon's expiry, or for the carried
+   shots running out), as the shop's junk and the customer sale do. The present brain's `storeLoot` still lists it.
+   The workshop's products sell store (`productItem`) does not ask it, in either brain.
 
 ## Senders and their bounds
 
@@ -184,7 +188,7 @@ forgetting removed, `TestSpecStoreForgetsASoldTemplatesPrice` fails on the new b
 | `Stop`: `Market.Leave` | `TestStopLeavesTheMarket` |
 | the metrics: `MarketStoreSession` on a shown store, `MarketStoreSell` for each listed row that sold | `TestMetrics` |
 | the budget, the adena room and `MaxRows` bound the rows | `TestRowsBudget`, `TestRowsCaps` |
-| loot: quest, equipped, augmented, shop item, gear, valuable | `TestRowsAreLoot` |
+| loot: quest, equipped, augmented, shop item, gear, valuable, the weapon fallen back to (#1685) | `TestRowsAreLoot`, `TestSpecStoreKeptFallback` |
 | the title's 29 units | `TestTitleFits` |
 | a refused list, another owner's list, the kept rows | `TestOpeningFails`, `TestManageListIgnored`, `TestSellCandidates` |
 | the quit's stand-up, the wait for the shown store, the toggle | `TestAttackedQuitsAndStands`, `TestStandWaitsOutTheStoreTimeout` |
@@ -195,7 +199,7 @@ forgetting removed, `TestSpecStoreForgetsASoldTemplatesPrice` fails on the new b
 | the other kinds' packets, deadline, start, idle | `TestProductsTitleAndList`, `TestOtherKindsSeam` |
 | the listing's units left; the reopen wait clears out of town | `TestPublishes`, `TestAwayFromTownEnds` |
 | the entry: trade's, partyrooms', party's, enchant's hooks, the errand, the stop, the sent hook | `TestStoreEntry` |
-| the entry's Deps: shop, gear's two, orders, trade, cast, visits, metrics | `TestStoreDepsAreWired` |
+| the entry's Deps: shop, gear's three, orders, trade, cast, visits, metrics | `TestStoreDepsAreWired` |
 | the six visits hold the opening, six other errands do not | `TestStoreVisits` |
 | the threat handler takes only a creature walking up to the bot | `TestStoreThreatHandler` |
 | a live hand-over claim keeps the opening closed, until its wait ends | `TestHandoverClaimHoldsTheOpening` |

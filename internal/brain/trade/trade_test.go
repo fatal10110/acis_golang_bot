@@ -273,7 +273,8 @@ func TestMarkupDrawnOnce(t *testing.T) {
 }
 
 // TestStoreLoot holds the store-off answer: what the present brain's storeLoot says without
-// reading the store.
+// reading the store, but for the weapon gear falls back to, which the present brain offers
+// (#1685).
 func TestStoreLoot(t *testing.T) {
 	tests := []struct {
 		name string
@@ -289,6 +290,7 @@ func TestStoreLoot(t *testing.T) {
 		{name: "worn next", it: Item{TemplateID: skinID}, edit: func(r *rig) { r.tr.d.WearsNext = func(Item) bool { return true } }},
 		{name: "a piece of the set", it: Item{TemplateID: skinID}, edit: func(r *rig) { r.tr.d.KeepsForSet = func(Item) bool { return true } }},
 		{name: "a valuable", it: Item{TemplateID: skinID}, edit: func(r *rig) { r.tr.Hooks().Valuable = func(Item) bool { return true } }},
+		{name: "fallen back to", it: Item{TemplateID: skinID}, edit: func(r *rig) { r.tr.d.FallsBack = func(Item) bool { return true } }},
 		{name: "no travel map", it: Item{TemplateID: skinID}, edit: func(r *rig) { r.cfg.Travel = nil }},
 		{name: "the store says no", it: Item{TemplateID: skinID}, edit: func(r *rig) { r.tr.Hooks().StoreLoot = func(Item) bool { return false } }},
 	}
