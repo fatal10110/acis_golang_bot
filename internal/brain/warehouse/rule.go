@@ -172,6 +172,15 @@ func (w *Warehouse) request(now time.Time) (Action, bool) {
 	for _, it := range w.list {
 		stocks = append(stocks, stock{it.ObjectID, it.TemplateID, it.Count})
 	}
+	// A private list the bot only looks at is a withdraw list: what a buyer asks
+	// for comes out of it in the same open (#1596).
+	if w.req.Private && w.req.Look {
+		want := w.takeBack(w.list, now)
+		if rows := pickRows(want, stocks); len(rows) > 0 {
+			w.req.Look, w.req.Withdraw, w.taking, w.rows = false, want, true, rows
+			return requestAction(botclient.ActWarehouseWithdraw, opcode.GameClientSendWarehouseWithdraw, rows, w.v.Obj()), true
+		}
+	}
 	if w.req.Look {
 		w.endTransaction(botclient.WarehouseListed, 0, now)
 		return Action{}, false

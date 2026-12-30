@@ -70,7 +70,7 @@ func (m *Market) Stop() {
 
 // Wire sets the hooks of the packages below that the market owns, in full: gear's
 // Listings (the listing cache's prices and store-only pieces), the shots' MarketPrices,
-// multisell's MarketPrice, the warehouse's QueueChain and inspect's Market (a visit is
+// multisell's MarketPrice, the warehouse's QueueChain, Wanted, TakeBack and TookBack, and inspect's Market (a visit is
 // under way), and registers the market's wants and keeps in the shop's needs list at
 // layer (the market's index in the layer order). They read the market's value at call time.
 // Not set here, the customer's side (the demand lane of this package): the status'
@@ -93,6 +93,7 @@ func (m *Market) Wire(g *gear.Gear, st *shots.Shots, ms *multisell.Multisell, w 
 	}
 	if h := w.Hooks(); h != nil {
 		h.QueueChain = m.QueueChain
+		h.Wanted, h.TakeBack, h.TookBack = m.WantedForSale, m.TakeBack, m.TookBack
 	}
 	if h := in.Hooks(); h != nil {
 		h.Market = m.Active

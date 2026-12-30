@@ -701,9 +701,11 @@ grocer lists).
   keeper on the travel map or none reached, a full warehouse, the fee short, a refusal) holds
   the next stash trip and the next arrival's stash off for an hour, so a bot that cannot stash
   does not walk home every 10 minutes for it; with no warehouse it stays at half speed and
-  `Status.Stash` says why. Stashed items are never withdrawn: they have no use of the bot's own,
-  and they are no valuables rows (the ledger counts valuables only). The spare armor set is the
-  exception: a town visit fetches it when the bot's spot would wear it (section 6, #1040).
+  `Status.Stash` says why. A stashed item has no use of the bot's own
+  and is no valuables row (the ledger counts valuables only), so it stays stored, but for a material
+  a workshop asks for, which the new brain takes back for a sale
+  ([the warehouse](new-brain/warehouse.md), "Wanted materials", #1596). The spare armor set is the
+  other exception: a town visit fetches it when the bot's spot would wear it (section 6, #1040).
 
   A load the trip cannot shed must not slow the bot down either. It gives up a queued pickup that
   would bring its load to `Loot.StopAbove` (default 65 %, under the 66.6 % band), weighing the

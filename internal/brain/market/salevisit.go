@@ -39,6 +39,9 @@ type itemVisit struct {
 	// sold is the item of the last sale and left its units once the sold ones are gone: the
 	// trade's end comes before the InventoryUpdate that takes them out of the bag.
 	sold, left int32
+	// stored is set once stored materials came out of the warehouse for a sale (TookBack): the
+	// visit may post a first sale, as after a supply trip's arrival.
+	stored bool
 }
 
 // more reports whether the visit may post another sale after its first.
@@ -174,7 +177,7 @@ func (m *Market) visitHolds(now time.Time) map[int32]int64 {
 	if h.Sells && h.ID != 0 {
 		held[h.Sale] = int64(max(h.Offered, 1))
 	}
-	first, posts := h.Post, itemVisitPosts
+	first, posts := h.Post || v.stored, itemVisitPosts
 	if !first {
 		if !v.more() {
 			return held
@@ -235,13 +238,13 @@ func (m *Market) PostItemSale(now time.Time) bool {
 		return false
 	}
 	r, h, v := m.registry(), m.d.Trade.Hand(), &m.items
-	first := h.Post
+	first := h.Post || v.stored
 	if r == nil || !first && !v.more() || !m.itemSaleOn() {
 		return false
 	}
 	town, ok := m.d.Trade.BoardTown(now)
 	if !ok || !first && (town != v.town || v.end.Sub(now) < botclient.HandoverPostTTL) {
-		v.over = true
+		v.over, v.stored = true, false
 		return false
 	}
 	offers := m.saleOffers(town, now)

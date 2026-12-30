@@ -645,8 +645,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   junk sale and every other sale round (`keeps`: `demandKept`). The new brain also reads the
   price the hunt goes out for, the board's wants and demand pays (#1657): the ledger drops an
   intermediate once a workshop can craft it, while workshops still want it. The keep lasts `demand_keep`
-  from when the bot first carried it (`demandKeepTick`), and only while its load stays under
-  the half-speed band. After that it sells as before. It applies now and is solo-brain only:
+  from when the bot first carried it (`demandKeepTick`; on the new brain from when the bot stops
+  keeping it for its own use, as for an open project's material, #1596), and only while its load
+  stays under the half-speed band. After that it sells as before. It applies now and is solo-brain only:
   the organizer does not read it. On the new brain a buy store that pays over the merchant is
   not held back by it, but for a town visit's customer sales (below, #1674).
 - **The buy store and the keep** (new brain, #1575, #1674). A town visit sells few units, one a

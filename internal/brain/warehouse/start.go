@@ -28,6 +28,9 @@ func (w *Warehouse) start(now time.Time) bool {
 		return false
 	}
 	req, src, private := w.queue.take()
+	if private {
+		req.Deposit = w.depositable(req.Deposit, now)
+	}
 	if !private && w.d.World.Clan.ID != 0 {
 		req = w.want(now)
 	}
@@ -46,6 +49,12 @@ func (w *Warehouse) start(now time.Time) bool {
 			w.retryAt = now.Add(openGap)
 			return false
 		}
+	}
+	// A deposit at a warehouse the bot knows holds something a buyer asks for
+	// opens the withdraw list first (request), the deposit after it. It is asked
+	// once the deposit passed its checks: no visit starts for the take-back alone.
+	if private && w.depositing() && len(w.takeBack(w.private.Contents, now)) > 0 {
+		req.Look, w.req.Look = true, true
 	}
 	best, ok := w.pick(req, m, now)
 	if !ok {

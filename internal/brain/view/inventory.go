@@ -1,6 +1,7 @@
 package view
 
 import (
+	"math"
 	"slices"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -43,6 +44,16 @@ func Adena(w *botclient.World) int64 {
 func BagFull(w *botclient.World) bool {
 	lim := int(w.Self.InvLimit)
 	return lim > 0 && len(w.Inventory.Items) >= lim-bagNear
+}
+
+// FreeSlots is how many new stacks the bag takes before it is full (BagFull), and
+// no bound with the limit unknown.
+func FreeSlots(w *botclient.World) int {
+	lim := int(w.Self.InvLimit)
+	if lim <= 0 {
+		return math.MaxInt
+	}
+	return max(lim-bagNear-len(w.Inventory.Items), 0)
 }
 
 // Carried is how many of item template the bot carries, every stack counted.
