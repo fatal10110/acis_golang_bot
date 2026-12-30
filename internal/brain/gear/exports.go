@@ -45,7 +45,7 @@ func (g *Gear) ShotValues(id, cur int32, gs, cs, gain, value float64, carried bo
 	if !g.on() {
 		return gain, value
 	}
-	return g.shotValues(id, cur, gs, cs, gain, value, carried)
+	return g.shotValues(id, cur, gs, cs, gain, value, carried, carried)
 }
 
 // ModelDyes are the dye stats the gear model values the bot with (the symbols it wears

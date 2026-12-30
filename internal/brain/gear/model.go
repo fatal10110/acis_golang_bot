@@ -148,7 +148,7 @@ func (v *gearModel) gradeAhead() *gearModel {
 	a := *v
 	a.build.Expertise++
 	a.values, a.worn, a.enchant, a.funcs = make(map[valueKey]float64), nil, nil, nil
-	a.ahead, a.aheadOf, a.arms, a.armsOf = nil, nil, nil, nil
+	a.ahead, a.aheadOf = nil, nil
 	if v.pvp != nil {
 		p := *v.pvp
 		p.values = make(map[valueKey]float64)
@@ -189,7 +189,7 @@ func (g *Gear) uncalibrated(v *gearModel) *gearModel {
 	a := *v
 	a.calib, a.build.Funcs, a.norm = charmodel.Calibration{}, g.passiveFuncs(), 1
 	a.values, a.worn, a.enchant, a.funcs = make(map[valueKey]float64), nil, nil, nil
-	a.ahead, a.aheadOf, a.arms, a.armsOf = nil, nil, nil, nil
+	a.ahead, a.aheadOf = nil, nil
 	now := g.rawWorn()
 	if n := a.value(m, a.dressed(&now, true, charmodel.NoShot)); n > 0 {
 		a.norm = n
@@ -460,6 +460,9 @@ func (g *Gear) pieceScoreBy(w *botclient.Worn, gi *botclient.GearItem, it botcli
 	with := base
 	it.TemplateID, it.BodySlot = tmpl.ID, gi.Part()
 	with[s] = it
+	if s == botclient.SlotWeapon {
+		carried = g.ownShots(tmpl.ID, it, carried)
+	}
 	shot := g.shotIn(v, &with, carried)
 	baseShot := shot
 	if s == botclient.SlotWeapon {

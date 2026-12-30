@@ -50,6 +50,11 @@ still counts them. A weapon no shot source has shots for is charged once the car
 its trip target, which is higher for more shots a swing or a faster one: a stock between two targets
 charged the weaker weapon alone, so the plan wanted it over the better one the bot kept, and the
 better one again as the stock moved.
+**Nor do they rank a weapon to buy of other shots than the wielded one's** (#1682, `ownShots`, new
+brain only): with no weapon or one of another grade wielded, such a candidate is weighed uncharged
+unless a source has its shots, so two of them rank by what they are, not by where the stock stands
+between their targets. A carried weapon still counts its shots (the errand's switch at the target),
+and so does one firing the wielded weapon's shots and a shadow weapon to rent.
 
 `bagFills` and `jewelryCap` (`lootslots.go`) are here too: loot's `BeatsWorn` is "gear's `beats` and
 not `bagFills`" (docs/new-brain.md section 5). Loot's own `spareJewelry` stays loot's problem; gear needs
