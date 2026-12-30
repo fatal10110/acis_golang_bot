@@ -154,7 +154,9 @@ the store's: the lowered markup of an unsold template, else the session's markup
 6. **#1685**: the loot rows (and trade's `StoreLoot`, the same `Loot`) leave out the weapon the gear errand falls
    back to (`Deps.FallsBack`, gear's `FallsBack`: the one kept for a worn shadow weapon's expiry, or for the carried
    shots running out), as the shop's junk and the customer sale do. The present brain's `storeLoot` still lists it.
-   The workshop's products sell store (`productItem`) does not ask it, in either brain.
+7. **#1699**: the workshop's products sell store (`productItem`) leaves out the one weapon gear holds to fall back to
+   (`Deps.KeepsFallback`, gear's `KeepsFallback`), not every copy `FallsBack` answers for: with the carried shots
+   running out that is every copy, and the workshop would sell none of that product. The present brain's lists it.
 
 ## Senders and their bounds
 

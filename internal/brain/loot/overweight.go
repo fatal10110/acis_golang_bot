@@ -102,7 +102,7 @@ func (l *Loot) shedItem(now time.Time) (Item, bool) {
 			}
 			continue
 		}
-		if t == nil || it.Enchant > 0 || l.keeps(it) || h.WearsNext != nil && h.WearsNext(it) || h.Valuable != nil && h.Valuable(it) {
+		if t == nil || it.Enchant > 0 || l.keeps(it) || h.WearsNext != nil && h.WearsNext(it) || h.FallsBack != nil && h.FallsBack(it) || h.Valuable != nil && h.Valuable(it) {
 			continue
 		}
 		wt := int64(t.Weights()[it.TemplateID]) * int64(max(it.Count, 1))

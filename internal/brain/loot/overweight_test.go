@@ -88,6 +88,7 @@ func TestShedOrder(t *testing.T) {
 		{name: "junk first", setup: func(r *rig) { r.give(0x50000009, 1999, 1) }, want: 0x50000009},
 		{name: "the shop keeps the heavy", hooks: Hooks{Keeps: func(it Item) bool { return it.TemplateID == heavyTpl }}, want: 0x50000001},
 		{name: "worn next", hooks: Hooks{WearsNext: func(it Item) bool { return it.TemplateID == heavyTpl }}, want: 0x50000001},
+		{name: "fallen back to", hooks: Hooks{FallsBack: func(it Item) bool { return it.TemplateID == heavyTpl }}, want: 0x50000001},
 		{name: "a valuable", hooks: Hooks{Valuable: func(it Item) bool { return it.TemplateID == heavyTpl }}, want: 0x50000001},
 		{name: "a set piece last", hooks: Hooks{KeepsForSet: func(it Item) bool { return it.TemplateID == heavyTpl }}, want: 0x50000001},
 		{name: "only a set piece", hooks: Hooks{KeepsForSet: func(Item) bool { return true }}, want: 0x50000002},

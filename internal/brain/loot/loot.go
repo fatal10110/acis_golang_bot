@@ -122,6 +122,10 @@ type Hooks struct {
 	// WearsNext reports whether the gear errand wears carried item it next
 	// (gear's wearsNext): false, so the overweight recovery may drop it.
 	WearsNext func(it Item) bool
+	// FallsBack reports whether carried item it is a weapon gear falls back to,
+	// at a worn shadow weapon's expiry or the carried shots running out (gear's
+	// FallsBack): false, so the overweight recovery may drop it.
+	FallsBack func(it Item) bool
 	// Valuable reports whether carried item it is a valuable the bot never
 	// drops or sells (valuables' valuable): false.
 	Valuable func(it Item) bool

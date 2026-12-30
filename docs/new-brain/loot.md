@@ -105,6 +105,10 @@ sellable) and a seal stone (weight 0, price 3 to 10, sellable; kept only in Seve
 junk unless the valuables keep them; a seal stone weighs nothing so the shed and the stash never pick it, and only a sale or
 the last places rule moves it. A herb (weight 0, not sellable) is used by the server at the pickup and never reaches the bag.
 
+**The weapon gear falls back to is never shed** (#1699): the overweight recovery asks `Hooks.FallsBack` (gear's
+`FallsBack`) beside `WearsNext`, so every copy stays, as the merchant's sale keeps every copy. An item listed in
+`Loot.Junk` is still dropped. The present brain's shed does not ask it.
+
 ## A ground pile (#1391)
 
 The new brain's loot only. The owner allowed it on 2026-12-26: bots may pick up the adena others left. No bot travels

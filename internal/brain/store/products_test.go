@@ -57,6 +57,7 @@ func TestProductItem(t *testing.T) {
 	}{
 		{name: "a learned target's product", it: sword1, want: true},
 		{name: "equipped", it: func() botclient.Item { i := sword1; i.Equipped = true; return i }()},
+		{name: "the one weapon fallen back to", it: sword1, setup: func(s *srig) { s.rig.s.d.KeepsFallback = func(it Item) bool { return it.ObjectID == sword1.ObjectID } }},
 		{name: "a quest item", it: func() botclient.Item { i := sword1; i.SubCategory = botclient.SubCategoryQuest; return i }()},
 		{name: "augmented", it: func() botclient.Item { i := sword1; i.Augmentation = 7; return i }()},
 		{name: "worn next", it: sword1, setup: func(s *srig) { s.rig.s.d.WearsNext = func(botclient.Item) bool { return true } }},

@@ -88,6 +88,9 @@ type Deps struct {
 	// item; nil: the gear off.
 	Shop                              *shop.Shop
 	WearsNext, KeepsForSet, FallsBack func(it Item) bool
+	// KeepsFallback is gear's answer for the one carried weapon it falls back to, which the
+	// workshop's products store does not list; nil: the gear off.
+	KeepsFallback func(it Item) bool
 	// Orders say whom the bot follows or assists (a GM's order; nil: the panel orders off, and
 	// the bot's party leader only). Trade holds the hand-over's claim; nil: the trade off.
 	Orders *orders.Orders
