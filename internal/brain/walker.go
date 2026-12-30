@@ -36,13 +36,16 @@ import (
 
 // walkLate are the walker's hooks that a feature above combat sets
 // (walk.Hooks: karma and siege areas, the store's stand-up time, the siege
-// taken part in, the spot's dry mark); nil is the feature off.
+// taken part in, the spot's dry mark and ground with a way out); nil is the
+// feature off.
 type walkLate struct {
 	KarmaArea func(pos, dest botclient.Point) func(x, y int) bool
 	SiegeArea func(pos, dest botclient.Point, now time.Time) func(x, y int) bool
 	StoodAt   func() time.Time
 	InSiege   func() bool
 	Dry       func()
+	WayFrom   func(walk.NavPoint) bool
+	GateFrom  func(walk.NavPoint) bool
 }
 
 // kernelParts are the kernel's values of one brain: built on the first call
@@ -160,6 +163,8 @@ func (b *Brain) walker() *walk.Walker {
 				late.Dry()
 			}
 		},
+		WayFrom:  func(p walk.NavPoint) bool { return late.WayFrom == nil || late.WayFrom(p) },
+		GateFrom: func(p walk.NavPoint) bool { return late.GateFrom == nil || late.GateFrom(p) },
 	}
 	w := walk.New(b.world, b.clock, b.log, b.metrics, b.cfg.Nav, hooks)
 	k.walker = w

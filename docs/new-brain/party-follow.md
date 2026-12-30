@@ -139,8 +139,10 @@ member's, the present `tr.follow = true`). `errand/approach.go`: `Visitor.SetPar
 ## The cut off member (#1678)
 
 A member whose walk to its leader ended unreachable asks `spots.LeaveCutOff`: on ground from which
-no gatekeeper and no spot is reachable it recalls (docs/walking.md, "Places no walk leaves"). The
-present brain has no such step.
+no gatekeeper and no spot is reachable it recalls (docs/walking.md, "Places no walk leaves"), and
+once a recall took it nowhere it walks off by water (#1684). That walk keeps the turn of rule
+`follow` wherever the leader is, and a follower takes no swim or drop that ends on such ground. The
+present brain has neither.
 
 ## What is left
 

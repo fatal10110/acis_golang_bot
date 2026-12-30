@@ -153,6 +153,8 @@ const (
 	Flee
 	Idle
 	FollowStill
+	// Leave is the walk off ground with no way, by water (Walker.LeaveGround).
+	Leave
 )
 
 // follows reports whether a walk for p follows the leader, moving or not.
@@ -201,6 +203,17 @@ type segment struct {
 // walkLags is how many recent segments' answer latencies A is the
 // maximum of (docs/walking.md, "One arrival model").
 const walkLags = 8
+
+// swimCache is the standing point of one search run with no avoided columns,
+// what it looked for and its route, nil when it found no landing, set when ok
+// (Walker.SwimOut): from the same point its route is taken again for any land
+// that takes its landing, and its failure for the same swimFor only.
+type swimCache struct {
+	from  location.Location
+	want  SwimFor
+	route []location.Location
+	ok    bool
+}
 
 // Walker walks the bot along routes it checked on its own geodata
 // (docs/navigation.md, "Walker"; D13). It is owned by the brain goroutine: it
@@ -301,6 +314,13 @@ type Walker struct {
 	// landing in reach went out (Walker.LeaveWater), zero before it and
 	// after the bot's next teleport.
 	scrollAt time.Time
+	// recalled is what the walker knows of its own recall casts, leaving its
+	// walk off ground with no way (#1684), ways and gates the verdicts of
+	// Hooks.WayFrom and Hooks.GateFrom by abstract SCC.
+	recalled recalls
+	leaving  leaving
+	ways     verdicts
+	gates    verdicts
 	// pinned is where the server held the bot when its last walk ended
 	// blocked without moving it (its last refused segment stopped at its
 	// start, the server's stop == start, #972), and how many walks in a row
@@ -319,17 +339,10 @@ type Walker struct {
 	// breath logged (Walker.SwimOut), so a pick and the walk from the same
 	// point log it once.
 	swamFrom location.Location
-	// out is the standing point of the last swimOut search run with no
-	// avoided columns, what it looked for and its route, nil when it found
-	// no landing, set when ok (Walker.SwimOut): from the same point its route
-	// is taken again for any land that takes its landing, and its failure
-	// for the same swimFor only.
-	out struct {
-		from  location.Location
-		want  SwimFor
-		route []location.Location
-		ok    bool
-	}
+	// out and off are the last swim out search and the last search for the way
+	// off ground with no way (Walker.SwimOut), apart so that neither drops the
+	// other's failure.
+	out, off swimCache
 	// meter measures the walk for the walking-efficiency metrics.
 	meter walkMeter
 	// weighed is the dry and the swim route length the last plan weighed
@@ -503,6 +516,7 @@ func (w *Walker) walkStep(dest botclient.Point, arrive int32, purpose Purpose, n
 		// The /unstuck was refused or its recall cut short: the bot stands
 		// where it stood, and the walk plans (and asks) again.
 		w.escaping = false
+		w.noteRecall(w.Standing(now), w.escapeAt)
 	}
 	pos := w.Standing(now)
 	// A follower under or over its destination has not arrived (#1672).
@@ -864,6 +878,9 @@ func (w *Walker) planRoute(pos botclient.Point, now time.Time) (botclient.Action
 	w.swimRefused = false
 	// The door count is read before the search reads the door state, so a
 	// door toggled while it runs leaves the route's segments to be checked.
+	if w.purpose == Leave {
+		return w.planLeave(from)
+	}
 	doors := w.nav.DoorChanges()
 	hier := false
 	var route []location.Location
@@ -887,6 +904,12 @@ func (w *Walker) planRoute(pos botclient.Point, now time.Time) (botclient.Action
 					return botclient.Action{}, true
 				}
 				if route, ok := w.SwimOut(from, w.swimFor(), w.landsFor()); ok {
+					w.take(route)
+					return botclient.Action{}, true
+				}
+				// A landing on ground with no way is none (landsFor): a
+				// way to better ground along the shores still is one.
+				if route, ok := w.wayOff(from); ok {
 					w.take(route)
 					return botclient.Action{}, true
 				}
@@ -961,7 +984,7 @@ func (w *Walker) planRoute(pos botclient.Point, now time.Time) (botclient.Action
 // (walkStep). Each ask logs one INFO line, so at most escapeTries in
 // escapeEvery.
 func (w *Walker) walkEscape(pos botclient.Point, reason, why string, now time.Time) (botclient.Action, bool) {
-	if w.escapeRefused || w.escape.Open(now) {
+	if w.escapeRefused || w.escape.Open(now) || w.recallsNowhere(pos) {
 		w.unreachable(reason)
 		return botclient.Action{}, false
 	}
@@ -1008,7 +1031,7 @@ func (w *Walker) swimRoute(from location.Location) ([]location.Location, bool) {
 		return nil, false
 	}
 	route, err := w.plan.Route(from, to)
-	if err != nil || len(route) < 2 {
+	if err != nil || len(route) < 2 || w.endsStranded(from, route[len(route)-1]) {
 		w.swimRefused = w.purpose.follows()
 		return nil, false
 	}
@@ -1082,19 +1105,20 @@ func (w *Walker) swimFor() SwimFor {
 // walk's next plan routes on to its destination from, in the destination's
 // SCC, or reaching it one way for a walk that may take one-way drops
 // (walker.target); any when the destination is in no abstract SCC (a
-// follower's leader in water).
+// follower's leader in water) with a gatekeeper in reach (hasGate). Never
+// ground with no way (#1684).
 func (w *Walker) landsFor() func(NavPoint) bool {
 	h := w.nav.Hier
 	c, ok := w.plan.Locate(toLoc(w.dest))
 	if !ok {
-		return func(NavPoint) bool { return true }
+		return w.hasGate
 	}
 	dest, err := h.Locate(c, nil)
 	if err != nil || dest.Kind() != nav.InSCC {
-		return func(NavPoint) bool { return true }
+		return w.hasGate
 	}
 	return func(land NavPoint) bool {
-		return h.SameSCC(land.M, dest) || w.purpose.drops() && h.Reachable(land.M, dest)
+		return (h.SameSCC(land.M, dest) || w.purpose.drops() && h.Reachable(land.M, dest)) && w.hasWay(land)
 	}
 }
 
@@ -1112,6 +1136,11 @@ func (w *Walker) target(dest botclient.Point) (to location.Location, same, ok bo
 		}
 		same := h.SameSCC(w.pins.Current, m)
 		if !same && (!w.purpose.drops() || m.Kind() == nav.Isolated || !h.Reachable(w.pins.Current, m)) {
+			return location.Location{}, false, false
+		}
+		// A one way drop never takes the bot to ground with no way
+		// (#1684).
+		if !same && !w.hasWay(NavPoint{At: botclient.Point{X: dest.X, Y: dest.Y, Z: int32(c.Z)}, M: m}) {
 			return location.Location{}, false, false
 		}
 		w.pins.Destination = m
@@ -1226,7 +1255,9 @@ func (w *Walker) drop(from location.Location, cur nav.Member) ([]location.Locati
 	cx, cy := engine.GeoX(from.X), engine.GeoY(from.Y)
 	lands := func(c nav.Cell) bool {
 		m, err := h.Locate(c, nil)
-		return err == nil && m.Kind() == nav.InSCC && h.Reachable(cur, m)
+		// Never onto ground with no way: the strip over the basin west
+		// of 22_13_water2 drops into nothing else (#1684).
+		return err == nil && m.Kind() == nav.InSCC && h.Reachable(cur, m) && w.hasWay(NavPoint{At: fromLoc(c.World()), M: m})
 	}
 	if !w.dropInBox(from, lands) {
 		return nil, nav.ErrUnreachable
@@ -1328,6 +1359,7 @@ func (w *Walker) Observe(ev botclient.Event, now time.Time) {
 	if !w.talkAt.IsZero() && now.Sub(w.talkAt) > talkWait {
 		w.talkAt = time.Time{}
 	}
+	w.seeRecall(ev, now)
 	switch e := ev.(type) {
 	case botclient.MoveToLocation:
 		if e.ObjectID != s.ObjectID {
@@ -1449,6 +1481,7 @@ func (w *Walker) Observe(ev botclient.Event, now time.Time) {
 			w.late, w.stale, w.foreignAt = nil, segment{}, time.Time{}
 			w.escapeRefused, w.scrollAt, w.pinned.walks = false, time.Time{}, 0
 			w.shut.n = 0
+			w.recalled, w.leaving = recalls{}, leaving{}
 			w.dest = botclient.Point{}
 		}
 	case botclient.SystemMessage:

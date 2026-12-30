@@ -50,6 +50,7 @@ func wireSpots(b *Brain) {
 	var reported botclient.Reported
 	s.Hooks().Profile = func() charmodel.Profile { return reported.Of(b.world, b.cfg.Travel) }
 	b.walkHooks().Dry = s.Dry
+	b.walkHooks().WayFrom, b.walkHooks().GateFrom = s.WayFrom, s.GateFrom
 	// The row has no stop of its own: alwaysSpots supplied it.
 	b.supplyRule(botclient.FeatureSpots, "spot", rule{run: s.Rule})
 	b.handleEvery("reweighSpot", func(botclient.Event, time.Time) { s.Reweigh() })

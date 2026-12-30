@@ -16,12 +16,14 @@ const swimOutBudget = 5 * walkBudget
 // SwimFor names what a SwimOut search looked for, as its land predicate
 // depends on it: the pick's landing in an SCC that holds a spot within
 // travel (the zero value, ashore), or the landing of a walk to dest
-// (Walker.swimFor, landsFor). A search's failure holds only for the one it
-// ran for.
+// (Walker.swimFor, landsFor), or the landing of the way off ground with no
+// way (off, Walker.wayOff), which searches the shores only. A search's failure
+// holds only for the one it ran for.
 type SwimFor struct {
 	walk  bool
 	dest  botclient.Point
 	drops bool
+	off   bool
 }
 
 // NavPoint is a point on walkable ground and its place in the hierarchy.
@@ -72,7 +74,11 @@ func (w *Walker) SwimOut(from location.Location, want SwimFor, land func(NavPoin
 		return nil, false
 	}
 	fresh := w.plan.Avoid.Len() == 0
-	if o := &w.out; fresh && o.ok && o.from == from {
+	o := &w.out
+	if want.off {
+		o = &w.off
+	}
+	if fresh && o.ok && o.from == from {
 		if o.route == nil && o.want == want {
 			return nil, false
 		}
@@ -82,12 +88,12 @@ func (w *Walker) SwimOut(from location.Location, want SwimFor, land func(NavPoin
 			}
 		}
 	}
-	route, err := w.swimOutSearch(from, land)
+	route, err := w.swimOutSearch(from, want, land)
 	if err != nil || len(route) < 2 {
 		route = nil
 	}
 	if fresh {
-		w.out.from, w.out.want, w.out.route, w.out.ok = from, want, slices.Clone(route), true
+		o.from, o.want, o.route, o.ok = from, want, slices.Clone(route), true
 	}
 	if route == nil {
 		return nil, false
@@ -104,9 +110,10 @@ func (w *Walker) SwimOut(from location.Location, want SwimFor, land func(NavPoin
 // (botclient.SwimOutGate, the one gate of both brains: #1353), released on a
 // panic too: a panic that one bot's supervisor recovers must not leave the gate
 // locked for every other bot's next search.
-func (w *Walker) swimOutSearch(from location.Location, land func(NavPoint) bool) ([]location.Location, error) {
+func (w *Walker) swimOutSearch(from location.Location, want SwimFor, land func(NavPoint) bool) ([]location.Location, error) {
 	h, far := w.nav.Hier, w.plan
 	far.Swim, far.Budget = math.Inf(1), swimOutBudget
+	w.joinShore(&far, want, from.Z)
 	gate := botclient.SwimOutGate()
 	gate.Lock()
 	defer gate.Unlock()
