@@ -81,6 +81,10 @@ func (d *Death) MarkBroke() {
 // it, which Hooks.ChaseRecall times by it. Any other item is none of its. Off:
 // nothing.
 func (d *Death) ScrollSent(a Action, now time.Time) {
+	if d != nil && d.risen.on && a.Item() == scrollOfEscape {
+		// A raised bot's recall, whichever rule read it (Recalling).
+		d.risen.asked = now
+	}
 	if d == nil || a.Item() != scrollOfEscape || d.hooks.TripActive != nil && d.hooks.TripActive() || !d.lead.Teleported {
 		return
 	}

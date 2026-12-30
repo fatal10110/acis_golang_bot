@@ -10,11 +10,12 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/orders"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/status"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trip"
 )
 
 // The death feature's entry (docs/new-brain.md section 1 and section 5): rule
-// "dead" in both tables, the handlers of the death's records (enteredDead,
+// "dead" in both tables, rule "leave" of a raised bot (#1701), the handlers of the death's records (enteredDead,
 // deathMark, deathLog, recordDeath, trail, penaltyLog, revived, and the
 // leader watch "leader"), the calls after a decision (entrySettled,
 // trailRuled, standDieCheck), the hooks of a sent restart, resurrection
@@ -42,12 +43,17 @@ func wireDeath(b *Brain) {
 			Decision: func() string { return b.rules.decision.Rule },
 			Allow:    func(a botclient.Action, now time.Time) bool { return b.pace.Allow(a.Gate(), now) },
 			Stand:    b.sitStand(), Escape: b.walker().Escape(),
+			Walker: b.walker(), StoodAt: b.stoodAt,
+			NearestTown: func(at botclient.Point) *botclient.Point {
+				return peek[*status.Status](b, "status").NearestTown(at)
+			},
 			Combat: peek[*combat.Combat](b, "combat"), Spots: peek[*spots.Spots](b, "spots"),
 			Pvp: peek[*pvp.Pvp](b, "pvp"), Orders: peek[*orders.Orders](b, "orders"),
 		})
 	})
 	r := rule{run: d.Rule}
 	b.supplyRule(botclient.FeatureDeath, "dead", r)
+	b.supplyRule(botclient.FeatureDeath, "leave", rule{run: d.Leave})
 	b.supplyStoreRule(botclient.FeatureDeath, "dead", r)
 
 	// The repeated-death breaker is spots' fact, and farming reads Shuns.

@@ -230,7 +230,12 @@ func (p *Party) raiseStranger(now time.Time) (Action, bool) {
 		p.raiseWhy(ids, reason, now)
 		return Action{}, false
 	}
+	waits := false
 	for _, id := range ids {
+		if p.packHold(id, 0, strangerPackWait, now) {
+			waits = true
+			continue
+		}
 		if p.raiseNeedsWalk(id, skill, now) {
 			p.raiseWhy([]int32{id}, "blocked", now)
 			continue
@@ -242,5 +247,5 @@ func (p *Party) raiseStranger(now time.Time) (Action, bool) {
 		p.raiseWhy([]int32{id}, "raising", now)
 		return p.raiseCast(id, skill, scroll, now), true
 	}
-	return Action{}, false
+	return Action{}, waits && !p.death.MustLeave(now)
 }

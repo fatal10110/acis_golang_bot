@@ -127,6 +127,13 @@ type Deps struct {
 	// Escape is the walker's breaker of every /unstuck the bot sends; nil is
 	// a breaker of its own, which no brain gives (the walker's is the one).
 	Escape *walk.Breaker
+	// Walker walks a raised bot out to NearestTown where it reads no Scroll of
+	// Escape (rule "leave"); nil: it does not walk. StoodAt is when the bot last
+	// stood up (the kernel's record); nil: never.
+	Walker  *walk.Walker
+	StoodAt func() time.Time
+	// NearestTown is the town nearest at, nil for none; a nil func knows none.
+	NearestTown func(at botclient.Point) *botclient.Point
 	// Combat gives the target the bot engaged, which names its killer; nil is
 	// combat off, none.
 	Combat *combat.Combat
@@ -153,11 +160,15 @@ type Death struct {
 	allow   func(a Action, now time.Time) bool
 	stand   *kit.SitStand
 	escape  *walk.Breaker
-	combat  *combat.Combat
-	spots   *spots.Spots
-	pvp     *pvp.Pvp
-	orders  *orders.Orders
-	hooks   Hooks
+	walker  *walk.Walker
+	stoodAt func() time.Time
+	// nearestTown is Deps.NearestTown.
+	nearestTown func(at botclient.Point) *botclient.Point
+	combat      *combat.Combat
+	spots       *spots.Spots
+	pvp         *pvp.Pvp
+	orders      *orders.Orders
+	hooks       Hooks
 
 	// settled is whether the session made a decision (entrySettled): a Die
 	// before it is one the bot entered the world with.
@@ -188,6 +199,8 @@ type Death struct {
 	trail  trail
 	// lead is the party leader the bot follows and its loss (rule "leader").
 	lead Watch
+	// risen is the life of a bot raised where it fell (rule "leave").
+	risen risen
 }
 
 // New returns the death feature for the bot of d.World.
@@ -201,7 +214,7 @@ func New(d Deps) *Death {
 	return &Death{
 		w: d.World, persona: d.Persona, cfg: d.Cfg, log: d.Log, build: d.Build, rule: d.Decision, allow: d.Allow,
 		stand: d.Stand, escape: d.Escape, combat: d.Combat, spots: d.Spots, pvp: d.Pvp, orders: d.Orders,
-		hooks: d.Hooks,
+		hooks: d.Hooks, walker: d.Walker, stoodAt: d.StoodAt, nearestTown: d.NearestTown,
 	}
 }
 
@@ -357,7 +370,9 @@ func (d *Death) Revived(e botclient.Revive, now time.Time) {
 	a := d.answered
 	d.answered, d.restarted = answer{}, false
 	d.waited = false
+	d.risen = risen{}
 	if a.ok {
+		d.rose(now)
 		p := d.w.Self.Position(now)
 		d.info("bot: resurrected", "character", d.w.Self.Name, "reviver", a.reviver,
 			"dead_s", int(a.dead.Seconds()), "x", p.X, "y", p.Y, "z", p.Z, "party", d.w.Party.In())

@@ -65,7 +65,11 @@ func wireSupplyTrip(b *Brain) {
 	b.supplySent("supplyTripSent", []botclient.ActionKind{botclient.ActUseItem}, s.Sent)
 
 	if h := peek[*combat.Combat](b, "combat").Hooks(); h != nil {
-		h.Escaping = s.Escaping
+		// A raised bot's recall (death's rule "leave") holds the fight as the
+		// trip's does.
+		h.Escaping = func(now time.Time) bool {
+			return s.Escaping(now) || peek[*death.Death](b, "death").Recalling(now)
+		}
 	}
 	if h := peek[*spots.Spots](b, "spots").Hooks(); h != nil {
 		h.Preparing = s.Preparing

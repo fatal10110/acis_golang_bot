@@ -176,6 +176,12 @@ head back is armed from the record, not from the applied world.
 it runs with no member of the party dead ([members](../parties/members.md#events)). It reads death's combat
 zone fact (`InCombatZone`) and pvp's war mark and opponent records.
 
+**The raised bot** (#1701) is death's: rule `leave` (`death/raised.go`), the new brain's alone, the row
+right after `raise` (`NewRuleNames`). Rule `raise` reads three facts of death: `Recalling` (a raised bot's
+Scroll of Escape is under way: it sends nothing), `Overrun` (the pack it waits out at a corpse) and
+`MustLeave` (it does not hold its turn then). The combat feature's `Escaping` hook is the supply trip's
+recall or death's.
+
 **Before the first rule.** `endJoinTrip`, `partyStrandTick`, `carryTick`, `headBackTick`, the filter
 `playerTown` (`TownTick`: the errands marked stays wait) and `tripToBotLeader`, in the slots of
 `beforeFirstRule`. The wake sources are the follow's re-path, the defend plan and the strand's settle.
