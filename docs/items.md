@@ -419,6 +419,9 @@ picks one per persona.
   only when they reach the trip target (I3). A few looted D shots must not switch the bot to a D
   weapon it cannot keep charged. While a weapon's grade is obtainable only from carried shots, the
   weapon it replaced is kept, not junk, so the bot can switch back when the shots run out.
+  The new brain ranks a weapon **to buy** by carried shots only when it fires the wielded
+  weapon's (#1682): each weapon has its own trip target, so a stock between two of them would
+  charge the weaker one alone.
   The travel map indexes every buylist with an NPC id, spawned or not (`shop.go` `indexShops`), and
   the unspawned Sales Cat's list sells D shots, so unspawned lists must not count. The clan crafter
   plan (M9) adds "the clan crafter can make this grade now" as a second source.
@@ -557,6 +560,13 @@ grocer lists).
   enchant gain stay. The model wears each piece at its enchant level and at the bot's Expertise, so
   the server's enchant function and grade penalty apply (#1141); planning the next grade's gear, at
   the next Expertise level.
+  - The new brain values **weapons and shields without what comes and goes on the bot** (#1687,
+    `armsValuer`): no calibration by the reported stats and no effects (buffs, toggles), only
+    class, level, passives, worn gear and dyes. Which of HP and MP limits a kill decides between
+    two weapons, a buff that moves defence or max MP tips it, and two near-equal grade D bows then
+    changed places all night. The PvP weight's norms are those of the best weapon the bot has, with
+    no shield, not of the wielded one, so wielding the other changes no order. The present brain
+    still values weapons by the calibrated model.
   - A set's bonus is the value its set skill adds (and its shield skill with the shield worn), so a
     Demon set (−270 max HP) is worth less than a Doom Robe set to a low-HP dark mystic;
     `Gear.SetBonus` only adds its fraction of the stat score as a tie-break.

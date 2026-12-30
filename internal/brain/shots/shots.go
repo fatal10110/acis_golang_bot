@@ -251,6 +251,13 @@ func (s *Shots) ShotsFor(w Weapon) []int32 {
 	return ids
 }
 
+// Fires reports whether weapon w fires the shots the wielded weapon does, so the
+// same stock charges either. Off, or with nothing wielded: false.
+func (s *Shots) Fires(w Weapon) bool {
+	ww, ok := s.Worn()
+	return ok && slices.Equal(s.ShotsFor(ww), s.ShotsFor(w))
+}
+
 // Worn is the weapon the bot wields; ok false when it wields none. It reads the
 // raw equipment, as the gear model does, never the scored one. Off: none.
 func (s *Shots) Worn() (Weapon, bool) {
@@ -394,8 +401,7 @@ func (s *Shots) Backed(w Weapon, carried bool) bool {
 	if have >= s.Target(w) {
 		return true
 	}
-	ww, ok := s.Worn()
-	return ok && slices.Equal(s.ShotsFor(ww), ids)
+	return s.Fires(w)
 }
 
 // CarriedOnly reports whether the weapon of template id is charged only by the

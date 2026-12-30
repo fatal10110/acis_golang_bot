@@ -3,6 +3,7 @@ package gear
 import (
 	"cmp"
 	"maps"
+	"math"
 	"slices"
 
 	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
@@ -59,6 +60,10 @@ type gearModel struct {
 	// PvP side aheadOf; nil before the first asked for.
 	ahead   *gearModel
 	aheadOf *pvpSide
+	// arms is this model uncalibrated, for weapons and shields (armsValuer),
+	// made with the PvP side armsOf; nil before the first asked for.
+	arms   *gearModel
+	armsOf *pvpSide
 }
 
 // valueKey is an arrangement the model valued: the template and enchant level
@@ -152,6 +157,92 @@ func (v *gearModel) gradeAhead() *gearModel {
 	}
 	v.ahead, v.aheadOf = &a, v.pvp
 	return v.ahead
+}
+
+// armsValuer is the model the bot's weapons and shields are valued by
+// (pieceScore): the gear model without what comes and goes on the bot, its
+// calibration by the reported stats and the effects on it (buffRates). The
+// order of two weapons follows whichever of HP and MP limits the kill
+// (charmodel.Value), which a buff that moves the bot's defence or MaxMP tips:
+// valued as the stats stand, two bows changed places with every such buff, and
+// every shot spent frees the take-off guard (errandState.off), so the bot
+// swapped them all night (#1687). The class, level, passives, worn gear and
+// dyes still count, and its norms hold whichever weapon is wielded (armsNorms).
+// Armor stays on the calibrated model (valuer, setValuer).
+func (g *Gear) armsValuer() *gearModel {
+	v := g.presentValuer()
+	if v == nil {
+		return nil
+	}
+	switch {
+	case v.arms == nil || v.armsOf != v.pvp:
+		v.arms, v.armsOf = g.uncalibrated(v), v.pvp
+	case v.arms.gen != v.gen:
+		g.armsNorms(v.arms, v.gen)
+	}
+	if g.ahead {
+		return v.arms.gradeAhead()
+	}
+	return v.arms
+}
+
+// uncalibrated is v uncalibrated and without the effects on the bot, its
+// values and its norms its own (armsNorms).
+func (g *Gear) uncalibrated(v *gearModel) *gearModel {
+	a := *v
+	a.calib, a.build.Funcs = charmodel.Calibration{}, g.passiveFuncs()
+	a.values, a.worn, a.enchant, a.funcs = make(map[valueKey]float64), nil, nil, nil
+	a.ahead, a.aheadOf, a.arms, a.armsOf = nil, nil, nil, nil
+	if v.pvp != nil {
+		p := *v.pvp
+		p.values = make(map[valueKey]float64)
+		a.pvp = &p
+	}
+	g.armsNorms(&a, v.gen)
+	return &a
+}
+
+// armsNorms sets arms model a's norms at world generation gen, those of the
+// best of the weapons the bot has, wielded or in the bag, with no shield: the
+// same whichever it wields. The PvP side is blended by the ratio of the two
+// (delta), so norms of the wielded weapon alone put two weapons in another
+// order with each of them wielded, and a bot that weighs PvP swapped them
+// (#1687). The norm is the size of the best value, also where no weapon's
+// fight pays off (worthOn, common unbuffed): the PvE side stays a fraction
+// next to the PvP one.
+func (g *Gear) armsNorms(a *gearModel, gen uint64) {
+	m := g.travel()
+	a.gen = gen
+	bare := g.rawWorn()
+	bare[botclient.SlotWeapon], bare[botclient.SlotShield] = botclient.Item{}, botclient.Item{}
+	value := func(w *botclient.Worn) (float64, float64) {
+		o := a.dressed(w, true, charmodel.NoShot)
+		if a.pvp == nil {
+			return a.value(m, o), 0
+		}
+		return a.value(m, o), a.pvpValue(m, o)
+	}
+	best, pvp := value(&bare)
+	for _, it := range g.d.World.Inventory.Items {
+		if _, ok := m.Weapons()[it.TemplateID]; !ok {
+			continue
+		}
+		w := bare
+		w[botclient.SlotWeapon] = it
+		x, p := value(&w)
+		best, pvp = max(best, x), max(pvp, p)
+	}
+	norm := math.Abs(best)
+	if norm == 0 {
+		norm = 1
+	}
+	if norm == a.norm && (a.pvp == nil || pvp == a.pvp.norm) {
+		return
+	}
+	a.norm, a.ahead = norm, nil
+	if a.pvp != nil {
+		a.pvp.norm = pvp
+	}
 }
 
 // presentValuer is valuer at the bot's own Expertise level.
@@ -393,6 +484,9 @@ func (g *Gear) pieceScoreBy(w *botclient.Worn, gi *botclient.GearItem, it botcli
 	tmpl := gi.Tmpl()
 	stat := c.EffectiveWeights().Score(&tmpl, int(it.Enchant))
 	v := g.valuer()
+	if botclient.SlotOf(gi.Part()) == botclient.SlotWeapon || gi.Part() == botclient.PartLHand {
+		v = g.armsValuer()
+	}
 	if v == nil {
 		return stat
 	}
@@ -408,6 +502,9 @@ func (g *Gear) pieceScoreBy(w *botclient.Worn, gi *botclient.GearItem, it botcli
 	with := base
 	it.TemplateID, it.BodySlot = tmpl.ID, gi.Part()
 	with[s] = it
+	if s == botclient.SlotWeapon {
+		carried = g.ownShots(tmpl.ID, it, carried)
+	}
 	shot := g.shotIn(v, &with, carried)
 	baseShot := shot
 	if s == botclient.SlotWeapon {

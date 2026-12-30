@@ -263,9 +263,20 @@ func (g *Gear) beatsAsBy(v *gearModel, it Item, gi botclient.GearItem, w *Worn, 
 		return false
 	}
 	if s == slotWeapon {
-		gain, value = g.shotValues(id, cur.TemplateID, gs, cs, gain, value, carried)
+		gain, value = g.shotValues(id, cur.TemplateID, gs, cs, gain, value, g.ownShots(id, it, carried), carried)
 	}
 	return gain > value
+}
+
+// ownShots reports whether the shots the bot carries count towards keeping weapon
+// id, weighed as carried item it, charged; carried as beatsAsBy has it. A weapon
+// the bot does not have, to buy or fetch, counts them only when it fires the
+// wielded weapon's shots, which any stock backs alike: each weapon of other shots
+// has its own trip target (Shots.Target, more shots for more a swing or a faster
+// one), so a stock between two would charge the weaker alone and have it bought
+// before the stronger one (#1682). A shadow weapon is wielded once rented.
+func (g *Gear) ownShots(id int32, it Item, carried bool) bool {
+	return carried && (it.ObjectID != 0 || view.IsShadow(g.travel(), id) || g.d.Shots.Fires(g.d.Shots.WeaponOf(id)))
 }
 
 // leavesUnlisted reports whether weapon gi replaces a worn weapon of a type class does
@@ -551,17 +562,17 @@ func (g *Gear) shotIn(v *gearModel, w *Worn, carried bool) charmodel.Shot {
 // shots do not tell apart, such as a two-handed weapon against a one-handed one and its
 // shield. For any other role the model's scores already value each weapon charged with
 // its shot (pieceScore, shotIn), and the values stay as they are.
-func (g *Gear) shotValues(id, cur int32, gs, cs, gain, value float64, carried bool) (float64, float64) {
+func (g *Gear) shotValues(id, cur int32, gs, cs, gain, value float64, own, carried bool) (float64, float64) {
 	f := g.d.Persona.Gear.ShotFactor
 	if v := g.valuer(); f <= 1 || v != nil && !v.tank {
 		return gain, value
 	}
 	sh := g.d.Shots
-	backed := func(id int32) bool {
+	backed := func(id int32, carried bool) bool {
 		_, ok := g.travel().Weapons()[id]
 		return ok && sh.Backed(sh.WeaponOf(id), carried)
 	}
-	switch gb, cb := backed(id), backed(cur); {
+	switch gb, cb := backed(id, own), backed(cur, carried); {
 	case gb && !cb:
 		gain += gs * (f - 1)
 	case cb && !gb:

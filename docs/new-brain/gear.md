@@ -50,6 +50,11 @@ still counts them. A weapon no shot source has shots for is charged once the car
 its trip target, which is higher for more shots a swing or a faster one: a stock between two targets
 charged the weaker weapon alone, so the plan wanted it over the better one the bot kept, and the
 better one again as the stock moved.
+**Nor do they rank a weapon to buy of other shots than the wielded one's** (#1682, `ownShots`, new
+brain only): with no weapon or one of another grade wielded, such a candidate is weighed uncharged
+unless a source has its shots, so two of them rank by what they are, not by where the stock stands
+between their targets. A carried weapon still counts its shots (the errand's switch at the target),
+and so does one firing the wielded weapon's shots and a shadow weapon to rent.
 
 `bagFills` and `jewelryCap` (`lootslots.go`) are here too: loot's `BeatsWorn` is "gear's `beats` and
 not `bagFills`" (docs/new-brain.md section 5). Loot's own `spareJewelry` stays loot's problem; gear needs
@@ -71,6 +76,17 @@ callers, which use `armorGainBy` directly. The errand lane adds it if `ruleGear`
   `Persona.Role` and `Persona.ServitorLines`, as the present `presentValuer` builds `buildKey`; the build's
   kit (`Gear`, `Heals`, `Rotation`, `Melee`) comes from `Deps.Build`. The key needs no compile, so the model's
   cache check costs what it did.
+- **Weapons and shields are valued uncalibrated (`armsValuer`, #1687), not as the present brain does.**
+  `pieceScoreBy` takes `uncalibrated(presentValuer())` for the weapon slot and the shield: no calibration by
+  the reported stats, no `buffRates`, norms of its own (below). With the calibrated model two bows' order follows
+  the limit of the kill (HP or MP), a buff moves it, and the take-off guard does not hold against that: its
+  stamp is freed by every shot spent. Armor stays calibrated (the present verdicts, the spot, `setSwapBand`).
+- **The arms norms are not the wielded weapon's (`armsNorms`).** PvP is blended by the ratio of the value norm
+  to the PvP norm (`delta`), so norms of the wielded arms put two weapons in one order with the first wielded
+  and in the other with the second: a bot with `PvPPolicy.GearWeight` above 0 swapped them again. Both norms
+  are the best over the weapons the bot has, worn or carried, with no shield, remade as they come and go. The
+  value norm is the size of that value, also below 0 (unbuffed, no weapon's fight may pay off), so the PvE
+  side stays a fraction beside the PvP one.
 - **The rates.** `withRates`, `rateCache` and `rateSources` are not ported: `botclient.Reported` (the combat
   lane's export) is the same function with its own cache, and `Gear` owns one.
 - **`refused`.** The errand writes it, but the beats, the pools, the plan and its cache read it. It lives on

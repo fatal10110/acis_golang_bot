@@ -277,7 +277,7 @@ func TestShotValues(t *testing.T) {
 				tt.mod(r)
 				r.rebuild()
 			}
-			g, v := r.g.shotValues(tt.id, tt.cur, gs, cs, gain, value, true)
+			g, v := r.g.shotValues(tt.id, tt.cur, gs, cs, gain, value, true, true)
 			if g != tt.wantG || v != tt.wantV {
 				t.Errorf("shotValues = %v, %v, want %v, %v", g, v, tt.wantG, tt.wantV)
 			}
