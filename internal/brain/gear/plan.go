@@ -141,7 +141,8 @@ func (g *Gear) gearPlan() (ids, set []int32) {
 
 // planGear is gearPlan with the grade jump's goal priced at jump; 0 for none, which
 // buys every piece that beats the worn one. The last plan is returned again, copied,
-// while every input it read holds (planCache).
+// while every input it read holds (planCache); a plan computed anew asks each thing of
+// the unchanged bot once (planMemo).
 func (g *Gear) planGear(jump int64) (ids, set []int32) {
 	p := &g.d.Persona.Gear
 	if !p.Buy || !p.Equip || g.travel() == nil {
@@ -149,10 +150,11 @@ func (g *Gear) planGear(jump int64) (ids, set []int32) {
 		return nil, nil
 	}
 	c := &g.plan[g.planSlot()]
-	was := g.planning
-	g.planning = true
-	defer func() { g.planning = was }()
+	was, memo := g.planning, g.memo
+	g.planning, g.memo = true, nil
+	defer func() { g.planning, g.memo = was, memo }()
 	if in := g.planInputsOf(jump); !c.holds(g, &in) {
+		g.memo = &planMemo{}
 		ids, set := g.freshPlan(jump)
 		c.keep(g, in, ids, set)
 	}
@@ -236,9 +238,17 @@ func (g *Gear) freshPlan(jump int64) (ids, set []int32) {
 	score := func(gi *botclient.GearItem) float64 {
 		return g.pieceScoreBy(&w, gi, Item{}, !rented || slotOf(gi.Part()) != slotWeapon)
 	}
+	// Each piece is scored once, not at every comparison of the sort.
+	scores := make(map[int32]float64, len(ids))
+	if len(ids) > 1 {
+		for _, id := range ids {
+			gi := gear[id]
+			scores[id] = score(&gi)
+		}
+	}
 	slices.SortStableFunc(ids, func(x, y int32) int {
 		gx, gy := gear[x], gear[y]
-		return cmp.Or(cmp.Compare(slotOf(gx.Part()), slotOf(gy.Part())), cmp.Compare(score(&gy), score(&gx)), cmp.Compare(class.WeaponRank(gx.Kind()), class.WeaponRank(gy.Kind())))
+		return cmp.Or(cmp.Compare(slotOf(gx.Part()), slotOf(gy.Part())), cmp.Compare(scores[y], scores[x]), cmp.Compare(class.WeaponRank(gx.Kind()), class.WeaponRank(gy.Kind())))
 	})
 	return ids, set
 }

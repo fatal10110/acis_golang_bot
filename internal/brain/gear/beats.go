@@ -276,7 +276,7 @@ func (g *Gear) beatsAsBy(v *gearModel, it Item, gi botclient.GearItem, w *Worn, 
 // one), so a stock between two would charge the weaker alone and have it bought
 // before the stronger one (#1682). A shadow weapon is wielded once rented.
 func (g *Gear) ownShots(id int32, it Item, carried bool) bool {
-	return carried && (it.ObjectID != 0 || view.IsShadow(g.travel(), id) || g.d.Shots.Fires(g.d.Shots.WeaponOf(id)))
+	return carried && (it.ObjectID != 0 || view.IsShadow(g.travel(), id) || g.shotFires(id))
 }
 
 // leavesUnlisted reports whether weapon gi replaces a worn weapon of a type class does
@@ -444,7 +444,16 @@ func (g *Gear) KeptWeapon(w *Worn) Item {
 func (g *Gear) keptWeapon(w *Worn) Item {
 	bare := *w
 	bare[slotWeapon] = Item{}
-	return g.bestWeapon(&bare, func(it Item) bool { return g.upgrade(it, &bare) })
+	m := g.memo
+	if m != nil && m.keptIn != nil && *m.keptIn == bare {
+		return m.kept
+	}
+	kept := g.bestWeapon(&bare, func(it Item) bool { return g.upgrade(it, &bare) })
+	if m != nil {
+		in := bare
+		m.keptIn, m.kept = &in, kept
+	}
+	return kept
 }
 
 // bestWeapon is the best carried weapon ok takes, scored in the weapon slot of w without
@@ -555,7 +564,7 @@ func (g *Gear) shotIn(v *gearModel, w *Worn, carried bool) charmodel.Shot {
 	if id == 0 || v.tank || g.d.Persona.Gear.ShotFactor <= 1 || m == nil {
 		return charmodel.NoShot
 	}
-	if _, ok := m.Weapons()[id]; !ok || !sh.Backed(sh.WeaponOf(id), carried) {
+	if _, ok := m.Weapons()[id]; !ok || !g.shotBacked(id, carried) {
 		return charmodel.NoShot
 	}
 	magic := v.role.Kind == charmodel.Support || v.role.Attack.Magic
@@ -570,7 +579,7 @@ func (g *Gear) shotIn(v *gearModel, w *Worn, carried bool) charmodel.Shot {
 		return charmodel.Soulshot
 	}
 	table := sh.Table()
-	for _, s := range sh.ShotsFor(sh.WeaponOf(id)) {
+	for _, s := range g.shotsOf(id) {
 		if table[s].Kind() == datapack.EtcBlessedSpiritshot && (sh.Sourced(s) || carried && view.Carried(g.d.World, s) > 0) {
 			return charmodel.BlessedSpiritshot
 		}
@@ -594,10 +603,9 @@ func (g *Gear) shotValues(id, cur int32, gs, cs, gain, value float64, own, carri
 	if v := g.valuer(); f <= 1 || v != nil && !v.tank {
 		return gain, value
 	}
-	sh := g.d.Shots
 	backed := func(id int32, carried bool) bool {
 		_, ok := g.travel().Weapons()[id]
-		return ok && sh.Backed(sh.WeaponOf(id), carried)
+		return ok && g.shotBacked(id, carried)
 	}
 	switch gb, cb := backed(id, own), backed(cur, carried); {
 	case gb && !cb:
