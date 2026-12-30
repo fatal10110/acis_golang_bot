@@ -320,8 +320,9 @@ func (w *Workshop) info(msg string, args ...any) {
 
 // Wire wraps the persona's keep hook (Holds) with the workshop's (workshopHold), after the
 // persona's own and the clan member's: the gear errand wears neither a piece bought to
-// crystallize (bought) nor an ingredient of the Crystal C batch (#982). The persona is the
-// brain's own copy, so the wrap never stacks across sessions. Off: nothing.
+// crystallize (bought) nor an ingredient of the Crystal C batch (#982), except the batch
+// sword held to fall back to once no weapon is worn (multisell's HeldBare, #1707). The
+// persona is the brain's own copy, so the wrap never stacks across sessions. Off: nothing.
 func (w *Workshop) Wire() {
 	if !w.on() || w.d.Persona.Workshop.TownMax <= 0 {
 		return
@@ -331,7 +332,7 @@ func (w *Workshop) Wire() {
 	p.Holds = func(world *botclient.World, it Item) Hold {
 		h := w.keptHold(world, it)
 		h.Keep = h.Keep || w.crystalLoot(it)
-		h.NoWear = h.NoWear || w.bought[it.ObjectID] || w.d.Crafting.BatchGear(it.TemplateID)
+		h.NoWear = h.NoWear || w.bought[it.ObjectID] || w.d.Crafting.BatchGear(it.TemplateID) && !w.d.Multisell.HeldBare(it)
 		return h
 	}
 }

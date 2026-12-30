@@ -188,6 +188,8 @@ delete.
    bot carries to fall back to. Once withdrawn, the best carried copy is the one held. The Crystal C stock floor
    (`crystalCDue`) does not count the held weapon as Crystal C to come, and the Crystal C batch does not count it as
    one of its swords already carried (#1704, `multisell.md`). The stock floor still counts a piece gear wears next.
+   The keep hook lets the gear errand wear the held weapon, a sword of the batch too, once the shadow weapon has
+   expired (#1707, `multisell.md`).
 
 ## For store-sessions-port (done: `storesessions.md`)
 

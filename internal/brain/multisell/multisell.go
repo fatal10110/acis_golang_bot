@@ -97,6 +97,10 @@ type Multisell struct {
 	ex    exchangeErrand
 	// asking is set while KeepsFallback runs: Planned answers none.
 	asking bool
+	// held is the object id KeepsFallback last named with a weapon worn, the weapon held
+	// still once the slot is empty (HeldBare); 0 for none. It stays while that object is
+	// worn itself, so it is held again if it is taken off.
+	held int32
 }
 
 // New is the multisell feature of the bot d describes.
