@@ -17,3 +17,14 @@ func ArmorForgetTravel() *TravelMap {
 	m.craftItems = indexCraftItems(m.recipes)
 	return m
 }
+
+// ArmorForgetDroppedTravel is ArmorForgetTravel with a monster that drops the Crafted Leather, so
+// that the book never waits for its recipe.
+func ArmorForgetDroppedTravel() *TravelMap {
+	m := ArmorForgetTravel()
+	if m.drops == nil {
+		m.drops = make(map[int32][]ItemDrop)
+	}
+	m.drops[1] = append(m.drops[1], ItemDrop{item: ArmorLeather, each: 0.1})
+	return m
+}
