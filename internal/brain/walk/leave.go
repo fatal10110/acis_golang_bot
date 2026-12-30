@@ -202,6 +202,10 @@ func (w *Walker) startLeaving(pos botclient.Point, why string, now time.Time) (b
 		if w.purpose == Leave && w.status == Unreachable && now.Sub(w.endedAt) < walkRetry {
 			return botclient.Action{}, false
 		}
+		// The columns another walk's refused segments left are not this
+		// one's (reset): in a passage one cell wide they cut the only way,
+		// for good, and a search under them is never cached.
+		w.plan.Avoid.Clear()
 		w.size()
 		route, ok := w.wayOff(toLoc(pos))
 		if !ok {

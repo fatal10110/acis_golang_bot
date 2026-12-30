@@ -488,7 +488,8 @@ With `Hooks.WayFrom` (`spots.WayFrom`: a gatekeeper or a spot reachable) a follo
 that ends on dry ground with no way: no one way drop onto it (`Walker.drop`, and `Walker.target`
 toward a leader down there), no swim that ends on it from ground with a way or from the water
 (`endsStranded`), and no swim out that lands on it (`landsFor`). A swim whose end has a way may
-cross such ground, as the way off does. A bot already on it moves as before.
+cross such ground, as the way off does. A bot already on it swims and walks as before, and takes no
+one way drop to more of it.
 
 The drop was the way in: from the strip over the basin (x 65528, ground that reaches the basin and
 is reached from no abstract SCC) a follow plan drops into the nearest one it reaches, the basin.
