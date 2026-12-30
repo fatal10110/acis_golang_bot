@@ -9,15 +9,48 @@ import (
 // carried item it is the one weapon the bot holds to fall back to, which no exchange
 // counts or takes (#1704). Gear asks the persona's keep hook, and the workshop's asks
 // Planned back, so while this runs Planned answers none: the question does not loop, and
-// the Crystal C batch, whose swords are never worn, does not hide the weapon. It is
-// crafting's Deps.KeepsFallback. Off: false.
+// the Crystal C batch, whose swords the gear errand does not wear, does not hide the
+// weapon.
+//
+// The weapon it names is remembered. With the weapon slot empty gear names none, so the
+// remembered one is the weapon held still (HeldBare, #1707): a worn shadow weapon that
+// expires leaves it out of the exchange until it is worn. It is crafting's
+// Deps.KeepsFallback. Off: false.
 func (m *Multisell) KeepsFallback(it botclient.Item) bool {
 	if !m.on() {
 		return false
 	}
+	if m.bareHanded() {
+		return m.HeldBare(it)
+	}
 	m.asking = true
 	defer func() { m.asking = false }()
-	return m.d.Gear.KeepsFallback(it)
+	kept := m.d.Gear.KeepsFallback(it)
+	switch {
+	case kept:
+		m.held = it.ObjectID
+	case it.ObjectID == m.held && !it.Equipped:
+		m.held = 0
+	}
+	return kept
+}
+
+// HeldBare reports whether the bot wears no weapon and carried item it is the one it held
+// to fall back to (KeepsFallback): the workshop's keep hook lets the gear errand wear it,
+// a sword of the Crystal C batch too. It asks neither gear nor the keep hook, so the hook
+// may ask it. Off: false.
+func (m *Multisell) HeldBare(it botclient.Item) bool {
+	return m.on() && it.ObjectID != 0 && it.ObjectID == m.held && m.bareHanded()
+}
+
+// bareHanded reports whether the bot wears no weapon.
+func (m *Multisell) bareHanded() bool {
+	for _, it := range m.d.World.Inventory.Items {
+		if it.Equipped && botclient.SlotOf(it.BodySlot) == botclient.SlotWeapon {
+			return false
+		}
+	}
+	return true
 }
 
 // Spare is the units of gear template t the bot carries unequipped that an exchange may

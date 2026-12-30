@@ -145,7 +145,8 @@ func (c *Crafting) CrystalExchange() (multisell.Offer, bool) {
 }
 
 // BatchGear reports whether template t is a sword of the planned Crystal C batch
-// (CrystalExchange): the gear errand never wears it (the workshop's keep hook says so). Off:
+// (CrystalExchange): the gear errand does not wear it (the workshop's keep hook says so),
+// but for the one held to fall back to once no weapon is worn (multisell's HeldBare). Off:
 // false.
 func (c *Crafting) BatchGear(t int32) bool {
 	if !c.workshops() || c.d.Planned == nil {

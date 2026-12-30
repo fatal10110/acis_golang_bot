@@ -91,7 +91,14 @@ the visit was planned).
   stays: the bot augments nothing.
 - **The question and the plan.** Gear asks the persona's keep hook, and the workshop's asks `Planned` back. While
   `Multisell.KeepsFallback` runs, `Planned` answers none: the question does not loop, and the batch, whose swords
-  are never worn (`BatchGear`), does not hide the weapon.
+  the gear errand does not wear (`BatchGear`), does not hide the weapon.
+- **A shadow weapon that expires (#1707).** With the weapon slot empty gear names no weapon to fall back to, so
+  `KeepsFallback` remembers the object it last named with a weapon worn (forgotten when gear, with another weapon
+  worn, no longer names it) and answers for it while the slot is empty:
+  the batch goes on leaving it out, and the choose sends nothing that could take it. The workshop's keep hook asks
+  `Multisell.HeldBare`, which reads that object only and asks gear nothing, and lets the gear errand wear it, a
+  batch sword too. A bot that wore no weapon in this session holds none, and its batch swords stay unworn. The
+  memory is the session's: a relog between the expiry and the equip loses it.
 - **A bought sword can be the one held.** A bot under a shadow weapon with no permanent weapon as good as a batch
   sword holds one of the two it bought, so it buys a third and keeps it.
 - **`priceExchange` and `Trip.Choose` are not changed.** A row of list 1001 takes single swords, and only a class

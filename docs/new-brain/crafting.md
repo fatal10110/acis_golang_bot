@@ -74,7 +74,8 @@ silently); it shares the craft gate (`CraftGap` and the jitter) with crafts, so 
 adds no sender of its own.
 
 **The crystal supply** (`crystal_c.go`, `crystal_supply.go`): the exports the other features read. `CrystalGearWants`
-(the needs provider `crafting`, below), `CrystalExchange` and `BatchGear` (the multisell's C batch: `CrystalBatch`),
+(the needs provider `crafting`, below), `CrystalExchange` and `BatchGear` (the multisell's C batch: `CrystalBatch`; the gear errand wears no batch sword
+but the one held to fall back to once no weapon is worn, #1707, `multisell.md`),
 `GearWork`, `BuyGear`, `DGear`, `Released`, `CrystalDShort`, `NoteBuy` (the shop's buy note) and `NoteShopGear`.
 What they read of the workshop and the store (the workshop's keep sets, `loot`, `worth`, `unwanted`, the aged and
 bought marks, the buy list) is `Hooks.Workshop` (`WorkshopReads`, a struct of funcs); the workshop and store lanes
