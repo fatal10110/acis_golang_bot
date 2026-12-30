@@ -216,7 +216,7 @@ whose revised tag (section 2) names it, so a spec of two features counts in both
 | 6 | `playerhunting` | player hunting | `pvp_finding.go` (the challenge is in it) | 436 | hunt, challenge | 0 |
 | 7 | `internal/brain` | — | kernel (`alarm.go`, `brain.go`, `build.go`, `holds.go`, `rules.go`), `hunter.go`, `decodeskip.go` | 3,835 | — | 45 |
 
-The play table has 75 rows; the store's table has 6 more, which repeat five of them and add
+The play table has 75 rows of the present brain and one of its own (`leave`, #1701); the store's table has 6 more, which repeat five of them and add
 `store`. The hunter's 19 features hold 27 of the 75 (`dead`, `prompt`, `command`, `critical`,
 `guard`, `heal`, `servitor`, `outnumbered`, `sweep`, `corpse`, `chat`, `shots`, `overweight`,
 `attacked`, `overweight hold`, `recover`, `rest`, `summon`, `rebuff`, `buffpotion`, `stay`, `loot`,

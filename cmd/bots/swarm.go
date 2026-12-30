@@ -21,6 +21,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botnames"
 	"github.com/fatal10110/acis_golang_bot/internal/botparty"
 	"github.com/fatal10110/acis_golang_bot/internal/botregistry"
+	"github.com/fatal10110/acis_golang_bot/internal/brain"
 	brainspots "github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -563,7 +564,7 @@ func supplyConfig(events string) botclient.SupplyConfig {
 // metricNames are the labels the swarm's and the panel's metrics count by:
 // the brain's rules and errand give-ups, and the catalog's presets.
 func metricNames() botmetrics.Names {
-	n := botmetrics.Names{Rules: botclient.RuleNames(), GiveUps: botclient.GiveUpNames(), ExchangeBlockers: botclient.ExchangeBlockerNames(), RestCauses: botclient.RestCauseNames()}
+	n := botmetrics.Names{Rules: append(botclient.RuleNames(), brain.NewRuleNames()...), GiveUps: botclient.GiveUpNames(), ExchangeBlockers: botclient.ExchangeBlockerNames(), RestCauses: botclient.RestCauseNames()}
 	for _, p := range presets {
 		n.Presets = append(n.Presets, p.name)
 	}

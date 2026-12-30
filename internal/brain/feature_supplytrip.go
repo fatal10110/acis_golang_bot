@@ -53,7 +53,12 @@ func wireSupplyTrip(b *Brain) {
 		})
 	})
 	b.addErrand(s.Errand(b.clock.Now))
-	b.supplyRule(botclient.FeatureSupplyTrip, "escape", rule{run: s.EscapeRule})
+	// A raised bot's recall (death's rule "leave") holds with the trip's: the row
+	// is above "guard", "heal", "servitor" and "raise".
+	b.supplyRule(botclient.FeatureSupplyTrip, "escape", rule{run: func(now time.Time) (botclient.Action, bool) {
+		a, hold := s.EscapeRule(now)
+		return a, hold || peek[*death.Death](b, "death").Recalling(now)
+	}})
 	b.supplyRule(botclient.FeatureSupplyTrip, "supply", rule{run: s.Rule})
 	// Orders' start ran first and applied the standing order: a login prepares
 	// before it leaves for a spot, unless one is held.
@@ -65,7 +70,11 @@ func wireSupplyTrip(b *Brain) {
 	b.supplySent("supplyTripSent", []botclient.ActionKind{botclient.ActUseItem}, s.Sent)
 
 	if h := peek[*combat.Combat](b, "combat").Hooks(); h != nil {
-		h.Escaping = s.Escaping
+		// A raised bot's recall (death's rule "leave") holds the fight as the
+		// trip's does.
+		h.Escaping = func(now time.Time) bool {
+			return s.Escaping(now) || peek[*death.Death](b, "death").Recalling(now)
+		}
 	}
 	if h := peek[*spots.Spots](b, "spots").Hooks(); h != nil {
 		h.Preparing = s.Preparing

@@ -68,11 +68,14 @@ func TestRulesTableIsThePresentOne(t *testing.T) {
 	play := rowNames(playTable)
 	// botclient.RuleNames merges the present play and store tables, each name
 	// once: the store's names are all play names, so it is the play table.
-	if want := botclient.RuleNames(); !slices.Equal(play, want) {
+	// The new brain's own rows (NewRuleNames) are not the present brain's.
+	own := NewRuleNames()
+	port := slices.DeleteFunc(slices.Clone(play), func(n string) bool { return slices.Contains(own, n) })
+	if want := botclient.RuleNames(); !slices.Equal(port, want) {
 		t.Errorf("rule names differ from the present brain's:\n got %v\nwant %v", play, want)
 	}
-	if len(play) != 75 {
-		t.Errorf("%d rules, want 75", len(play))
+	if len(port) != 75 || len(play) != 75+len(own) {
+		t.Errorf("%d rules, %d of them the port's, want 75 and %d new", len(play), len(port), len(own))
 	}
 	if got := rowNames(storeTable); !slices.Equal(got, []string{"dead", "prompt", "command", "chat", "handover", "store"}) {
 		t.Errorf("store table = %v", got)

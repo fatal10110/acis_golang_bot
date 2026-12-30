@@ -99,6 +99,9 @@ type raiseState struct {
 	noWalk map[int32]walkEnd
 	cut    map[int32]bool
 
+	// pack is when the monsters about a corpse were first too many for it
+	// (packHold).
+	pack    map[int32]time.Time
 	tries   map[int32]int
 	flagged map[int32]bool
 	fought  map[int32]time.Time
@@ -183,12 +186,17 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		p.raiseWhy(dead, p.noRaiseReason(), now)
 		return Action{}, false
 	}
+	waits := false
 	for _, id := range dead {
 		// Never beside a monster that would kill the raiser too, however it would
 		// get there: a claim left by its walk here is given up for another raiser.
 		if p.deadlyAt(p.w.Object(id).Position(now), now) {
 			p.raiseWhy([]int32{id}, "danger", now)
 			p.cfg.Raises.Release(id, s.ObjectID)
+			continue
+		}
+		if p.packHold(id, 1, raisePackWait, now) {
+			waits = true
 			continue
 		}
 		walks := p.raiseNeedsWalk(id, skill, now)
@@ -211,7 +219,42 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		p.raiseWhy([]int32{id}, "raising", now)
 		return p.raiseCast(id, skill, scroll, now), true
 	}
-	return Action{}, false
+	return Action{}, waits && !p.death.MustLeave(now)
+}
+
+// The waits of a raiser for a corpse the monsters about are too many for
+// (packHold). A stranger restarts BystanderWait, a minute, after its death, and
+// is raised some 25 s after it at the median: the shorter wait still fits.
+const (
+	raisePackWait    = 20 * time.Second
+	strangerPackWait = 10 * time.Second
+)
+
+// packHold reports whether the raise of corpse id in sight waits at now (#1701):
+// the monsters whose aggro range covers it are too many for the raised one with
+// helpers that are no row of the bot's party and its living members near
+// (death's Overrun), and they would kill it again. While it waits, rule "raise"
+// holds the turn, so nothing walks the raiser away from the corpse, unless rule
+// "leave" takes it (MustLeave). It waits no longer than wait
+// from when it first saw them so, then raises anyway: monsters that live there
+// do not leave, and the raised bot gets clear by itself (rule "leave").
+func (p *Party) packHold(id int32, helpers int, wait time.Duration, now time.Time) bool {
+	if !p.death.Overrun(p.w.Object(id).Position(now), helpers, now) {
+		return false
+	}
+	r := &p.follow.raise
+	since, ok := r.pack[id]
+	if !ok {
+		if r.pack == nil {
+			r.pack = make(map[int32]time.Time)
+		}
+		since, r.pack[id] = now, now
+	}
+	if now.Sub(since) >= wait {
+		return false
+	}
+	p.raiseWhy([]int32{id}, "pack", now)
+	return true
 }
 
 // raiseCast is the next frame of the raise of corpse id by skill: the select or
@@ -303,6 +346,7 @@ func (p *Party) raiseForget(fallen []int32) {
 	maps.DeleteFunc(r.why, func(id int32, _ string) bool { return gone(id) })
 	maps.DeleteFunc(r.noWalk, func(id int32, _ walkEnd) bool { return !slices.Contains(fallen, id) })
 	maps.DeleteFunc(r.cut, func(id int32, _ bool) bool { return gone(id) })
+	maps.DeleteFunc(r.pack, func(id int32, _ time.Time) bool { return gone(id) })
 }
 
 // raiseWalk walks the raiser to a fallen member out of its sight, to the position

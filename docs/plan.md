@@ -378,6 +378,10 @@ sidesteps, detours, hops and the hour-long spot avoid are gone. The live scenari
   `PartyMemberPosition`, when the raiser could raise now and it is safe, the corpse within 20000 (#1277); a dead member
   waits `ResurrectWait` (5 min) while a member of its party lives, and restarts at once with none,
   logging its reason;
+- on the new brain a bot raised in the field among more monsters than it and the party members
+  beside it hold leaves first, by a Scroll of Escape it carries or walking to the nearest town,
+  and a raiser waits such a pack out a moment (20 s, 10 s for a stranger) before it raises into
+  it (#1701, [members](parties/members.md#events));
 - outside a party (#1604, owner decision 2026-12-28, the new brain only): a dead bot waits
   `BystanderWait` (60 s) while a living player, a bot or not, is within `BystanderReach` (1500),
   its killer not counted, and bots also raise dead strangers within that reach, never one that

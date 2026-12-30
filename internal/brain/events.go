@@ -105,7 +105,7 @@ var eventKinds = []kindLists{
 	{of: []botclient.Event{botclient.Revive{}}, arm: []string{"revived"}},
 	{of: []botclient.Event{botclient.Attack{}}, arm: []string{"earn", "swingLanded", "leaderHit", "mateHit", "loot"}},
 	{of: []botclient.Event{botclient.MagicSkillUse{}}, arm: []string{"earn", "ownCast", "leaderHit", "mateHit", "loot"}},
-	{of: []botclient.Event{botclient.MagicSkillCanceled{}}, arm: []string{"servitorBuffCanceled"}},
+	{of: []botclient.Event{botclient.MagicSkillCanceled{}}, arm: []string{"servitorBuffCanceled", "raisedCut"}},
 	{of: []botclient.Event{botclient.DropItem{}, botclient.SpawnItem{}, botclient.GetItem{}}, arm: []string{"loot"}},
 	{
 		of:     []botclient.Event{botclient.Die{}},
@@ -190,6 +190,7 @@ var derivedKinds = []derivedList{
 	{of: facts.OwnWarp{}, names: []string{
 		"anchor", "stayPause", "spotArrived", "gatekeeperFlag", "trainWarp", "arenaWarp", "siegeWarp", "supplyWarp",
 		"tripWarp", "shopWarp", "shadowWarp", "exchangeWarp", "dyesWarp",
+		"raisedWarp",
 	}},
 	// spots emits it when a spot is claimed after a landing: the trip's onward
 	// count ends.
