@@ -84,6 +84,10 @@ type Deps struct {
 	// batch's crystals. nil: no exchange planned, no row refused.
 	Planned func() (multisell.Offer, bool)
 	Refused func() map[botclient.MultisellSource]bool
+	// KeepsFallback reports whether carried item it is the one weapon the bot holds to fall
+	// back to (multisell's KeepsFallback): the Crystal C batch and its stock floor leave it
+	// out. nil: none held.
+	KeepsFallback func(it botclient.Item) bool
 	// Floor is the workshop tier's reserve floor (shop's Floor of the workshop tier): the
 	// adena the workshop's purchases leave. nil: 0.
 	Floor func() int64

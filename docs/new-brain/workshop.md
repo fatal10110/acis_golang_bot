@@ -186,8 +186,8 @@ delete.
    for, so the workshop still sells and crystallizes the other copies. The withdrawal of the gear to crystallize
    (`gearRows`) asks with template and count only, which `KeepsFallback` never holds: a warehoused copy is not one the
    bot carries to fall back to. Once withdrawn, the best carried copy is the one held. The Crystal C stock floor
-   (`crystalCDue`) counts by worth alone, so it counts a held C weapon, and the planned exchange takes its
-   ingredients by template.
+   (`crystalCDue`) does not count the held weapon as Crystal C to come, and the Crystal C batch does not count it as
+   one of its swords already carried (#1704, `multisell.md`). The stock floor still counts a piece gear wears next.
 
 ## For store-sessions-port (done: `storesessions.md`)
 

@@ -31,3 +31,10 @@ func KeptWeaponStoreTravel() *TravelMap {
 	m.gear[wsSword] = sword
 	return m
 }
+
+// KeptWeaponCrystalCTravel is CraftCrystalCTravel with the rental's gear.
+func KeptWeaponCrystalCTravel() *TravelMap {
+	m := CraftCrystalCTravel()
+	addShadowBeside(m)
+	return m
+}
