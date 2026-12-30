@@ -43,14 +43,17 @@ func (w *Walker) InWater(now time.Time) bool {
 // why the reason its line names. It reads a Scroll of Escape when the bot
 // carries one and nothing attacks it (view.SafeToEscape), once until its next
 // teleport (walker.scrollAt): the server recalls it to the nearest town after
-// the item's 20 s cast (skill 2013). Else, or after a read that took it
-// nowhere, it asks /unstuck as the walker does (standing a seated bot up
-// first), under the shared breaker and
-// the walker's petition refusal (walker.escaping, escapeRefused): a 5 minute
-// cast (skill 2099) to the nearest town. It holds while the recall cast runs
-// and for escapeRetry after its end, the teleport landing just after it, or
-// after the packet when no cast started. A bot the breaker or a refusal stops
-// gets nothing.
+// the item's 20 s cast (skill 2013). Else, or after a read cut short or never
+// started, it asks /unstuck as the walker does (standing a seated bot up
+// first), under the shared breaker and the walker's petition refusal
+// (walker.escaping, escapeRefused): a 5 minute cast (skill 2099) to the
+// nearest town. It holds while the recall cast runs and for escapeRetry after
+// its end, the teleport landing just after it, or after the packet when no
+// cast started. A bot the breaker or a refusal stops gets nothing.
+//
+// A recall whose cast ran to its end and took the bot nowhere is asked no
+// more from that map tile (noteRecall): the bot walks off by water instead
+// (startLeaving), and gets nothing where there is no such way.
 //
 // Pacing: the UseItem has no server gate but the item's own
 // (network/item_use_gate.go) and goes out once per teleport; the /unstuck
@@ -62,14 +65,24 @@ func (w *Walker) recall(pos botclient.Point, why string, now time.Time) (botclie
 	if s.Casting(now) {
 		return botclient.Action{}, true
 	}
+	if w.leaving.on {
+		return w.leave(now)
+	}
 	if w.escaping {
 		if now.Sub(escapeWait(w.escapeAt, s.CastEnd())) < escapeRetry {
 			return botclient.Action{}, true
 		}
 		w.escaping = false
+		w.noteRecall(pos, w.escapeAt)
 	}
-	if !w.scrollAt.IsZero() && now.Sub(escapeWait(w.scrollAt, s.CastEnd())) < escapeRetry {
-		return botclient.Action{}, true
+	if !w.scrollAt.IsZero() {
+		if now.Sub(escapeWait(w.scrollAt, s.CastEnd())) < escapeRetry {
+			return botclient.Action{}, true
+		}
+		w.noteRecall(pos, w.scrollAt)
+	}
+	if w.recallsNowhere(pos) {
+		return w.startLeaving(pos, why, now)
 	}
 	if it, ok := w.world.Inventory.ByTemplate(scrollOfEscape); ok && w.scrollAt.IsZero() && view.SafeToEscape(w.world, now) {
 		switch {

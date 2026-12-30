@@ -437,7 +437,7 @@ The spot rule asks it for a solo bot that holds no spot, before the town prepara
 errands that gate waits for cannot walk either), and rule `follow` for a member whose walk to its
 leader ended unreachable. It is taken on that first decision, with no grace period: the verdict is a
 fact of the ground, which waiting does not change. A bot so stays there for the cast (20 s or
-5 min) and, where the recall fails, until the breaker lets it ask again (3 asks in 10 minutes).
+5 min). A recall that fails is bounded below ("A recall that goes nowhere").
 The bot says `no spot: cut off, no gatekeeper or spot reachable from where it stands`, which also
 marks it as having no way out for the organizer (`Status.NoWayOut`).
 
@@ -445,9 +445,63 @@ marks it as having no way out for the organizer (`Status.NoWayOut`).
 (`Walker.InWater`). hz242 sat down and held there: heals kept it alive and drowning kept it under
 `StandHP`, so no row below (the swim ashore among them) ever ran.
 
-The five basin bots came in by water: hz215's swim at 03:45 started at x 65688, inside
-`22_13_water2`, and crossed west of x 65536, where the server has no water and the floor lies at
--4600. The bot recalls from there; the way in is not closed.
+### A recall that goes nowhere (#1684)
+
+Where no restart point covers the place the server finishes the cast and sends nothing
+(`network/recall.go`, `recallLivePlayer`; Java returns null there too). Six supports of the night
+run of build `1d1635a` asked `/unstuck` about every 5.5 minutes all night from the basin, 613 asks
+in all: the breaker's 3 asks in 10 minutes never open for a 5 minute cast. So the walker notes a
+recall whose cast ran to its end (`MagicSkillUse` of skill 2013 or 2099, no `MagicSkillCanceled`)
+with no teleport within `escapeRetry` (30 s) of it. **The limit: one such recall per map tile.**
+From that tile it asks neither the scroll nor `/unstuck` again, from the rule or from a walk, until
+the bot is teleported. A cast cut short, refused or never started says nothing about the place.
+
+### The way off by water (#1684)
+
+The basin is the whole floor of tile 21_13, 4.2 million geodata cells at z -4672..-4528 by the
+server's `CanMove`: tile 21_13 has no restart point and no water zone below y -131072, so the floor
+under the sea level is dry ground to the server. A straight walk east stops at x 65439 (a cliff up to
+a strip one cell wide at x 65528, z -4300). South of y -142200 the floor itself runs into water zone
+`22_13_water2` along x 65544, so there is a way out: walk south into that water, swim up onto the
+strip, walk it north and then the tile's north edge west, and swim about 1330 units into
+`21_14_water1` to the shore at (58664, -130216, -3776), where a gatekeeper is reachable.
+
+Once a recall took it nowhere, a bot on cut off ground walks this (`walk/leave.go`, purpose
+`Leave`). The route is the swimming planner's to the nearest dry ground with a gatekeeper in reach
+(`Hooks.GateFrom`; `Walker.SwimOut`, under the swim out gate), over water and dry columns within 256
+units of a water zone only (`leaveShore`): without that bound the search floods the basin and needs
+more than 2 million cells, with it about 440,000. From dry ground no stretch of water may pass the
+server's whole breath at the bot's swim speed (60 s times the race multiplier; the longest here is
+1330 to 1375 units, a dwarf's 48 s at speed 34 is 1632): the bot never enters water counting on the
+HP drowning takes. The walk keeps the turn of rules `spot` and `follow` until it lands, in the water
+too, and every replan searches the same way. `TestOwnerLeaveBasin` walks the six positions of the
+night through it: 25 segments, each passing `CanMove`, longest swim 1334. The search takes about
+0.7 s (1.2 to 3 s the first time in a process), after the cut off verdict's own 2 s.
+
+Ground this does not get a bot off: farther than 256 units from water, with no such way in one
+breath, or only over a wide dry stretch with no way between two waters. There the bot holds after
+its one recall and says `no spot: cut off, ...`.
+
+### The way in (#1684)
+
+With `Hooks.WayFrom` (`spots.WayFrom`: a gatekeeper or a spot reachable) a follower takes no leg
+that ends on dry ground with no way: no one way drop onto it (`Walker.drop`, and `Walker.target`
+toward a leader down there), no swim that ends on it from ground with a way or from the water
+(`endsStranded`), and no swim out that lands on it (`landsFor`). A swim whose end has a way may
+cross such ground, as the way off does. A bot already on it moves as before.
+
+The drop was the way in: from the strip over the basin (x 65528, ground that reaches the basin and
+is reached from no abstract SCC) a follow plan drops into the nearest one it reaches, the basin.
+`TestOwnerStripDrop` clicks from (65528, -133544) to (65432, -133544, -4600), the very point the
+night of build `ba0b716` logged for hz215 9 s after it swam up onto that strip. hz563's own way in
+(night of `1d1635a`) is not in its log.
+
+Of the 23 geodata tiles in no restart point's map list, a sample of the top layer every 128 units
+(SCCs of at least 20 samples) finds dry ground with no way on 19: mostly the whole of an open sea or
+border tile no walk joins (16_10, 16_19, 16_20, 17_12, 17_18, 17_19, 18_12, 18_13, 19_11, 20_11,
+24_25, 26_15, 26_16), 29,895 of 32,617 samples of 24_22, the basin's 21_13, and the few hundred of
+18_17 and 20_25; none on 24_13, 26_11 and 26_12; 18_11, 19_25 and 24_24 had no dry sample. No bot
+was logged standing on any of them but 21_13.
 
 ## Click-ahead at checked corners (#308)
 

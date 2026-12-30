@@ -86,6 +86,9 @@ type frigOpts struct {
 	nav    bool
 	split  bool // the navigation of two walled-off halves (splitNav), for nav
 	trip   bool
+	// on is a navigation of the spec's own, its walker told by spots which
+	// ground has a way out.
+	on *botclient.Nav
 }
 
 // newFrig is a frig whose bot, a Human Fighter of level 20, stands at home with
@@ -102,6 +105,9 @@ func newFrig(t testing.TB, opt frigOpts) *frig {
 		if opt.split {
 			n = splitNav(t)
 		}
+		if opt.on != nil {
+			n = opt.on
+		}
 		w.SetGround(n.Engine)
 		w.SetWater(n.Water)
 	}
@@ -115,12 +121,18 @@ func newFrig(t testing.TB, opt frigOpts) *frig {
 		return facts.Build{Build: botclient.Build{Thresholds: botclient.Thresholds{SitMP: 30}}}
 	}
 	f.reg = botmetrics.NewRegistry()
-	f.wk = walk.New(w, &fakeClock{now: t0}, nil, f.reg.NewBot(), n, walk.Hooks{Stand: f.stand.Action})
+	var sp *spots.Spots
+	hooks := walk.Hooks{Stand: f.stand.Action}
+	if opt.on != nil {
+		hooks.WayFrom = func(p walk.NavPoint) bool { return sp.WayFrom(p) }
+		hooks.GateFrom = func(p walk.NavPoint) bool { return sp.GateFrom(p) }
+	}
+	f.wk = walk.New(w, &fakeClock{now: t0}, nil, f.reg.NewBot(), n, hooks)
 	f.c = combat.New(combat.Deps{World: w, Persona: &cfg.Persona, Travel: opt.travel, Build: build, Walker: f.wk, Stand: f.stand})
 	f.o = orders.New(orders.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 	f.death = death.New(death.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 	f.pb = partybuffer.New(partybuffer.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Build: build, Combat: f.c, Orders: f.o, Walker: f.wk, Stand: f.stand})
-	sp := spots.New(spots.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: f.wk})
+	sp = spots.New(spots.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: f.wk})
 	if opt.trip {
 		st := status.New(status.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg})
 		f.trip = trip.New(trip.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: f.wk, Spots: sp, Status: st})
