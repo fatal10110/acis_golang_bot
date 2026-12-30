@@ -128,6 +128,27 @@ func TestDemandKeepPrice(t *testing.T) {
 			tick(r, time.Second)
 			r.m.d.Now = func() time.Time { return at(time.Second + r.m.demandSettings().Keep) }
 		}},
+		// Shop.Keep stands for an open project's keep (#1596): the clock starts when it lets go.
+		{name: "held for its own use past the keep, then let go", want: true, run: func(r *rig, reg *botclient.StoreRegistry) {
+			wants(reg, skinTpl, 6)
+			keep := r.m.demandSettings().Keep
+			r.p.Shop.Keep = []int32{skinTpl}
+			tick(r, time.Second)
+			tick(r, keep+time.Minute)
+			r.p.Shop.Keep = nil
+			r.m.d.Now = func() time.Time { return at(keep + 2*time.Minute) }
+		}},
+		{name: "past the keep since the own use let go", run: func(r *rig, reg *botclient.StoreRegistry) {
+			wants(reg, skinTpl, 6)
+			keep := r.m.demandSettings().Keep
+			r.p.Shop.Keep = []int32{skinTpl}
+			tick(r, time.Second)
+			tick(r, keep+time.Minute)
+			r.p.Shop.Keep = nil
+			tick(r, keep+2*time.Minute)
+			tick(r, keep+30*time.Minute)
+			r.m.d.Now = func() time.Time { return at(2*keep + 5*time.Minute) }
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

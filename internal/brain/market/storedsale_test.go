@@ -185,6 +185,13 @@ func TestStoredWantedForSale(t *testing.T) {
 			},
 		},
 		{
+			name: "no demand keep", item: skinTpl, units: 6, price: 100,
+			edit: func(h *tradeRig, _ *botclient.StoreRegistry) {
+				h.cfg.Spots = botclient.NewSpotRegistry(nil, 1)
+				h.cfg.Spots.SetDemand(botclient.DemandSettings{})
+			},
+		},
+		{
 			name: "equipment is no material", item: legs, price: 100,
 			edit: func(_ *tradeRig, reg *botclient.StoreRegistry) {
 				var w botclient.WantPiece

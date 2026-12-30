@@ -437,7 +437,9 @@ func (m *Market) BuyCalled(now time.Time) bool {
 // demandKeepTick notes, at now, since when the bot carries each item DemandKept may hold: an
 // unequipped one a buyer posts more for than a merchant pays (buyerPrice), for a bot with a
 // customer sale route and a DemandSettings.Keep. One no longer carried or worth it is
-// forgotten, so a later loot of it, or a want posted again, starts afresh.
+// forgotten, so a later loot of it, or a want posted again, starts afresh. While the bot keeps
+// one for its own use (keepsOwn) the time moves on with now: the keep for the buyer starts when
+// that use lets go, as for a material an open project holds past DemandSettings.Keep (#1596).
 func (m *Market) demandKeepTick(now time.Time) {
 	d := &m.hunt
 	if m.demandSettings().Keep <= 0 || !m.itemSaleOn() {
@@ -455,11 +457,15 @@ func (m *Market) demandKeepTick(now time.Time) {
 			continue
 		}
 		seen[t] = true
-		if _, ok := d.kept[t]; !ok {
-			if d.kept == nil {
-				d.kept = make(map[int32]time.Time)
-			}
-			d.kept[t] = now
+		_, ok := d.kept[t]
+		if ok && !m.keepsOwn(t) {
+			continue
+		}
+		if d.kept == nil {
+			d.kept = make(map[int32]time.Time)
+		}
+		d.kept[t] = now
+		if !ok {
 			m.log().Info("demand: item kept for a buyer", "item", t, "hunt", price, "keep", m.demandSettings().Keep)
 		}
 	}

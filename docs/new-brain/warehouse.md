@@ -67,7 +67,10 @@ and a workshop stores only its own stock.
 
 **Not stored.** A private deposit leaves a material carried while a workshop asks for it at more
 than a merchant pays (`Wanted`), an open project's own material included: the project still keeps
-it, and it is in the bag for a sale the day the project ends. The weight and slot limits come
+it, and it is in the bag for a sale when the project ends. The keep for the buyer (`demand_keep`,
+"How long it keeps" in [demand hunts](../demand-hunts.md)) does not run while the bot keeps the
+material for its own use: it starts when the project lets go. With `demand_keep` 0 nothing is kept
+for a buyer, so the deposit takes it as before. The weight and slot limits come
 first: in the half-speed band or with a full bag (`view.BagFull`) every row goes in. So does a
 valuable, which the bot never sells (D33).
 

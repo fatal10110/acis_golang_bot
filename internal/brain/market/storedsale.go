@@ -15,10 +15,11 @@ import (
 // made anyway, and the customer sale sells them.
 
 // WantedForSale reports whether a workshop asks for material template t at now at more than a
-// merchant pays, of a bot that sells to one (itemSaleOn) and does not demand it itself. It is
-// the warehouse's Hooks.Wanted. Off: false.
+// merchant pays, of a bot that sells to one (itemSaleOn), keeps what a buyer wants
+// (DemandSettings.Keep) and does not demand it itself. It is the warehouse's Hooks.Wanted.
+// Off: false.
 func (m *Market) WantedForSale(t int32, now time.Time) bool {
-	if !m.on() || !m.itemSaleOn() || !m.countable(t) || m.demands(t) {
+	if !m.on() || !m.itemSaleOn() || m.demandSettings().Keep <= 0 || !m.countable(t) || m.demands(t) {
 		return false
 	}
 	self, pays := m.d.World.Self.ObjectID, m.merchantPays(t)
