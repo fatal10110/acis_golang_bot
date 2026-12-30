@@ -29,21 +29,22 @@ Contract-specific checks supplement unit tests:
 
 ## Complete gates
 
-Before claiming a source change is done, the formatting check prints nothing and the build, vet,
-lint and scoped tests pass:
+Before pushing a source change, the formatting check prints nothing and the tests that exercise the
+change pass:
 
 ```bash
 (cd <worktree> && golangci-lint fmt --diff)
-rtk go -C <worktree> vet ./...
-rtk go -C <worktree> build ./...
 rtk go -C <worktree> test -count=1 <changed packages> -run '<tests that exercise the change>'
-(cd <worktree> && rtk err golangci-lint run <touched package dirs>)
 ```
 
-Run only the tests the change can affect, with `BOT_DATAPACK_XML` set when they read the datapack
-(`test-strategy.md`, "Datapack tests"). PR CI runs the full unit tier, datapack tests included, on
-every push and is the gate for it; the PR body lists the scoped tests run and says "unit suite:
-CI". If a binary is unavailable, report it as unavailable, never as passed.
+Do not run locally what PR CI runs anyway (owner rule, 2026-12-30): the build, vet, lint and the full
+unit tier, datapack tests included, run there on every push and are the gate. The change is done when
+that run is green. Without a PR (local-only work), run `go build ./...`, `go vet ./...` and
+`golangci-lint run <touched package dirs>` yourself.
+
+Set `BOT_DATAPACK_XML` when a scoped test reads the datapack (`test-strategy.md`, "Datapack tests").
+The PR body lists the scoped tests run and says "unit suite: CI". If a binary is unavailable, report
+it as unavailable, never as passed.
 
 ### E2E scenarios
 
