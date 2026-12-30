@@ -30,7 +30,7 @@ wire call; each nil field answers as the present brain does with the feature off
 | --- | --- |
 | party's fares | `PartnerTaken` (`fareFrom \|\| craftGiveFrom`), `Step` (`fareTrade/fareStep`, `craftGiveTrade/craftGiveStep`), `Sent` |
 | party's crafting loot | `PostCraft`, `CraftHandStep`, `CraftTakeStep`, `CraftAsideStands`, `CraftAsideDone`, `TakesCraft` |
-| market | `ReadBoard`, `WorkshopCovers`, `ChainStock`, `WantSaleOver`, `ItemBuy`, `BuysItem`, `PostItemSale` |
+| market | `ReadBoard`, `WorkshopCovers`, `ChainStock`, `WantSaleOver`, `ItemBuy`, `BuysUnits`, `PostItemSale` |
 | clan | `MemberActive`, `RecipeScrolls` |
 | project | `ProjectsOn`, `ProjectRecipe`, `ProjectScroll`, `ProjectComplete`, `ProjectOrderable`, `BuysScroll`, `HandoverOrder`, `PostScrollSale` |
 | workshop | `WorkshopSessions`, `ScrollRefused`, `ForceWorkshop`, `Learnable` |

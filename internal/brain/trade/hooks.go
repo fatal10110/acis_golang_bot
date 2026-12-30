@@ -72,25 +72,25 @@ type Hooks struct {
 	// ItemBuy is a customer sale's claim and its walk (ruleItemBuy, DH6): no decision with
 	// the market off.
 	ItemBuy func(now time.Time) (Action, bool)
-	// BuysItem reports whether the workshop wants posted customer sale e's item at its price
-	// (buysItem): false with the market off.
-	BuysItem func(e Handover) bool
+	// BuysUnits are the units of posted customer sale e's item the workshop takes at its
+	// price (#1595), 0 when it does not want it: 0 with the market off.
+	BuysUnits func(e Handover) int32
 	// PostItemSale posts a customer sale of an item the bot holds (postItemSale): false with
 	// the market off.
 	PostItemSale func(now time.Time) bool
 	// ItemSaleStands reports whether a buyer unclaimed customer sale e names still offers its
 	// price: a post none does ends. It stands with the market off.
 	ItemSaleStands func(e Handover, now time.Time) bool
-	// ItemSaleOver ends the posted customer sale of item: sold, before the world applies the
-	// trade's end, or failed or dropped, the bot dead or out of town. Nothing with the market
-	// off.
-	ItemSaleOver func(item int32, sold bool)
+	// ItemSaleOver ends the posted customer sale of item: sold units of them, before the
+	// world applies the trade's end, or 0 for one failed or dropped, the bot dead or out of
+	// town. Nothing with the market off.
+	ItemSaleOver func(item, sold int32)
 	// ItemSaleUnclaimed ends the posted customer sale that expired at now with no claim, ahead
 	// of the next post. Nothing with the market off.
 	ItemSaleUnclaimed func(now time.Time)
-	// ItemBought is the claimer's end of a bought customer sale of item, the trade done.
-	// Nothing with the market off.
-	ItemBought func(item int32, now time.Time)
+	// ItemBought is the claimer's end of a bought customer sale of units of item, the trade
+	// done. Nothing with the market off.
+	ItemBought func(item, units int32, now time.Time)
 
 	// MemberActive reports whether a clan crafter takes the project (memberActive): false
 	// with the clan off. RecipeScrolls is the recipe scrolls by the scroll they register

@@ -40,13 +40,13 @@ func TestWorkshopBoughtWant(t *testing.T) {
 		id := reg.PostItemSale(seller, skinTpl, 0, []int32{selfID}, price, botclient.SaleRosterTTL, t0)
 		v, _ := reg.Snapshot(0, t0)
 		i := slices.IndexFunc(v.Handovers(), func(h botclient.MarketHandover) bool { return h.ID() == id })
-		return r.m.BuysItem(v.Handovers()[i])
+		return r.m.BuysUnits(v.Handovers()[i]) > 0
 	}
 	r.m.DemandTick(at(time.Second))
 	if !buys() || units() != 1 {
 		t.Fatalf("after the publish: the board wants %d, want one unit claimed", units())
 	}
-	r.m.ItemBought(skinTpl, at(2*time.Second))
+	r.m.ItemBought(skinTpl, 1, at(2*time.Second))
 	if buys() || units() != 1 {
 		t.Fatalf("after the purchase: the board wants %d, want the want left and no second claim", units())
 	}
@@ -59,7 +59,7 @@ func TestWorkshopBoughtWant(t *testing.T) {
 		t.Fatalf("at the next publish: the board wants %d, want the shortfall asked again", units())
 	}
 	// The unit filled the shortfall: the next publish asks for nothing.
-	r.m.ItemBought(skinTpl, at(12*time.Second))
+	r.m.ItemBought(skinTpl, 1, at(12*time.Second))
 	short = false
 	r.m.DemandTick(at(time.Minute))
 	if buys() || units() != 0 {
@@ -72,11 +72,11 @@ func TestWorkshopBoughtWant(t *testing.T) {
 	w.SetUnits(2)
 	w.SetPrice(int64(r.m.travel().Prices()[skinTpl]))
 	r.m.hunt.pubSent = append(two, w)
-	r.m.ItemBought(skinTpl, at(time.Minute))
+	r.m.ItemBought(skinTpl, 1, at(time.Minute))
 	if !buys() {
 		t.Fatal("after one of two: want the second claimed")
 	}
-	r.m.ItemBought(skinTpl, at(time.Minute))
+	r.m.ItemBought(skinTpl, 1, at(time.Minute))
 	if buys() {
 		t.Fatal("after both: want no third claim")
 	}
@@ -120,8 +120,8 @@ func TestWorkshopSecondUnit(t *testing.T) {
 			t.Fatal("the workshop could not claim the sale")
 		}
 		reg.DoneHandover(id, selfID, now)
-		r.m.ItemBought(skinTpl, now)
-		h.m.ItemSaleOver(skinTpl, true)
+		r.m.ItemBought(skinTpl, 1, now)
+		h.m.ItemSaleOver(skinTpl, 1)
 		h.tr.DropHandover("sold")
 		if _, ok := h.tr.HandoverRule(now); !ok || h.tr.Hand().ID == id || h.tr.Hand().Sale != skinTpl {
 			t.Fatalf("after the sale: held %v, hand %+v, want the next unit posted", ok, h.tr.Hand())
@@ -132,11 +132,11 @@ func TestWorkshopSecondUnit(t *testing.T) {
 		t.Fatalf("first post %d, want the skin", got)
 	}
 	sold(at(4 * time.Second))
-	if r.m.BuysItem(state(at(4 * time.Second))) {
+	if r.m.BuysUnits(state(at(4*time.Second))) > 0 {
 		t.Fatal("the workshop claims the next unit before its publish")
 	}
 	r.m.DemandTick(at(10 * time.Second))
-	if _, ok := h.tr.HandoverRule(at(11 * time.Second)); !ok || !r.m.BuysItem(state(at(11*time.Second))) {
+	if _, ok := h.tr.HandoverRule(at(11 * time.Second)); !ok || r.m.BuysUnits(state(at(11*time.Second))) == 0 {
 		t.Fatal("the shortfall lasts: want the post standing and claimed")
 	}
 	// The second unit fills the shortfall.

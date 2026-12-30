@@ -4,26 +4,29 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"sort"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
 // The customer sale (DH6, docs/demand-hunts.md "Routing and fulfillment"): a bot that holds an
 // item a customer demands (a demand piece with a pays) or a workshop wants (a material want,
 // DH1) sells it to that buyer through a board hand-over of its own kind (PostItemSale): on a
-// supply trip's arrival in a board town it posts the sale of one unit of such an item, the
-// buyers at the highest price named, a customer at its pays, a workshop at its want's price,
-// and only above what a merchant pays for it (merchantPays), and then further ones one after
-// the other (salevisit.go). A buyer claims it in the post's town: a workshop
-// in its town spell (the trade's handoverClaim), a customer wherever it stands in that town
-// (ItemBuy), which a posted sale naming it calls to from its spot (BuyTown, the supply trip's
-// CauseBuy). The claimer stands ready, the holder walks to it and sends the trade request, the
-// claimer adds the price in adena first and confirms once the item is in, and the holder
-// confirms last (the trade's handover steps): the scroll sale's roles.
+// supply trip's arrival in a board town it posts the sale of such an item, one unit or a
+// count of a stack (#1595, saleUnits and BuysUnits), the buyers at the highest price named, a
+// customer at its pays, a workshop at its want's price, and only above what a merchant pays
+// for it (merchantPays), and then further ones one after the other (salevisit.go). A buyer
+// claims it in the post's town: a workshop in its town spell (the trade's handoverClaim), a
+// customer wherever it stands in that town (ItemBuy), which a posted sale naming it calls to
+// from its spot (BuyTown, the supply trip's CauseBuy). The claimer stands ready, the holder
+// walks to it and sends the trade request, the claimer adds the price of the count in adena
+// first and confirms once the count is in, and the holder confirms last (the trade's handover
+// steps): the scroll sale's roles.
 //
 // Pacing: the hand-over's (internal/brain/trade): one trade request per claim, its answer
 // bounded by the server's request expiry, one add and one confirm a side, the board's post
@@ -211,7 +214,7 @@ func (m *Market) sells(t int32) bool {
 }
 
 // stocked reports whether the bot carries the units of its demand piece p already (one for
-// a piece): it claims no customer sale of it (BuysItem), and the piece says so on the board.
+// a piece): it claims no customer sale of it (BuysUnits), and the piece says so on the board.
 func (m *Market) stocked(p botclient.DemandPiece) bool {
 	return m.carried(p.Item()) >= max(p.Units(), 1)
 }
@@ -258,41 +261,68 @@ func (m *Market) itemBuyers(item int32, town int, now time.Time) ([]int32, int64
 	return buyers, best
 }
 
-// BuysItem reports whether the bot claims customer sale e: its own posted price for e's item
-// (a workshop's want price, while its want has units it has not bought (ItemBought); a
-// customer's demand piece's pays, the piece's units not carried
-// yet: a piece bought within demandGap of the demand's refresh is no second purchase) is at
-// least e's price, the adena past its floor pays it now and the item fits its load. It is the
-// trade's Hooks.BuysItem. Off: false.
-func (m *Market) BuysItem(e botclient.MarketHandover) bool {
+// BuysUnits are the units of customer sale e the bot claims, 0 for none: its own posted price
+// for e's item (a workshop's want price, while its want has units it has not bought
+// (ItemBought); a customer's demand piece's pays, the piece's units not carried yet: a piece
+// bought within demandGap of the demand's refresh is no second purchase) is at least e's
+// price, the adena past its floor pays it now and the item fits its load. Of a countable item
+// (#1595) it takes as many as the post offers, up to the units still open, those that adena
+// pays at e's price a unit and those that fit under the half-speed band; of any other, one.
+// It is the trade's Hooks.BuysUnits. Off: 0.
+func (m *Market) BuysUnits(e botclient.MarketHandover) int32 {
 	if !m.on() {
-		return false
+		return 0
 	}
 	var posted int64
+	var open int32
 	if m.workshops() {
 		for _, w := range m.hunt.pubSent {
-			if w.Item() == e.Item() && m.hunt.bought[e.Item()] < w.Units() {
-				posted = max(posted, w.Price())
+			if left := w.Units() - m.hunt.bought[e.Item()]; w.Item() == e.Item() && left > 0 {
+				posted, open = max(posted, w.Price()), max(open, left)
 			}
 		}
 	} else {
 		for _, p := range m.pub.sent {
 			if p.Item() == e.Item() && !m.stocked(p) {
-				posted = max(posted, p.Pays())
+				posted, open = max(posted, p.Pays()), max(open, max(p.Units(), 1)-m.carried(p.Item()))
 			}
 		}
 	}
-	return posted > 0 && posted >= int64(e.Price()) && m.d.Trade.SalePays(e.Price()) &&
-		m.d.Gear.LoadFits([]gear.BuyRow{{Item: e.Item(), Count: 1}})
+	if posted <= 0 || posted < int64(e.Price()) || !m.d.Trade.SalePays(e.Price()) {
+		return 0
+	}
+	units := int32(1)
+	if m.countable(e.Item()) && e.Price() > 0 {
+		tier := needs.TierGear
+		if m.workshops() {
+			tier = needs.TierWorkshop
+		}
+		spare := (int64(m.carried(adenaID)) - m.floor(tier)) / int64(e.Price())
+		units = int32(max(min(int64(e.Count()), int64(open), spare), 1))
+	}
+	// The most of them that fit: the load grows with the count.
+	fit := sort.Search(int(units), func(i int) bool {
+		return !m.d.Gear.LoadFits([]gear.BuyRow{{Item: e.Item(), Count: int32(i + 1)}})
+	})
+	return int32(fit)
+}
+
+// countable reports whether one customer sale may hand several units of item t (#1595): a
+// stack that is no equipment and no recipe scroll. Any other item, as a dear piece of gear
+// is, hands one.
+func (m *Market) countable(t int32) bool {
+	tm := m.travel()
+	_, scroll := m.scrollRecipes()[t]
+	return tm.Stackable()[t] && !tm.Equipment()[t] && !scroll
 }
 
 // itemSalePosts are the posted customer sales of the board at now that name the bot and that
-// it buys (BuysItem), oldest first.
+// it buys (BuysUnits), oldest first.
 func (m *Market) itemSalePosts(now time.Time) []botclient.MarketHandover {
 	self := m.d.World.Self.ObjectID
 	var out []botclient.MarketHandover
 	for _, e := range m.readBoard(now).Handovers() {
-		if e.Item() != 0 && e.State() == botclient.HandoverPosted && e.Customer() != self && slices.Contains(e.Crafters(), self) && m.BuysItem(e) {
+		if e.Item() != 0 && e.State() == botclient.HandoverPosted && e.Customer() != self && slices.Contains(e.Crafters(), self) && m.BuysUnits(e) > 0 {
 			out = append(out, e)
 		}
 	}
@@ -352,8 +382,11 @@ func (m *Market) claimItemSale(now time.Time) bool {
 	}
 	self := m.d.World.Self.ObjectID
 	for _, e := range m.itemSalePosts(now) {
-		if e.Town() == town && m.registry().ClaimHandover(e.ID(), self, town, now) {
-			m.d.Trade.Claimed(e)
+		if e.Town() != town {
+			continue
+		}
+		if units, ok := m.registry().ClaimHandoverUnits(e.ID(), self, town, m.BuysUnits(e), now); ok {
+			m.d.Trade.Claimed(e, units)
 			return true
 		}
 	}

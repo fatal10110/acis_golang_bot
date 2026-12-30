@@ -70,6 +70,8 @@ type Run struct {
 	// Price its price; Sells is set when it is a customer sale's item instead (DH6).
 	Sale, Price int32
 	Sells       bool
+	// Offered is the units the posted customer sale offers (#1595).
+	Offered int32
 	// Taken is set once the customer's hand-over was seen claimed: one that ends without it
 	// expired unclaimed.
 	Taken bool
@@ -98,6 +100,9 @@ type Run struct {
 	// Buys is set when the claim is a customer sale's (DH6): Scroll holds its item, Pays its
 	// price.
 	Buys bool
+	// Units is the units a claimed customer sale hands (#1595), Pays the price of them all;
+	// 0 for one.
+	Units int32
 	// Asked is the crafter of the customer's last trade request and AskedAt when it went,
 	// 0 once the server ended a trade: a window with that crafter that is no hand-over's
 	// any more is cancelled (lapsed). Away is since when the customer stood outside every
@@ -382,13 +387,13 @@ func (t *Trade) handoverFailed(step errand.Step, why errand.Reason) {
 	if h := &t.hand; !h.Failed {
 		t.giveUp(h.customerErrand(), step, why)
 		h.Failed = true
-		t.itemSaleOver(false)
+		t.itemSaleOver(0)
 		t.endSalePost()
 	}
 }
 
 // itemSaleOver tells the market that the posted customer sale, if it is one, is over.
-func (t *Trade) itemSaleOver(sold bool) {
+func (t *Trade) itemSaleOver(sold int32) {
 	if h, f := &t.hand, t.d.Hooks.ItemSaleOver; h.Sells && f != nil {
 		f(h.Sale, sold)
 	}
@@ -440,7 +445,7 @@ func (t *Trade) HandoverTick(now time.Time) {
 		}
 		why = "left town"
 	}
-	t.itemSaleOver(false)
+	t.itemSaleOver(0)
 	t.dropHandover(why)
 }
 
@@ -527,7 +532,7 @@ func (t *Trade) dropHandover(why string) {
 			f(h.Sale)
 		}
 	}
-	h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells, h.Taken, h.Crafter = 0, time.Time{}, false, 0, 0, 0, nil, false, false, 0
+	h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells, h.Offered, h.Taken, h.Crafter = 0, time.Time{}, false, 0, 0, 0, nil, false, 0, false, 0
 }
 
 // DropHandover forgets the customer's hand-over for why: the party's crafting hand-over and
@@ -596,7 +601,7 @@ func (t *Trade) holderGone(now time.Time) bool {
 // forgetClaim forgets the bot's claim of a hand-over.
 func (t *Trade) forgetClaim() {
 	c := &t.hand
-	c.Claim, c.Customer, c.Recipe, c.Scroll, c.ReadyAt, c.Traded, c.Forced, c.Pays, c.Takes, c.Buys = 0, 0, 0, 0, time.Time{}, false, false, 0, nil, false
+	c.Claim, c.Customer, c.Recipe, c.Scroll, c.ReadyAt, c.Traded, c.Forced, c.Pays, c.Takes, c.Buys, c.Units = 0, 0, 0, 0, time.Time{}, false, false, 0, nil, false, 0
 	c.TradedAt, c.Held, c.Seen = time.Time{}, 0, false
 }
 
@@ -613,8 +618,8 @@ func (t *Trade) endSale() {
 }
 
 // claimed records the bot's claim of posted hand-over e: a customer sale's item is the
-// template it takes, a recipe's its scroll.
-func (t *Trade) claimed(e Handover) {
+// template it takes, units of them at e's price each, a recipe's its scroll, one.
+func (t *Trade) claimed(e Handover, units int32) {
 	c := &t.hand
 	c.Claim, c.Customer, c.Recipe = e.ID(), e.Customer(), e.Recipe()
 	c.Scroll, c.Buys = e.Item(), e.Item() != 0
@@ -623,7 +628,11 @@ func (t *Trade) claimed(e Handover) {
 	}
 	c.ReadyAt, c.Traded, c.Forced, c.Pays, c.Takes = time.Time{}, false, false, e.Price(), e.Rows()
 	c.TradedAt, c.Held, c.Seen = time.Time{}, 0, false
-	t.log().Info("recipe hand-over claimed", "id", e.ID(), "recipe", e.Recipe(), "item", e.Item(), "customer", e.Customer(), "price", e.Price(), "rows", len(e.Rows()))
+	c.Units = max(units, 1)
+	if c.Buys {
+		c.Pays = e.Price() * c.Units
+	}
+	t.log().Info("recipe hand-over claimed", "id", e.ID(), "recipe", e.Recipe(), "item", e.Item(), "customer", e.Customer(), "price", e.Price(), "count", c.Units, "rows", len(e.Rows()))
 }
 
 // handoverClaim reports whether the workshop holds a live claim at now, claiming first, when
@@ -653,12 +662,30 @@ func (t *Trade) handoverClaim(now time.Time) bool {
 		if e.State() != botclient.HandoverPosted || e.Town() != town || e.Customer() == self || !slices.Contains(e.Crafters(), self) || !t.takesHandover(e) {
 			continue
 		}
-		if t.d.Cfg.Market.ClaimHandover(e.ID(), self, town, now) {
-			t.claimed(e)
+		if t.claim(e, self, town, now) {
 			return true
 		}
 	}
 	return false
+}
+
+// claim has the workshop self claim posted hand-over e of town on the board, a customer
+// sale's for the units it takes of it (Hooks.BuysUnits), and records it (claimed).
+func (t *Trade) claim(e Handover, self int32, town int, now time.Time) bool {
+	r, units := t.d.Cfg.Market, int32(1)
+	if e.Item() == 0 {
+		if !r.ClaimHandover(e.ID(), self, town, now) {
+			return false
+		}
+	} else {
+		got, ok := r.ClaimHandoverUnits(e.ID(), self, town, t.d.Hooks.BuysUnits(e), now)
+		if !ok {
+			return false
+		}
+		units = got
+	}
+	t.claimed(e, units)
+	return true
 }
 
 // itemSalesByPrice is posted with its customer sales ordered among their own places, the
@@ -688,7 +715,7 @@ func (t *Trade) takesHandover(e Handover) bool {
 	hk := &t.d.Hooks
 	switch {
 	case e.Item() != 0:
-		return hk.BuysItem != nil && hk.BuysItem(e)
+		return hk.BuysUnits != nil && hk.BuysUnits(e) > 0
 	case len(e.Rows()) > 0:
 		return hk.TakesCraft != nil && hk.TakesCraft(e.Rows())
 	case e.Price() <= 0:
@@ -834,8 +861,10 @@ func (t *Trade) handoverTrade(now time.Time) (crafter, ok bool) {
 // nothing, takes only one unit of the claimed scroll in one row, and confirms once that row
 // is in. In a sale (#903) the crafter offers the price in one adena row, added first and
 // only from adena past its floor (salePays), and the customer takes only that row, of at
-// least its price. A crafting hand-over's sides are the party's (Hooks.CraftHandStep,
-// CraftTakeStep). Anything else, a timeout or a fight cancels the trade.
+// least its price. A customer sale of a count (#1595) runs the same with that many units of
+// the item in the customer's one add and the crafter's one row, and the price of them all. A
+// crafting hand-over's sides are the party's (Hooks.CraftHandStep, CraftTakeStep). Anything
+// else, a timeout or a fight cancels the trade.
 func (t *Trade) handoverStep(crafter bool, now time.Time) Action {
 	tr, p, hk, w := &t.d.World.Trade, &t.d.Persona.Trade, &t.d.Hooks, t.d.World
 	if p.Timeout > 0 && now.Sub(tr.At) >= p.Timeout {
@@ -858,8 +887,8 @@ func (t *Trade) handoverStep(crafter bool, now time.Time) Action {
 		return hk.CraftHandStep(now)
 	}
 	if crafter {
-		scroll, pays := t.hand.Scroll, t.hand.Pays
-		if len(tr.Other) > 1 || len(tr.Other) == 1 && (tr.Other[0].TemplateID != scroll || tr.Other[0].Count != 1) {
+		scroll, pays, units := t.hand.Scroll, t.hand.Pays, max(t.hand.Units, 1)
+		if len(tr.Other) > 1 || len(tr.Other) == 1 && (tr.Other[0].TemplateID != scroll || tr.Other[0].Count != units) {
 			return botclient.TradeCancelAction()
 		}
 		switch {
@@ -885,9 +914,14 @@ func (t *Trade) handoverStep(crafter bool, now time.Time) Action {
 	if hk.ProjectScroll != nil {
 		scroll = hk.ProjectScroll()
 	}
-	price := int32(0)
+	price, units := int32(0), int32(1)
 	if h := &t.hand; h.Sale != 0 {
 		scroll, price = h.Sale, h.Price
+		if h.Sells {
+			// The count the claimer took, which the board's entry carries; the price is of them all.
+			units = t.saleUnits(h.ID, now)
+			price *= units
+		}
 	}
 	if len(tr.Own) > 1 || price <= 0 && len(tr.Other) > 0 || price > 0 && len(tr.Other) > 0 && !salePaid(tr.Other, price) {
 		return botclient.TradeCancelAction()
@@ -903,8 +937,9 @@ func (t *Trade) handoverStep(crafter bool, now time.Time) Action {
 			return Action{} // a sale: the crafter's price row comes first
 		}
 		for _, row := range tr.Offerable {
-			if row.TemplateID == scroll && row.Count > 0 {
-				return botclient.AddTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: scroll, Count: 1, SubCategory: row.SubCategory})
+			// The server drops an add of more than the stack holds, with no answer.
+			if row.TemplateID == scroll && row.Count >= units {
+				return botclient.AddTradeItemAction(TradeItem{ObjectID: row.ObjectID, TemplateID: scroll, Count: units, SubCategory: row.SubCategory})
 			}
 		}
 		return botclient.TradeCancelAction()
@@ -913,6 +948,15 @@ func (t *Trade) handoverStep(crafter bool, now time.Time) Action {
 		return Action{}
 	}
 	return botclient.TradeConfirmAction()
+}
+
+// saleUnits are the units the customer sale id of the board hands at now: one with no entry.
+func (t *Trade) saleUnits(id int, now time.Time) int32 {
+	e, ok := t.boardHandover(id, now)
+	if !ok {
+		return 1
+	}
+	return e.Count()
 }
 
 // Done moves a hand-over on with the server's SendTradeDone, before the world applies it: a
@@ -951,9 +995,10 @@ func (t *Trade) Done(e botclient.SendTradeDone, now time.Time) {
 		h.Traded, h.TradedAt, h.Held, h.Seen = true, now, t.carried(h.Scroll), false
 		r.DoneHandover(h.Claim, self, now)
 		if h.Buys {
-			t.log().Info("demand: item bought", "id", h.Claim, "item", h.Scroll, "holder", h.Customer, "price", h.Pays)
+			units := max(h.Units, 1)
+			t.log().Info("demand: item bought", "id", h.Claim, "item", h.Scroll, "holder", h.Customer, "price", h.Pays/units, "count", units)
 			if f := t.d.Hooks.ItemBought; f != nil {
-				f(h.Scroll, now)
+				f(h.Scroll, units, now)
 			}
 			t.forgetClaim()
 			return
@@ -970,9 +1015,10 @@ func (t *Trade) Done(e botclient.SendTradeDone, now time.Time) {
 		t.log().Info("crafting hand-over handed", "id", h.ID, "rows", len(h.Rows))
 		t.dropHandover("handed")
 	case h.Sells:
+		units := t.saleUnits(h.ID, now)
 		r.DoneHandover(h.ID, self, now)
-		t.log().Info("demand: item sold", "id", h.ID, "item", h.Sale, "customer", t.d.World.Trade.PartnerID, "price", h.Price)
-		t.itemSaleOver(true)
+		t.log().Info("demand: item sold", "id", h.ID, "item", h.Sale, "customer", t.d.World.Trade.PartnerID, "price", h.Price, "count", units)
+		t.itemSaleOver(units)
 		t.dropHandover("sold")
 	case h.Sale != 0:
 		r.DoneHandover(h.ID, self, now)

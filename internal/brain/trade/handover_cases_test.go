@@ -210,7 +210,7 @@ func TestHandoverDoneCrafter(t *testing.T) {
 				tt.edit(r)
 			}
 			var bought []int32
-			r.tr.Hooks().ItemBought = func(item int32, _ time.Time) { bought = append(bought, item) }
+			r.tr.Hooks().ItemBought = func(item, _ int32, _ time.Time) { bought = append(bought, item) }
 			var want []int32
 			if tt.name == "an item bought" {
 				want = []int32{r.tr.Hand().Scroll}
@@ -292,7 +292,14 @@ func TestWorkshopClaimsPosts(t *testing.T) {
 			name: "an item", post: func(reg *botclient.StoreRegistry) int {
 				return reg.PostItemSale(otherID, potionID, 0, []int32{selfID}, 300, time.Hour, t0)
 			},
-			hook: func(h *Hooks) { h.BuysItem = func(e Handover) bool { return e.Item() == potionID } },
+			hook: func(h *Hooks) {
+				h.BuysUnits = func(e Handover) int32 {
+					if e.Item() != potionID {
+						return 0
+					}
+					return 1
+				}
+			},
 			want: func(h *Run) bool { return h.Buys && h.Scroll == potionID && h.Pays == 300 },
 		},
 		{

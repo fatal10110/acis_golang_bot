@@ -297,7 +297,7 @@ func TestSaleToWorkshop(t *testing.T) {
 	}
 }
 
-// TestWorkshopBuysItem holds the claim of a workshop's own want (BuysItem for a workshop): its
+// TestWorkshopBuysItem holds the claim of a workshop's own want (BuysUnits for a workshop): its
 // posted want price (pubSent) must reach the sale's price.
 func TestWorkshopBuysItem(t *testing.T) {
 	reg := twoTowns()
@@ -321,8 +321,8 @@ func TestWorkshopBuysItem(t *testing.T) {
 				e = h
 			}
 		}
-		if got := r.m.BuysItem(e); got != tc.buys {
-			t.Errorf("BuysItem(item %d at %d) = %v, want %v", tc.item, tc.price, got, tc.buys)
+		if got := r.m.BuysUnits(e) > 0; got != tc.buys {
+			t.Errorf("BuysUnits(item %d at %d) = %v, want %v", tc.item, tc.price, got, tc.buys)
 		}
 	}
 }

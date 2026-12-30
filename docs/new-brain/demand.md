@@ -14,7 +14,7 @@ the known misbehavior of the demand party with them (#1172, #1177 and #1072 wait
 | `market/demand.go` | `publishDemand`, `gradePieces`, `projectPieces`, `demandPieces`, `demandShots`, `recipeFor`, `sourcePieces`, `enchantNeeds` | `PublishDemand` |
 | `market/demandhunt.go` | `demandTick`, `publishWants`, `wantPieces`, `demandWants`, `wantSources`, `demandCands`, `claimWantsAt`, `demandHolds`, `releaseWants`, `wantSaleOver`, `wantChecks`, `demandFound`, `demandTripped`, `noteScroll` | `DemandTick`, `DemandWants`, `DemandCands`, `ClaimWantsAt`, `DemandHolds`, `ReleaseWants`, `WantSaleOver`, `DemandFound`, `DemandTripped` |
 | `market/demandparty.go` | `demandStatus`, `earnHour`, `orderKills`, `huntMoves`, `claimHuntSpot`, `refuseHunt`, `partyClaims`, `walkSpots` | `DemandStatus`, `HuntMoves`, `ClaimHuntSpot` |
-| `market/customersale.go` | `saleScroll`, `demandRoute`, `saleItems`, `itemBuyers`, `postItemSale`, `buysItem`, `ruleItemBuy`, `claimItemSale`, `buyTown`, `demandKeepTick`, `demandKept` | `PostItemSale`, `BuysItem`, `ItemBuy`, `BuyTown`, `BuyCalled` |
+| `market/customersale.go` | `saleScroll`, `demandRoute`, `saleItems`, `itemBuyers`, `postItemSale`, `buysItem`, `ruleItemBuy`, `claimItemSale`, `buyTown`, `demandKeepTick`, `demandKept` | `PostItemSale`, `BuysUnits`, `ItemBuy`, `BuyTown`, `BuyCalled` |
 | `market/saleunclaimed.go` (new, #1671) | none: the new brain's alone | `ItemSaleUnclaimed` |
 | `market/covers.go` | the trade's `handoverTarget` test (`boardWorkshop`, `workshopNeed`, `covered`) | `WorkshopCovers` |
 
@@ -46,7 +46,7 @@ order, the info request) and `orderSent` (the order), and the calls before the f
 | spots | `DemandWants`, `DemandCands`, `DemandHolds`, `HuntMoves`, `ClaimWantsAt`, `ReleaseWants`, `ClaimHuntSpot` (D71 row 21) |
 | supplytrip | `DemandFound`, `BuyCalled`, `DemandTripped` |
 | trip | `BuyTown` |
-| trade | `ReadBoard`, `ChainStock`, `WorkshopCovers`, `WantSaleOver`, `ItemBuy`, `BuysItem`, `PostItemSale` |
+| trade | `ReadBoard`, `ChainStock`, `WorkshopCovers`, `WantSaleOver`, `ItemBuy`, `BuysUnits`, `PostItemSale` |
 | shop | none of its own: `demandKept` is part of the market provider's `Keeps` (below) |
 | warehouse, gear, multisell, shots, inspect | what `Wire` sets (market-core). The gear's `ShopGoal` is gear's. The warehouse's `SaleScroll` is set here too (`Market.SaleScroll`: `saleScroll` is the market's, in `customersale.go`; `warehouse.md` names the project, whose open scroll `saleScroll` reads through `Hooks.ProjectOpen`) |
 

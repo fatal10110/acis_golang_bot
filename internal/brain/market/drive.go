@@ -99,15 +99,11 @@ const partPieces = 3
 // the same three. Every target is planned once, whatever the parts asked about. Nil before the
 // private warehouse was looked at.
 func (m *Market) readyParts() map[int32]int32 {
-	t, st := m.travel(), m.d.Warehouse.Private()
-	if t == nil || !st.Known {
+	in, ok := m.stockInput()
+	if !ok {
 		return nil
 	}
-	stock := make(map[int32]int64)
-	for _, r := range st.Contents {
-		stock[r.TemplateID] += int64(r.Count)
-	}
-	in := view.WorkshopInput(m.d.World, m.d.Persona, t, view.CraftStock(m.d.World, m.d.Persona, t), stock)
+	t := m.travel()
 	ready := make(map[int32]int32)
 	for _, tg := range craftplan.Targets(in, m.workshopGear()) {
 		if !tg.Learned {
@@ -134,6 +130,46 @@ func (m *Market) readyParts() map[int32]int32 {
 		ready[part] = max(ready[part], units)
 	}
 	return ready
+}
+
+// stockInput is a craft plan's input from the crafting stock carried and in the private warehouse,
+// false without a travel map or before the warehouse was looked at.
+func (m *Market) stockInput() (craftplan.Input, bool) {
+	t, st := m.travel(), m.d.Warehouse.Private()
+	if t == nil || !st.Known {
+		return craftplan.Input{}, false
+	}
+	stock := make(map[int32]int64)
+	for _, r := range st.Contents {
+		stock[r.TemplateID] += int64(r.Count)
+	}
+	return view.WorkshopInput(m.d.World, m.d.Persona, t, view.CraftStock(m.d.World, m.d.Persona, t), stock), true
+}
+
+// craftLacks are the units of each item one craft of a learned gear target lacks of the stock, the
+// most over the targets and not their sum: the units a workshop wants of a material (#1595). The
+// targets are those Spots.HuntShortfall plans, a plan that stopped at its work bound left out. Nil
+// before the warehouse was looked at.
+func (m *Market) craftLacks() map[int32]int32 {
+	in, ok := m.stockInput()
+	if !ok {
+		return nil
+	}
+	t := m.travel()
+	lacks := make(map[int32]int32)
+	for _, tg := range craftplan.Targets(in, m.workshopGear()) {
+		if !tg.Learned {
+			continue
+		}
+		need, ok := craftplan.Shortfall(in, craftConfig(), tg.Recipe, 1)
+		if !ok || need.Exhausted || view.ShotWithoutCrystal(t, tg.Product, need.Lacks) {
+			continue
+		}
+		for _, g := range need.Lacks {
+			lacks[g.ItemID] = max(lacks[g.ItemID], g.Count)
+		}
+	}
+	return lacks
 }
 
 // unsoldLack is the one item of need's lacks no spawned merchant sells (and no adena) and how many

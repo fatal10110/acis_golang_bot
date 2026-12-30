@@ -42,7 +42,7 @@ func TestSurfaceMethods(t *testing.T) {
 		{reflect.TypeFor[*MarketBuyRow](), []string{"Item", "Price", "SetCount", "SetItem", "SetPrice", "SetWanted", "Wanted"}},
 		{reflect.TypeFor[*MarketCraftRow](), []string{"Fee", "Recipe", "SetFee", "SetProduct", "SetRecipe"}},
 		{reflect.TypeFor[*MarketDemand](), []string{"Customer"}},
-		{reflect.TypeFor[*MarketHandover](), []string{"At", "Crafter", "Crafters", "Customer", "ID", "Item", "Price", "Recipe", "Rows", "State", "Town"}},
+		{reflect.TypeFor[*MarketHandover](), []string{"At", "Count", "Crafter", "Crafters", "Customer", "ID", "Item", "Price", "Recipe", "Rows", "State", "Town"}},
 		{reflect.TypeFor[*MarketListing](), []string{"At", "Buy", "Craft", "CreateItem", "Kind", "MaxMP", "Owner", "Sell", "SetBuy", "SetCraft", "SetCreateItem", "SetKind", "SetMaxMP", "SetName", "SetOwner", "SetSell", "Town"}},
 		{reflect.TypeFor[*MarketSellRow](), []string{"Count", "Enchant", "Item", "Price", "SetCount", "SetEnchant", "SetItem", "SetPrice"}},
 		{reflect.TypeFor[*MarketView](), []string{"BuyRows", "Demand", "Handovers", "HuntTotals", "Listing", "Listings", "Roster", "Version", "Wants"}},
@@ -72,7 +72,7 @@ func TestSurfaceMethods(t *testing.T) {
 		{reflect.TypeFor[*StatWeights](), []string{"Score"}},
 		{reflect.TypeFor[*Step](), []string{"FromTable", "Passes", "Rank"}},
 		{reflect.TypeFor[*StockCount](), []string{"SetCount", "SetItem"}},
-		{reflect.TypeFor[*StoreRegistry](), []string{"Claim", "ClaimHandover", "ClaimWant", "DoneHandover", "HasRoom", "Index", "Leave", "PostCraftHandover", "PostHandover", "PostHandoverFor", "PostItemSale", "Publish", "ReadyHandover", "Release", "ReleaseHunt", "ReleaseWant", "SetDemand", "SetNextGrade", "SetProjects", "SetRoster", "SetSources", "SetStock", "SetWants", "Snapshot", "Town", "TownPoint"}},
+		{reflect.TypeFor[*StoreRegistry](), []string{"Claim", "ClaimHandover", "ClaimHandoverUnits", "ClaimWant", "DoneHandover", "HasRoom", "Index", "Leave", "PostCraftHandover", "PostHandover", "PostHandoverFor", "PostItemSale", "PostItemSaleUnits", "Publish", "ReadyHandover", "Release", "ReleaseHunt", "ReleaseWant", "SetDemand", "SetNextGrade", "SetProjects", "SetRoster", "SetSources", "SetStock", "SetWants", "Snapshot", "Town", "TownPoint"}},
 		{reflect.TypeFor[*Tell](), []string{"Clan", "Cmd", "Name", "Sender", "SetClan", "SetCmd", "SetName", "SetSender"}},
 		{reflect.TypeFor[*Thresholds](), []string{"Override"}},
 		{reflect.TypeFor[*Trade](), []string{"Added", "CancelAt", "Confirmed", "Offer", "Sale", "SetAdded", "SetCancelAt", "SetConfirmed", "SetOffer", "SetSale", "SetValuable", "Valuable"}},
@@ -98,7 +98,7 @@ func TestSurfaceMethods(t *testing.T) {
 		{reflect.TypeFor[*SpotTable](), []string{"Factors"}},
 		{reflect.TypeFor[*statusBoard](), []string{"At", "Load", "SetAt", "Store"}},
 		{reflect.TypeFor[*valueScore](), []string{"R", "Ref", "V", "W"}},
-		{reflect.TypeFor[*wantTotal](), []string{"Found", "Price", "Room"}},
+		{reflect.TypeFor[*wantTotal](), []string{"Found", "Price", "Room", "RoomLess"}},
 	}
 	for _, tt := range tests {
 		for _, name := range tt.methods {
