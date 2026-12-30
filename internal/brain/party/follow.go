@@ -281,6 +281,13 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 			radius: pol.MinDist + p.intn(max(pol.MaxDist-pol.MinDist, 0)+1),
 		}
 	}
+	// A walk off cut off ground under way keeps the turn wherever the leader
+	// is (#1684): the walk to it would end it on that ground again.
+	if p.spots.Leaving() {
+		if a, ok := p.spots.LeaveCutOff(now); ok {
+			return a, true
+		}
+	}
 	lead, ok := p.leaderOf(id, now)
 	if !ok {
 		return Action{}, true

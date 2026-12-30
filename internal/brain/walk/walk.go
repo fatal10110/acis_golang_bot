@@ -32,6 +32,13 @@ type Hooks struct {
 	// Dry is called when LeaveWater finds the bot out of water: a pick that
 	// found no landing in reach (spotState.adrift) is over.
 	Dry func()
+	// WayFrom reports whether dry ground p has a way out: a gatekeeper or a
+	// spot reachable from it. Nil: every ground does.
+	WayFrom func(p NavPoint) bool
+	// GateFrom reports whether a gatekeeper is reachable from dry ground p:
+	// where the walk off ground with no way lands (Walker.LeaveGround). Nil:
+	// no such walk.
+	GateFrom func(p NavPoint) bool
 }
 
 // Constants of botclient the walker shares; each is a second copy of the
@@ -76,6 +83,8 @@ var Reads = []botclient.Event{
 	botclient.NpcHtmlMessage{},
 	botclient.TeleportToLocation{},
 	botclient.SystemMessage{},
+	botclient.MagicSkillUse{},
+	botclient.MagicSkillCanceled{},
 }
 
 // moveAction is one MoveBackwardToLocation from from to to.
