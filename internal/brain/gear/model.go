@@ -3,6 +3,7 @@ package gear
 import (
 	"cmp"
 	"maps"
+	"math"
 	"slices"
 
 	modelskill "github.com/fatal10110/acis_golang/shared/model/skill"
@@ -166,14 +167,18 @@ func (v *gearModel) gradeAhead() *gearModel {
 // valued as the stats stand, two bows changed places with every such buff, and
 // every shot spent frees the take-off guard (errandState.off), so the bot
 // swapped them all night (#1687). The class, level, passives, worn gear and
-// dyes still count. Armor stays on the calibrated model (valuer, setValuer).
+// dyes still count, and its norms hold whichever weapon is wielded (armsNorms).
+// Armor stays on the calibrated model (valuer, setValuer).
 func (g *Gear) armsValuer() *gearModel {
 	v := g.presentValuer()
 	if v == nil {
 		return nil
 	}
-	if v.arms == nil || v.armsOf != v.pvp {
+	switch {
+	case v.arms == nil || v.armsOf != v.pvp:
 		v.arms, v.armsOf = g.uncalibrated(v), v.pvp
+	case v.arms.gen != v.gen:
+		g.armsNorms(v.arms, v.gen)
 	}
 	if g.ahead {
 		return v.arms.gradeAhead()
@@ -182,25 +187,62 @@ func (g *Gear) armsValuer() *gearModel {
 }
 
 // uncalibrated is v uncalibrated and without the effects on the bot, its
-// values and its norms its own: the norms weigh the PvP side in (delta), so
-// they are the uncalibrated model's too.
+// values and its norms its own (armsNorms).
 func (g *Gear) uncalibrated(v *gearModel) *gearModel {
-	m := g.travel()
 	a := *v
-	a.calib, a.build.Funcs, a.norm = charmodel.Calibration{}, g.passiveFuncs(), 1
+	a.calib, a.build.Funcs = charmodel.Calibration{}, g.passiveFuncs()
 	a.values, a.worn, a.enchant, a.funcs = make(map[valueKey]float64), nil, nil, nil
-	a.ahead, a.aheadOf = nil, nil
-	now := g.rawWorn()
-	if n := a.value(m, a.dressed(&now, true, charmodel.NoShot)); n > 0 {
-		a.norm = n
-	}
+	a.ahead, a.aheadOf, a.arms, a.armsOf = nil, nil, nil, nil
 	if v.pvp != nil {
 		p := *v.pvp
 		p.values = make(map[valueKey]float64)
 		a.pvp = &p
-		p.norm = a.pvpValue(m, a.dressed(&now, true, charmodel.NoShot))
 	}
+	g.armsNorms(&a, v.gen)
 	return &a
+}
+
+// armsNorms sets arms model a's norms at world generation gen, those of the
+// best of the weapons the bot has, wielded or in the bag, with no shield: the
+// same whichever it wields. The PvP side is blended by the ratio of the two
+// (delta), so norms of the wielded weapon alone put two weapons in another
+// order with each of them wielded, and a bot that weighs PvP swapped them
+// (#1687). The norm is the size of the best value, also where no weapon's
+// fight pays off (worthOn, common unbuffed): the PvE side stays a fraction
+// next to the PvP one.
+func (g *Gear) armsNorms(a *gearModel, gen uint64) {
+	m := g.travel()
+	a.gen = gen
+	bare := g.rawWorn()
+	bare[botclient.SlotWeapon], bare[botclient.SlotShield] = botclient.Item{}, botclient.Item{}
+	value := func(w *botclient.Worn) (float64, float64) {
+		o := a.dressed(w, true, charmodel.NoShot)
+		if a.pvp == nil {
+			return a.value(m, o), 0
+		}
+		return a.value(m, o), a.pvpValue(m, o)
+	}
+	best, pvp := value(&bare)
+	for _, it := range g.d.World.Inventory.Items {
+		if _, ok := m.Weapons()[it.TemplateID]; !ok {
+			continue
+		}
+		w := bare
+		w[botclient.SlotWeapon] = it
+		x, p := value(&w)
+		best, pvp = max(best, x), max(pvp, p)
+	}
+	norm := math.Abs(best)
+	if norm == 0 {
+		norm = 1
+	}
+	if norm == a.norm && (a.pvp == nil || pvp == a.pvp.norm) {
+		return
+	}
+	a.norm, a.ahead = norm, nil
+	if a.pvp != nil {
+		a.pvp.norm = pvp
+	}
 }
 
 // presentValuer is valuer at the bot's own Expertise level.

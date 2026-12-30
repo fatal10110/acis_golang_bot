@@ -1,11 +1,13 @@
 package gear
 
 import (
+	"math"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/pvp"
+	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -22,16 +24,7 @@ const (
 // now and a grade ahead, with a PvP side or without, while the armor's score moves.
 func TestArmsValuer(t *testing.T) {
 	for _, weight := range []float64{0, 0.5} {
-		dp := datapackOf()
-		dp.Skills[datapack.SkillRef{ID: armsStrike, Level: 1}] = datapack.Skill{Type: "PDAM", OperateType: "ACTIVE", Power: 200, HitTime: time.Second, ReuseDelay: 10 * time.Second, MPConsume: 40}
-		dp.Skills[datapack.SkillRef{ID: armsHurry, Level: 1}] = datapack.Skill{OperateType: "ACTIVE", Effects: []datapack.Effect{{Funcs: []datapack.StatFunc{{Op: "mul", Stat: "pReuse", Value: 0.5}}}}}
-		for id, c := range dp.Classes {
-			c.HPTable, c.MPTable = make([]float64, 80), make([]float64, 80)
-			for i := range c.HPTable {
-				c.HPTable[i], c.MPTable[i] = 2000, 500
-			}
-			dp.Classes[id] = c
-		}
+		dp := armsDatapack(2000)
 		r := newRigDP(t, dp, fighter, botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}, Shield: true}, wear(301, swordA))
 		r.kit.Rotation = []botclient.Step{{Skill: armsStrike}}
 		r.know(armsStrike, 1)
@@ -75,6 +68,74 @@ func TestArmsValuer(t *testing.T) {
 	}
 }
 
+// armsDatapack is datapackOf with the arms tests' skills and every class at hp HP and
+// 500 MP at every level.
+func armsDatapack(hp float64) *datapack.Datapack {
+	dp := datapackOf()
+	dp.Skills[datapack.SkillRef{ID: armsStrike, Level: 1}] = datapack.Skill{Type: "PDAM", OperateType: "ACTIVE", Power: 200, HitTime: time.Second, ReuseDelay: 10 * time.Second, MPConsume: 40}
+	dp.Skills[datapack.SkillRef{ID: armsHurry, Level: 1}] = datapack.Skill{OperateType: "ACTIVE", Effects: []datapack.Effect{{Funcs: []datapack.StatFunc{{Op: "mul", Stat: "pReuse", Value: 0.5}}}}}
+	for id, c := range dp.Classes {
+		c.HPTable, c.MPTable = make([]float64, 80), make([]float64, 80)
+		for i := range c.HPTable {
+			c.HPTable[i], c.MPTable[i] = hp, 500
+		}
+		dp.Classes[id] = c
+	}
+	return dp
+}
+
+// TestArmsScoresHoldWhicheverWeaponIsWielded holds a bot that weighs PvP to one score
+// for each weapon and shield over one arrangement, whichever weapon it wields (#1687):
+// the arms model's norms are those of the best weapon it has, not of the wielded one,
+// follow a weapon that arrives, and are the size of that value where no weapon's fight
+// pays off.
+func TestArmsScoresHoldWhicheverWeaponIsWielded(t *testing.T) {
+	// A mob the bot outlasts, and one that kills it first.
+	for _, hp := range []float64{2000, 1} {
+		r := newRigDP(t, armsDatapack(hp), fighter, botclient.GearClass{Armor: "LIGHT", Weapons: []string{"SWORD"}, Shield: true}, wear(301, swordA), wear(303, shieldA))
+		r.kit.Rotation = []botclient.Step{{Skill: armsStrike}}
+		r.know(armsStrike, 1)
+		r.p.PvP.GearWeight = 0.5
+		r.g.d.Pvp = pvp.New(pvp.Deps{World: r.w, Persona: r.p, Cfg: r.cfg})
+		w := r.g.Worn()
+		// The last one is the sword's a grade ahead.
+		scores := func() (s [4]float64) {
+			for i, id := range []int32{swordA, bigSword, shieldA, shotSwordD} {
+				r.g.ahead = i == 3
+				gi := r.cfg.Travel.Gear()[id]
+				s[i] = r.g.pieceScore(&w, &gi, Item{})
+			}
+			r.g.ahead = false
+			return s
+		}
+		alone := scores()
+
+		r.bag(wear(301, swordA), wear(303, shieldA), carry(302, bigSword))
+		held := scores()
+		if held == alone {
+			t.Errorf("hp %v: the scores %v are those of before the two-handed sword arrived", hp, held)
+		}
+		if v := r.g.armsValuer(); v.gradeAhead().norm != v.norm {
+			t.Errorf("hp %v: the model a grade ahead keeps norm %v, now %v", hp, v.gradeAhead().norm, v.norm)
+		}
+		r.bag(carry(301, swordA), carry(303, shieldA), wear(302, bigSword))
+		if got := scores(); got != held {
+			t.Errorf("hp %v: with the two-handed sword wielded the scores are %v, with the sword and shield %v", hp, got, held)
+		}
+
+		v := r.g.armsValuer()
+		bare := r.g.rawWorn()
+		bare[botclient.SlotWeapon] = wear(302, bigSword)
+		x := v.value(r.cfg.Travel, v.dressed(&bare, true, charmodel.NoShot))
+		if (x < 0) != (hp == 1) {
+			t.Errorf("hp %v: the best weapon's value is %v: the case is not the one meant", hp, x)
+		}
+		if v.norm != math.Abs(x) {
+			t.Errorf("hp %v: norm %v, the best weapon's value %v", hp, v.norm, x)
+		}
+	}
+}
+
 // modelScore is the score model v gives template id worn over an empty slot.
 func modelScore(r *rig, v *gearModel, id int32) float64 {
 	m := r.cfg.Travel
@@ -101,5 +162,10 @@ func TestArmsValuerFollowsThePvPSide(t *testing.T) {
 	r.w.Apply(botclient.Die{ObjectID: 999}, t0)
 	if v := r.g.armsValuer(); v.pvp == nil {
 		t.Error("the arms model kept no PvP side after the weight went on")
+	}
+	r.p.PvP.GearWeight = 0.7
+	r.w.Apply(botclient.Die{ObjectID: 999}, t0)
+	if v := r.g.armsValuer(); v.pvp == nil || v.pvp.weight != 0.7 || v.arms != nil {
+		t.Errorf("the arms model made again holds the one before it (%p) or its PvP side", v.arms)
 	}
 }
