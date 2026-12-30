@@ -36,6 +36,9 @@ type recalls struct {
 	// nowhere from, set when stuck.
 	stuck   bool
 	nowhere [2]int
+	// tooFar is the point the last way off refused for its swim was searched
+	// from, so it logs once.
+	tooFar location.Location
 }
 
 // leaving is the walk off ground with no way under way, to is its landing.
@@ -178,7 +181,10 @@ func (w *Walker) wayOff(from location.Location) ([]location.Location, bool) {
 	}
 	if !w.nav.Water.Contains(from.X, from.Y, from.Z) {
 		if swim := w.plan.LongestSwim(route); swim > w.leaveBreath() {
-			w.log.Info("no way off this ground within a breath", "from", logPoint(fromLoc(from)), "swim", int(swim), "breath", int(w.leaveBreath()))
+			if w.recalled.tooFar != from {
+				w.recalled.tooFar = from
+				w.log.Info("no way off this ground within a breath", "from", logPoint(fromLoc(from)), "swim", int(swim), "breath", int(w.leaveBreath()))
+			}
 			return nil, false
 		}
 	}
@@ -191,6 +197,11 @@ func (w *Walker) wayOff(from location.Location) ([]location.Location, bool) {
 // (planRoute), so a replan from the water or a shore goes the same way.
 func (w *Walker) startLeaving(pos botclient.Point, why string, now time.Time) (botclient.Action, bool) {
 	if !w.leaving.on {
+		// A walk off that ended unreachable stays so for walkRetry, as any
+		// walk does.
+		if w.purpose == Leave && w.status == Unreachable && now.Sub(w.endedAt) < walkRetry {
+			return botclient.Action{}, false
+		}
 		w.size()
 		route, ok := w.wayOff(toLoc(pos))
 		if !ok {

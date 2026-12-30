@@ -1,7 +1,10 @@
 package walk
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -245,6 +248,8 @@ func TestSpecLeaveByWater(t *testing.T) {
 			if tc.noGate {
 				b.walk.hooks.GateFrom = nil
 			}
+			var logged bytes.Buffer
+			b.walk.log = slog.New(slog.NewTextHandler(&logged, nil))
 			leaveStep(t, b, t0)
 			b.handle([]Event{recallCast(unstuckSkill, 5*time.Minute)}, t0)
 			ends, asked := walkOff(t, b, t0.Add(6*time.Minute), tc.mid)
@@ -255,11 +260,28 @@ func TestSpecLeaveByWater(t *testing.T) {
 				if len(ends) != 1 || b.walk.Leaving() {
 					t.Fatalf("segments %v, leaving %v: want the walk ended after one", ends, b.walk.Leaving())
 				}
+				// An unreachable walk off is not started again at once.
+				if st := b.walk.Status(); st == Unreachable {
+					b.walk.gates = nil
+					b.walk.hooks.GateFrom = westOfWall
+					if a, ok := leaveStep(t, b, b.world.Self.Arrival().Add(2*time.Second)); ok || a.Kind() != ActHold {
+						t.Errorf("at once after it ended: %v %v, want nothing", a.Kind(), ok)
+					}
+					if n := strings.Count(logged.String(), "leaving by water"); n != 1 {
+						t.Errorf("the walk off started %d times: %s", n, logged.String())
+					}
+				}
 				return
 			}
 			if !tc.off {
 				if len(ends) != 0 {
 					t.Fatalf("segments %v, want none", ends)
+				}
+				// A way off refused for its swim is logged once, however
+				// often the rule asks.
+				leaveStep(t, b, t0.Add(10*time.Minute))
+				if n := strings.Count(logged.String(), "no way off this ground within a breath"); n != map[bool]int{true: 1}[tc.swim == 10] {
+					t.Errorf("logged the refused swim %d times: %s", n, logged.String())
 				}
 				return
 			}
