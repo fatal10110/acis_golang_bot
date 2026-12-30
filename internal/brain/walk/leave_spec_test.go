@@ -260,17 +260,6 @@ func TestSpecLeaveByWater(t *testing.T) {
 				if len(ends) != 1 || b.walk.Leaving() {
 					t.Fatalf("segments %v, leaving %v: want the walk ended after one", ends, b.walk.Leaving())
 				}
-				// An unreachable walk off is not started again at once.
-				if st := b.walk.Status(); st == Unreachable {
-					b.walk.gates = nil
-					b.walk.hooks.GateFrom = westOfWall
-					if a, ok := leaveStep(t, b, b.world.Self.Arrival().Add(2*time.Second)); ok || a.Kind() != ActHold {
-						t.Errorf("at once after it ended: %v %v, want nothing", a.Kind(), ok)
-					}
-					if n := strings.Count(logged.String(), "leaving by water"); n != 1 {
-						t.Errorf("the walk off started %d times: %s", n, logged.String())
-					}
-				}
 				return
 			}
 			if !tc.off {
@@ -427,5 +416,38 @@ func TestSpecSearchesKeptApart(t *testing.T) {
 	asked = 0
 	if _, ok := b.walk.SwimOut(from, SwimFor{}, none); ok || asked != 0 {
 		t.Errorf("searched again: %d landings asked", asked)
+	}
+}
+
+// TestSpecLeaveUnanswered: a walk off the server answers nothing of ends
+// unreachable, and is not started again before walkRetry.
+func TestSpecLeaveUnanswered(t *testing.T) {
+	b := strandedRig(t, besideWater)
+	var logged bytes.Buffer
+	b.walk.log = slog.New(slog.NewTextHandler(&logged, nil))
+	leaveStep(t, b, t0)
+	b.handle([]Event{recallCast(unstuckSkill, 5*time.Minute)}, t0)
+	now := t0.Add(6 * time.Minute)
+	for i := 0; ; i++ {
+		if i > 10 {
+			t.Fatal("the walk off never ended")
+		}
+		leaveStep(t, b, now)
+		if !b.walk.Leaving() {
+			break
+		}
+		now = now.Add(walkAnswerWait + time.Second)
+	}
+	for range 3 {
+		now = now.Add(time.Second)
+		if a, ok := leaveStep(t, b, now); ok || a.Kind() != ActHold {
+			t.Fatalf("at once after it ended: %v %v, want nothing", a.Kind(), ok)
+		}
+	}
+	if n := strings.Count(logged.String(), "leaving by water"); n != 1 {
+		t.Errorf("the walk off started %d times: %s", n, logged.String())
+	}
+	if a, ok := leaveStep(t, b, now.Add(walkRetry)); !ok || a.Kind() != ActMove {
+		t.Errorf("after walkRetry: %v %v, want the walk off again", a.Kind(), ok)
 	}
 }
