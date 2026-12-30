@@ -486,7 +486,8 @@ neighbors) over the passes whose monsters are within 15 levels under the bot or 
 `near` their number. A threshold on a single pack refused two of the 16 makers and, over the shipped table,
 two thirds of all aggressive spots (4,348 of 6,373 at 8 or more), so it is not asked. The number of them is:
 a walk whose `near` is 6 or more (`routeCrowd`) and that reads no risk is crowded and refused too ("The
-crowded walk" below). The model that fits the spots is not asked for the walk: it passes the azit spots. The
+crowded walk" below), and since #1689 so is one whose packs of every level sum past 80 (the line's `mass`,
+"The packs under the bot" below). The model that fits the spots is not asked for the walk: it passes the azit spots. The
 numbers are in the code, not the persona (PQ11: no persona default changes here).
 
 **What a refusal does.** A refused claim is given back before it is committed, and only that claim: a
@@ -811,6 +812,94 @@ replayed had 81 deaths on the way (3.4 %) against 200 in the 8,795 judged (2.3 %
 %) against 90 in 3,959 (2.3 %). A death placed by position names every maker of the killer near it, looser than a
 record would. A refused walk would have changed what followed, which a replay cannot show. To read the question
 again without planning every walk, the `spots: route` line would need the walk's start.
+
+## The packs under the bot (#1689; new brain only)
+
+Measured on the nights of build ba0b716 (2026-12-28 to 29) and build 1d1635a (12-29 23:11 to 12-30
+07:31), all 1,000 bots on the new brain. A walk ends in a death as in "The threshold" above (the
+claimer's own death; a party's members have no spot noted and are counted apart).
+
+### The share, and what the reading made of it
+
+A death is far under the bot when its killer is more than 15 levels under the line's `safe_level`, so
+that `near` and `pack` did not count its spot (`passes` did).
+
+| night | walk deaths | far under | of them read riskless and kept | out of refusals | passes fewer |
+| --- | --- | --- | --- | --- | --- |
+| ba0b716 | 664 | 338 (51 %) | 292 | 46 | 0 |
+| 1d1635a | 500 | 287 (57 %) | 214 | 43 | 30 |
+
+### Where they die
+
+The walks were planned again as in "A fleet lesson of the walk" (the start fitted to the line's `line`,
+`passes` and `near`; the Go harness was not kept). The deaths to `dion02_2122` claims, far under the
+bot, against their replayed walk:
+
+| night | deaths | within 1,500 of the route | killer spawned by a passed spot | within 2,500 of the destination | within 2,000 of the start, along the route | inside `dion13_2222_01` |
+| --- | --- | --- | --- | --- | --- | --- |
+| ba0b716 | 38 | 30 | 32 | 0 | 2 | 12 |
+| 1d1635a | 83 | 73 | 75 | 0 | 6 | 45 |
+
+So they die in the middle of the walk, to spots it passes: not at the landing, the start or the
+destination. The cause is the level cut of the reading. The server's monsters have no level cut in
+whom they attack (`npc/hostile_target.go`), and the Tanor Silenos and Nightmare Keepers on this way
+are level 45 to 50 against bots of 62 to 74. A clan call adds to it for the Silenos; the Nightmare
+ones have no clan and kill too, so it is not needed to explain the deaths. Over all areas the far-under
+deaths lie within 1,500 of the route 237 times in 270 and 180 in 220.
+
+### The rule
+
+A walk is crowded too when the packs it passes, of every level, sum past **80** (`routeHeavy`; the sum
+is `pack`'s without the cut, written as the line's `mass`; a spot the walk starts or ends within reach
+of and an absent half are not counted, as for `near`). It is refused like any crowded walk: on the
+crowd's own budget of 3, yielding first, never when the bot would be left with no spot.
+
+### The replay, all areas
+
+Riskless claims kept on both nights, without the four Gravekeeper spots left out since (#1628). The
+replay planned every claim with a death and a sample of 5,000 others a night, and weights the sample up;
+it found a start for four in five (622 of 776 claims with a death and 4,172 of 5,000 others on
+ba0b716, 451 of 584 and 4,003 on 1d1635a), so the counts are of the replayed part.
+
+| sum over | night | claims refused | die over / under | walk deaths caught | members' deaths caught |
+| --- | --- | --- | --- | --- | --- |
+| 65 | ba0b716 | 1,487 (8.2 %) | 6.4 % / 1.5 % | 95 of 343 | 24 of 86 |
+| 65 | 1d1635a | 1,730 (11.7 %) | 6.4 % / 0.9 % | 111 of 228 | 5 of 52 |
+| **80** | ba0b716 | **808 (4.5 %)** | 8.9 % / 1.6 % | **72 of 343** | 15 of 86 |
+| **80** | 1d1635a | **1,017 (6.9 %)** | 7.3 % / 1.1 % | **74 of 228** | 4 of 52 |
+| 100 | ba0b716 | 499 (2.8 %) | 8.4 % / 1.7 % | 42 of 343 | 8 of 86 |
+| 100 | 1d1635a | 618 (4.2 %) | 6.8 % / 1.3 % | 42 of 228 | 2 of 52 |
+
+At 80:
+
+| claims | die over / under, ba0b716 | 1d1635a |
+| --- | --- | --- |
+| without the `dion02_2122` destinations | 9.1 % / 1.4 % | 5.0 % / 0.8 % |
+| line under 15,000 | 11.1 % / 1.8 % | 8.2 % / 1.1 % |
+| line 15,000 to 30,000 | 11.7 % / 1.4 % | 4.4 % / 0.9 % |
+| line 30,000 or more | 6.0 % / 1.4 % | 8.2 % / 1.9 % |
+| `demand` | 12.9 % / 1.6 % | 9.2 % / 1.2 % |
+| `lower` | 2.5 % / 0.5 % | 2.6 % / 0.5 % |
+
+- **Party leaders are read too.** The `pick` claims over the sum are all leaders', and the leader itself
+  seldom dies (0.7 % and 0 %, against 1.6 % and 1.3 %). Counted with its members, a leader's walk over
+  the sum (any kind) had a death 5.8 and 7.5 times in 100 against 2.2 and 1.7.
+- **Where it acts** (caught of the area's walk deaths, ba0b716 and 1d1635a): `schuttgart16_2214` 15 of 31
+  and 3 of 8, `aden08_2319` 13 of 22 and 7 of 9, `oren21_2220` 5 of 15 and 16 of 19, `innadril03_2223`
+  4 of 8. It does little for `oren28_2219` (6 of 76, 0 of 24) and refuses nothing at `godard04_2416`
+  and `aden25_2418`.
+- **The issue's destination is only partly reached**: of the riskless walk deaths of `dion02_2122`
+  claims, 0 of 40 on ba0b716 and 27 of 73 on 1d1635a. The maker most of the latter die in,
+  `dion13_2222_01`, keeps 40 aggressive monsters over 19 million square units, so its pack reads 11.7
+  however far the walk goes through it. At 65 it would be 6 and 52, for 8 to 12 claims in 100 refused.
+- **Also tried**: the count without the cut marks the deaths less well than the sum; the monsters along
+  the route's length in each territory (density by corridor) did no better than the sum over both nights,
+  though better at `dion02_2122`, and needs geometry the reading does not keep.
+- **Caught is not avoided.** A refused pick can end on a walk as heavy: past 3 refusals the fourth is
+  kept. Of the crowd rule's own refusals of `demand` claims on these nights, the pick ended on a walk it
+  read riskless 49 % and 73 % of the time, on no walk 15 % and 5 %, on the fourth 32 % and 13 %, and
+  yielded 4 % and 8 %. The replacement also dies at its own rate. Expect about 40 to 50 walk deaths a
+  night, not the 72 and 74 caught.
 
 ## Thin spots: the worth pays for its deaths (#1572)
 

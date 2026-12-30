@@ -31,6 +31,11 @@ import (
 // walk"). A crowded walk is the softer refusal: it has a budget of its own, so it never
 // takes a refusal from a risky walk, and it is the first to yield.
 //
+// Near and pack leave out the packs more than routeReadBelow levels under the bot, but the
+// server's monsters attack whatever the level, and bots walking past them died to them
+// (#1689). So a walk whose packs of every level sum past routeHeavy (the line's mass field)
+// is crowded too (docs/unfamiliar-spot-deaths.md, "The packs under the bot").
+//
 // A day or night spot whose half is off stands for no monster on the walk and is not read
 // (absent, #1642). The kept verdict holds the walk, which does not turn on the time of day:
 // the half is read at every use, so a change of day or night plans no route again.
@@ -63,6 +68,11 @@ const (
 	// walk crowded. On run 00e21c3 the walks past six or more ended in a death 23 times in
 	// 100 against 3, and were 3 in 100 of the claims read riskless.
 	routeCrowd = 6
+	// routeHeavy is the sum of spotPack over every aggressive spot a walk passes, whatever
+	// its level (routeMass), past which a walk is crowded. On runs ba0b716 and 1d1635a the
+	// riskless walks past it ended in the claimer's death 8.9 and 7.3 times in 100 against 1.6 and
+	// 1.1 under it, and were 4.5 and 6.9 in 100 of those claims.
+	routeHeavy = 80
 	// routeAvoid is how long a refused spot is avoided: five picks, so a bot that picks
 	// every spotRetry does not ask about, and log, the same refused spot each minute.
 	routeAvoid = 5 * spotRetry
@@ -278,11 +288,17 @@ func (s *Spots) routeRead(c *farRoute, level int, now time.Time) (pack float64, 
 	return math.Round(pack*10) / 10, near
 }
 
+// routeMass is routeRead's pack with no level cut, as a bot of level 0 would read it.
+func (s *Spots) routeMass(c *farRoute, now time.Time) float64 {
+	mass, _ := s.routeRead(c, 0, now)
+	return mass
+}
+
 // routeCrowded reports whether a walk is crowded for a bot of level: it passes routeCrowd or
-// more of the spots routeRead counts.
+// more of the spots routeRead counts, or its packs of every level sum past routeHeavy.
 func (s *Spots) routeCrowded(c *farRoute, level int, now time.Time) bool {
 	_, near := s.routeRead(c, level, now)
-	return near >= routeCrowd
+	return near >= routeCrowd || s.routeMass(c, now) > routeHeavy
 }
 
 // routeLevel is the level a route is read for: the bot's fit band's lowest (lo), and its
@@ -346,7 +362,7 @@ func (s *Spots) routePassed(c *farRoute, now time.Time) int {
 
 // logRoute writes the claim's line: what the walk to spot i is, and what was done about it
 // (answer: kept, refused, yielded, noted, routeHeldBack, routeLonger, routeShorter). crowded is
-// set for a walk no spot of which reads risky that passes too many of them.
+// set for a walk no spot of which reads risky that passes too much (routeCrowded).
 func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, risk int, hard, crowded bool, now time.Time) {
 	sp := s.spotAt(i)
 	line := math.Sqrt(float64(horizontal2(c.from, c.at)))
@@ -357,6 +373,7 @@ func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, ri
 	pack, near := s.routeRead(&c, int(level), now)
 	s.logger().Info("spots: route", "maker", sp.Maker, "kind", kind, "line", int(line), "char_level", s.w.Self.Level,
 		"safe_level", level, "routed", c.routed, "passes", s.routePassed(&c, now), "near", near, "pack", pack,
+		"mass", s.routeMass(&c, now),
 		"risk", risky, "hard", hard, "crowded", crowded, "answer", answer)
 }
 
