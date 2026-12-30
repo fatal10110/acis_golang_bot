@@ -271,6 +271,19 @@ Table-driven, with an injected clock:
   the way, the leader in water, or the bot in water with no landing in reach) logs one INFO line
   `follow unreachable by water` per episode, until a follow plan finds a route, and counts
   `nav_follow_water_total`.
+- **A leader across the map (#1613, the new brain).** Its way is often past what one search
+  routes, every `Repath` step of its is a new slot, and each search that fails costs the cell route
+  and then the swim route, about 0.9 s of a core. A follow search that ran out of budget toward a
+  goal 20000 units away or more is kept, and a follow walk that would repeat it ends unreachable
+  without searching (`Walker.repeats`). It repeats it while all of these hold:
+  - the failed search is under a minute old (`walkRetry`), and no door changed since;
+  - the bot is within 500 (`movingSegment`) of where that search started;
+  - the goal moved at most an eighth of the failed way from the failed goal (2500 units or more).
+  - A near goal, a search with refused columns or a karma or siege area, a drop from one-way-out
+    ground and every other walk are searched as before. No route is kept: a repeat sends nothing.
+  - A leader that stops after a refused slot takes no new one, so rule `follow` asks for that slot
+    again once the minute is over (`Walker.SearchOwed`). A follower starts for a far leader at most
+    a minute after the search that failed, where before it could start at the leader's next step.
 - **Tests.**
   - The leader moves `Repath` while the bot is mid-route: during the delay, the bot is never idle
     past its segment's end + 100 ms.

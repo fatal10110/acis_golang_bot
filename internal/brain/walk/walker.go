@@ -382,6 +382,9 @@ type Walker struct {
 	// next slot to fill.
 	lags  [walkLags]time.Duration
 	lagAt int
+	// far is the last follow search to a far goal that ran out of budget
+	// (walker.repeats).
+	far farFailure
 }
 
 // New is the walker of the bot whose world is world, walking on n (nil: no
@@ -882,6 +885,24 @@ func (w *Walker) planRoute(pos botclient.Point, now time.Time) (botclient.Action
 		return w.planLeave(from)
 	}
 	doors := w.nav.DoorChanges()
+	// A follow search replaces the far failure kept before, unless it repeats
+	// it (walker.repeats). Only a plain search from ground with ways keeps or
+	// repeats one: none with avoided columns or an area, which the failure
+	// cannot hold, nor from one-way-out ground, which drops first whatever the
+	// goal.
+	var far farFailure
+	if w.purpose.follows() {
+		far, w.far = w.far, farFailure{}
+	}
+	plain := w.purpose.follows() && cur.Kind() == nav.InSCC && w.plan.Avoid.Len() == 0 && w.plan.Avoid.Area == nil
+	if plain && w.repeats(far, pos, now) {
+		far.refused = true
+		w.far = far
+		w.unreachable(reasonBudget)
+		// The walk ended with the search it repeats: walkRetry counts from it.
+		w.endedAt = far.at
+		return botclient.Action{}, false
+	}
 	hier := false
 	var route []location.Location
 	switch cur.Kind() {
@@ -960,6 +981,9 @@ func (w *Walker) planRoute(pos botclient.Point, now time.Time) (botclient.Action
 		w.unreachable(reasonDoor)
 		return botclient.Action{}, false
 	case errors.Is(err, nav.ErrBudget):
+		if plain && horizontal2(pos, w.dest) >= followFar*followFar {
+			w.far = farFailure{from: pos, to: w.dest, doors: doors, at: now}
+		}
 		w.unreachable(reasonBudget)
 		return botclient.Action{}, false
 	case errors.Is(err, nav.ErrUnreachable) && w.plan.Avoid.Len() > 0:

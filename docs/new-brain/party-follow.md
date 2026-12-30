@@ -128,6 +128,10 @@ here as well.)
     rule `pull`'s gate read the geodata layer as well as the map
     ([walking](../walking.md#follower-and-moving-destinations-306)); the present brain reads the map
     only.
+13. **A far slot that failed is not searched at every step** (#1613): the walker refuses a repeat of a
+    follow search that ran out of budget for a minute, and rule `follow` asks for a refused slot again
+    after it (`Walker.SearchOwed`, [walking](../walking.md#follower-and-moving-destinations-306)); the
+    present brain searches every slot.
 
 ## Exports added outside the lane's files (additive, nil-safe)
 
