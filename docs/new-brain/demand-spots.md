@@ -43,6 +43,13 @@ So the switch now orders the nearer want spots first and reads the pack, and dro
 leans a bot to the 4-7 band, which measured deadlier an hour than the far spots: one more thing for a trial to measure
 before the switch goes on.
 
+## The walk past the budget
+
+A demand claim whose walk reads risky after the pick has used its 3 refusals is not walked when the bot can do
+better (#1690, `spots/route_lower.go`): it keeps a held spot that fits, or takes a lower spot that pays on a walk that
+reads neither risky nor crowded, with no want claimed for it. With neither, the demand claim is kept as before. The
+numbers are in docs/unfamiliar-spot-deaths.md, "The risky walk past the budget".
+
 ## The spot held
 
 The same rule judges it, or the bot would take a spot and give it back, or keep one it would not take. `DemandHolds`
@@ -64,7 +71,7 @@ the one it holds, as any lower spot it cannot leave.
 
 `market/demandhunt.go` (`nearLevel`, `wantSources`, `DemandCands`, `DemandHolds`, `heldNear`),
 `spots/export_demand.go` (`DemandFits`, `DemandReadFits`), `spots/danger.go` (`readOdds`, `readFits`),
-`spots/claim.go` (`wantSpots`, `nearerWants`, `claimOrderWants`), `spots/fightmemo.go` (`read`). Tests:
+`spots/claim.go` (`wantSpots`, `nearerWants`, `claimOrderWants`), `spots/route_lower.go`, `spots/fightmemo.go` (`read`). Tests:
 `spots/near_level_test.go`, `market/demand_test.go`, `botclient/spec_demand_near_test.go` with its fixtures in
 `botclient/export_demand_near_test.go`.
 

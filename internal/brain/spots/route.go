@@ -43,9 +43,11 @@ import (
 // A walk whose kept verdict already reads risky is asked last (riskyLast): the pick claims
 // among the other candidates first.
 //
-// Past the budget of risky walks the pick does not keep whichever it asked last: of the risky
-// walks it has asked about it takes the one that passes the fewest aggressive spots
-// (routeSpare; the verdicts are in hand, so it plans nothing more).
+// Past the budget of risky walks a demand claim is not walked (routeFallback): the bot keeps
+// the spot it holds, or takes a lower spot that pays on a safe walk. With neither, and for
+// every other claim, the pick does not keep whichever it asked last: of the risky walks it has
+// asked about it takes the one that passes the fewest aggressive spots (routeSpare; the
+// verdicts are in hand, so it plans nothing more).
 //
 // A claim whose route is read risky or crowded is refused before it is committed, as the
 // fleet bar refuses (fleet.go): only the new claim is given back, so a spot the bot holds
@@ -319,10 +321,7 @@ func (s *Spots) routeAsk(i int, now time.Time) (c farRoute, level int32, risk in
 	if s.walker == nil || s.walker.Nav() == nil || s.walker.Nav().Hier == nil {
 		return c, 0, -1, false, false
 	}
-	here, found := s.walker.Locate(s.walker.Standing(now))
-	if found {
-		here, found = s.ashore(here)
-	}
+	here, found := s.routeHere(now)
 	if !found {
 		return c, 0, -1, false, false
 	}
@@ -334,6 +333,15 @@ func (s *Spots) routeAsk(i int, now time.Time) (c farRoute, level int32, risk in
 	}
 	risk, hard = s.routeRisk(&c, int(level), now)
 	return c, level, risk, hard, true
+}
+
+// routeHere is where the route question plans a walk from: where the bot stands, ashore.
+func (s *Spots) routeHere(now time.Time) (walk.NavPoint, bool) {
+	here, ok := s.walker.Locate(s.walker.Standing(now))
+	if !ok {
+		return here, false
+	}
+	return s.ashore(here)
 }
 
 // setWay keeps the aggressive spots the route of a claim kept passes (visit.way), which a
@@ -361,7 +369,8 @@ func (s *Spots) routePassed(c *farRoute, now time.Time) int {
 }
 
 // logRoute writes the claim's line: what the walk to spot i is, and what was done about it
-// (answer: kept, refused, yielded, noted, routeHeldBack, routeLonger, routeShorter). crowded is
+// (answer: kept, refused, yielded, noted, routeHeldBack, routeLonger, routeShorter,
+// routeForHeld, routeForLower, routeSafeLower). crowded is
 // set for a walk no spot of which reads risky that passes too much (routeCrowded).
 func (s *Spots) logRoute(i int, kind, answer string, c farRoute, level int32, risk int, hard, crowded bool, now time.Time) {
 	sp := s.spotAt(i)
@@ -390,7 +399,8 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 // routePass.lax for a crowded one) or the pick already refused routeRefuseMax of its sort
 // (a risky one then is still given back while a crowded refusal stands, and the run ends):
 // only the new claim is released (the spot the bot holds is not touched), the spot avoided
-// for routeAvoid, and the pick left to run again. A risky claim of the pick past the budget
+// for routeAvoid, and the pick left to run again. A risky demand claim past the budget is
+// given back for no walk or a safe one (routeFallback), and a risky claim of the pick past it
 // may be given back for one refused before it (routeSpare), which is then the one kept. The
 // line is written either way. The spot the bot holds is not asked again: the pick leaves it
 // out of its candidates (spotCands).
@@ -419,6 +429,9 @@ func (s *Spots) routeTake(cl routeClaim, w int, beside bool) (routeClaim, bool) 
 		answer = routeHeldBack
 	case spent >= routeRefuseMax:
 		if !crowded {
+			if got, kept, done := s.routeFallback(cl, w); done {
+				return got, kept
+			}
 			if spare, ok := s.routeSpare(cl, w); ok {
 				return spare, true
 			}
