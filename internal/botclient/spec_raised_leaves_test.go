@@ -53,16 +53,25 @@ var packTown = botclient.Point{X: packTownDistance}
 
 // packConfig is specConfig with a travel map of one aggressive monster far
 // under the bot's level, which no level bound calls deadly, and one town.
-func packConfig() botclient.BrainConfig {
+func packConfig() botclient.BrainConfig { return packConfigTowns(packTown) }
+
+// packConfigTowns is packConfig with a town at each of towns.
+func packConfigTowns(towns ...botclient.Point) botclient.BrainConfig {
 	cfg := specConfig()
-	const keeper = 30006
+	// One gatekeeper a town: the travel map reads one spawn of each.
+	npcs := map[int32]datapack.NPC{packNPC: {ID: packNPC, Type: "Monster", Level: 5, AggroRange: 500}}
+	teleports := travel.TeleportTable{}
+	var keepers []datapack.Spawn
+	for i, at := range towns {
+		keeper := int32(30006 + i)
+		npcs[keeper] = datapack.NPC{ID: keeper, Type: "Gatekeeper"}
+		teleports[int(keeper)] = []travel.Teleport{{Kind: travel.KindStandard, PriceID: 57, PriceCount: 1000, Location: location.Location{X: 100000}}}
+		keepers = append(keepers, datapack.Spawn{NPCID: keeper, Positions: []datapack.Position{{X: at.X, Y: at.Y}}})
+	}
 	cfg.Travel = botclient.NewTravelMap(&datapack.Datapack{
-		NPCs: map[int32]datapack.NPC{
-			packNPC: {ID: packNPC, Type: "Monster", Level: 5, AggroRange: 500},
-			keeper:  {ID: keeper, Type: "Gatekeeper"},
-		},
-		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{Name: "town", Spawns: []datapack.Spawn{{NPCID: keeper, Positions: []datapack.Position{{X: packTown.X}}}}}}},
-		Teleports: travel.TeleportTable{keeper: {{Kind: travel.KindStandard, PriceID: 57, PriceCount: 1000, Location: location.Location{X: 100000}}}},
+		NPCs:      npcs,
+		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{Name: "town", Spawns: keepers}}},
+		Teleports: teleports,
 	}, botclient.SupplyConfig{})
 	return cfg
 }

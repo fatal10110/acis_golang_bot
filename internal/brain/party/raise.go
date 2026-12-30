@@ -149,11 +149,6 @@ func (p *Party) Raise(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	p.strangerMarks()
-	if p.death.Recalling(now) {
-		// A raised bot's Scroll of Escape is under way (rule "leave"): a cast
-		// sent into it would run where it lands.
-		return Action{}, false
-	}
 	fallen := p.fallen()
 	p.raiseForget(fallen)
 	if s.InCombat && (below(s.HP, s.MaxHP, raiseWalkHP) || !view.SafeToEscape(p.w, now)) {

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
@@ -41,7 +42,7 @@ type risen struct {
 	// goes on until it is, whatever the monsters do.
 	means string
 	// asked is when its Scroll of Escape went out, zero for none; spent is set
-	// once one it read took it nowhere: it walks from there.
+	// once one it read took it nowhere or had its cast cut: it walks from there.
 	asked time.Time
 	spent bool
 }
@@ -58,9 +59,12 @@ const (
 // InterruptOnDamage stops magic casts only), else by walking to the nearest
 // town. It ranks over the fight rules, so the bot does not stand and fight where
 // it died, and under "raise", so a bot that can raise a corpse does so first.
-// Once it set out it holds every later rule until it is raisedClear from where it
-// rose: the teleport's landing is. Raised with no such monsters about, it rests
-// and plays on where it lies, and sets out if they come within raisedWindow.
+// Once it set out it holds every later rule until it is clear: raisedClear from
+// where it rose, teleported (Warped), arrived in the town it walks to, or with no
+// way there. It walks only while a run can end the fight (view.MayFlee): with an
+// attacker as fast as it on it, the fight rules keep the turn. Raised with no such
+// monsters about, it rests and plays on where it lies, and sets out if they come
+// within raisedWindow.
 //
 // Pacing: one UseItem (the server's cast, then the item's reuse; a repeat only
 // after escapeRetry with no cast running, and then it walks), else one walker
@@ -100,13 +104,37 @@ func (d *Death) Leave(now time.Time) (Action, bool) {
 	if d.nearestTown != nil {
 		town = d.nearestTown(p)
 	}
-	if town == nil || d.walker == nil {
+	if town == nil || d.walker == nil || !view.MayFlee(d.w, d.persona, now) {
 		return Action{}, false
 	}
 	d.setOut(clearOnFoot, now)
-	// Arrived, or with no way there, the turn goes to the other rules.
 	a, st := d.walker.GoTo(*town, walk.Slop, walk.Place, now)
-	return a, st == walk.Walking
+	if st != walk.Walking {
+		// Arrived, or no way there: nothing more takes it anywhere.
+		d.risen = risen{}
+		return Action{}, false
+	}
+	return a, true
+}
+
+// CastCut is the handler "raisedCut": the bot's own cast stopped before it hit
+// (MagicSkillCanceled: a stun, sleep or paralysis, hooks_cc.go abortCastStart). A
+// raised bot's recall under way ends with it, so the bot walks or fights instead
+// of standing out escapeRetry. Off: nothing.
+func (d *Death) CastCut(e botclient.MagicSkillCanceled, _ time.Time) {
+	if d == nil || e.CasterID != d.w.Self.ObjectID || d.risen.asked.IsZero() {
+		return
+	}
+	d.risen.asked, d.risen.spent = time.Time{}, true
+}
+
+// Warped is the handler "raisedWarp" of the bot's own warp: behind a loading
+// screen (not Fast) a raised bot is clear, by its recall or anything else, however
+// near it lands. Off: nothing.
+func (d *Death) Warped(e facts.OwnWarp, _ time.Time) {
+	if d != nil && !e.Fast {
+		d.risen = risen{}
+	}
 }
 
 // setOut notes that the bot gets clear by means, and writes the INFO record of it
@@ -127,8 +155,10 @@ func (d *Death) setOut(means string, now time.Time) {
 
 // Recalling reports whether the Scroll of Escape a raised bot read is under way
 // at now: its cast runs, or less than escapeRetry, longer than the cast, has
-// passed since it was asked. The raise and the combat rules hold with it: the server queues a move or a cast sent mid-cast and runs
-// it at the cast's end. Off: no.
+// passed since it was asked. Rule "escape" and the combat heal and flee hold with
+// it: the server queues a move or a cast sent mid-cast and runs it at the cast's
+// end, and a skill asked while the UseItem still waits out a swing drops it
+// (item_skill_cast.go deferItemAICast). Off: no.
 func (d *Death) Recalling(now time.Time) bool {
 	if d == nil || !d.risen.on || d.risen.asked.IsZero() {
 		return false

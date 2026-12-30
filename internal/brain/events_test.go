@@ -358,7 +358,7 @@ func TestEventsOrder(t *testing.T) {
 			ev:   botclient.TeleportToLocation{ObjectID: self},
 			want: beforeT + " walkAnswer enteredDead partyTrip deathMark | " +
 				"trail penaltyLog pvp fightMeter leader partyEnd reweighSpot stay loot ownWarp " +
-				"anchor stayPause spotArrived gatekeeperFlag trainWarp arenaWarp siegeWarp supplyWarp tripWarp shopWarp shadowWarp exchangeWarp dyesWarp",
+				"anchor stayPause spotArrived gatekeeperFlag trainWarp arenaWarp siegeWarp supplyWarp tripWarp shopWarp shadowWarp exchangeWarp dyesWarp raisedWarp",
 		},
 		{
 			name: "an InventoryUpdate holds the meter's part, an ItemList does not",

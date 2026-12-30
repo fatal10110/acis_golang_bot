@@ -87,6 +87,8 @@ func wireDeath(b *Brain) {
 		botclient.PartySmallWindowAll{}, botclient.PartySmallWindowAdd{},
 		botclient.PartySmallWindowDelete{}, botclient.PartySmallWindowDeleteAll{})
 	handleKind(b, "revived", d.Revived)
+	handleKind(b, "raisedCut", d.CastCut)
+	handleKind(b, "raisedWarp", d.Warped)
 
 	// After a decision: the entry settles, the trail records the rule, the
 	// stand-and-die line counts the decision.
