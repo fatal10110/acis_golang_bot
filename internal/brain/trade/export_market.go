@@ -4,11 +4,11 @@ package trade
 // here (docs/new-brain/demand.md): the claim of a customer sale, the claim forgotten and the
 // adena test of the claimer. Each is nil-safe: a nil Trade is the feature off.
 
-// Claimed records the bot's claim of posted hand-over e (claimed): a customer sale's item is
-// the template it takes. Off: nothing.
-func (t *Trade) Claimed(e Handover) {
+// Claimed records the bot's claim of units of posted hand-over e (claimed): a customer sale's
+// item is the template it takes. Off: nothing.
+func (t *Trade) Claimed(e Handover, units int32) {
 	if t.on() {
-		t.claimed(e)
+		t.claimed(e, units)
 	}
 }
 

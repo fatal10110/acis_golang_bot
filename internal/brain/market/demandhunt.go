@@ -106,6 +106,9 @@ type totalsKey struct {
 // board: the demand tick asks for them twice, for its finds (wantChecks) and for the loot's
 // set (DemandWants), and they cost a pass over every want, demand piece and claim of the
 // board (#1613). A new slice each time they are worked out, so a caller keeps its own.
+//
+// For the hunters' room a workshop's want of a material is one unit, whatever its units
+// (#1595): a want of 80 would let 160 bots hunt it. A part of the drive keeps its units (#1587).
 func (m *Market) huntTotals(now time.Time) []huntTotal {
 	v, self := m.readBoard(now), m.d.World.Self.ObjectID
 	d := &m.hunt
@@ -116,8 +119,14 @@ func (m *Market) huntTotals(now time.Time) []huntTotal {
 			d.totalPrices = make(map[int32]int64)
 		}
 		clear(d.totalPrices)
+		board, more := m.drive(), make(map[int32]int32)
+		for _, w := range v.Wants() {
+			if m.countable(w.Item()) && !board.HasPart(w.Item()) {
+				more[w.Item()] += w.Units() - 1
+			}
+		}
 		for item, t := range v.HuntTotals() {
-			d.totals = append(d.totals, huntTotal{item: item, price: t.Price(), open: !slices.Contains(t.Found(), self) && t.Room(self)})
+			d.totals = append(d.totals, huntTotal{item: item, price: t.Price(), open: !slices.Contains(t.Found(), self) && t.RoomLess(self, more[item])})
 			d.totalPrices[item] = t.Price()
 		}
 	}
@@ -193,12 +202,12 @@ func (m *Market) publishWants(now time.Time) {
 	d.pubSent = pieces
 }
 
-// ItemBought counts the unit a workshop bought of item against its published want, at once:
-// BuysItem reads it, and a seller posts the same item again within the publish gap (#1667).
+// ItemBought counts the units a workshop bought of item against its published want, at once:
+// BuysUnits reads it, and a seller posts the same item again within the publish gap (#1667).
 // The want stays on the board, where a seller's next post finds it, until the publish it
-// brings demandCheck on, once the bag shows the unit, asks for what still lacks. It is the
+// brings demandCheck on, once the bag shows them, asks for what still lacks. It is the
 // trade's Hooks.ItemBought. Off, or for an item it has not published: nothing.
-func (m *Market) ItemBought(item int32, now time.Time) {
+func (m *Market) ItemBought(item, units int32, now time.Time) {
 	if !m.on() {
 		return
 	}
@@ -209,7 +218,7 @@ func (m *Market) ItemBought(item int32, now time.Time) {
 	if d.bought == nil {
 		d.bought = make(map[int32]int32)
 	}
-	d.bought[item]++
+	d.bought[item] += units
 	d.pubNext = now.Add(demandCheck)
 }
 
@@ -220,7 +229,8 @@ func (m *Market) ItemBought(item int32, now time.Time) {
 // monsters give it, foundOnly) at its reference price, each price at
 // most the adena past its workshop tier's floor: what it pays a seller. The part of a recipe the
 // drive hunts (DriveBoard.Parts) is wanted in the units the parts of up to partPieces pieces lack
-// (readyParts, #1587), as many as that adena pays at its price. None when that leaves nothing.
+// (readyParts, #1587), and any other shortfall material in the units one craft lacks (craftLacks,
+// #1595), each as many as that adena pays at its price. None when that leaves nothing.
 func (m *Market) wantPieces() []botclient.WantPiece {
 	t := m.travel()
 	left := int64(m.carried(adenaID)) - m.floor(needs.TierWorkshop)
@@ -261,7 +271,7 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 	if w := m.buys.chain; w.Item != 0 && m.carried(w.Item) == 0 && !m.d.World.Recipes.Has(m.buys.chainRecipe) && shelf.Takes(m.buys.chainRecipe) {
 		add(w.Item, w.Most)
 	}
-	// units are the parts' units, by item: the rest is one unit.
+	// units are the parts' and the materials' units, by item: the rest is one unit.
 	units := make(map[int32]int32)
 	wantable := func(id int32) bool { return m.hunt.finds.Hunted(t, id) }
 	if f := m.d.Hooks.HuntShortfall; f != nil {
@@ -278,16 +288,22 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 				}
 			}
 		}
+		var lacks map[int32]int32
 		for id := range f() {
-			if wantable(id) && !board.HasPart(id) {
-				add(id, int64(t.Prices()[id]))
+			if !wantable(id) || board.HasPart(id) {
+				continue
 			}
+			if lacks == nil {
+				lacks = m.craftLacks()
+			}
+			add(id, int64(t.Prices()[id]))
+			units[id] = lacks[id]
 		}
 	}
 	var out []botclient.WantPiece
 	for _, id := range slices.Sorted(maps.Keys(price)) {
-		// The parts of up to partPieces pieces, as many as the adena past the floor pays at the
-		// part's price (#1587): a unit is bought at its price, so the units times it stay within
+		// The units lacked, as many as the adena past the floor pays at the unit price (#1587,
+		// #1595): a unit is bought at its price, so the units times it stay within
 		// what the workshop can pay (a price is at most left, so one unit is always paid).
 		n := int32(min(int64(max(units[id], 1)), left/price[id]))
 		out = append(out, wantPiece(id, n, price[id]))

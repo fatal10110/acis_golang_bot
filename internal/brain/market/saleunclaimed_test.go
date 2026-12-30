@@ -48,7 +48,7 @@ func TestSaleUnclaimedWait(t *testing.T) {
 		{name: "forgotten though posted on since", posts: unclaimedPosts + 2, after: unclaimedForget - 2*visits, ttl: itemCustomerWait},
 		{
 			name: "the piece sold", posts: unclaimedPosts, ttl: itemCustomerWait,
-			edit: func(h *tradeRig, _ *botclient.StoreRegistry) { h.m.ItemSaleOver(visitGear, true) },
+			edit: func(h *tradeRig, _ *botclient.StoreRegistry) { h.m.ItemSaleOver(visitGear, 1) },
 		},
 		{
 			name: "the market stopped", posts: unclaimedPosts, ttl: itemCustomerWait,

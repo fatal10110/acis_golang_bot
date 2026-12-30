@@ -470,6 +470,9 @@ func (m MarketDemand) Customer() int32 { return m.customer }
 // is out of its sight (#921).
 func (m MarketHandover) At() Point { return m.at }
 
+// Count returns the units a customer sale hands in its one trade (#1595), at least one.
+func (m MarketHandover) Count() int32 { return max(m.count, 1) }
+
 // Crafter returns the crafter of a MarketHandover.
 func (m MarketHandover) Crafter() int32 { return m.crafter }
 
@@ -1295,6 +1298,13 @@ func (v valueScore) V() float64 { return v.v }
 func (v valueScore) W() float64 { return v.w }
 
 // wantTotal
+
+// RoomLess is Room with less of the want's units left out of its bound.
+func (w *wantTotal) RoomLess(bot, less int32) bool {
+	c := *w
+	c.units -= less
+	return c.Room(bot)
+}
 
 // Found returns the found of a wantTotal.
 func (w *wantTotal) Found() []int32 { return w.found }

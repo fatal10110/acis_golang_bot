@@ -251,7 +251,7 @@ func claimer(t *testing.T) (*rig, *botclient.StoreRegistry, int) {
 	reg := board(r, 60)
 	h := r.tr.Hooks()
 	h.WorkshopSessions = func() bool { return true }
-	h.BuysItem = func(botclient.MarketHandover) bool { return true }
+	h.BuysUnits = func(botclient.MarketHandover) int32 { return 1 }
 	id := reg.PostItemSale(otherID, skinID, 0, []int32{selfID}, salePrice, botclient.SaleRosterTTL, t0)
 	if !r.tr.HandoverHolds(t0) || r.tr.Hand().ReadyAt != t0 {
 		t.Fatalf("claim %+v, want it ready", r.tr.Hand())

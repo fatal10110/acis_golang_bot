@@ -29,7 +29,7 @@ func TestClaimDearestSaleFirst(t *testing.T) {
 			reg := board(r, 60)
 			h := r.tr.Hooks()
 			h.WorkshopSessions = func() bool { return true }
-			h.BuysItem = func(botclient.MarketHandover) bool { return true }
+			h.BuysUnits = func(botclient.MarketHandover) int32 { return 1 }
 			h.TakesCraft = func([]BuyRow) bool { return true }
 			var ids []int
 			craft := func() {

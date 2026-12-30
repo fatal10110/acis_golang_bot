@@ -96,6 +96,15 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
     status' `Found`), a drive part's included: monsters give it too often, so it is sold on the
     next trip that is due anyway. The present brain still counts the Sales Cat's lists and has
     neither rule (#1640).
+    On the new brain (#1595) the want of a material is in units, not one: what one craft of a
+    learned target lacks of the stock, carried and in the private warehouse (`craftLacks`: the
+    most over the targets, not their sum), as many as the adena past the floor pays at the price.
+    It is one unit while the warehouse was not looked at, and for a material only a plan stopped
+    at its work bound lacks. A part of the recipe drive keeps the units of three pieces
+    ([recipe drive](recipe-drive.md)). The units are what a seller posts and the workshop claims
+    ("The count of a sale"), and what the demand ledger counts as outstanding, so a demand party's
+    orders follow them too. For the hunters' room a material want is one unit, as before
+    (`huntTotals`, `RoomLess`): two hunters a workshop's want.
 
   No adena past the floor means no wants. The bound is the hand-over claim's own test
   (`salePays`), so a workshop can pay every want it posts. The board drops the wants when the bot
@@ -565,7 +574,7 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   (`marketHandover.item`, `StoreRegistry.postItemSale`). On a supply trip's arrival in a board
   town, a holder posts the sale of one unit of one carried item a buyer posts a price for
   (`postItemSale`), once a visit on the present brain; the new brain posts up to 4 a visit,
-  one after the other ([new brain, market](new-brain/market.md), "A town visit's sales",
+  one after the other, each of a count of units ("The count of a sale" below, #1595) ([new brain, market](new-brain/market.md), "A town visit's sales",
   #1667). An item the bot keeps for its own use, a project or a party's
   workshop (`keepsOwn`: `Shop.Keep`, `uses`, `projectKeeps`, `chainKeeps`, `craftAside`) is
   never posted. The new brain also posts no item gear keeps, as the junk sale takes none: a piece
@@ -579,8 +588,8 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   (half the reference price). The post waits `saleRosterTTL` (the new brain's may wait less,
   see that section and "A sale only customers are named in", #1671). A second post of an item after its sale is a new board entry, not the done
   one (#1669).
-  - A workshop claims in its town spell (`takesHandover`: `buysItem`), and `saleCalls` calls it
-    home.
+  - A workshop claims in its town spell (`takesHandover`: `buysItem`, the new brain's
+    `BuysUnits`), and `saleCalls` calls it home.
   - A customer claims in the post's town (`ruleItemBuy`, at the head of rule `handover`). It
     claims while its own published demand holds the item at that price and the adena past its
     gear floor pays it (`salePays`), and the item fits its load. It then stands ready for
@@ -597,7 +606,26 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
     once the item is in. The holder confirms last. Pacing is the hand-over's: one request per
     claim, one add and one confirm a side, the board's TTLs.
   - Logged at INFO: `demand: item sold` (holder: item, customer, price) and
-    `demand: item bought` (buyer).
+    `demand: item bought` (buyer). The new brain adds `count`, the units, to these and to
+    `demand: item sale posted` and `recipe hand-over claimed`; `price` is a unit's.
+  - **The count of a sale** (new brain, #1595; the present brain hands one unit a trade). A
+    trade hands a count of one stack, not one unit, for the price of them all.
+    - Only a stack that is no equipment and no recipe scroll (`countable`). A dear piece of
+      gear, a scroll and any item that does not stack are one unit, as before.
+    - The holder posts the units it carries unequipped, up to the largest open want among the
+      buyers it names (one of them claims, so the wants are not summed). A workshop's want is
+      open past the units on the way to it (`onWay`): those of the other holders' live sales
+      it claimed, and of those still posted that name it. A want they fill is not posted to. A
+      customer's demand piece is open for its units.
+    - The claimer fixes the count at its claim (`BuysUnits`, `ClaimHandoverUnits`): at most the
+      post's, what it still lacks (the want's units less those it bought, the piece's less
+      those it carries), what its adena past the floor pays at the unit price, and what its
+      load takes under the half-speed band. The holder cannot see the last two, so it does
+      not bound its post by them. A claim of the present brain's takes one (`ClaimHandover`).
+    - The claimer adds the price of the count in one adena row and confirms once one row of
+      exactly the count is in; any other count, or a second row, cancels. The holder waits for
+      that price, adds the count in one add and cancels when its stack holds fewer (the server
+      drops an add of more than the stack with no answer).
 - **Demand parties** (`partyloot.go`, `groundclaims.go`). At the hunt spot of a finders keepers
   demand party, its leader holds an order lease on the hunt's items for the receiver its hunt
   names (`GroundClaims.keepOrder`, `leaseOrder`). The receiver may or may not be a workshop.
@@ -630,7 +658,9 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   too. Their sales are posted after every other item's (`saleOffers`), whatever their price, so
   they hold none back.
 - **Counting.** A handed or sold unit leaves the board's supply and demand at the next publish
-  and ledger build, as DH3 counts them: no code of its own.
+  and ledger build, as DH3 counts them: no code of its own. Until then a workshop counts the
+  units it bought against its want (`ItemBought`), and the hunt totals and the ledger count
+  units, as the wants and the demand pieces do.
 
 ### Tests
 
