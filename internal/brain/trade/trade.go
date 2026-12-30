@@ -33,9 +33,9 @@ type Deps struct {
 	// Shop keeps what the bot keeps rather than sell (Keeps, KeepsItem, Floor); nil is the
 	// shop off, which keeps nothing.
 	Shop *shop.Shop
-	// WearsNext and KeepsForSet are gear's answers about a carried item (the piece the gear
+	// WearsNext, KeepsForSet and FallsBack are gear's answers about a carried item (the piece the gear
 	// errand wears next, a piece of the armor set the bot buys towards); nil: the gear off.
-	WearsNext, KeepsForSet func(it Item) bool
+	WearsNext, KeepsForSet, FallsBack func(it Item) bool
 	// Rand draws the session's markup of the loot prices while the store is off; nil takes the
 	// lowest markup.
 	Rand  *rand.Rand
@@ -372,9 +372,9 @@ func markupPrice(ref int32, markup int) int32 {
 
 // storeLoot reports whether the bot sells it in its store: loot, never an item an NPC shop
 // sells, equipped, a quest item, augmented or an item the bot keeps or wears next, or a piece
-// of the armor set it buys towards, or a valuable. A bot without a travel map sells nothing.
-// The store feature answers it itself; with it off the answer is the same, as the present
-// brain's does not read the store.
+// of the armor set it buys towards, or a valuable, or the weapon the gear errand falls back to
+// (Gear.FallsBack). A bot without a travel map sells nothing. The store feature answers it
+// itself; with it off the answer is the same, as the store's state is not read.
 func (t *Trade) storeLoot(it Item) bool {
 	if f := t.d.Hooks.StoreLoot; f != nil {
 		return f(it)
@@ -382,7 +382,7 @@ func (t *Trade) storeLoot(it Item) bool {
 	m := t.d.Cfg.Travel
 	if m == nil || it.Equipped || it.SubCategory == botclient.SubCategoryQuest || it.Augmentation != 0 ||
 		t.d.Shop.KeepsItem(it) || t.d.WearsNext != nil && t.d.WearsNext(it) || t.valuable(it) ||
-		t.d.KeepsForSet != nil && t.d.KeepsForSet(it) {
+		t.d.KeepsForSet != nil && t.d.KeepsForSet(it) || t.d.FallsBack != nil && t.d.FallsBack(it) {
 		return false
 	}
 	_, shopSells := m.Cheapest()[it.TemplateID]

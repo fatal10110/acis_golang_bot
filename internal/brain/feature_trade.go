@@ -35,16 +35,16 @@ func init() {
 
 func wireTrade(b *Brain) {
 	sh := peek[*shop.Shop](b, "shop")
-	var wearsNext, keepsForSet func(it botclient.Item) bool
+	var wearsNext, keepsForSet, fallsBack func(it botclient.Item) bool
 	if g := peek[*gear.Gear](b, "gear"); g != nil {
-		wearsNext, keepsForSet = g.WearsNext, g.KeepsForSet
+		wearsNext, keepsForSet, fallsBack = g.WearsNext, g.KeepsForSet, g.FallsBack
 	}
 	t := valueOf(b, "trade", func() *trade.Trade {
 		return trade.New(trade.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Walker: b.walker(),
 			Recorder: errand.NewRecorder(b.world, b.log, b.metrics),
 			Errand:   func() bool { return b.errandFact().Active },
-			Shop:     sh, WearsNext: wearsNext, KeepsForSet: keepsForSet, Rand: b.rng, Log: b.log,
+			Shop:     sh, WearsNext: wearsNext, KeepsForSet: keepsForSet, FallsBack: fallsBack, Rand: b.rng, Log: b.log,
 		})
 	})
 	peek[*prompts.Prompts](b, "prompts").SetTrade(t.Rule)

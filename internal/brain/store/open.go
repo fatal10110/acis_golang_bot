@@ -151,7 +151,8 @@ func (s *Store) sells(it Item) bool {
 // Loot reports whether the bot sells it in its store: loot, never an item an NPC shop sells (the
 // travel map's buylists), equipped, a quest item, adena, augmented or an item the bot keeps (the
 // shop's keep) or wears next (the gear errand), or a piece of the armor set it buys towards, or
-// a valuable. A bot without a travel map sells nothing. Off: false.
+// a valuable, or the weapon the gear errand falls back to (Gear.FallsBack). A bot without a
+// travel map sells nothing. Off: false.
 func (s *Store) Loot(it Item) bool {
 	if !s.on() {
 		return false
@@ -159,7 +160,7 @@ func (s *Store) Loot(it Item) bool {
 	m := s.d.Cfg.Travel
 	if m == nil || it.Equipped || it.SubCategory == botclient.SubCategoryQuest || it.Augmentation != 0 ||
 		s.d.Shop.KeepsItem(it) || s.d.WearsNext != nil && s.d.WearsNext(it) || s.valuable(it) ||
-		s.d.KeepsForSet != nil && s.d.KeepsForSet(it) {
+		s.d.KeepsForSet != nil && s.d.KeepsForSet(it) || s.d.FallsBack != nil && s.d.FallsBack(it) {
 		return false
 	}
 	_, shopSells := m.Cheapest()[it.TemplateID]
