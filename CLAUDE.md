@@ -113,7 +113,8 @@ server first, `gh` as fallback. Details: `docs/agents/tooling.md`.
   matches or the writer exits) and `stopcheck` (the STOP banner of a stopping lanewright run, which
   `heavy` and `look.py` print).
 - `rtk`: compresses noisy output (`rtk go -C <worktree> test|build|vet`); `jq` for JSON fields.
-- `golangci-lint fmt --diff` / `golangci-lint run`: must report nothing.
+- `golangci-lint fmt --diff`: must report nothing before a push. The linters, vet and the full unit
+  tier run on PR CI; do not repeat them locally (`docs/agents/verification.md`).
 
 ## 7. Issue workflow
 
