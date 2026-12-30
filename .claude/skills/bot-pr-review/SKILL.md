@@ -78,9 +78,9 @@ issue requires has a gap, and the gap is a finding.
 - **Reuse and design**: an existing helper for the same job, a one-implementation interface, a
   speculative option or layer: cite the existing `file:line` or the single caller.
 
-Run the checks yourself in the review worktree; they are evidence, not the author's word:
-`go build ./...`, `go vet ./...`, and the scoped tests of the changed packages without `-race`
-(through `scripts/agent-tools/heavy` when running inside a lanewright lane). Run the related e2e scenarios
+The build, vet, lint and unit tests of the reviewed head are PR CI's: read its result, name a failed
+or missing run, and do not repeat them locally. Run only a test that proves a finding, without
+`-race` (through `scripts/agent-tools/heavy` when running inside a lanewright lane). Run the related e2e scenarios
 when the stack is reachable, except one the author's full `go test -v` log at the reviewed head
 shows passing (in a lanewright lane, the lane's `logs/e2e-<head>*.log`): cite that log instead. Still rerun a
 scenario that failed, timed out or was flaky in an earlier round, and one the change reaches that
