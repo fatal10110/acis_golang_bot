@@ -162,6 +162,15 @@ type Hooks struct {
 	// the rule, each while no request runs: the start-now contract, so the call
 	// order decides who starts. Nothing.
 	QueueProject, QueueChain, QueueSetFetch func(now time.Time)
+	// Wanted reports whether a workshop asks for material template id at now
+	// (market's WantedForSale, #1596): a private deposit leaves it carried. false.
+	Wanted func(id int32, now time.Time) bool
+	// TakeBack are the rows of the private warehouse's stored rows a visit takes
+	// out for a customer sale (market's TakeBack): it changes nothing. None.
+	TakeBack func(stored []Row, now time.Time) []Row
+	// TookBack is told the rows such a withdrawal moved (market's TookBack):
+	// nothing.
+	TookBack func(rows []Row, now time.Time)
 }
 
 // Deps is what New takes. A nil package is that feature off.
@@ -205,8 +214,10 @@ type Warehouse struct {
 	queue    Queue
 	from     Source
 	stashing bool
-	// running is set while a request runs.
+	// running is set while a request runs, taking while the withdrawal sent is
+	// the take-back's (Hooks.TakeBack).
 	running bool
+	taking  bool
 	step    step
 	// next is the step the bypass the rule returned starts once sent.
 	next step
@@ -340,6 +351,10 @@ func (w *Warehouse) result(o Outcome, msg int32, now time.Time) {
 // the deposit, if any, runs next on the same keeper.
 func (w *Warehouse) endTransaction(o Outcome, msg int32, now time.Time) {
 	w.result(o, msg, now)
+	if w.taking && o == botclient.WarehouseDone && w.d.Hooks.TookBack != nil {
+		w.d.Hooks.TookBack(w.statusOf(w.req).Withdraw.Rows, now)
+	}
+	w.taking = false
 	w.step, w.list, w.rows, w.chats, w.talked, w.firstPage = stepTalk, nil, nil, nil, false, false
 	w.v.Reopen(false)
 	w.v.Await(time.Time{})
@@ -355,7 +370,7 @@ func (w *Warehouse) endTransaction(o Outcome, msg int32, now time.Time) {
 
 // end ends the request.
 func (w *Warehouse) end() {
-	w.v, w.req, w.running, w.exempt, w.stashing = errand.Visit{}, Request{}, false, false, false
+	w.v, w.req, w.running, w.exempt, w.stashing, w.taking = errand.Visit{}, Request{}, false, false, false, false
 	w.step, w.list, w.rows, w.chats, w.talked, w.firstPage = stepTalk, nil, nil, nil, false, false
 }
 

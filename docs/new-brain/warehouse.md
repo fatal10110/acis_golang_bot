@@ -42,6 +42,7 @@ and valuables are not on the new brain.
 | `CraftAside` | crafting (`craftAside`) | false |
 | `Crafting`, `CrafterWant` | crafting (`crafting`, `warehouseWant`'s crafter half) | false, none |
 | `QueueProject`, `QueueChain`, `QueueSetFetch` | project, the chain, gear (`queueProject`, `queueChain`, `queueSetFetch`) | nothing |
+| `Wanted`, `TakeBack`, `TookBack` | the market (`WantedForSale`, `TakeBack`, `TookBack`; "Wanted materials") | false, none, nothing |
 
 The names are those of the functions the stash calls, not the shop's (`WearsNext` is `upgrade`
 plus a gear-item test; `Upgrade` is the bare `upgrade`). They take the item, not a `Worn`: the
@@ -51,6 +52,46 @@ The three `Queue*` hooks keep the present order. `ruleWarehouse` calls `queueSta
 `queueChain` and `queueSetFetch` in that order on every decision, each only while no request runs,
 and all four use the start-now `startPrivate`: the call order decides who starts when two want a
 request. They are hooks called from `Rule` at the present position, not events, for that reason.
+
+## Wanted materials (#1596)
+
+A material a workshop asks for is not stored, and what was stored before is taken back out for the
+customer sale ([demand hunts](../demand-hunts.md), "The customer sale"). The new brain only.
+
+**Where it was stored.** After the night run of build ba0b716, 417 Crafted Leather (1894) lay in the
+warehouses of 199 characters. Deposits are not logged, so this is read from the code, not observed:
+the recipe project deposits every carried stack of its chain's materials at each town visit, and
+nothing takes the leftovers out once the project ends or is replaced (203 recipes use 1894). The
+half-speed stash leaves what the shop sells, the valuables' floor is above the material's price,
+and a workshop stores only its own stock.
+
+**Not stored.** A private deposit leaves a material carried while a workshop asks for it at more
+than a merchant pays (`Wanted`), an open project's own material included: the project still keeps
+it, and it is in the bag for a sale the day the project ends. The weight and slot limits come
+first: in the half-speed band or with a full bag (`view.BagFull`) every row goes in. So does a
+valuable, which the bot never sells (D33).
+
+**Taken back on a visit made anyway.** No source, trip or visit is added for it.
+
+- A private request that looks at the warehouse (the session's first look, above all) withdraws in
+  the same open: the list is a withdraw list already.
+- A private deposit at a warehouse the bot knows, which holds such a material, opens the withdraw
+  list first and deposits after it on the same keeper (one open and one request more; the errand's
+  own pacing). It is asked once the deposit passed its checks, so a deposit that cannot go out
+  starts no visit.
+- A request with its own withdrawal (the chain's, the project's, the second set's) is left as it
+  is: its rows and its outcome are its source's.
+
+`TakeBack` picks the materials the bot sells (none it keeps for itself or demands) that workshops
+of the town it stands in ask for, as many units as they still want less those on the way and those
+carried, under the half-speed band, the free slots and the 80 rows. A valuable stays. Several bots
+may take stock out for one want, since `onWay` sees posted and claimed sales only; what no sale
+takes is sold to a merchant after `demand_keep`.
+
+`TookBack` keeps the units for the buyer from that moment (the look runs ahead of the shop rule),
+tells the hunt they are no find (no claim, no sale trip) and lets the visit post a first customer
+sale with no supply trip's arrival. The log line is `demand: stored material taken for a buyer`
+(item, count, town), one for each row.
 
 ## The way back is an event
 
