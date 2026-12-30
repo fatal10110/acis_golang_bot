@@ -95,6 +95,8 @@ type Multisell struct {
 	hooks Hooks
 	rent  shadowErrand
 	ex    exchangeErrand
+	// asking is set while KeepsFallback runs: Planned answers none.
+	asking bool
 }
 
 // New is the multisell feature of the bot d describes.

@@ -239,9 +239,10 @@ func (m *Multisell) Via(id int32) bool {
 // Planned is the offer of the first piece of the gear plan the bot gets at an exchange
 // list (Via), else a workshop's Crystal C batch (Hooks.CrystalBatch, #982), false for
 // none. While a plan is being made (Gear.Planning: the plan's inputs ask the keep set) it
-// reads the last plan kept instead of planning again. Off: false.
+// reads the last plan kept instead of planning again. While gear is asked what it holds
+// to fall back to (KeepsFallback) none is planned. Off: false.
 func (m *Multisell) Planned() (Offer, bool) {
-	if !m.on() {
+	if !m.on() || m.asking {
 		return Offer{}, false
 	}
 	if o, ok := m.gearExchange(); ok {
@@ -523,13 +524,18 @@ func (m *Multisell) exchangeTrade(now time.Time) (Action, bool) {
 
 // exchangeChoose is the MultiSellChoose of one unit of received row e: only when the
 // Crystal D and C it shows are no more than the plan's row takes and the adena it shows,
-// the castle tax included, if any, is paid from the adena past the gear tier's floor
-// (Trip.Choose checks every ingredient carried unworn).
+// the castle tax included, if any, is paid from the adena past the gear tier's floor, and
+// its gear is carried past the weapon gear holds to fall back to (Spare; Trip.Choose
+// checks every ingredient carried unworn).
 func (m *Multisell) exchangeChoose(e *botclient.MultiSellEntry) (Action, bool) {
 	r := &m.ex
 	var adena int64
 	var need [2]int64
+	pieces := make(map[int32]int64, 2)
 	for _, in := range e.Ingredients {
+		if _, ok := m.gearItem(in.ItemID); ok {
+			pieces[in.ItemID] += int64(in.Count)
+		}
 		if in.ItemID == adenaID {
 			adena += int64(in.Count)
 		} else if i := CrystalIndex(in.ItemID); i >= 0 {
@@ -538,6 +544,11 @@ func (m *Multisell) exchangeChoose(e *botclient.MultiSellEntry) (Action, bool) {
 	}
 	if need[0] > r.offer.Crystals[0] || need[1] > r.offer.Crystals[1] || adena > 0 && adena > m.left() {
 		return Action{}, false
+	}
+	for t, n := range pieces {
+		if n > Spare(m.d.World, t, m.KeepsFallback) {
+			return Action{}, false
+		}
 	}
 	return r.trip.Choose(m.d.World, e, 1)
 }
