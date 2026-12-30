@@ -243,10 +243,7 @@ func (f *followSlot) holdsSlot(lead, from Point, now time.Time) bool {
 // which may take one-way drops toward it: a slot across a wall is
 // routed around it, a leader below a ledge is followed down, and a leader on
 // ground the bot cannot climb to is not chased: the walk ends unreachable and the
-// bot waits for the leader to move on. A far slot whose search ran out of budget
-// is not searched again for a minute while the leader stays about there; the
-// rule asks for a slot refused so once the minute is over (walk.Walker.SearchOwed).
-// The walk takes segments of at most
+// bot waits for the leader to move on. The walk takes segments of at most
 // movingSegment toward a leader that moves (walk.Follow), and the planner's long
 // ones toward a leader that stands still (walk.FollowStill); a leader that starts
 // moving resets such a walk, which lets the segment in flight run out and replans
@@ -336,12 +333,6 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 			f.dest = p.follow.d.Walker.InSCC(lead.pos, lead.pos)
 		}
 		f.alarm, f.anchor, f.anchored, f.takenAt = kit.Alarm{}, lead.pos, true, now
-		f.traveling, f.stuck = true, false
-	}
-	// A far slot the walker refused without searching is asked again once its
-	// search may run (walk.Walker.SearchOwed, #1613): a leader that stands
-	// since takes no new slot.
-	if f.stuck && p.follow.d.Walker.SearchOwed(now) {
 		f.traveling, f.stuck = true, false
 	}
 	if !f.traveling {

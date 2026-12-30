@@ -273,17 +273,20 @@ Table-driven, with an injected clock:
   `nav_follow_water_total`.
 - **A leader across the map (#1613, the new brain).** Its way is often past what one search
   routes, every `Repath` step of its is a new slot, and each search that fails costs the cell route
-  and then the swim route, about 0.9 s of a core. A follow search that ran out of budget toward a
-  goal 20000 units away or more is kept, and a follow walk that would repeat it ends unreachable
-  without searching (`Walker.repeats`). It repeats it while all of these hold:
-  - the failed search is under a minute old (`walkRetry`), and no door changed since;
+  and then the swim route, about 0.45 s of a core each. The hierarchy search runs at every plan, as
+  ever: a goal a few hundred units from a failed one often has a route. The swim search is not run
+  again (`walker.swimFailed`) after one that found no way toward a goal 20000 units away or more,
+  while all of these hold:
+  - the failed swim search is under a minute old (`walkRetry`), no door changed since, and the swim
+    limit grew no more than `swimRegrow` allows;
   - the bot is within 500 (`movingSegment`) of where that search started;
   - the goal moved at most an eighth of the failed way from the failed goal (2500 units or more).
-  - A near goal, a search with refused columns or a karma or siege area, a drop from one-way-out
-    ground and every other walk are searched as before. No route is kept: a repeat sends nothing.
-  - A leader that stops after a refused slot takes no new one, so rule `follow` asks for that slot
-    again once the minute is over (`Walker.SearchOwed`). A follower starts for a far leader at most
-    a minute after the search that failed, where before it could start at the leader's next step.
+
+  Measured on the far budget failures of one night's log (125 ways, `nav-main-v10.cache`): with the
+  goal moved up to an eighth of the way or the bot 480 units, 2500 swim searches found no route, so
+  a repeat's plan is the one the full search gives. Near goals, plans with refused columns or a karma
+  or siege area, drops from one-way-out ground and every walk that is not a follow search the swim
+  as before.
 - **Tests.**
   - The leader moves `Repath` while the bot is mid-route: during the delay, the bot is never idle
     past its segment's end + 100 ms.
