@@ -29,14 +29,14 @@ func (c *Crafting) crystalCShort() bool {
 }
 
 // crystalCDue are the Crystal C the C-grade gear the workshop carries unequipped or stores gives
-// crystallized: worth it at its Crystallize level, no customer asking for it, and no learned
-// target's product or material. It reads no keep hook, which asks the planned exchange
-// (CrystalExchange) back.
+// crystallized: worth it at its Crystallize level, no customer asking for it, no learned
+// target's product or material, and not the weapon gear holds to fall back to (keptBack). It
+// reads no keep hook itself, which asks the planned exchange (CrystalExchange) back.
 func (c *Crafting) crystalCDue() int64 {
 	k, m := c.keep(), c.d.Cfg.Travel
 	var n int64
 	due := func(it botclient.Item) {
-		if y := m.Crystals()[it.TemplateID]; y.Crystal() == crystalC && !it.Equipped && !k.Products[it.TemplateID] && !k.Materials[it.TemplateID] && c.worth(it) {
+		if y := m.Crystals()[it.TemplateID]; y.Crystal() == crystalC && !it.Equipped && !k.Products[it.TemplateID] && !k.Materials[it.TemplateID] && c.worth(it) && !c.keptBack(it) {
 			n += int64(y.Count()) * int64(it.Count)
 		}
 	}
@@ -49,6 +49,12 @@ func (c *Crafting) crystalCDue() int64 {
 	return n
 }
 
+// keptBack reports whether carried item it is the weapon gear holds to fall back to, which
+// the craft step never crystallizes and no exchange takes (Deps.KeepsFallback).
+func (c *Crafting) keptBack(it botclient.Item) bool {
+	return c.d.KeepsFallback != nil && c.d.KeepsFallback(it)
+}
+
 // CrystalExchange is the workshop's Crystal C batch (#982; multisell's Hooks.CrystalBatch):
 // while Crystal C is short and the bot crystallizes C-grade gear (crystalCLevel), the row of
 // list 1001 making the C-grade dual it crystallizes at a gain (WorthCrystallizing) from swords
@@ -57,7 +63,8 @@ func (c *Crafting) crystalCDue() int64 {
 // at what the workshop's D-grade gear makes it for (crystalDCost), over the dual's crystals
 // (Crimson Sword x Crimson Sword: 2 x 1,063,700 and 54 x 605 for 784, about 2,755 a crystal);
 // the fewest Crystal D of equal ones, then the lowest template. A row the server refused is out.
-// The offer buys the swords the bot does not carry unworn (Buy, at Spend), and is false when the
+// The offer buys the swords the bot does not carry unworn, the one gear holds to fall back to
+// not counted (multisell.Spare, #1704; Buy, at Spend), and is false when the
 // adena past the workshop tier's floor does not pay Spend: the workshop's own adena, never the
 // clan's (D19), one batch at a time, for the dual carried counts toward the floor
 // (crystalCDue). Off: none.
@@ -121,7 +128,7 @@ func (c *Crafting) CrystalExchange() (multisell.Offer, bool) {
 	held := make(map[int32]int64, 2)
 	for _, g := range o.Gear {
 		if _, seen := held[g]; !seen {
-			held[g] = view.CarriedLoose(c.d.World, g)
+			held[g] = multisell.Spare(c.d.World, g, c.keptBack)
 		}
 		if held[g] > 0 {
 			held[g]--

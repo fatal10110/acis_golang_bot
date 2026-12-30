@@ -43,7 +43,7 @@ func craftingOf(b *Brain) *crafting.Crafting {
 		return crafting.New(crafting.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg,
 			Running: wh.Running, Clan: wh.Clan, Private: wh.Private,
-			Planned: ms.Planned, Refused: ms.Refused,
+			Planned: ms.Planned, Refused: ms.Refused, KeepsFallback: ms.KeepsFallback,
 			Floor:   func() int64 { return sh.Floor(needs.TierWorkshop) },
 			Ask:     peek[*orders.Orders](b, "orders").Ask,
 			Allow:   func(a botclient.Action, now time.Time) bool { return b.pace.Allow(a.Gate(), now) },

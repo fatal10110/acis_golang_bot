@@ -80,7 +80,9 @@ What they read of the workshop and the store (the workshop's keep sets, `loot`, 
 bought marks, the buy list) is `Hooks.Workshop` (`WorkshopReads`, a struct of funcs); the workshop and store lanes
 set it. **Off, it answers as a bot with no workshop**: no keep set, no store, nothing aged or bought. The new `Deps`
 fields are `Private` (the warehouse's private-store status), `Planned` and `Refused` (the multisell's planned
-offer and refused sources) and `Floor` (the shop's floor at `TierWorkshop`).
+offer and refused sources), `KeepsFallback` (the multisell's: the weapon gear holds to fall back to, which the
+Crystal C batch does not count as a sword carried and `crystalCDue` does not count as Crystal C to come, #1704,
+`multisell.md`; nil: none) and `Floor` (the shop's floor at `TierWorkshop`).
 
 **What is not ported.** `stampProducts` and `noteBought` write the workshop's and the store's marks (aged, bought,
 product seen): they belong to those ports, which use `DGear`. `NoteShopGear` is a method here whose event handler is the workshop's

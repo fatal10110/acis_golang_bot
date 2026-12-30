@@ -73,6 +73,32 @@ rental), `LoadFits` and `TripTown` (the any-town fare, which `listTown` asks).
   ingredients bought from stores) stay empty without it.
 - `FreeCrystals func(t int32) int64` (store's `freeCrystals`): off, every carried loose unit is free.
 - `CrystalBatch func() (Offer, bool)` (crafting's `crystalExchange`, #982): off, none; `Planned` reads it.
+  `Multisell.KeepsFallback` is not a hook but the other way round: it is crafting's `Deps.KeepsFallback`.
+
+## The weapon gear falls back to (#1704)
+
+The one weapon gear holds to fall back to (gear's `KeepsFallback`) is not one of a row's ingredients.
+`multisell.Spare(w, t, kept)` is the carried unworn units of template `t` with that object left out. The Crystal C
+batch (crafting's `CrystalExchange`) counts its swords with it, so it buys one more in its place, and
+`exchangeChoose` sends no `MultiSellChoose` whose gear needs more than it (the carried gear may have changed since
+the visit was planned).
+
+- **Which copy the server takes.** `MultiSellChoose` names no object. For a non-stackable ingredient of a list
+  without `maintainEnchantment` (list 1001), the server takes, one ingredient entry at a time, the first unworn copy
+  in inventory order unless it is enchanted, then the lowest enchant (`internal/gameserver/multisell/multisell.go`
+  `takeIngredients`, `unworn`, `lowestEnchanted`). With one unit more carried than the row takes, one copy of the
+  template stays, the most enchanted one, whichever object it is. An augmented other copy could be the one that
+  stays: the bot augments nothing.
+- **The question and the plan.** Gear asks the persona's keep hook, and the workshop's asks `Planned` back. While
+  `Multisell.KeepsFallback` runs, `Planned` answers none: the question does not loop, and the batch, whose swords
+  are never worn (`BatchGear`), does not hide the weapon.
+- **A bought sword can be the one held.** A bot under a shadow weapon with no permanent weapon as good as a batch
+  sword holds one of the two it bought, so it buys a third and keeps it.
+- **`priceExchange` and `Trip.Choose` are not changed.** A row of list 1001 takes single swords, and only a class
+  wielding duals and nothing else gets the list from the gear plan (`dualsOn`, the default class table): for it
+  no single sword is one gear wears in an empty, shadow-held or unlisted-type weapon slot, nor over a worn dual, so
+  none is held (`gear` `beatsAsBy`). A luxury row takes crystals only. `Trip.Choose`'s other callers trade no gear:
+  the rental's rows take adena, the Seven Signs priest's ancient adena.
 
 ## Hand-off
 
