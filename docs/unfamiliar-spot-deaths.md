@@ -1422,3 +1422,91 @@ night 5, 235 on night 4), with no distance limit:
 
 **Left.** The golem spots the reading passes still killed 3.14 (night 5) and 1.88 (night 4) times an hour
 in the recorded stays: the place is not safe, only less deadly. Potions left and buffs are in no log.
+
+## The risky walk past the budget (#1690; new brain only)
+
+The 40 town bots (class 52, levels 43 to 49) were the only preset that died more: 255 deaths on night
+ba0b716 (420 hours) and 270 on night 1d1635a (332 hours).
+
+### Where the deaths are
+
+Deaths to monsters, by the last kept claim of the account. `walk`: that claim's spot noted, the killer not
+of it, within the line's length at 100 units a second plus a minute. `at the spot`: the spot noted,
+anything else. `raised`: no claim since a raise. The rest has no claim of its own (members, a spot not
+noted).
+
+| level | night ba0b716: walk / at the spot / raised / rest | night 1d1635a |
+| --- | --- | --- |
+| 40-49 (the town bots and one support) | 64 / 187 / 0 / 6 | 78 / 140 / 43 / 6 |
+| 50-59 | 34 / 55 / 3 / 47 | 7 / 10 / 5 / 24 |
+| 60-69 | 396 / 1,974 / 100 / 882 | 251 / 768 / 137 / 536 |
+| 70 and up | 206 / 893 / 96 / 660 | 187 / 710 / 170 / 593 |
+
+The town bots' deaths by what the claim was:
+
+| town bots | night ba0b716 | 1d1635a |
+| --- | --- | --- |
+| a walk read risky, kept past the budget (walk and spot) | 72 | 74 |
+| a spot of its own level | 93 | 104 |
+| a lower spot, riskless | 81 | 32 |
+| a crowded walk | 4 | 10 |
+| raised where it fell, dead again | 0 | 45 |
+| rest | 5 | 5 |
+
+- **Not the level band.** The town bots are all the bots of 40 to 49, so band and preset cannot be told
+  apart by counts. Their lower spots are no deadlier than other bands': 0.48 and 0.36 deaths an hour in
+  the solo stays against 0.28 to 0.95.
+- **Not `ReadAdded`** (#1659): a riskless demand claim of a lower spot, which that reading chooses, ended
+  in a death 10 and 6 times in 100 at 40 to 49.
+- **Own-level spots** of die/kill 2 to 4 are the largest block at the spot (`oren28_2219`,
+  `schuttgart16_2214`). They pay nothing, so which of them a bot takes is the zero-pay order #1688 asks
+  the owner about. Not changed (#1572).
+- **The raise** is the whole rise of the town bots' count: #1701.
+- **The walk.** `demand` claims kept on a walk read risky ended in a death 46 and 42 times in 100.
+- **#1695** reads only riskless walks. At most 34 and 26 of the town bots' walk deaths were on one, and it
+  does nothing for the 29 and 49 on a risky walk. Its fleet figures are in "The packs under the bot".
+
+### The rule
+
+A risky walk of a `demand` claim past the budget of 3 refusals is not walked when there is something
+better (`internal/brain/spots/route_lower.go`):
+
+1. A bot that holds a spot that fits it keeps it (`refused: holds a spot`), and picks again in a minute.
+2. Else the pick takes, of the next 4 spots with room in `claimLower`'s order that pay, the first whose
+   walk is routed and reads neither risky nor crowded (`refused: for a lower spot`, then
+   `kept: safe lower`). It is held as `claimLower` holds one, with no want claimed.
+3. With neither, the claim goes on as before (`routeSpare`, then `kept: out of refusals`), so no bot
+   loses a spot by the rule.
+
+It plans at most 4 more routes a time, 400 to 700 such claims a night against some 20,000 asks, and keeps
+their verdicts.
+
+`pick` claims (spots of the bot's level) are left as they are: replacing them would move bots off zero-pay
+spots, which is #1688's question. There is no limit on how far below its level the bot hunts, and no
+persona default.
+
+### The replay, all areas
+
+Every risky `demand` claim kept on both nights. The start is the village the server restarts the class at
+from the death before the claim, else the spot held before; the stats are the class template's at the
+level in grade-typical gear; the wants are the run's; the walks are planned by `Hierarchy.Route`. A spot
+is safe as in the rule, with the line's `risk` spot standing for the bot's lessons. Caps and held spots are
+not replayed. `reproduced` counts only the claims whose own replayed walk reads risky from that start.
+The deaths the replacement would have are taken at the rate of the night's riskless `lower` claims (5.3 %
+and 3.8 %).
+
+| night | claims | replayed | refused | deaths among them | replacement | avoided |
+| --- | --- | --- | --- | --- | --- | --- |
+| ba0b716 | all | 670 | 405 | 175 | 21 | about 150 |
+| ba0b716 | reproduced | 480 | 269 | 115 | 14 | about 100 |
+| 1d1635a | all | 369 | 256 | 105 | 10 | about 95 |
+| 1d1635a | reproduced | 196 | 120 | 45 | 5 | about 40 |
+| ba0b716 | town bots | 100 | 5 | 2 | 0 | 2 |
+| 1d1635a | town bots | 73 | 21 | 12 | 1 | 11 |
+
+- What it costs in demand claims: 405 of 21,158 and 256 of 15,414.
+- By destination (`all`, refused of claims): `oren21_2220` 99 of 256 and 62 of 104, `dion02_2122` 55 of 75
+  (night 1d1635a), `schuttgart12_2314` 45 of 50, `schuttgart14_2214` 42 of 45, `aden08_2319` 28 of 31.
+- **It does little for the town bots.** Their lower spots that pay mostly lie past the same monsters.
+- The replacement is assumed to die as other `lower` claims do; no run has walked one taken this way. A
+  later run's `kept: safe lower` lines say it.

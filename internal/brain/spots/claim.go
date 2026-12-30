@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -158,14 +157,19 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	if !ok {
 		return
 	}
-	i, lower := claim.i, claim.kind == "demand"
+	// A lower claim is the fallback of a risky demand claim (routeFallback): held as claimLower's.
+	i, lower, fallback := claim.i, claim.kind == "demand", claim.kind == "lower"
 	// A spot claimed after a landing ends the path the trip was on.
 	s.endOnward()
 	s.leaveSpot()
-	if !lower {
+	if !lower && !fallback {
 		v.tiered = false
 	}
 	v.idx, v.held, v.at, v.weight = i, true, claim.at, w
+	if fallback {
+		v.lower = true
+		return
+	}
 	if s.hooks.ClaimWantsAt == nil {
 		return
 	}
@@ -498,17 +502,7 @@ func (s *Spots) claimLowerBy(here walk.NavPoint, now time.Time, paying bool) boo
 	}
 	// A bot that took a lower trip ranks by its tiers (LowerTier) first; then every
 	// bot by whether it lasts with the neighbors attacking too, each tier split in two.
-	level, tiered := int(s.w.Self.Level), v.tiered
-	tier := func(i int) int {
-		t := 0
-		if tiered {
-			t = 2 * botclient.LowerTier(level, s.spotAt(i).MaxLevel)
-		}
-		if !s.readFits(s.spotAt(i), now) {
-			t++
-		}
-		return t
-	}
+	tier := s.lowerTierOf(now)
 	hunt := s.lowerWorth(cands, now)
 	if paying {
 		cands = slices.DeleteFunc(cands, func(c Cand) bool { return hunt[c.I] <= 0 })
