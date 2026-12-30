@@ -75,8 +75,8 @@ func TestGearEntry(t *testing.T) {
 	if h := peek[*shop.Shop](on.b, "shop").Hooks(); h == nil || h.GearGoal == nil || h.ShopGoal == nil || h.NextWeapon == nil {
 		t.Error("the shop's hooks are not the gear's (Wire)")
 	}
-	if h := peek[*loot.Loot](on.b, "loot").Hooks(); h == nil || h.BeatsWorn == nil {
-		t.Error("loot's BeatsWorn is not the gear's (Wire)")
+	if h := peek[*loot.Loot](on.b, "loot").Hooks(); h == nil || h.BeatsWorn == nil || h.FallsBack == nil {
+		t.Error("loot's hooks are not the gear's (Wire)")
 	}
 	if h := peek[*shots.Shots](on.b, "shots").Hooks(); h == nil || h.FallsBack == nil {
 		t.Error("shots' FallsBack is not the gear's (Wire)")

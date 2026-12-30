@@ -85,7 +85,8 @@ func (ss *Sessions) startProducts(now time.Time) (Action, bool) {
 // map's prices hold only those), not worn nor worn next, no quest item nor augmented, that is a
 // learned target's product no target's chain takes and not released to crystallize, a recipe
 // scroll it cannot register (spareScroll, D57 Q5), or Crystal D or C (cut to spareCrystals). The
-// keep hook holds all of them, so the merchant's loot test never lists them.
+// keep hook holds all of them, so the merchant's loot test never lists them. The one weapon the
+// bot holds to fall back to (gear's KeepsFallback) is not listed; its other copies are.
 func (ss *Sessions) productItem(it Item) bool {
 	m := ss.s.d.Cfg.Travel
 	if !ss.workshops() || m.Recipes() == nil || m.Prices()[it.TemplateID] <= 0 {
@@ -101,8 +102,13 @@ func (ss *Sessions) productItem(it Item) bool {
 		return ss.spareScroll(t)
 	default:
 		k := ss.keep()
-		return k.Products[t] && !k.Materials[t] && !ss.released(it)
+		return k.Products[t] && !k.Materials[t] && !ss.released(it) && !ss.keepsFallback(it)
 	}
+}
+
+func (ss *Sessions) keepsFallback(it Item) bool {
+	f := ss.s.d.KeepsFallback
+	return f != nil && f(it)
 }
 
 func (ss *Sessions) wearsNext(it Item) bool {

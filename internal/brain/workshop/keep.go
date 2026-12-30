@@ -161,9 +161,10 @@ func (w *Workshop) crystalWorth(it Item) bool {
 // section 1, step 2): gear its keep hook keeps to crystallize (crystalLoot: D-grade from the
 // Artisan on, C-grade from the Warsmith on, and no customer asking for it on the market board)
 // that nothing else keeps (keptHold: a learned target's product or material, a scroll, the
-// persona's own hook) and the gear errand does not wear next.
+// persona's own hook), the gear errand does not wear next and the bot does not hold to fall
+// back to (gear's KeepsFallback, one carried object: the other copies are crystallized).
 func (w *Workshop) unwantedGear(it Item) bool {
-	return w.crystalLoot(it) && !w.keptHold(w.d.World, it).Keep && !w.d.Gear.WearsNext(it)
+	return w.crystalLoot(it) && !w.keptHold(w.d.World, it).Keep && !w.d.Gear.WearsNext(it) && !w.d.Gear.KeepsFallback(it)
 }
 
 // learnable reports whether the bot can register recipe id: not in the book, its craft at the

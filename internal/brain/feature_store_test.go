@@ -150,7 +150,7 @@ func TestStoreDepsAreWired(t *testing.T) {
 	r, _ := storeRig(t)
 	d := storeDeps(r.b)
 	for name, set := range map[string]bool{
-		"Shop": d.Shop != nil, "WearsNext": d.WearsNext != nil, "KeepsForSet": d.KeepsForSet != nil, "FallsBack": d.FallsBack != nil, "Orders": d.Orders != nil,
+		"Shop": d.Shop != nil, "WearsNext": d.WearsNext != nil, "KeepsForSet": d.KeepsForSet != nil, "FallsBack": d.FallsBack != nil, "KeepsFallback": d.KeepsFallback != nil, "Orders": d.Orders != nil,
 		"Trade": d.Trade != nil, "Cast": d.Cast != nil, "Visits": d.Visits != nil, "Metrics": d.Metrics != nil, "StoodAt": d.StoodAt != nil,
 		"Rand": d.Rand != nil || r.b.rng == nil,
 	} {

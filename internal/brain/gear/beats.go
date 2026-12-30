@@ -444,15 +444,22 @@ func (g *Gear) KeptWeapon(w *Worn) Item {
 func (g *Gear) keptWeapon(w *Worn) Item {
 	bare := *w
 	bare[slotWeapon] = Item{}
+	return g.bestWeapon(&bare, func(it Item) bool { return g.upgrade(it, &bare) })
+}
+
+// bestWeapon is the best carried weapon ok takes, scored in the weapon slot of w without
+// the carried shots: by score, ties to the class's weapon rank and then the lower object
+// id; the zero Item for none.
+func (g *Gear) bestWeapon(w *Worn, ok func(Item) bool) Item {
 	class := g.class()
 	var best Item
 	var bestG botclient.GearItem
 	for _, it := range g.d.World.Inventory.Items {
-		gi, ok := g.gearItem(it.TemplateID)
-		if !ok || slotOf(gi.Part()) != slotWeapon || !g.upgrade(it, &bare) {
+		gi, known := g.gearItem(it.TemplateID)
+		if !known || slotOf(gi.Part()) != slotWeapon || !ok(it) {
 			continue
 		}
-		if best.ObjectID == 0 || cmp.Or(cmp.Compare(g.pieceScoreBy(&bare, &bestG, best, false), g.pieceScoreBy(&bare, &gi, it, false)), cmp.Compare(class.WeaponRank(gi.Kind()), class.WeaponRank(bestG.Kind())), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
+		if best.ObjectID == 0 || cmp.Or(cmp.Compare(g.pieceScoreBy(w, &bestG, best, false), g.pieceScoreBy(w, &gi, it, false)), cmp.Compare(class.WeaponRank(gi.Kind()), class.WeaponRank(bestG.Kind())), cmp.Compare(it.ObjectID, best.ObjectID)) < 0 {
 			best, bestG = it, gi
 		}
 	}
@@ -490,6 +497,26 @@ func (g *Gear) FallsBack(it Item) bool {
 	}
 	w := g.worn()
 	return g.fallsBack(it, &w)
+}
+
+// KeepsFallback reports whether carried item it is the one object the bot holds to fall
+// back to: of the weapons FallsBack keeps, the best (bestWeapon), which under a worn shadow
+// weapon is KeptWeapon. The workshop asks it rather than FallsBack, which with the carried
+// shots running out answers for every copy of such a weapon, so that the other copies are
+// still sold and crystallized. An item with no object id, a warehouse row, is never it.
+// Off: false.
+func (g *Gear) KeepsFallback(it Item) bool {
+	if !g.on() || it.ObjectID == 0 {
+		return false
+	}
+	w := g.worn()
+	if !g.fallsBack(it, &w) {
+		return false
+	}
+	if view.IsShadow(g.travel(), w[slotWeapon].TemplateID) {
+		return true
+	}
+	return g.bestWeapon(&w, func(o Item) bool { return g.fallsBack(o, &w) }).ObjectID == it.ObjectID
 }
 
 func (g *Gear) fallsBack(it Item, w *Worn) bool {
