@@ -181,6 +181,14 @@ delete.
 7. **Crystal gear before the ore.** `crystalGearWants` precedes the workshop's ore in the needs because crafting's
    provider sits on the layer below the market's (#981, `TestCraftingNeeds`); the workshop adds none of its own.
 
+8. **The weapon gear falls back to** (#1699). The craft step never crystallizes it (`unwantedGear`) and the products
+   store never lists it (`productItem`): one carried object, gear's `KeepsFallback`, not every copy `FallsBack` answers
+   for, so the workshop still sells and crystallizes the other copies. The withdrawal of the gear to crystallize
+   (`gearRows`) asks with template and count only, which `KeepsFallback` never holds: a warehoused copy is not one the
+   bot carries to fall back to. Once withdrawn, the best carried copy is the one held. The Crystal C stock floor
+   (`crystalCDue`) counts by worth alone, so it counts a held C weapon, and the planned exchange takes its
+   ingredients by template.
+
 ## For store-sessions-port (done: `storesessions.md`)
 
 What that lane fills, in one list: `Hooks.Ready`, `Hooks.Pick`, `Hooks.BuyListable`, `Hooks.BuyNeeds`; the kinds it

@@ -122,14 +122,19 @@ callers, which use `armorGainBy` directly. The errand lane adds it if `ruleGear`
 ## `Wire`
 
 `Wire(shop, loot, shots)` sets the hooks gear owns in full: shop's `GearGoal`, `JumpGoal`, `Spend`,
-`NextWeapon`, `WearsNext` (= `WearsKept`), `FallsBack` and `KeepsForSet`; loot's `BeatsWorn`, `WearsNext` and
-`KeepsForSet`; shots' `FallsBack`. The store's and trade's entries hand `FallsBack` to their `Deps` themselves (#1685). They are read at call time. The entry calls it with `peek` values after
+`NextWeapon`, `WearsNext` (= `WearsKept`), `FallsBack` and `KeepsForSet`; loot's `BeatsWorn`, `WearsNext`,
+`FallsBack` and `KeepsForSet`; shots' `FallsBack`. The store's and trade's entries hand `FallsBack` to their `Deps` themselves (#1685). The store's entry also hands `KeepsFallback`, and the workshop calls it on its `Deps.Gear` (#1699, below). They are read at call time. The entry calls it with `peek` values after
 building the gear with `valueOf`. Not set here: supplytrip's `GearPaid`, status' `PaidTowns`, trip's
 `GearTown` (the town side, the `gear` lane), and shop's `ShadowNext`, `Valuable`, `PlannedDye`,
 `ExchangeKeeps`, `MerchantGoal` (other features').
 
 D71 row 17 (`shop | market | shopGoal`) is now `shop | gear`: `Wire` sets the shop's `ShopGoal` to
 `Gear.ShopGoal`, so the market's wire must not set it.
+
+**The one weapon held** (#1699). `FallsBack` answers for every copy of a weapon that beats the wielded one once the
+carried shots run out. The workshop asks `KeepsFallback` instead, true for one carried object: the best of those
+weapons, ties to the lower object id, which under a worn shadow weapon is `KeptWeapon`. So its other copies are still
+listed and crystallized. A warehouse row has no object id and is never it.
 
 ## Hand-off to the `gear` lane
 
