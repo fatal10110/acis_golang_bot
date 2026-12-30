@@ -45,16 +45,17 @@ func (m *Market) TakeBack(stored []botclient.WarehouseRow, now time.Time) []botc
 	if !ok {
 		return nil
 	}
-	held := make(map[int32]int64)
+	held := make(map[int32]bool)
 	for _, r := range stored {
-		held[r.TemplateID] += int64(r.Count)
+		held[r.TemplateID] = true
 	}
 	want, slots := make(map[int32]int64), view.FreeSlots(m.d.World)
 	for _, t := range slices.Sorted(maps.Keys(held)) {
 		if !m.countable(t) || !m.sells(t) || m.carried(t) == 0 && slots == 0 {
 			continue
 		}
-		n := min(m.storedWanted(t, town, now), held[t])
+		// view.WithdrawRows takes no more than is stored.
+		n := m.storedWanted(t, town, now)
 		if n <= 0 {
 			continue
 		}
