@@ -59,6 +59,10 @@ type gearModel struct {
 	// PvP side aheadOf; nil before the first asked for.
 	ahead   *gearModel
 	aheadOf *pvpSide
+	// arms is this model uncalibrated, for weapons and shields (armsValuer),
+	// made with the PvP side armsOf; nil before the first asked for.
+	arms   *gearModel
+	armsOf *pvpSide
 }
 
 // valueKey is an arrangement the model valued: the template and enchant level
@@ -144,7 +148,7 @@ func (v *gearModel) gradeAhead() *gearModel {
 	a := *v
 	a.build.Expertise++
 	a.values, a.worn, a.enchant, a.funcs = make(map[valueKey]float64), nil, nil, nil
-	a.ahead, a.aheadOf = nil, nil
+	a.ahead, a.aheadOf, a.arms, a.armsOf = nil, nil, nil, nil
 	if v.pvp != nil {
 		p := *v.pvp
 		p.values = make(map[valueKey]float64)
@@ -152,6 +156,51 @@ func (v *gearModel) gradeAhead() *gearModel {
 	}
 	v.ahead, v.aheadOf = &a, v.pvp
 	return v.ahead
+}
+
+// armsValuer is the model the bot's weapons and shields are valued by
+// (pieceScore): the gear model without what comes and goes on the bot, its
+// calibration by the reported stats and the effects on it (buffRates). The
+// order of two weapons follows whichever of HP and MP limits the kill
+// (charmodel.Value), which a buff that moves the bot's defence or MaxMP tips:
+// valued as the stats stand, two bows changed places with every such buff, and
+// every shot spent frees the take-off guard (errandState.off), so the bot
+// swapped them all night (#1687). The class, level, passives, worn gear and
+// dyes still count. Armor stays on the calibrated model (valuer, setValuer).
+func (g *Gear) armsValuer() *gearModel {
+	v := g.presentValuer()
+	if v == nil {
+		return nil
+	}
+	if v.arms == nil || v.armsOf != v.pvp {
+		v.arms, v.armsOf = g.uncalibrated(v), v.pvp
+	}
+	if g.ahead {
+		return v.arms.gradeAhead()
+	}
+	return v.arms
+}
+
+// uncalibrated is v uncalibrated and without the effects on the bot, its
+// values and its norms its own: the norms weigh the PvP side in (delta), so
+// they are the uncalibrated model's too.
+func (g *Gear) uncalibrated(v *gearModel) *gearModel {
+	m := g.travel()
+	a := *v
+	a.calib, a.build.Funcs, a.norm = charmodel.Calibration{}, g.passiveFuncs(), 1
+	a.values, a.worn, a.enchant, a.funcs = make(map[valueKey]float64), nil, nil, nil
+	a.ahead, a.aheadOf, a.arms, a.armsOf = nil, nil, nil, nil
+	now := g.rawWorn()
+	if n := a.value(m, a.dressed(&now, true, charmodel.NoShot)); n > 0 {
+		a.norm = n
+	}
+	if v.pvp != nil {
+		p := *v.pvp
+		p.values = make(map[valueKey]float64)
+		a.pvp = &p
+		p.norm = a.pvpValue(m, a.dressed(&now, true, charmodel.NoShot))
+	}
+	return &a
 }
 
 // presentValuer is valuer at the bot's own Expertise level.
@@ -393,6 +442,9 @@ func (g *Gear) pieceScoreBy(w *botclient.Worn, gi *botclient.GearItem, it botcli
 	tmpl := gi.Tmpl()
 	stat := c.EffectiveWeights().Score(&tmpl, int(it.Enchant))
 	v := g.valuer()
+	if botclient.SlotOf(gi.Part()) == botclient.SlotWeapon || gi.Part() == botclient.PartLHand {
+		v = g.armsValuer()
+	}
 	if v == nil {
 		return stat
 	}

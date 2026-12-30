@@ -71,6 +71,11 @@ callers, which use `armorGainBy` directly. The errand lane adds it if `ruleGear`
   `Persona.Role` and `Persona.ServitorLines`, as the present `presentValuer` builds `buildKey`; the build's
   kit (`Gear`, `Heals`, `Rotation`, `Melee`) comes from `Deps.Build`. The key needs no compile, so the model's
   cache check costs what it did.
+- **Weapons and shields are valued uncalibrated (`armsValuer`, #1687), not as the present brain does.**
+  `pieceScoreBy` takes `uncalibrated(presentValuer())` for the weapon slot and the shield: no calibration by
+  the reported stats, no `buffRates`, norms of its own. With the calibrated model two bows' order follows
+  the limit of the kill (HP or MP), a buff moves it, and the take-off guard does not hold against that: its
+  stamp is freed by every shot spent. Armor stays calibrated (the present verdicts, the spot, `setSwapBand`).
 - **The rates.** `withRates`, `rateCache` and `rateSources` are not ported: `botclient.Reported` (the combat
   lane's export) is the same function with its own cache, and `Gear` owns one.
 - **`refused`.** The errand writes it, but the beats, the pools, the plan and its cache read it. It lives on

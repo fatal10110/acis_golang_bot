@@ -557,6 +557,11 @@ grocer lists).
   enchant gain stay. The model wears each piece at its enchant level and at the bot's Expertise, so
   the server's enchant function and grade penalty apply (#1141); planning the next grade's gear, at
   the next Expertise level.
+  - The new brain values **weapons and shields without what comes and goes on the bot** (#1687,
+    `armsValuer`): no calibration by the reported stats and no effects (buffs, toggles), only
+    class, level, passives, worn gear and dyes. Which of HP and MP limits a kill decides between
+    two weapons, a buff that moves defence or max MP tips it, and two near-equal grade D bows then
+    changed places all night. The present brain still values weapons by the calibrated model.
   - A set's bonus is the value its set skill adds (and its shield skill with the shield worn), so a
     Demon set (−270 max HP) is worth less than a Doom Robe set to a low-HP dark mystic;
     `Gear.SetBonus` only adds its fraction of the stat score as a tie-break.
