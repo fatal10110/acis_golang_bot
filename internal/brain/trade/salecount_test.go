@@ -3,6 +3,7 @@ package trade
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
@@ -93,5 +94,45 @@ func TestHandoverStepCountCustomer(t *testing.T) {
 				t.Errorf("told %d sold, want 6: %s", sold, r.logs.String())
 			}
 		})
+	}
+}
+
+// TestHandoverClaimUnits: a workshop's claim of a counted post hands the units it takes of it
+// (Hooks.BuysUnits), bounded by the post's, and pays the price of them all; its end lets the
+// count go.
+func TestHandoverClaimUnits(t *testing.T) {
+	for _, tt := range []struct{ takes, want int32 }{{takes: 6, want: 6}, {takes: 15, want: 10}} {
+		r, reg := workshop(t, potions())
+		r.tr.Hooks().BuysUnits = func(Handover) int32 { return tt.takes }
+		reg.PostItemSaleUnits(otherID, potionID, 0, []int32{selfID}, 200, 10, botclient.SaleRosterTTL, t0)
+		if !r.tr.handoverClaim(t0) {
+			t.Fatal("no claim")
+		}
+		h := r.tr.Hand()
+		if h.Units != tt.want || h.Pays != 200*tt.want {
+			t.Errorf("takes %d of 10: claim of %d for %d, want %d", tt.takes, h.Units, h.Pays, tt.want)
+		}
+		r.tr.ForgetClaim()
+		if h.Units != 0 {
+			t.Errorf("a claim forgotten keeps %d units", h.Units)
+		}
+	}
+}
+
+// TestHandoverDoneUnits: the claimer's end of a counted sale tells the market the units bought.
+func TestHandoverDoneUnits(t *testing.T) {
+	r, reg := workshop(t, potions())
+	r.tr.Hooks().BuysUnits = func(Handover) int32 { return 6 }
+	var bought int32
+	r.tr.Hooks().ItemBought = func(_, n int32, _ time.Time) { bought = n }
+	id := reg.PostItemSaleUnits(otherID, potionID, 0, []int32{selfID}, 200, 10, botclient.SaleRosterTTL, t0)
+	if !r.tr.handoverClaim(t0) {
+		t.Fatal("no claim")
+	}
+	reg.ReadyHandover(id, selfID, Point{}, t0)
+	r.world.Apply(botclient.TradeStart{PartnerID: otherID}, t0)
+	r.tr.Done(botclient.SendTradeDone{Success: true}, t0)
+	if bought != 6 {
+		t.Errorf("told %d bought, want 6", bought)
 	}
 }

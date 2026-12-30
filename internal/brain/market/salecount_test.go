@@ -237,3 +237,50 @@ func tierOf(s *tradeRig) needs.Tier {
 	}
 	return needs.TierGear
 }
+
+// TestSellerCountsCustomerUnits: a customer's demand piece is open for its units, the shots of a
+// craft's batch.
+func TestSellerCountsCustomerUnits(t *testing.T) {
+	reg := twoTowns()
+	h := newTradeRig(t, reg, holder, adena(1000), botclient.Item{ObjectID: holdObj, TemplateID: skinTpl, Count: 200})
+	h.tm.Prices()[skinTpl] = 100
+	var p botclient.DemandPiece
+	p.SetItem(skinTpl)
+	p.SetMost(100)
+	p.SetPays(100)
+	p.SetUnits(156)
+	reg.SetDemand(selfID, []botclient.DemandPiece{p})
+	h.arrive()
+	// No workshop wants it: the first post alone is what holds the buy store off.
+	if held := h.m.visitHolds(t0)[skinTpl]; held != 156 {
+		t.Fatalf("armed: held %d, want the first post's 156", held)
+	}
+	if !h.m.PostItemSale(t0) {
+		t.Fatal("no post")
+	}
+	if got := postedUnits(reg, h.tr.Hand().ID, t0); got != 156 {
+		t.Fatalf("offered %d, want the piece's 156", got)
+	}
+}
+
+// TestVisitHoldsCounts: the buy store is held off the units of the visit's first post still to
+// make, and of the post standing, not one of each.
+func TestVisitHoldsCounts(t *testing.T) {
+	reg := twoTowns()
+	h := newTradeRig(t, reg, holder, adena(1000), botclient.Item{ObjectID: holdObj, TemplateID: skinTpl, Count: 40})
+	h.tm.Prices()[skinTpl] = 100
+	h.publishAt(workshopListing(selfID, 0), 0)
+	wantedUnits(reg, selfID, 24, 100)
+	h.arrive()
+	// The first post takes the whole open want, and the posts after it find none left of it.
+	if held := h.m.visitHolds(t0)[skinTpl]; held != 24 {
+		t.Fatalf("armed: held %d, want the first post's 24", held)
+	}
+	if !h.m.PostItemSale(t0) {
+		t.Fatal("no post")
+	}
+	h.m.items.over = true
+	if held := h.m.visitHolds(t0)[skinTpl]; held != 24 {
+		t.Fatalf("standing: held %d, want its 24", held)
+	}
+}
