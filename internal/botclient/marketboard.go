@@ -284,6 +284,10 @@ type MarketHandover struct {
 	rows              []buyRow
 	state             handoverState
 	expires           time.Time
+	// count is the units of item a customer sale hands in its one trade
+	// (#1595): the most the holder offers while posted, what the claimer
+	// takes once claimed; 0 for one unit.
+	count int32
 	// at is where the crafter stood when it marked the hand-over ready
 	// (readyHandover): its store place, which its listing named until the
 	// claim ended the session. The customer walks there while the crafter
@@ -606,13 +610,20 @@ func (r *StoreRegistry) PostCraftHandover(customer, crafter int32, town int, row
 // over, not holder's live one: the post is a new entry beside it (#1669).
 // The post waits ttl.
 func (r *StoreRegistry) PostItemSale(holder, item int32, town int, buyers []int32, price int32, ttl time.Duration, now time.Time) int {
+	return r.PostItemSaleUnits(holder, item, town, buyers, price, 1, ttl, now)
+}
+
+// PostItemSaleUnits is PostItemSale of up to count units, price adena a
+// unit (#1595). A claimer says how many it takes (ClaimHandoverUnits);
+// ClaimHandover takes one.
+func (r *StoreRegistry) PostItemSaleUnits(holder, item int32, town int, buyers []int32, price, count int32, ttl time.Duration, now time.Time) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.expireLocked(now)
 	for id, h := range r.board.handovers {
 		if h.customer == holder && h.item == item && h.state != HandoverDone {
-			if h.state == HandoverPosted && (h.price != price || !slices.Equal(h.crafters, buyers)) {
-				h.crafters, h.price = slices.Clone(buyers), price
+			if h.state == HandoverPosted && (h.price != price || h.count != count || !slices.Equal(h.crafters, buyers)) {
+				h.crafters, h.price, h.count = slices.Clone(buyers), price, count
 				r.board.putHandover(id, h)
 				r.board.version++
 			}
@@ -621,7 +632,7 @@ func (r *StoreRegistry) PostItemSale(holder, item int32, town int, buyers []int3
 	}
 	r.board.nextID++
 	id := r.board.nextID
-	r.board.putHandover(id, MarketHandover{id: id, customer: holder, item: item, price: price, town: town, crafters: slices.Clone(buyers), state: HandoverPosted, expires: now.Add(ttl)})
+	r.board.putHandover(id, MarketHandover{id: id, customer: holder, item: item, price: price, count: count, town: town, crafters: slices.Clone(buyers), state: HandoverPosted, expires: now.Add(ttl)})
 	r.board.version++
 	return id
 }
@@ -629,15 +640,31 @@ func (r *StoreRegistry) PostItemSale(holder, item int32, town int, buyers []int3
 // ClaimHandover has crafter, in registry town, claim posted hand-over id at
 // now, until handoverClaimTTL; false when it is gone, claimed already,
 // posted in another town (docs/crafter-market.md 7.4: only a workshop of
-// the customer's town claims) or crafter is not one the post names.
+// the customer's town claims) or crafter is not one the post names. A
+// customer sale claimed so hands one unit.
 func (r *StoreRegistry) ClaimHandover(id int, crafter int32, town int, now time.Time) bool {
-	return r.moveHandover(id, now, func(h *MarketHandover) bool {
+	_, ok := r.ClaimHandoverUnits(id, crafter, town, 1, now)
+	return ok
+}
+
+// ClaimHandoverUnits is ClaimHandover of a customer sale's claimer that
+// takes units of the post (#1595): it reports the units the claim hands,
+// units bounded by the post's count and at least one.
+func (r *StoreRegistry) ClaimHandoverUnits(id int, crafter int32, town int, units int32, now time.Time) (int32, bool) {
+	var got int32
+	ok := r.moveHandover(id, now, func(h *MarketHandover) bool {
 		if h.state != HandoverPosted || crafter == 0 || h.town != town || !slices.Contains(h.crafters, crafter) {
 			return false
+		}
+		got = 1
+		if h.item != 0 {
+			got = max(min(units, h.count), 1)
+			h.count = got
 		}
 		h.state, h.crafter, h.expires = HandoverClaimed, crafter, now.Add(handoverClaimTTL)
 		return true
 	})
+	return got, ok
 }
 
 // ReadyHandover marks hand-over id, which crafter claimed, ready at now,

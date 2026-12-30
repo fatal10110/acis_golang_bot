@@ -470,6 +470,9 @@ func (m MarketDemand) Customer() int32 { return m.customer }
 // is out of its sight (#921).
 func (m MarketHandover) At() Point { return m.at }
 
+// Count returns the units a customer sale hands in its one trade (#1595), at least one.
+func (m MarketHandover) Count() int32 { return max(m.count, 1) }
+
 // Crafter returns the crafter of a MarketHandover.
 func (m MarketHandover) Crafter() int32 { return m.crafter }
 

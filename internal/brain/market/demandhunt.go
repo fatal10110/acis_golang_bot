@@ -193,12 +193,12 @@ func (m *Market) publishWants(now time.Time) {
 	d.pubSent = pieces
 }
 
-// ItemBought counts the unit a workshop bought of item against its published want, at once:
-// BuysItem reads it, and a seller posts the same item again within the publish gap (#1667).
+// ItemBought counts the units a workshop bought of item against its published want, at once:
+// BuysUnits reads it, and a seller posts the same item again within the publish gap (#1667).
 // The want stays on the board, where a seller's next post finds it, until the publish it
-// brings demandCheck on, once the bag shows the unit, asks for what still lacks. It is the
+// brings demandCheck on, once the bag shows them, asks for what still lacks. It is the
 // trade's Hooks.ItemBought. Off, or for an item it has not published: nothing.
-func (m *Market) ItemBought(item int32, now time.Time) {
+func (m *Market) ItemBought(item, units int32, now time.Time) {
 	if !m.on() {
 		return
 	}
@@ -209,7 +209,7 @@ func (m *Market) ItemBought(item int32, now time.Time) {
 	if d.bought == nil {
 		d.bought = make(map[int32]int32)
 	}
-	d.bought[item]++
+	d.bought[item] += units
 	d.pubNext = now.Add(demandCheck)
 }
 

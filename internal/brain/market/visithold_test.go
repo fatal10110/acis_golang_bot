@@ -56,8 +56,8 @@ func wantSold(t *testing.T, what string, got map[int32]int32, gear, cheap, dear 
 }
 
 // TestSpecVisitHoldsItsSales: a buy store is sold what the town visit's customer sales will not
-// take of what is kept for a buyer: before the first post, the first offer's unit and the units a
-// workshop of the town wants; while a post stands, its unit too; all of it once the visit's posts
+// take of what is kept for a buyer: before the first post, the first offer's units and the units a
+// workshop of the town wants; while a post stands, its units too; all of it once the visit's posts
 // are over, out of time or left behind.
 func TestSpecVisitHoldsItsSales(t *testing.T) {
 	h, _ := holdRig(t)
@@ -91,11 +91,13 @@ func TestSpecVisitHoldsItsSales(t *testing.T) {
 }
 
 // TestSpecVisitHoldsWantedUnits: a material is held for as many units as the workshops of the
-// town want of it, at most the posts a visit has left, over every row the store lists.
+// town want of it, at most what the posts a visit has left can hand, over every row the store
+// lists: one post hands a stack's units up to the want (#1595), and one of any other item.
 func TestSpecVisitHoldsWantedUnits(t *testing.T) {
 	tests := []struct {
 		units, sold int32
-	}{{units: 1, sold: 4}, {units: 2, sold: 3}, {units: 9, sold: 3}}
+		single      bool // the material does not stack: a post hands one
+	}{{units: 1, sold: 4}, {units: 2, sold: 3}, {units: 9, sold: 0}, {units: 9, sold: 2, single: true}}
 	for _, tt := range tests {
 		h, reg := holdRig(t)
 		var cheap botclient.WantPiece
@@ -103,9 +105,8 @@ func TestSpecVisitHoldsWantedUnits(t *testing.T) {
 		cheap.SetUnits(tt.units)
 		cheap.SetPrice(100)
 		reg.SetWants(visitShop, []botclient.WantPiece{cheap})
-		// Armed, four posts: the piece and then the cheap material, three at most.
-		if tt.units == 9 {
-			tt.sold = 2
+		if tt.single {
+			delete(h.tm.Stackable(), visitCheap)
 		}
 		row := storeRow(0x30000e12, visitCheap, 5, 100)
 		dearer := row
@@ -114,7 +115,11 @@ func TestSpecVisitHoldsWantedUnits(t *testing.T) {
 			t.Errorf("want of %d: %d sold over both rows, want %d", tt.units, got, tt.sold)
 		}
 		got := h.m.saleRows(botclient.PrivateStoreListBuy{OwnerID: visitShop, Items: []botclient.BuyStoreItem{row}})
-		if want := []botwire.SaleRow{{Object: row.ObjectID, TemplateID: visitCheap, Count: tt.sold, Price: 100}}; !slices.Equal(got, want) {
+		var want []botwire.SaleRow
+		if tt.sold > 0 {
+			want = []botwire.SaleRow{{Object: row.ObjectID, TemplateID: visitCheap, Count: tt.sold, Price: 100}}
+		}
+		if !slices.Equal(got, want) {
 			t.Errorf("want of %d: saleRows = %+v, want %+v", tt.units, got, want)
 		}
 	}
@@ -155,7 +160,7 @@ func TestSpecTripHoldsNoFoundOnly(t *testing.T) {
 }
 
 // TestSpecVisitHoldsWantsOnly: the posts after the first are for what a workshop of the town
-// buys at the best price, a unit of each it wants and the bot carries.
+// buys at the best price, the units it wants of each and the bot carries.
 func TestSpecVisitHoldsWantsOnly(t *testing.T) {
 	want := func(item, units, price int32) botclient.WantPiece {
 		var w botclient.WantPiece
@@ -189,7 +194,7 @@ func TestSpecVisitHoldsWantsOnly(t *testing.T) {
 		h, reg := holdRig(t)
 		reg.SetDemand(selfID, nil)
 		reg.SetWants(visitShop, []botclient.WantPiece{want(visitDear, 9, 600), want(visitCheap, 9, 100)})
-		wantSold(t, "armed", h.whole(), 1, 2, 0)
+		wantSold(t, "armed", h.whole(), 1, 0, 0)
 	})
 	t.Run("a workshop of no town here", func(t *testing.T) {
 		h, reg := holdRig(t)

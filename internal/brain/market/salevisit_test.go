@@ -101,17 +101,17 @@ func TestSaleVisitPosts(t *testing.T) {
 	if got := h.sale(now); got != visitDear {
 		t.Fatalf("second post %d, want the dear material", got)
 	}
-	h.m.ItemSaleOver(visitDear, true)
+	h.m.ItemSaleOver(visitDear, 1)
 	if got := h.sale(now.Add(time.Second)); got != visitCheap {
 		t.Fatalf("third post %d, want the cheap material: the dear one's only unit is sold", got)
 	}
 	h.w.Apply(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemRemoved, Item: botclient.Item{ObjectID: 0x30000e13, TemplateID: visitDear}}}}, now)
-	h.m.ItemSaleOver(visitCheap, true)
+	h.m.ItemSaleOver(visitCheap, 1)
 	now = now.Add(2 * time.Second)
 	if got := h.sale(now); got != visitCheap {
 		t.Fatalf("fourth post %d, want the cheap material again", got)
 	}
-	h.m.ItemSaleOver(visitCheap, true)
+	h.m.ItemSaleOver(visitCheap, 1)
 	if got := h.sale(now.Add(time.Second)); got != 0 {
 		t.Fatalf("fifth post %d, want none past %d", got, itemVisitPosts)
 	}
@@ -137,7 +137,7 @@ func TestSaleVisitWindow(t *testing.T) {
 			h, reg := saleVisit(t)
 			start := at(time.Second)
 			h.sale(start)
-			h.m.ItemSaleOver(visitGear, true)
+			h.m.ItemSaleOver(visitGear, 1)
 			now := start.Add(itemVisitWait - tt.left)
 			if got := h.sale(now) != 0; got != tt.post {
 				t.Fatalf("posted %v with %v left, want %v", got, tt.left, tt.post)
@@ -184,7 +184,7 @@ func TestSaleVisitEnds(t *testing.T) {
 		end  func(h *tradeRig, reg *botclient.StoreRegistry)
 		undo func(h *tradeRig, reg *botclient.StoreRegistry)
 	}{
-		{"a failed sale", func(h *tradeRig, _ *botclient.StoreRegistry) { h.m.ItemSaleOver(visitDear, false) }, func(*tradeRig, *botclient.StoreRegistry) {}},
+		{"a failed sale", func(h *tradeRig, _ *botclient.StoreRegistry) { h.m.ItemSaleOver(visitDear, 0) }, func(*tradeRig, *botclient.StoreRegistry) {}},
 		{"another board town", func(h *tradeRig, reg *botclient.StoreRegistry) {
 			h.publishAt(workshopListing(visitShop+1, 0), farTown.X)
 			var w botclient.WantPiece
@@ -264,7 +264,7 @@ func TestSaleVisitEquippedCopy(t *testing.T) {
 	if got := h.sale(at(time.Second)); got != visitDear {
 		t.Fatalf("first post %d, want the spare", got)
 	}
-	h.m.ItemSaleOver(visitDear, true)
+	h.m.ItemSaleOver(visitDear, 1)
 	if got := h.sale(at(2 * time.Second)); got != 0 {
 		t.Fatalf("post %d, want none", got)
 	}

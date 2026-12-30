@@ -143,7 +143,7 @@ several, one after the other, a bot at most one post at a time (`market/salevisi
 
 | Rule | Value |
 | --- | --- |
-| number | at most `itemVisitPosts`, 4 posts a visit, one unit each |
+| number | at most `itemVisitPosts`, 4 posts a visit, one trade each, of a count of units ([demand hunts](../demand-hunts.md), "The count of a sale", #1595) |
 | time | all posts wait within `itemVisitWait` (`SaleRosterTTL`, 20 min) of the first: the longest the one post of the present brain waits. A later post waits what is left, and none is made with less than `HandoverPostTTL` (5 min) left. A claim made late runs its own claim window past it, as before |
 | order | the found-only materials last, then the most over the merchant's price first |
 | the first post | any buyer. One that names a workshop waits the whole window; one that names only customers waits `itemCustomerWait` (10 min) at most, `HandoverPostTTL` while a workshop's want waits behind it, and `unclaimedWait` (1 min) for a piece that keeps going unclaimed ("A sale only customers are named in") |
@@ -151,8 +151,8 @@ several, one after the other, a bot at most one post at a time (`market/salevisi
 | the next post | once the one before sold, expired, was released by its claimer, or ended unclaimed with no buyer it names offering its price any more (`ItemSaleStands`: a workshop's want filled), in the same decision |
 | the visit's sales end | a trade request ended without a trade, the bot died or left the town, or a decision found nothing to post |
 
-The trade's end comes before the `InventoryUpdate` that takes the sold unit out of the bag, so the
-market counts the sold unit gone by itself (`ItemSaleOver`). A visit that posted a project's, a
+The trade's end comes before the `InventoryUpdate` that takes the sold units out of the bag, so the
+market counts them gone by itself (`ItemSaleOver`). A visit that posted a project's, a
 crafting or a scroll hand-over posts no item sale, as before.
 
 ### What a sale leaves out
@@ -167,14 +167,14 @@ the mace it had bought two minutes earlier (#1677).
 
 A customer that carries the units of a demand piece says so on it (`DemandPiece.stocked`, set by
 `demandPieces`): one unit of a piece, one craft's batch of a shot. `itemOffers` names no such
-customer, which would claim nothing (`BuysItem`); the ledger and the hunt totals read the piece as
-before. The board's copy is up to `demandGap` old, so `BuysItem` still asks for itself.
+customer, which would claim nothing (`BuysUnits`); the ledger and the hunt totals read the piece as
+before. The board's copy is up to `demandGap` old, so `BuysUnits` still asks for itself.
 
 A workshop claims the customer sale at the highest price first (`itemSalesByPrice`), the oldest of
 a price first; every other post keeps its place in the board's order. So a cheap material's post
 holds back no crafted one's.
 
-A workshop that bought a unit counts it against its want at once (`ItemBought`): its claim of a
+A workshop that bought units counts them against its want at once (`ItemBought`): its claim of a
 post reads the want it last sent, a minute old at most, and one seller posting again would else
 sell it several units of a want of one. The want stays on the board until the workshop publishes
 again 5 to 10 s later, once its bag shows the unit, so the seller's next post finds it. While the
@@ -231,16 +231,16 @@ a customer sale of this town visit may still take (`visitHolds`, `market/salevis
 | State | Held from the buy store |
 | --- | --- |
 | a supply trip under way | every kept item: the visit is still to plan |
-| a sale posted and standing | its unit |
-| the visit's first post still to make, in a board town | one unit of the first of `saleOffers`, and for each of the 3 posts after it a unit a workshop of the town wants |
+| a sale posted and standing | the units it offers |
+| the visit's first post still to make, in a board town | the units of the first of `saleOffers`, and for each of the 3 posts after it those of an item a workshop of the town wants |
 | between posts | the same for the posts left, while the next one can still be made (same town, `HandoverPostTTL` left) |
 | no visit, or its sales are over | none |
 
 A found-only material is never held (#1575). One sale takes at most the units left free, over all
 the store's rows.
 
-Why: a customer sale moves one unit a trade at the reference price, a buy store the stack at once at
-60 to 80 % of it, the merchant at 50 %. In night 5 (build ba0b716, 2026-12-28) 93 % of the 24,386
+Why: a customer sale moves one unit a trade (a count since #1595) at the reference price, a buy
+store the stack at once at 60 to 80 % of it, the merchant at 50 %. In night 5 (build ba0b716, 2026-12-28) 93 % of the 24,386
 (bot, item) pairs ever kept saw no customer sale posted, and 39 % of the 5,922 posts sold, one unit
 each. For a unit that is posted the sale is worth holding (0.39 of a sale at the whole price and the
 rest at the merchant's make about 0.70 of the reference); for one that is not, the store's price now

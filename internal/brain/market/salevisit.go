@@ -14,7 +14,7 @@ import (
 // expired unclaimed, further ones follow one after the other for the items a workshop of the
 // town wants, a bot at most one post at a time.
 const (
-	// itemVisitPosts is the most customer sales one town visit posts, one unit each.
+	// itemVisitPosts is the most customer sales one town visit posts, one trade each.
 	itemVisitPosts = 4
 	// itemVisitWait is how long one town visit's posts wait, all of them, from the first: one
 	// post's longest window, so a visit of several posts waits unclaimed no longer than a
@@ -36,8 +36,8 @@ type itemVisit struct {
 	// over ends the visit's sales: a sale failed, the bot left the town or died, or a
 	// decision found nothing left to post.
 	over bool
-	// sold is the item of the last sale and left its units once that one is gone: the trade's
-	// end comes before the InventoryUpdate that takes the unit out of the bag.
+	// sold is the item of the last sale and left its units once the sold ones are gone: the
+	// trade's end comes before the InventoryUpdate that takes them out of the bag.
 	sold, left int32
 }
 
@@ -51,6 +51,8 @@ type saleOffer struct {
 	buyers []int32
 	price  int64
 	shop   bool
+	// units are the units one post of item offers (saleUnits).
+	units int32
 }
 
 // saleOffers are the carried items (saleItems) whose buyers in town offer more than a
@@ -68,11 +70,15 @@ func (m *Market) saleOffers(town int, now time.Time) []saleOffer {
 		if len(buyers) == 0 || price <= m.merchantPays(item) {
 			continue
 		}
+		buyers, units := m.saleUnits(item, buyers, now)
+		if len(buyers) == 0 {
+			continue
+		}
 		shop := false
 		for _, w := range wants {
 			shop = shop || w.Item() == item && slices.Contains(buyers, w.Owner())
 		}
-		out = append(out, saleOffer{item: item, buyers: buyers, price: price, shop: shop})
+		out = append(out, saleOffer{item: item, buyers: buyers, price: price, shop: shop, units: units})
 	}
 	over := func(o saleOffer) int64 { return o.price - m.merchantPays(o.item) }
 	slices.SortStableFunc(out, func(a, b saleOffer) int {
@@ -87,15 +93,86 @@ func (m *Market) saleOffers(town int, now time.Time) []saleOffer {
 	return out
 }
 
+// spareUnits are the carried, unequipped units of item a customer sale may still hand: after
+// one of it sold, no more than are left (itemVisit.left), whatever the bag shows until its
+// InventoryUpdate.
+func (m *Market) spareUnits(item int32) int32 {
+	var n int32
+	for _, it := range m.d.World.Inventory.Items {
+		if it.TemplateID == item && !it.Equipped {
+			n += it.Count
+		}
+	}
+	if item == m.items.sold {
+		n = min(n, m.items.left)
+	}
+	return max(n, 0)
+}
+
+// saleUnits are the buyers, of buyers, a post of item still has something to bring, and the units
+// it offers them (#1595): the units spare (spareUnits), at most the largest want still open
+// among them, since one of them claims; one of an item that is not countable. A workshop's want
+// is open past the units on the way to it (onWay), so two sellers do not overfill it, and one
+// with none open is not named. A customer's demand piece is open for its units: the claimer
+// takes what it lacks.
+func (m *Market) saleUnits(item int32, buyers []int32, now time.Time) ([]int32, int32) {
+	wants := m.readBoard(now).Wants()
+	var named []int32
+	var most int32
+	for _, buyer := range buyers {
+		var open int32
+		wanted := false
+		for _, w := range wants {
+			if w.Item() == item && w.Owner() == buyer {
+				open, wanted = open+w.Units(), true
+			}
+		}
+		if wanted {
+			open -= m.onWay(item, buyer, now)
+		} else {
+			for _, d := range m.readBoard(now).Demand() {
+				if d.Item() == item && d.Customer() == buyer {
+					open = max(open, d.Units(), 1)
+				}
+			}
+		}
+		if open > 0 {
+			named, most = append(named, buyer), max(most, open)
+		}
+	}
+	units := int32(1)
+	if m.countable(item) {
+		units = max(min(most, m.spareUnits(item)), 1)
+	}
+	return named, units
+}
+
+// onWay are the units of item the other holders' customer sales may bring buyer at now: those
+// it has claimed, and those posted and still unclaimed that name it. A done one is in the
+// buyer's bag, and so out of its want at the next publish.
+func (m *Market) onWay(item, buyer int32, now time.Time) int32 {
+	self := m.d.World.Self.ObjectID
+	var n int32
+	for _, e := range m.readBoard(now).Handovers() {
+		if e.Item() != item || e.Customer() == self || e.State() == botclient.HandoverDone {
+			continue
+		}
+		if e.Crafter() == buyer || e.State() == botclient.HandoverPosted && slices.Contains(e.Crafters(), buyer) {
+			n += e.Count()
+		}
+	}
+	return n
+}
+
 // visitHolds are the units, by template, the town visit's customer sales may still take at now,
-// as PostItemSale would post them: the unit of the sale posted and standing, the visit's first
-// post (the trade's armed Run.Post), one unit of the first of saleOffers, and each later one a
-// unit a workshop of the town wants. None outside a visit. It changes nothing.
+// as PostItemSale would post them: the units of the sale posted and standing, the visit's first
+// post (the trade's armed Run.Post), those of the first of saleOffers, and each later one those
+// of an item a workshop of the town wants. None outside a visit. It changes nothing.
 func (m *Market) visitHolds(now time.Time) map[int32]int64 {
 	held := make(map[int32]int64)
 	h, v := m.d.Trade.Hand(), &m.items
 	if h.Sells && h.ID != 0 {
-		held[h.Sale] = 1
+		held[h.Sale] = int64(max(h.Offered, 1))
 	}
 	first, posts := h.Post, itemVisitPosts
 	if !first {
@@ -110,7 +187,7 @@ func (m *Market) visitHolds(now time.Time) map[int32]int64 {
 	}
 	offers := m.saleOffers(town, now)
 	if first && len(offers) > 0 {
-		held[offers[0].item]++
+		held[offers[0].item] += int64(offers[0].units)
 		posts--
 	}
 	for _, o := range offers {
@@ -123,9 +200,11 @@ func (m *Market) visitHolds(now time.Time) map[int32]int64 {
 				carried += int64(it.Count)
 			}
 		}
-		n := min(int64(posts), min(carried, m.shopUnits(o.item, town, now))-held[o.item])
-		held[o.item] += n
-		posts -= int(n)
+		for left := min(carried, m.shopUnits(o.item, town, now)) - held[o.item]; left > 0 && posts > 0; posts-- {
+			n := min(left, int64(o.units))
+			held[o.item] += n
+			left -= n
+		}
 	}
 	return held
 }
@@ -189,9 +268,10 @@ func (m *Market) PostItemSale(now time.Time) bool {
 	m.posted = postedSale{item: o.item, buyers: o.buyers, shop: o.shop}
 	v.posts++
 	p := int32(min(o.price, math.MaxInt32))
-	id := r.PostItemSale(m.d.World.Self.ObjectID, o.item, town, o.buyers, p, ttl, now)
+	id := r.PostItemSaleUnits(m.d.World.Self.ObjectID, o.item, town, o.buyers, p, o.units, ttl, now)
 	h.Post, h.ID, h.Sent, h.Failed, h.Handed, h.Sale, h.Price, h.Rows, h.Sells = false, id, time.Time{}, false, 0, o.item, p, nil, true
-	m.log().Info("demand: item sale posted", "item", o.item, "price", p, "town", town, "buyers", len(o.buyers), "named", o.buyers[:min(len(o.buyers), namedLogged)], "post", v.posts, "workshop", o.shop, "wait", ttl)
+	h.Offered = o.units
+	m.log().Info("demand: item sale posted", "item", o.item, "price", p, "count", o.units, "town", town, "buyers", len(o.buyers), "named", o.buyers[:min(len(o.buyers), namedLogged)], "post", v.posts, "workshop", o.shop, "wait", ttl)
 	return true
 }
 
@@ -206,14 +286,14 @@ func (m *Market) ItemSaleStands(e botclient.MarketHandover, now time.Time) bool 
 	return slices.ContainsFunc(e.Crafters(), func(o int32) bool { return offers[o] >= int64(e.Price()) })
 }
 
-// ItemSaleOver is the end of the visit's posted sale of item, told by the trade: a sold one
-// leaves one unit fewer for the next post, a failed or dropped one ends the visit's sales. It
-// is the trade's Hooks.ItemSaleOver. Off: nothing.
-func (m *Market) ItemSaleOver(item int32, sold bool) {
+// ItemSaleOver is the end of the visit's posted sale of item, told by the trade: a sale of
+// sold units leaves those fewer for the next post, a failed or dropped one (0) ends the
+// visit's sales. It is the trade's Hooks.ItemSaleOver. Off: nothing.
+func (m *Market) ItemSaleOver(item, sold int32) {
 	if !m.on() {
 		return
 	}
-	if !sold {
+	if sold <= 0 {
 		m.items.over = true
 		return
 	}
@@ -223,6 +303,6 @@ func (m *Market) ItemSaleOver(item int32, sold bool) {
 			spare += it.Count
 		}
 	}
-	m.items.sold, m.items.left = item, spare-1
+	m.items.sold, m.items.left = item, spare-sold
 	delete(m.unclaimed, item)
 }
