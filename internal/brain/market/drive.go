@@ -87,18 +87,22 @@ func (m *Market) driveHunt(h *botclient.PartyHunt) bool {
 // parts of three pieces, the bound the workshop's own plan keeps (workshopCrafts).
 const partPieces = 3
 
-// readyParts are the parts a learned gear target of the workshop makes its piece with once the part
-// is found (#1575), each with the units the workshop wants of it (#1587): the target's chain, planned
-// from the stock the craft step reads (carried and the private warehouse's), lacks nothing but the
-// part and what a spawned merchant sells, which the shop errand buys (the armor chain, #1574). A
-// chain that lacks a base material no merchant sells (the Crystal D of a D-grade piece, while no
-// workshop crystallizes) or an intermediate never made has no ready part: its part is worth no hunt.
-// The units are the part a chain of partPieces pieces lacks of the stock: the stock that holds one
-// piece's parts leaves the want for the next two (a chain of one piece that lacks nothing unsold is
-// ready by the three). Two targets of one part want the most of them, not the sum: the pieces are
-// the same three. Every target is planned once, whatever the parts asked about. Nil before the
-// private warehouse was looked at.
-func (m *Market) readyParts() map[int32]int32 {
+// readyParts are the parts of the drive's board a learned gear target of the workshop makes its
+// piece with once they are found (#1575), each with the units the workshop wants of it (#1587): the
+// target's chain, planned from the stock the craft step reads (carried and the private warehouse's),
+// lacks the part, and beside it only what a spawned merchant sells (the shop errand buys it, the
+// armor chain, #1574) or what monsters give (the workshop's want of it stands at the same time,
+// craftLacks and the hook's shortfall). A chain that lacks a material no merchant sells and no
+// monster gives (the Crystal D of a D-grade piece, an intermediate never made) has no ready part:
+// its part is worth no hunt.
+//
+// The units are what a chain of partPieces pieces lacks of the part when one piece's chain lacks
+// the part alone, or no unsold item: the stock that holds one piece's parts leaves the want for the
+// next two. While one piece still lacks something a monster gives beside the part, they are one
+// piece's: parts for pieces that wait on another material are not bought ahead. Two targets of one
+// part want the most of them, not the sum: the pieces are the same three. Every target is planned
+// once, whatever the parts asked about. Nil before the private warehouse was looked at.
+func (m *Market) readyParts(board *botclient.DriveBoard) map[int32]int32 {
 	in, ok := m.stockInput()
 	if !ok {
 		return nil
@@ -113,23 +117,42 @@ func (m *Market) readyParts() map[int32]int32 {
 		if !ok || need.Exhausted {
 			continue
 		}
-		part, unsold := unsoldLack(t, need)
+		lacks := unsoldLacks(t, need)
 		// The pieces' plan: a chain that lacks nothing unsold for one piece may lack the part for the
 		// next two, and a chain that lacks the part for one lacks it more for three.
 		many, ok := craftplan.Shortfall(in, craftConfig(), tg.Recipe, partPieces)
-		if ok && !many.Exhausted && unsold == 0 {
-			part, unsold = unsoldLack(t, many)
+		pieces := ok && !many.Exhausted
+		if pieces && len(lacks) == 0 {
+			lacks = unsoldLacks(t, many)
 		}
-		if unsold != 1 {
-			continue
+		for _, p := range lacks {
+			if !board.HasPart(p.ItemID) || slices.ContainsFunc(lacks, func(g datapack.Ingredient) bool {
+				return g.ItemID != p.ItemID && !m.given(g.ItemID)
+			}) {
+				continue
+			}
+			units := p.Count
+			if pieces && len(lacks) == 1 {
+				units = max(units, lackOf(many, p.ItemID))
+			}
+			ready[p.ItemID] = max(ready[p.ItemID], units)
 		}
-		units := lackOf(need, part)
-		if ok && !many.Exhausted {
-			units = max(units, lackOf(many, part))
-		}
-		ready[part] = max(ready[part], units)
 	}
 	return ready
+}
+
+// given reports whether a monster drops or spoils item id: a find can bring it.
+func (m *Market) given(id int32) bool {
+	d := &m.hunt
+	if d.given == nil {
+		d.given = make(map[int32]bool)
+		for _, drops := range m.travel().Drops() {
+			for _, x := range drops {
+				d.given[x.Item()] = true
+			}
+		}
+	}
+	return d.given[id]
 }
 
 // stockInput is a craft plan's input from the crafting stock carried and in the private warehouse,
@@ -172,15 +195,14 @@ func (m *Market) craftLacks() map[int32]int32 {
 	return lacks
 }
 
-// unsoldLack is the one item of need's lacks no spawned merchant sells (and no adena) and how many
-// items of the kind there are: the part a target waits for when it is one.
-func unsoldLack(t *botclient.TravelMap, need craftplan.Need) (part int32, unsold int) {
+// unsoldLacks are need's lacks no spawned merchant sells (and no adena).
+func unsoldLacks(t *botclient.TravelMap, need craftplan.Need) (out []datapack.Ingredient) {
 	for _, g := range need.Lacks {
-		if g.ItemID != adenaID && g.ItemID != part && !t.SpawnedSold()[g.ItemID] {
-			part, unsold = g.ItemID, unsold+1
+		if g.ItemID != adenaID && !t.SpawnedSold()[g.ItemID] {
+			out = append(out, g)
 		}
 	}
-	return part, unsold
+	return out
 }
 
 // lackOf is how many of item need lacks.

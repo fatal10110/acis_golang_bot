@@ -70,6 +70,8 @@ type demandHunt struct {
 	kept map[int32]time.Time
 	// finds is what only a find brings (foundOnly, view.Finds).
 	finds view.Finds
+	// given are the items a monster drops or spoils (given), built on the first read.
+	given map[int32]bool
 	// party are the want claims a demand party's leader holds for its receiver, by item
 	// (partyClaims); partyAt is when they are renewed next.
 	party   map[int32]int32
@@ -281,8 +283,8 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 		// stock that holds one piece's parts has dropped the part from it while the next two pieces
 		// still lack it (#1587).
 		if board != nil && len(board.Parts) > 0 {
-			for id, n := range m.readyParts() {
-				if wantable(id) && board.HasPart(id) && n > 0 {
+			for id, n := range m.readyParts(board) {
+				if wantable(id) && n > 0 {
 					add(id, int64(t.Prices()[id]))
 					units[id] = n
 				}
