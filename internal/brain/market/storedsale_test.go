@@ -68,6 +68,27 @@ func TestStoredTakeBack(t *testing.T) {
 			edit: func(h *tradeRig, _ *botclient.StoreRegistry) { h.moveTo(Point{X: 100000}) },
 		},
 		{
+			name: "out of town", units: 6, price: 100, stored: stored(skinTpl, 40),
+			edit: func(h *tradeRig, _ *botclient.StoreRegistry) { h.moveTo(Point{X: 50000}) },
+		},
+		{
+			name: "no keep for a buyer", units: 6, price: 100, stored: stored(skinTpl, 40),
+			edit: func(h *tradeRig, _ *botclient.StoreRegistry) {
+				h.cfg.Spots = botclient.NewSpotRegistry(nil, 1)
+				h.cfg.Spots.SetDemand(botclient.DemandSettings{})
+			},
+		},
+		{
+			name: "a workshop served past its want takes nothing from another's", units: 2, price: 100, stored: stored(skinTpl, 40), want: 3,
+			edit: func(h *tradeRig, reg *botclient.StoreRegistry) {
+				other := workshopListing(visitShop+1, 0)
+				other.SetName("other")
+				h.publishAt(other, 500)
+				skinsWanted(reg, visitShop+1, 3, 100)
+				reg.PostItemSaleUnits(holder+1, skinTpl, 0, []int32{visitShop}, 100, 4, time.Minute, t0)
+			},
+		},
+		{
 			name: "the bot keeps it", units: 6, price: 100, stored: stored(skinTpl, 40),
 			edit: func(h *tradeRig, _ *botclient.StoreRegistry) { h.p.Shop.Keep = []int32{skinTpl} },
 		},
@@ -115,6 +136,25 @@ func TestStoredTakeBack(t *testing.T) {
 	}
 }
 
+// TestStoredTakeBackSlots holds that two materials the bot carries none of take one free slot
+// each: with one slot, one of them comes out.
+func TestStoredTakeBackSlots(t *testing.T) {
+	h, reg := storedRig(t, 0, 0)
+	var skin, cord botclient.WantPiece
+	skin.SetItem(skinTpl)
+	skin.SetUnits(2)
+	skin.SetPrice(100)
+	cord.SetItem(thread)
+	cord.SetUnits(2)
+	cord.SetPrice(100)
+	reg.SetWants(visitShop, []botclient.WantPiece{skin, cord})
+	h.w.Self.InvLimit = 7 // one stack carried: one more below the full bag
+	stored := []botclient.WarehouseRow{{TemplateID: skinTpl, Count: 9, Object: storedObj}, {TemplateID: thread, Count: 9, Object: storedObj + 1}}
+	if got := h.m.TakeBack(stored, t0); len(got) != 1 || got[0].Count != 2 {
+		t.Fatalf("TakeBack = %+v, want one material", got)
+	}
+}
+
 // TestStoredWantedForSale holds what a deposit leaves carried: a material a workshop asks for
 // over a merchant's price.
 func TestStoredWantedForSale(t *testing.T) {
@@ -140,7 +180,19 @@ func TestStoredWantedForSale(t *testing.T) {
 		},
 		{
 			name: "no sale route", item: skinTpl, units: 6, price: 100,
-			edit: func(h *tradeRig, _ *botclient.StoreRegistry) { h.cfg.Market = nil },
+			edit: func(h *tradeRig, _ *botclient.StoreRegistry) {
+				h.p.Workshop.TownMax = 1
+			},
+		},
+		{
+			name: "equipment is no material", item: legs, price: 100,
+			edit: func(_ *tradeRig, reg *botclient.StoreRegistry) {
+				var w botclient.WantPiece
+				w.SetItem(legs)
+				w.SetUnits(1)
+				w.SetPrice(9000)
+				reg.SetWants(visitShop, []botclient.WantPiece{w})
+			},
 		},
 	}
 	for _, tc := range tests {

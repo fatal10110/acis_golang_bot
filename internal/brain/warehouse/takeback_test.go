@@ -113,6 +113,26 @@ func TestStoredTakenBack(t *testing.T) {
 			t.Fatalf("told %+v, want %+v", told, want)
 		}
 	})
+	t.Run("not the clan's", func(t *testing.T) {
+		r := start(t, Request{}, nil)
+		r.w.req, r.w.running, r.w.list = Request{Look: true}, true, stored
+		if _, ok := r.w.request(now); ok || r.w.Running() {
+			t.Fatal("a clan look withdrew for the market")
+		}
+	})
+	t.Run("once, ahead of the deposit", func(t *testing.T) {
+		told := 0
+		r := start(t, deposit, func(r *rig) {
+			r.w.d.Hooks.TookBack = func([]Row, time.Time) { told++ }
+		})
+		r.w.list = stored
+		r.w.request(now)
+		r.w.endTransaction(botclient.WarehouseDone, 0, now)
+		r.w.endTransaction(botclient.WarehouseDone, 0, now) // the deposit's
+		if told != 1 || r.w.Running() {
+			t.Fatalf("told %d times, running %v, want once and the request over", told, r.w.Running())
+		}
+	})
 	t.Run("only one that went through", func(t *testing.T) {
 		for _, o := range []Outcome{botclient.WarehouseRefused, botclient.WarehouseTimeout} {
 			told := 0

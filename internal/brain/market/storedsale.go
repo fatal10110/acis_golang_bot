@@ -38,7 +38,7 @@ func (m *Market) WantedForSale(t int32, now time.Time) bool {
 // (demandKept), and with no DemandSettings.Keep. It changes nothing. It is the warehouse's
 // Hooks.TakeBack. Off: none.
 func (m *Market) TakeBack(stored []botclient.WarehouseRow, now time.Time) []botclient.WarehouseRow {
-	if !m.on() || !m.itemSaleOn() || m.demandSettings().Keep <= 0 || view.Slowed(m.d.World) {
+	if !m.on() || !m.itemSaleOn() || m.demandSettings().Keep <= 0 {
 		return nil
 	}
 	town, ok := m.d.Trade.BoardTown(now)
@@ -64,12 +64,8 @@ func (m *Market) TakeBack(stored []botclient.WarehouseRow, now time.Time) []botc
 			_, ok := view.WithdrawRows(m.d.World, m.travel(), stored, want, false)
 			return !ok
 		})
-		if fit == 0 {
-			delete(want, t)
-			continue
-		}
 		want[t] = int64(fit)
-		if m.carried(t) == 0 {
+		if fit > 0 && m.carried(t) == 0 {
 			slots--
 		}
 	}
@@ -81,11 +77,11 @@ func (m *Market) TakeBack(stored []botclient.WarehouseRow, now time.Time) []botc
 // merchant pays: each one's want less the units the other sellers' posts bring it (onWay),
 // less what the bot carries to sell already.
 func (m *Market) storedWanted(item int32, town int, now time.Time) int64 {
-	self, pays := m.d.World.Self.ObjectID, m.merchantPays(item)
+	pays := m.merchantPays(item)
 	offers := m.itemOffers(item, town, now)
 	open := make(map[int32]int32)
 	for _, w := range m.readBoard(now).Wants() {
-		if _, here := offers[w.Owner()]; here && w.Item() == item && w.Owner() != self && w.Price() > pays {
+		if _, here := offers[w.Owner()]; here && w.Item() == item && w.Price() > pays {
 			open[w.Owner()] += w.Units()
 		}
 	}

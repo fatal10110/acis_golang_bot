@@ -53,7 +53,7 @@ func (w *Warehouse) start(now time.Time) bool {
 	// A deposit at a warehouse the bot knows holds something a buyer asks for
 	// opens the withdraw list first (request), the deposit after it. It is asked
 	// once the deposit passed its checks: no visit starts for the take-back alone.
-	if private && w.depositing() && w.private.Known && len(w.takeBack(w.private.Contents, now)) > 0 {
+	if private && w.depositing() && len(w.takeBack(w.private.Contents, now)) > 0 {
 		req.Look, w.req.Look = true, true
 	}
 	best, ok := w.pick(req, m, now)

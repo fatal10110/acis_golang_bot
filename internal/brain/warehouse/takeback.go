@@ -39,7 +39,7 @@ func (w *Warehouse) takeBack(contents []botclient.WarehouseItem, now time.Time) 
 	}
 	stored := make([]Row, 0, len(contents))
 	for _, it := range contents {
-		if it.Count <= 0 || h.Valuable != nil && h.Valuable(Item{ObjectID: it.ObjectID, TemplateID: it.TemplateID, Count: it.Count, Enchant: it.Enchant}) {
+		if h.Valuable != nil && h.Valuable(Item{ObjectID: it.ObjectID, TemplateID: it.TemplateID, Count: it.Count, Enchant: it.Enchant}) {
 			continue
 		}
 		stored = append(stored, Row{TemplateID: it.TemplateID, Count: it.Count, Object: it.ObjectID})
