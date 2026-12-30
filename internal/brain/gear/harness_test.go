@@ -213,7 +213,7 @@ func datapackOf() *datapack.Datapack {
 // rig is a gear over a world of a level 20 bot at the origin, with the datapack's travel
 // map and no lower package: every one is off, so a weapon is valued without a shot.
 type rig struct {
-	t    *testing.T
+	t    testing.TB
 	w    *botclient.World
 	p    *botclient.Persona
 	cfg  *botclient.BrainConfig
@@ -236,14 +236,14 @@ type rig struct {
 
 // newRig is a rig for a bot of class at level 20 wearing the class entry gc, with the
 // gear policy of a bot that equips and buys everything its adena allows.
-func newRig(t *testing.T, class int32, gc botclient.GearClass, items ...botclient.Item) *rig {
+func newRig(t testing.TB, class int32, gc botclient.GearClass, items ...botclient.Item) *rig {
 	t.Helper()
 	return newRigDP(t, datapackOf(), class, gc, items...)
 }
 
 // newRigDP is newRig over datapack dp, which a test edits from datapackOf's (the
 // merchant's list, a spot).
-func newRigDP(t *testing.T, dp *datapack.Datapack, class int32, gc botclient.GearClass, items ...botclient.Item) *rig {
+func newRigDP(t testing.TB, dp *datapack.Datapack, class int32, gc botclient.GearClass, items ...botclient.Item) *rig {
 	t.Helper()
 	p := botclient.DefaultPersona()
 	p.Role = botclient.RoleDamage

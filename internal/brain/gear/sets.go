@@ -505,7 +505,16 @@ func (g *Gear) shopPool() map[int32]Item {
 // wearSet is the set the gear errand wears over w from what the bot carries (bestSet on
 // wearPool), valued against the monsters of its spot (setValuer, #1040).
 func (g *Gear) wearSet(w *Worn) (setPlan, bool) {
-	return g.bestSet(w, g.wearPool(), g.setValuer())
+	m := g.memo
+	if m == nil {
+		return g.bestSet(w, g.wearPool(), g.setValuer())
+	}
+	if m.wornOver == nil || *m.wornOver != *w {
+		over := *w
+		m.worn, m.wornOK = g.bestSet(w, g.wearPool(), g.setValuer())
+		m.wornOver = &over
+	}
+	return m.worn, m.wornOK
 }
 
 // buysPiece reports whether the gear plan buys template id, a piece alone, over w

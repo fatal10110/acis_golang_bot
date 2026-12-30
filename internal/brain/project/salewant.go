@@ -107,10 +107,24 @@ func (p *Project) refreshWanted(now time.Time) {
 // listing or roster entry.
 func (p *Project) wantedOf(board *botclient.MarketView, sale []int32, now time.Time) map[int32]bool {
 	out := make(map[int32]bool)
+	if len(sale) == 0 {
+		return out
+	}
+	// The mask passes over most wants without reading sale: the board has thousands, the bot's scrolls
+	// are few.
+	var mask uint64
+	for _, s := range sale {
+		mask |= 1 << (s & 63)
+	}
 	askers := make([][]int32, len(sale))
-	for _, w := range board.Wants() {
-		if i := slices.Index(sale, w.Item()); i >= 0 {
-			askers[i] = append(askers[i], w.Owner())
+	wants := board.Wants()
+	for j := range wants {
+		item := wants[j].Item()
+		if mask&(1<<(item&63)) == 0 {
+			continue
+		}
+		if i := slices.Index(sale, item); i >= 0 {
+			askers[i] = append(askers[i], wants[j].Owner())
 		}
 	}
 	var towns []int
