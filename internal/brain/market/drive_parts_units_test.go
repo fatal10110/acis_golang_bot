@@ -94,7 +94,7 @@ func TestSpecWantPiecesPartUnits(t *testing.T) {
 		{name: "adena past the floor pays three and a half", mats: sold, drive: true, post: withAdena(1750), want: 3},
 		{name: "adena past the floor pays a unit with a part", mats: sold, drive: true, post: withAdena(499), want: 1},
 		{name: "no adena past the floor", mats: sold, drive: true, post: withAdena(0)},
-		{name: "no drive: one unit as it was", mats: unsold, want: 1},
+		{name: "no drive: a material, in the units one craft lacks", mats: unsold, want: 8},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

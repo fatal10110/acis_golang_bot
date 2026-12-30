@@ -96,6 +96,15 @@ bots that can sell them, and those bots hunt them where the scrolls drop, below 
     status' `Found`), a drive part's included: monsters give it too often, so it is sold on the
     next trip that is due anyway. The present brain still counts the Sales Cat's lists and has
     neither rule (#1640).
+    On the new brain (#1595) the want of a material is in units, not one: what one craft of a
+    learned target lacks of the stock, carried and in the private warehouse (`craftLacks`: the
+    most over the targets, not their sum), as many as the adena past the floor pays at the price.
+    It is one unit while the warehouse was not looked at, and for a material only a plan stopped
+    at its work bound lacks. A part of the recipe drive keeps the units of three pieces
+    ([recipe drive](recipe-drive.md)). The units are what a seller posts and the workshop claims
+    ("The count of a sale"), and what the demand ledger counts as outstanding, so a demand party's
+    orders follow them too. For the hunters' room a material want is one unit, as before
+    (`huntTotals`, `RoomLess`): two hunters a workshop's want.
 
   No adena past the floor means no wants. The bound is the hand-over claim's own test
   (`salePays`), so a workshop can pay every want it posts. The board drops the wants when the bot

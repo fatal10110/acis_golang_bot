@@ -1299,6 +1299,13 @@ func (v valueScore) W() float64 { return v.w }
 
 // wantTotal
 
+// RoomLess is Room with less of the want's units left out of its bound.
+func (w *wantTotal) RoomLess(bot, less int32) bool {
+	c := *w
+	c.units -= less
+	return c.Room(bot)
+}
+
 // Found returns the found of a wantTotal.
 func (w *wantTotal) Found() []int32 { return w.found }
 

@@ -29,8 +29,8 @@ func (m *Market) storeJunk(now time.Time) (junk map[int32]Item, room map[int32]i
 // sold: what the bot carries of it less what the visit's customer sales may still take
 // (visitHolds), and none while a supply trip is under way, whose town visit is still to come
 // (a trip walking in sees the town's stores before it arrives). A found-only material is never
-// held: a buy store takes it whole (#1575). A customer sale moves one unit a post, at most
-// itemVisitPosts a visit, and a buy store takes the stack at once, over the merchant's price.
+// held: a buy store takes it whole (#1575). A customer sale takes a post's units, at most
+// itemVisitPosts posts a visit, and a buy store takes the stack at once, over the merchant's price.
 func (m *Market) storeRoom(junk map[int32]Item, now time.Time) map[int32]int64 {
 	room := make(map[int32]int64)
 	for _, it := range junk {
