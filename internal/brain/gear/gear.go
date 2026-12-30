@@ -226,8 +226,17 @@ func (g *Gear) gearItem(id int32) (botclient.GearItem, bool) {
 	return gi, ok
 }
 
-// hold is the persona's keep hook's answer for carried item it (view.Hold).
-func (g *Gear) hold(it Item) botclient.Hold { return view.Hold(g.d.World, g.d.Persona, it) }
+// hold is the persona's keep hook's answer for carried item it (view.Hold). The hook
+// asks other features, which ask gear back in a context of their own (multisell plans no
+// exchange while it asks what gear falls back to), so a plan's memo is set aside while the
+// hook runs: nothing gear works out for it is read from the memo or kept in it.
+func (g *Gear) hold(it Item) botclient.Hold {
+	memo := g.memo
+	g.memo = nil
+	h := view.Hold(g.d.World, g.d.Persona, it)
+	g.memo = memo
+	return h
+}
 
 // ownHold is the persona's own keep hook's answer, never the clan member's hold
 // that wraps it (Hooks.OwnHold).

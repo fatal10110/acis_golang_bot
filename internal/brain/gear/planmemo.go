@@ -5,9 +5,13 @@ package gear
 // armor piece asks (beatsBy), the weapon a worn shadow weapon stands for, which every
 // weapon asks (beatsAsBy), and what the shots say about a weapon template, which every
 // score asks (shotIn, ownShots, shotValues). No event is applied while a plan is
-// computed, so the first answer is every later one (#1613). planGear makes one for each
-// computation and drops it with it: outside a plan there is none, and each ask reads the
-// bot as it is. Owned by the brain goroutine, like the rest of Gear.
+// computed, so the plan's own asks all get the first answer (#1613). An ask made for the
+// keep hook need not: the hook comes back through features with a context of their own
+// (under multisell's KeepsFallback no exchange is planned, and the sword of a Crystal C
+// batch is worn like any other), so hold sets the memo aside while the hook runs.
+// planGear makes one for each computation and drops it with it: outside a plan there is
+// none, and each ask reads the bot as it is. Owned by the brain goroutine, like the rest
+// of Gear.
 type planMemo struct {
 	// wornOver and worn are the last arrangement wearSet was asked over and its answer.
 	wornOver *Worn

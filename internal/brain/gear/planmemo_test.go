@@ -213,10 +213,13 @@ func TestPlanRemembers(t *testing.T) {
 	var during bool
 	r.p.Holds = func(*botclient.World, botclient.Item) botclient.Hold {
 		holds++
-		during = during || r.g.memo != nil
 		return botclient.Hold{}
 	}
-	r.shots.Hooks().MarketPrices = func() map[int32]int64 { prices++; return nil }
+	r.shots.Hooks().MarketPrices = func() map[int32]int64 {
+		prices++
+		during = during || r.g.memo != nil
+		return nil
+	}
 	r.g.Plan()
 	if !during {
 		t.Error("the plan was computed without a memo")

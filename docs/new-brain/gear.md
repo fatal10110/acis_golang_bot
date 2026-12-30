@@ -92,12 +92,17 @@ callers, which use `armorGainBy` directly. The errand lane adds it if `ruleGear`
 - **`refused`.** The errand writes it, but the beats, the pools, the plan and its cache read it. It lives on
   `Gear` (`Refuse`, `Refused`), not in the errand's state, so the plan cache sees it.
 - **One computation asks each thing once** (#1613, `planmemo.go`). No event is applied while a plan is computed,
-  so for the length of one `freshPlan` (`planMemo`, made by `planGear`, dropped with it, nil outside) the set worn
+  so for the plan's own asks, for the length of one `freshPlan` (`planMemo`, made by `planGear`, dropped with it, nil outside) the set worn
   over an arrangement (`wearSet`, asked by every armor piece), the weapon a worn shadow weapon stands for
   (`keptWeapon`) and the shots' answers for a weapon template (`Shots.Backed`, `Fires`, `ShotsFor`) are kept, and
   the final sort scores each piece once, not at every comparison. The plan is the same, and so is the cache's key:
   this makes a computation cheaper, not rarer. A new read of the plan that depends on more than what it is keyed by
   does not belong in the memo.
+  The memo is not shared with the keep hook (`hold` sets it aside while the hook runs). The hook comes back into
+  gear through features that answer differently while they ask: the workshop's keep hook asks multisell's
+  `Planned`, a Crystal C batch asks multisell's `KeepsFallback`, and under that no exchange is planned, so the
+  batch's sword is not `NoWear` and the kept weapon is another one. `TestPlanUnderTheKeepHook`
+  (`internal/brain/crafting`, the real gear, multisell and crafting) holds the plan to it.
 - **The price hooks.** A hook that answers a snapshot (`Listings`, `ExchangeRefused`, `Warehouse`,
   `MemberInputs`) is compared by value in the plan cache; a hook asked per template would hide a change.
   `Listings`' prices are the whole listing cache (shots and materials too, the map the shots' `MarketPrices`
