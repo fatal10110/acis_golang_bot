@@ -123,6 +123,8 @@ type Party struct {
 	follow follow
 	side   spotSide
 	fare   fareSide
+	// member is where a join member has stood against its leader (memberwalk.go).
+	member memberWalk
 }
 
 // New is the party of the bot in d.World. The holds are made here: kit.Holds
