@@ -36,6 +36,7 @@ const (
 // a player is never raised as a stranger (strangers). A raise is no blow. Off:
 // nothing.
 func (p *Party) FoughtHit(attacker, target, skill int32, now time.Time) {
+	p.noteFight(attacker, target, skill, now)
 	if !p.fights() || isRaise(skill) {
 		return
 	}

@@ -265,6 +265,26 @@ lost-leader branch for the named leader, and a clear inside the party ends with 
 or the dropped `withdraw` flag, each resetting the watch
 ([orders](orders.md#withdrawal-and-reply-in-order)), or leaves the bot under a player. A bot with no slot keeps today's behavior.
 
+## The fight in a death record (#1738; new brain only)
+
+For a bot of a bot party, its leader or a join member seated in it, the new brain's `bot: died` line
+adds (one line a death, no packet; `brain/party/fightlog.go`, through death's `MemberWalk` hook):
+
+| Field | Holds |
+| --- | --- |
+| `attackers` | the monsters hitting the bot |
+| `party_foes` | the monsters that hit the bot or a mate within the attacker window and still stand, the longest on the party first, each as whom it last hit and how long since its first hit (`43@-12s,self@-3s`) |
+| `mates` | each member of the party window, `\|` between them: class, `hp` and `mp` in percent, `dist` (-1 unknown), `age` of that position (`0s`: in sight), `cast` the last cast the bot saw of it as `skill>target@-ago` |
+| `self_cast` | the bot's own last cast |
+
+A target reads `self` (the dead bot), `own` (the caster), a mate's class, `foe` or `other`. The
+record follows at most 16 monsters and ends with the life. A leader's line now also has
+`walk_rule` and `walk_rule_ago` (docs/new-brain/party-follow.md, #1732).
+
+What it cannot say: only deaths write it, so it gives no rate of the fights that ended well with a
+member low or far; a cast of a mate out of sight never arrives. Why these fields:
+docs/unfamiliar-spot-deaths.md, "A party's deaths at its own spot".
+
 ## Tests (brain unit: events and an injected clock in, packets out)
 
 - `TestPartyJoinAssignedLeader` (P1a): the `join` leader's `AskJoinParty` is accepted while the
