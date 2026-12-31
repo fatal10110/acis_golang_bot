@@ -164,7 +164,10 @@ func wireParty(b *Brain) {
 			pt.AnswerSent(a)
 		})
 	b.supplySent("runToggleSent", []botclient.ActionKind{botclient.ActWalkRun}, pt.FollowSent)
-	b.supplySent("raiseSent", []botclient.ActionKind{botclient.ActCast, botclient.ActUseItem}, pt.RaiseSent)
+	b.supplySent("raiseSent", []botclient.ActionKind{botclient.ActCast, botclient.ActUseItem}, func(a botclient.Action, now time.Time) {
+		pt.RaiseSent(a, now)
+		pt.RecallSent(a, now)
+	})
 
 	// The scrolls it raises with are a want of the supplies tier, a rider; the crafting items it keeps aside
 	// for a later hand-over are kept from every sale and drop.

@@ -148,7 +148,7 @@ party's one member of the pass. A healer member holds its seat while the party k
 of range or offline. Without this, step 1 pairs every free Damage candidate with a healer and the
 healers of the groups `FormPerPass` leaves waiting are taken by no other pick, so a party that lost
 its healer stayed without one until it broke on `no healer`. A party whose town has no such healer
-is filled by the steps below and sends for none from another town.
+is filled by the steps below, and takes one of another town only in step 4.
 
 Per town, in two steps; a member is taken only when the group's bot members, it included, stay
 within `Band` of one another (a leader at 20 with a healer at 17 takes a third from 17 to 20).
@@ -168,22 +168,26 @@ within `Band` of one another (a leader at 20 with a healer at 17 takes a third f
    healer rows' glass cannon 3.0), on an undead spot its row's margin holds, and with no spot of its
    level that fits it claims the highest lower-level spot that does (`fitMargin`, `claimLower`)
    rather than hold in town or wait for a party. A persona's `Spots.Margin` replaces the widening.
-4. *Healers to another town* (#977 rule 3, #995): a free healer no party of its town fits
-   (`WhySeatNone` so far) joins a healerless Damage candidate still free in another town whose
-   gatekeeper trip and way back its adena pays (`Candidate.PaidTowns`, from `Status.PaidTowns`:
+4. *Healers to another town* (#977 rule 3, #995, #1720): a free healer no party of its town fits
+   (`WhySeatNone` so far) joins, first, a live auto party of another town that holds no healer and
+   took no member this pass, the parties in the order of their leaders, one healer each, whatever
+   `FormPerPass`; else a healerless Damage candidate still free in another town. In both, its adena
+   pays the gatekeeper trip and way back (`Candidate.PaidTowns`, from `Status.PaidTowns`:
    `townFare` from the town nearest it plus `wayBack` from there, none with karma, as `tripTown`
    prices a trip; a stranded healer pays none: it would join carried, #946). Band, pair bans and the exp cutoff hold as for any member (`joins`); the town
    and `MaxTravel` are not asked. Damage candidates from the heaviest down each take the first such
    healer in grouping's order, each pair a new party the Damage candidate leads, within what
    `FormPerPass` leaves this pass (`crossTown`, `compose.go`). The healer joins from where it
    stands and takes the trip to its leader's town ([members](members.md#joining-from-another-town)).
-   A healer its town seats (step 3) never goes, nor does a party that has a healer send for one.
+   A healer its town seats (step 3) or keeps for the next pass never goes, nor does a party that has a
+   healer send for one.
 
 Every free healer still in no party gets its reason in `State.Unseated` (`WhySeat*`, `plan.go`;
 the supervisor logs each change): its group waits (`FormPerPass`), or the healerless Damage
 candidate of another town it would join does; a party it fits took a member this pass (one a
-pass); every party it fits is at `MaxSize`; no party of its town fits it (reach, band, pair bans)
-and its adena pays the trip to no town with a healerless Damage candidate of its band
+pass, or a live party without a healer in another town whose trip it pays did); every party it fits
+is at `MaxSize`; no party of its town fits it (reach, band, pair bans) and its adena pays the trip
+to no town with a party without a healer or a healerless Damage candidate of its band
 (`WhySeatNoTrip`); or no party of its town fits it and no such candidate stands anywhere
 (`WhySeatNone`).
 
@@ -259,3 +263,7 @@ relaxes. Grouping never fills a demand party, and every break above applies to i
   with B unpaid or the healer stranded: `WhySeatNoTrip`; out of band or pair-banned: `WhySeatNone`; a healer its town
   seats as a second healer stays; with `FormPerPass` spent in its town: `WhySeatWaits`; a farmer of
   its own town past `MaxTravel` is no cross-town match.
+- `TestPlanHealerCrossTownLive`, `TestPlanHealerCrossTownOwnTownFirst` (#1720): a live party without
+  a healer takes one of another town that pays the trip, past `FormPerPass` and ahead of a new party
+  there, one a pass; unpaid: `WhySeatNoTrip`; one with a healer sends for none; a healer its own town
+  takes next pass stays.
