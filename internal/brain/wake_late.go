@@ -24,6 +24,9 @@ type lateness struct {
 	// won the select, since the last timer arm: the deadline read after them
 	// may be a later one, which would hide that time.
 	missed time.Duration
+	// missedName names the first deadline missed counted, "" while it
+	// counted none.
+	missedName string
 	// slow is the longest arm since the last timer arm began, that arm
 	// included.
 	slow slowArm
@@ -48,12 +51,17 @@ func (l *lateness) from(due time.Time) time.Time {
 	return due
 }
 
-// ran records the arm kind that began at start, the timer being set for due
-// (the zero time at the start, which sets none).
-func (b *Brain) ran(kind string, start, due time.Time) {
+// ran records the arm kind that began at start, the timer being set for due,
+// the deadline named name (the zero time at the start, which sets none).
+func (b *Brain) ran(kind string, start, due time.Time, name string) {
 	l := &b.lag
 	if kind != armTimer && !due.IsZero() {
-		l.missed += max(start.Sub(l.from(due)), 0)
+		if stood := start.Sub(l.from(due)); stood > 0 {
+			if l.missedName == "" {
+				l.missedName = name
+			}
+			l.missed += stood
+		}
 	}
 	l.since = start
 	a := slowArm{kind: kind, took: b.clock.Now().Sub(start)}
@@ -71,17 +79,21 @@ func (b *Brain) ran(kind string, start, due time.Time) {
 // woke is the start of the timer arm: the timer set for due fired at now. It
 // records how late the wakeup ran, and a late one gets a line that names the
 // deadline and the longest arm before it, a bounded number of them over the
-// process (botmetrics.Bot.LateLine). It runs before the arm changes
-// anything, so the deadline it names is the one the timer was set for.
+// process (botmetrics.Bot.LateLine). The deadline is the first one another
+// arm ran past, since that arm may have set a later one, else the one the
+// timer was set for: it runs before the arm changes anything.
 func (b *Brain) woke(now, due time.Time) {
 	l := &b.lag
 	late := now.Sub(l.from(due)) + l.missed
 	b.metrics.WakeLag(late)
 	if b.metrics.LateLine(late, now) {
-		_, deadline := b.deadline()
+		deadline := l.missedName
+		if deadline == "" {
+			_, deadline = b.deadline()
+		}
 		b.log.Warn("bot woke late", "late", late, "deadline", deadline,
 			"arm", l.slow.kind, "arm_took", l.slow.took, "rule", l.slow.rule,
 			"swim_wait", l.slow.swimWait, "swim_search", l.slow.swimSearch)
 	}
-	l.missed, l.slow = 0, slowArm{}
+	l.missed, l.missedName, l.slow = 0, "", slowArm{}
 }

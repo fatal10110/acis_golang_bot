@@ -247,12 +247,13 @@ GOMEMLIMIT=1GiB bots swarm \
     - the WARN lines with `goroutines` or `heap_objects` growing from one to the next are a leak.
   - *One bot late while the process runs on (#1717, new brain).* A wakeup more than 5 s late
     also logs a WARN `bot woke late` (at most one a minute over every bot) with the `account`,
-    `late`, the `deadline` the timer was set for (`tick`, `react`, `landing`, `walk`, `follow`,
-    `defend`, `strand`, `buffer`, `chat`, `whisper`, `keepalive`, `inspect` or a `logout-`
-    one), and the longest arm of the brain's loop since its last timer arm: `arm` (`start`,
-    `timer`, `events`, `verdict`, `mail`, `logout`), `arm_took`, the `rule` a timer arm decided,
-    and how long its swim searches waited for the process's one swim-out gate (`swim_wait`) and
-    ran under it (`swim_search`).
+    `late`, the `deadline` that stood due (the first one another arm of the loop ran past, else
+    the one the timer was set for: `tick`, `react`, `landing`, `walk`, `follow`, `defend`,
+    `strand`, `buffer`, `chat`, `whisper`, `keepalive`, `inspect` or a `logout-` one), and the
+    longest arm of the brain's loop since its last timer arm: `arm` (`start`, `timer`, `events`,
+    `verdict`, `mail`, `logout`), `arm_took`, the `rule` a timer arm decided, and how long its
+    swim searches waited for the process's one swim-out gate (`swim_wait`) and ran under it
+    (`swim_search`).
     - `arm_took` near `late` is the bot's own goroutine at work or waiting: a large
       `swim_wait` is the queue at the gate, a large `swim_search` the search itself (about 3 s
       one that finds no landing); with neither, it was another call of that rule;

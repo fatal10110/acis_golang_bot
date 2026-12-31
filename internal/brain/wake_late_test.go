@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,10 +59,10 @@ func TestSpecLoopLateWakeupLine(t *testing.T) {
 	tests := []struct {
 		name string
 		// held is how long the first decision holds the brain, verdict how
-		// long the verdict sent before it does, start how long the session's
-		// start does.
-		held, verdict, start time.Duration
-		attrs                []string
+		// long the verdict sent before it does, mail the order, logout the
+		// request to log out and start the session's start.
+		held, verdict, mail, logout, start time.Duration
+		attrs                              []string
 	}{
 		{
 			name: "a long decision", held: time.Minute,
@@ -70,6 +71,14 @@ func TestSpecLoopLateWakeupLine(t *testing.T) {
 		{
 			name: "a long verdict", verdict: time.Minute,
 			attrs: []string{"account=acc1", "deadline=tick", "arm=verdict", `rule=""`, "arm_took=1m0s"},
+		},
+		{
+			name: "a long order", mail: time.Minute,
+			attrs: []string{"account=acc1", "deadline=tick", "arm=mail", `rule=""`, "arm_took=1m0s"},
+		},
+		{
+			name: "a long logout request", logout: time.Minute,
+			attrs: []string{"account=acc1", "deadline=logout-retry", "arm=logout", `rule=""`, "arm_took=1m0s"},
 		},
 		{
 			name: "a long start", start: time.Minute,
@@ -99,10 +108,23 @@ func TestSpecLoopLateWakeupLine(t *testing.T) {
 				}
 				return 0, 0
 			}
-			done := make(chan struct{})
-			res := r.run(done, nil)
+			r.b.command = func(botclient.Mail, time.Time) { r.clock.Advance(tc.mail) }
+			mailbox := make(chan botclient.Mail)
+			r.b.mailbox = mailbox
+			clock := &holdClock{fakeClock: r.clock}
+			r.b.clock = clock
+			done, logout := make(chan struct{}), make(chan struct{})
+			res := r.run(done, logout)
 			<-r.clock.armed
-			if tc.start > 0 {
+			if tc.mail > 0 {
+				mailbox <- botclient.Mail{}
+				<-decided
+			} else if tc.logout > 0 {
+				// The arm has no hook: the clock holds it.
+				clock.hold.Store(int64(tc.logout))
+				close(logout)
+				<-r.out.wrote
+			} else if tc.start > 0 {
 				// The first timer is due as the start ends.
 				<-decided
 			} else if tc.verdict > 0 {
@@ -132,18 +154,43 @@ func TestSpecLoopLateWakeupLine(t *testing.T) {
 	}
 }
 
+// holdClock moves the fake clock on by hold right after the next reading of
+// it, so the arm that read it takes that long. By leap it moves it before the
+// reading and fires no timer: the arm that reads it finds the timer's deadline
+// run past, with no timer to win the select.
+type holdClock struct {
+	*fakeClock
+	hold, leap atomic.Int64
+}
+
+func (c *holdClock) Now() time.Time {
+	if d := c.leap.Swap(0); d > 0 {
+		c.mu.Lock()
+		c.now = c.now.Add(time.Duration(d))
+		c.mu.Unlock()
+	}
+	now := c.fakeClock.Now()
+	if d := c.hold.Swap(0); d > 0 {
+		c.Advance(time.Duration(d))
+	}
+	return now
+}
+
 // loopSteps runs the arms in the order a test gives, with Run's bookkeeping,
 // where the select's choice between two ready arms must be the test's.
 type loopSteps struct {
-	t   *testing.T
-	r   *rig
-	due time.Time
+	t    *testing.T
+	r    *rig
+	due  time.Time
+	name string
 }
 
 func newLoopSteps(t *testing.T, r *rig) *loopSteps {
 	r.b.start(t0)
-	r.b.ran(armStart, t0, time.Time{})
-	return &loopSteps{t: t, r: r, due: r.b.due()}
+	r.b.ran(armStart, t0, time.Time{}, "")
+	l := &loopSteps{t: t, r: r}
+	l.due, l.name = r.b.deadline()
+	return l
 }
 
 func (l *loopSteps) events(evs ...botclient.Event) {
@@ -152,8 +199,8 @@ func (l *loopSteps) events(evs ...botclient.Event) {
 	if err := l.r.b.queueArm(evs, now); err != nil {
 		l.t.Fatal(err)
 	}
-	l.r.b.ran(armEvents, now, l.due)
-	l.due = l.r.b.due()
+	l.r.b.ran(armEvents, now, l.due, l.name)
+	l.due, l.name = l.r.b.deadline()
 }
 
 // timer waits for the timer's time, when it is still ahead, and runs its arm.
@@ -166,8 +213,8 @@ func (l *loopSteps) timer() {
 	if _, err := l.r.b.timerArm(nil, now, l.due); err != nil {
 		l.t.Fatal(err)
 	}
-	l.r.b.ran(armTimer, now, l.due)
-	l.due = l.r.b.due()
+	l.r.b.ran(armTimer, now, l.due, l.name)
+	l.due, l.name = l.r.b.deadline()
 }
 
 // TestSpecLoopLateWakeupHidden is a deadline hidden by the landing's clamp:
@@ -198,8 +245,8 @@ func TestSpecLoopLateWakeupHidden(t *testing.T) {
 }
 
 // TestSpecLoopLateWakeupOverdue is a timer that stands due while another arm
-// wins the select: the time it stood due is counted, though the event moves
-// the deadline later.
+// wins the select: the time it stood due is counted and the line names it,
+// though the event moves the deadline later.
 func TestSpecLoopLateWakeupOverdue(t *testing.T) {
 	r, reg, logged := lateRig(t)
 	r.decisions(botclient.Action{})
@@ -211,10 +258,13 @@ func TestSpecLoopLateWakeupOverdue(t *testing.T) {
 	}
 	// A second arm before the timer's adds nothing: nothing was due.
 	l.events(botclient.UserInfo{})
+	// A third runs past the reaction: the line still names the first.
+	r.clock.Advance(l.due.Sub(r.clock.Now()) + 2*time.Second)
+	l.events(botclient.UserInfo{})
 	l.timer()
-	wantLine(t, logged, "late=10s", "deadline=react", "arm=events")
-	if got := reg.Collect(t0).WakeLagMicros.Max; got != (10 * time.Second).Microseconds() {
-		t.Errorf("latest wakeup = %dus late, want 10s", got)
+	wantLine(t, logged, "late=12s", "deadline=tick", "arm=events")
+	if got := reg.Collect(t0).WakeLagMicros.Max; got != (12 * time.Second).Microseconds() {
+		t.Errorf("latest wakeup = %dus late, want 12s", got)
 	}
 
 	// The next wakeup owes nothing of it, nor does the one after a timer that
@@ -223,9 +273,59 @@ func TestSpecLoopLateWakeupOverdue(t *testing.T) {
 	r.clock.Advance(l.due.Sub(r.clock.Now()) + 3*time.Second)
 	l.timer()
 	l.timer()
-	if got := reg.Collect(t0).WakeLagMicros; got.Count != 4 || got.Sum != uint64((13*time.Second).Microseconds()) {
-		t.Errorf("wake lag = %+v, want 10s and 3s late in four wakeups", got)
+	if got := reg.Collect(t0).WakeLagMicros; got.Count != 4 || got.Sum != uint64((15*time.Second).Microseconds()) {
+		t.Errorf("wake lag = %+v, want 12s and 3s late in four wakeups", got)
 	}
+
+	// The name went with its time: the next line names the deadline its own
+	// timer was set for.
+	logged.Reset()
+	asked := r.clock.Now()
+	r.b.loopDue = append(r.b.loopDue, func() (time.Time, bool) { return asked, true })
+	l.due, l.name = r.b.deadline()
+	r.clock.Advance(botmetrics.WakeWarnEvery)
+	l.timer()
+	wantLine(t, logged, "deadline=inspect")
+}
+
+// TestSpecLoopLateWakeupRunPast is the same through the loop: the line names
+// the deadline the timer stood set for when the arm that ran past it began,
+// which an earlier arm had moved.
+func TestSpecLoopLateWakeupRunPast(t *testing.T) {
+	r, _, logged := lateRig(t)
+	n := make(chan struct{}, 4)
+	r.b.decide = func(time.Time) (string, botclient.Action) {
+		n <- struct{}{}
+		return "rule", botclient.Action{}
+	}
+	// The first order arms a reaction, ahead of the tick.
+	orders := 0
+	ordered := make(chan struct{}, 2)
+	r.b.command = func(botclient.Mail, time.Time) {
+		if orders++; orders == 1 {
+			r.b.reactAt = r.clock.Now().Add(500 * time.Millisecond)
+		}
+		ordered <- struct{}{}
+	}
+	mailbox := make(chan botclient.Mail)
+	r.b.mailbox = mailbox
+	clock := &holdClock{fakeClock: r.clock}
+	r.b.clock = clock
+	done := make(chan struct{})
+	res := r.run(done, nil)
+	<-r.clock.armed
+	mailbox <- botclient.Mail{}
+	<-ordered
+	<-r.clock.armed
+	// The second finds the reaction run past.
+	clock.leap.Store(int64(10 * time.Second))
+	mailbox <- botclient.Mail{}
+	<-n
+	close(done)
+	if err := <-res; err != nil {
+		t.Fatalf("Run = %v, want nil", err)
+	}
+	wantLine(t, logged, "late=9.5s", "deadline=react", "arm=mail")
 }
 
 // TestSpecLoopLateWakeupLongestArm names the longest arm since the timer's

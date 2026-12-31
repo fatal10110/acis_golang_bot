@@ -33,8 +33,8 @@ func (b *Brain) Run(done, logout <-chan struct{}) error {
 	started := b.clock.Now()
 	b.start(started)
 	defer b.finish()
-	b.ran(armStart, started, time.Time{})
-	due := b.due()
+	b.ran(armStart, started, time.Time{}, "")
+	due, name := b.deadline()
 	timer := b.clock.NewTimer(due.Sub(b.clock.Now()))
 	defer timer.Stop()
 	batch := make([]botclient.Event, 0, 64)
@@ -68,14 +68,14 @@ func (b *Brain) Run(done, logout <-chan struct{}) error {
 			arm, now = armTimer, b.clock.Now()
 			batch, err = b.timerArm(batch, now, due)
 		}
-		b.ran(arm, now, due)
+		b.ran(arm, now, due, name)
 		if errors.Is(err, errLoggedOut) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		due = b.due()
+		due, name = b.deadline()
 		timer.Reset(max(due.Sub(b.clock.Now()), 0))
 	}
 }
