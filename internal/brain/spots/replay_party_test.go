@@ -86,7 +86,9 @@ func TestReplayPartyNear(t *testing.T) {
 }
 
 // TestReplayPartyAdena is the adena of a run's party stays at near and at lower spots (#1591): per
-// run, a night's totals and whether a few stays make them. It skips without BOT_DATAPACK_XML and
+// run, a night's totals and whether a few stays make them, and the record of the spot left out,
+// which an arm may still pick; over all the runs, the near stays' deaths by the die/kill each
+// recorded. It skips without BOT_DATAPACK_XML and
 // BOT_THIN_RUN (as TestReplayPartyNear, without the navigation).
 func TestReplayPartyAdena(t *testing.T) {
 	xmlDir, runs := os.Getenv("BOT_DATAPACK_XML"), os.Getenv("BOT_THIN_RUN")
@@ -101,6 +103,7 @@ func TestReplayPartyAdena(t *testing.T) {
 	for _, sp := range dp.Spots() {
 		tops[sp.Maker] = sp.MaxLevel
 	}
+	var near []pstay
 	for _, dir := range strings.Split(runs, ",") {
 		f, err := os.Open(filepath.Join(dir, "outcomes.jsonl"))
 		if err != nil {
@@ -127,6 +130,23 @@ func TestReplayPartyAdena(t *testing.T) {
 			t.Logf("%s, %s: %d stays, %.0f h, adena %.0fM of the %.0fM of all stays; %.1fM an hour, the middle stay %.1fM, without the top twentieth of stays %.1fM (they hold %.0f %%)",
 				filepath.Base(dir), class, x.n, x.hours, x.rate*x.hours/1e6, fleet/1e6, x.rate/1e6, x.median/1e6, x.trimmed/1e6, 100*x.topPart)
 		}
+		near = append(near, by["near"]...)
+		if r, ok := rateOf(stays, func(s pstay) bool {
+			return s.Party >= 2 && s.Brain == "new" && strings.HasPrefix(s.Spot, nearExcluded)
+		}); ok {
+			t.Logf("%s, %s, left out: %.1f h, %.2f deaths an hour, exp %.1fM, adena %.1fM",
+				filepath.Base(dir), nearExcluded, r.hours, r.deaths, r.exp/1e6, r.adena/1e6)
+		}
+	}
+	edges := []float64{0, 1.6, 2, 2.5, 3, math.Inf(1)}
+	for k := range len(edges) - 1 {
+		var h, died float64
+		for _, s := range near {
+			if x := s.ModelDie / s.ModelKill; x >= edges[k] && x < edges[k+1] {
+				h, died = h+s.Minutes/60, died+float64(s.Deaths)
+			}
+		}
+		t.Logf("near stays of all runs, die/kill %.1f to %.1f: %.1f h, %.2f leader deaths an hour", edges[k], edges[k+1], h, died/h)
 	}
 }
 
