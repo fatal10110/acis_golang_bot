@@ -53,7 +53,7 @@ func TestSpecSaleWantPastLoad(t *testing.T) {
 	mark := func(m *botclient.StoreRegistry, now time.Time) {
 		botclient.BoardMarkWant(m, saleBuyer, saleHide, 1, int64(salePays), true, now)
 	}
-	l, market := saleRoundsBot(t, func(m *botclient.StoreRegistry) { mark(m, specStart) }, itemGained(saleHeld, saleHide, 1))
+	l, _ := saleRoundsBot(t, func(m *botclient.StoreRegistry) { mark(m, specStart) }, itemGained(saleHeld, saleHide, 1))
 	want := []int32{}
 	if !onNewBrain(t) {
 		want = []int32{saleHide}
@@ -62,7 +62,7 @@ func TestSpecSaleWantPastLoad(t *testing.T) {
 		t.Fatalf("posts %v for a workshop past its load, want %v", got, want)
 	}
 
-	l, market = saleRoundsBot(t, nil, itemGained(saleHeld, saleHide, 1))
+	l, market := saleRoundsBot(t, nil, itemGained(saleHeld, saleHide, 1))
 	if st := market.HandoverStates(l.now); !slices.Equal(st, []string{"posted"}) {
 		t.Fatalf("board %v, want the post", st)
 	}
