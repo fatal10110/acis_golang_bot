@@ -51,6 +51,9 @@ type Registry struct {
 	// stalls is the minutes with a late wakeup, oldest first, at most
 	// StallMinutes; guarded by mu.
 	stalls []WakeStall
+	// lineAt is when the last late wakeup got its own line (Bot.LateLine);
+	// guarded by mu.
+	lineAt time.Time
 
 	last atomic.Pointer[Snapshot]
 	// navCache reads the nav cache's counts (SetNavCache); nil: none.
@@ -631,6 +634,25 @@ func (b *Bot) WakeLag(d time.Duration) {
 		b.lateWakes.Add(1)
 		b.raiseLate(d.Microseconds())
 	}
+}
+
+// LateLine reports whether a wakeup that ran late by d at now gets a line of
+// its own, which the caller then logs: more than WakeWarnThreshold late, and
+// WakeWarnEvery or more after the last one of any bot of the registry, so a
+// stall of the whole process writes one line, not one per bot. False on a
+// nil Bot.
+func (b *Bot) LateLine(d time.Duration, now time.Time) bool {
+	if b == nil || d <= WakeWarnThreshold {
+		return false
+	}
+	r := b.reg
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.lineAt.IsZero() && now.Sub(r.lineAt) < WakeWarnEvery {
+		return false
+	}
+	r.lineAt = now
+	return true
 }
 
 // raiseLate lifts lateMax to v.

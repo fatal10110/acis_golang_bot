@@ -245,6 +245,23 @@ GOMEMLIMIT=1GiB bots swarm \
       at least) is memory the runtime holds but the heap does not use; a working set that keeps
       growing across the run while the heap does not is the thing to profile (`-pprof`);
     - the WARN lines with `goroutines` or `heap_objects` growing from one to the next are a leak.
+  - *One bot late while the process runs on (#1717, new brain).* A wakeup more than 5 s late
+    also logs a WARN `bot woke late` (at most one a minute over every bot) with the `account`,
+    `late`, the `deadline` the timer was set for (`tick`, `react`, `landing`, `walk`, `follow`,
+    `defend`, `strand`, `buffer`, `chat`, `whisper`, `keepalive`, `inspect` or a `logout-`
+    one), and the longest arm of the brain's loop since its last timer arm: `arm` (`start`,
+    `timer`, `events`, `verdict`, `mail`, `logout`), `arm_took`, the `rule` a timer arm decided,
+    and how long its swim searches waited for the process's one swim-out gate (`swim_wait`) and
+    ran under it (`swim_search`).
+    - `arm_took` near `late` is the bot's own goroutine at work or waiting: a large
+      `swim_wait` is the queue at the gate, a large `swim_search` the search itself (about 3 s
+      one that finds no landing); with neither, it was another call of that rule;
+    - `arm_took` far under `late` is a brain that was not scheduled: the process or the PC.
+  - The new brain's `wake_lag_us` counts a wakeup from when the loop was free to make it: a
+    deadline the landing wait hid (a reaction armed during it) is not late from before the
+    `UserInfo` that ends the wait, and the time a timer stood due while an event, a verdict or a
+    mail was handled first is counted though that moved the deadline. Do not compare its counts
+    with the runs up to 2026-12-31.
 - Farmer and support bots form bot parties (`docs/parties/`): `-support N` makes the last N bots
   play `support`, the healers the farmers lead; `-no-parties` keeps the bots in player parties
   only.

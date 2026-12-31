@@ -30,35 +30,45 @@ import (
 // every path, the timer stops, the stop column gives back what the bot
 // claimed, and the end list runs.
 func (b *Brain) Run(done, logout <-chan struct{}) error {
-	b.start(b.clock.Now())
+	started := b.clock.Now()
+	b.start(started)
 	defer b.finish()
+	b.ran(armStart, started, time.Time{})
 	due := b.due()
 	timer := b.clock.NewTimer(due.Sub(b.clock.Now()))
 	defer timer.Stop()
 	batch := make([]botclient.Event, 0, 64)
 	for {
 		var err error
+		var arm string
+		var now time.Time
 		select {
 		case <-done:
 			return nil
 		case <-logout:
 			logout = nil
-			b.requestLogout(b.clock.Now())
+			arm, now = armLogout, b.clock.Now()
+			b.requestLogout(now)
 		case <-b.queue.Ready():
 			batch = b.queue.Drain(batch[:0])
-			err = b.queueArm(batch, b.clock.Now())
+			arm, now = armEvents, b.clock.Now()
+			err = b.queueArm(batch, now)
 			clear(batch)
 		case v := <-b.verdicts:
-			b.obey(v, b.clock.Now())
+			arm, now = armVerdict, b.clock.Now()
+			b.obey(v, now)
 		case m := <-b.mailbox:
-			b.mail(m, b.clock.Now())
+			arm, now = armMail, b.clock.Now()
+			b.mail(m, now)
 		case <-timer.C():
 			// The timer and the queue are both ready after a stall, and select
 			// picks either: the events queued meanwhile are applied first, so
 			// the decision is never made on a world as old as the stall, nor
 			// a deadline spent that an unread answer would have cleared.
-			batch, err = b.timerArm(batch, b.clock.Now(), due)
+			arm, now = armTimer, b.clock.Now()
+			batch, err = b.timerArm(batch, now, due)
 		}
+		b.ran(arm, now, due)
 		if errors.Is(err, errLoggedOut) {
 			return nil
 		}
@@ -94,7 +104,7 @@ func (b *Brain) queueArm(batch []botclient.Event, now time.Time) error {
 // applies the events queued meanwhile, then wakes. batch is the loop's buffer
 // for them, which it returns emptied.
 func (b *Brain) timerArm(batch []botclient.Event, now, due time.Time) ([]botclient.Event, error) {
-	b.metrics.WakeLag(now.Sub(due))
+	b.woke(now, due)
 	batch = b.takeQueued(batch[:0])
 	var err error
 	if len(batch) > 0 {
@@ -456,45 +466,59 @@ func (b *Brain) wake(now time.Time) error {
 // the regular tick, or a feature's wake source when that comes sooner, and
 // never before a landing awaited times out.
 func (b *Brain) decisionAt() time.Time {
-	t := b.nextTick
+	t, _ := b.decision()
+	return t
+}
+
+// decision is decisionAt and the name of the deadline that sets it.
+func (b *Brain) decision() (time.Time, string) {
+	t, name := b.nextTick, "tick"
 	if !b.reactAt.IsZero() {
-		t = b.reactAt
+		t, name = b.reactAt, "react"
 	}
 	for _, w := range b.wakes {
 		if at, ok := w.due(); ok && at.Before(t) {
-			t = at
+			t, name = at, w.name
 		}
 	}
 	if t.Before(b.landingUntil) {
-		t = b.landingUntil
+		t, name = b.landingUntil, "landing"
 	}
-	return t
+	return t, name
 }
 
 // due is when the loop must wake next.
 func (b *Brain) due() time.Time {
+	t, _ := b.deadline()
+	return t
+}
+
+// deadline is due and the name of the deadline that sets it, which the
+// late-wakeup line reports.
+func (b *Brain) deadline() (time.Time, string) {
 	l := &b.logout
 	var t time.Time
+	var name string
 	if l.Pending {
-		t = l.deadline
+		t, name = l.deadline, "logout-answer"
 	} else {
-		t = b.decisionAt()
+		t, name = b.decision()
 		if l.Requested && l.retryAt.Before(t) {
-			t = l.retryAt
+			t, name = l.retryAt, "logout-retry"
 		}
 		if k := b.pace.LastSent().Add(botclient.KeepaliveAfter); !b.appearing && k.Before(t) {
-			t = k
+			t, name = k, "keepalive"
 		}
 	}
 	if !l.giveUpAt.IsZero() && l.giveUpAt.Before(t) {
-		t = l.giveUpAt
+		t, name = l.giveUpAt, "logout-limit"
 	}
 	for _, due := range b.loopDue {
 		if at, ok := due(); ok && at.Before(t) {
-			t = at
+			t, name = at, "inspect"
 		}
 	}
-	return t
+	return t, name
 }
 
 // send writes a's packet if the pacer lets it go out, reporting whether it

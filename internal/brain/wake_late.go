@@ -1,0 +1,87 @@
+package brain
+
+import "time"
+
+// The loop's arms, as the late-wakeup line names them.
+const (
+	armStart   = "start"
+	armTimer   = "timer"
+	armEvents  = "events"
+	armVerdict = "verdict"
+	armMail    = "mail"
+	armLogout  = "logout"
+)
+
+// lateness is what the loop keeps to tell how late a timed wakeup ran and
+// what held it (docs/home.md, "Late wakeups (#1287)"). Run's goroutine owns
+// it.
+type lateness struct {
+	// since is when the latest arm began. A deadline that arm left already
+	// past counts from it: it was hidden until then (the landing's clamp),
+	// so the loop was not late for the time before.
+	since time.Time
+	// missed is how long the timer stood due when arms other than the timer's
+	// won the select, since the last timer arm: the deadline read after them
+	// may be a later one, which would hide that time.
+	missed time.Duration
+	// slow is the longest arm since the last timer arm began, that arm
+	// included.
+	slow slowArm
+}
+
+// slowArm is one arm of the loop and what it did.
+type slowArm struct {
+	kind string
+	took time.Duration
+	// rule is the rule of the arm's decision, "" when it made none.
+	rule string
+	// swimWait and swimSearch are how long its swim searches waited for the
+	// process's swim-out gate and ran under it.
+	swimWait, swimSearch time.Duration
+}
+
+// from is the instant a wakeup of the timer set for due is counted from.
+func (l *lateness) from(due time.Time) time.Time {
+	if l.since.After(due) {
+		return l.since
+	}
+	return due
+}
+
+// ran records the arm kind that began at start, the timer being set for due
+// (the zero time at the start, which sets none).
+func (b *Brain) ran(kind string, start, due time.Time) {
+	l := &b.lag
+	if kind != armTimer && !due.IsZero() {
+		l.missed += max(start.Sub(l.from(due)), 0)
+	}
+	l.since = start
+	a := slowArm{kind: kind, took: b.clock.Now().Sub(start)}
+	if kind == armTimer {
+		a.rule = b.decided
+	}
+	if b.swimTimes != nil {
+		a.swimWait, a.swimSearch = b.swimTimes()
+	}
+	if a.took >= l.slow.took {
+		l.slow = a
+	}
+}
+
+// woke is the start of the timer arm: the timer set for due fired at now. It
+// records how late the wakeup ran, and a late one gets a line that names the
+// deadline and the longest arm before it, a bounded number of them over the
+// process (botmetrics.Bot.LateLine). It runs before the arm changes
+// anything, so the deadline it names is the one the timer was set for.
+func (b *Brain) woke(now, due time.Time) {
+	l := &b.lag
+	late := now.Sub(l.from(due)) + l.missed
+	b.metrics.WakeLag(late)
+	if b.metrics.LateLine(late, now) {
+		_, deadline := b.deadline()
+		b.log.Warn("bot woke late", "late", late, "deadline", deadline,
+			"arm", l.slow.kind, "arm_took", l.slow.took, "rule", l.slow.rule,
+			"swim_wait", l.slow.swimWait, "swim_search", l.slow.swimSearch)
+	}
+	l.missed, l.slow = 0, slowArm{}
+}

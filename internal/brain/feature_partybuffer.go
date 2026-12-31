@@ -82,5 +82,5 @@ func wirePartyBuffer(b *Brain) {
 	handleKind(b, "buffLapse", pb.LapseEvent)
 	b.handle("leaderHit", func(ev any, now time.Time) { pb.Event(ev.(botclient.Event), now) },
 		botclient.Attack{}, botclient.MagicSkillUse{})
-	b.wakes = append(b.wakes, wakeSource{due: pb.Due, spend: pb.Spend})
+	b.wakes = append(b.wakes, wakeSource{name: "buffer", due: pb.Due, spend: pb.Spend})
 }

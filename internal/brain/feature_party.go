@@ -171,9 +171,9 @@ func wireParty(b *Brain) {
 	b.needsAdd("party", needs.Provider{Wants: pt.Wants, Keeps: pt.CraftAside})
 
 	b.wakes = append(b.wakes,
-		wakeSource{due: pt.FollowDue, spend: pt.FollowSpend},
-		wakeSource{due: pt.DefendDue, spend: pt.DefendSpend},
-		wakeSource{due: pt.StrandDue, spend: pt.StrandSpend})
+		wakeSource{name: "follow", due: pt.FollowDue, spend: pt.FollowSpend},
+		wakeSource{name: "defend", due: pt.DefendDue, spend: pt.DefendSpend},
+		wakeSource{name: "strand", due: pt.StrandDue, spend: pt.StrandSpend})
 }
 
 // newParty is the party of the brain, over the features below it.
