@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
@@ -187,7 +188,9 @@ func (m *Market) DemandTick(now time.Time) {
 }
 
 // publishWants publishes a workshop's wants to the board at now (wantPieces), computed once
-// per demandGap and sent only when they changed. The board drops them when the bot stops.
+// per demandGap and sent only when they changed, and logs when the first want goes past the
+// load (WantPiece.Full) and when the last one fits again. The board drops them when the bot
+// stops.
 func (m *Market) publishWants(now time.Time) {
 	d := &m.hunt
 	if !m.workshops() || now.Before(d.pubNext) {
@@ -201,7 +204,21 @@ func (m *Market) publishWants(now time.Time) {
 		return
 	}
 	m.registry().SetWants(m.d.World.Self.ObjectID, pieces)
+	if n := fullWants(pieces); (n > 0) != (fullWants(d.pubSent) > 0) {
+		m.log().Info("demand: wants past the load", "full", n, "wants", len(pieces))
+	}
 	d.pubSent = pieces
+}
+
+// fullWants counts the wants of pieces past the workshop's load.
+func fullWants(pieces []botclient.WantPiece) int {
+	n := 0
+	for _, w := range pieces {
+		if w.Full() {
+			n++
+		}
+	}
+	return n
 }
 
 // ItemBought counts the units a workshop bought of item against its published want, at once:
@@ -308,7 +325,10 @@ func (m *Market) wantPieces() []botclient.WantPiece {
 		// #1595): a unit is bought at its price, so the units times it stay within
 		// what the workshop can pay (a price is at most left, so one unit is always paid).
 		n := int32(min(int64(max(units[id], 1)), left/price[id]))
-		out = append(out, wantPiece(id, n, price[id]))
+		w := wantPiece(id, n, price[id])
+		// BuysUnits' own load test: a want it would claim no unit of says so (#1719).
+		w.SetFull(!m.d.Gear.LoadFits([]gear.BuyRow{{Item: id, Count: 1}}))
+		out = append(out, w)
 	}
 	return out
 }
