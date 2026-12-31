@@ -478,16 +478,25 @@ func (pl *planner) absent(account string, c, leader *Candidate, cause string) Ab
 	return a
 }
 
+// healerMember reports a healer in pt's member of account: what its candidate c is, and with no
+// live run (c nil) what pt last saw of it.
+func (pt *Party) healerMember(account string, c *Candidate) bool {
+	if c == nil {
+		return account == pt.healerSeen
+	}
+	return c.healer()
+}
+
 // missingHealer is the healer a party broken for want of one lacks: a healer member, dead or
-// offline, else the latest healer it dropped, else its latest member dropped.
+// offline (no live run included), else the latest healer it dropped, else its latest member dropped.
 func (pl *planner) missingHealer(pt *Party, leader *Candidate) Absent {
 	for _, m := range pt.Members {
 		c := pl.by[m.Account]
-		if c == nil || !c.healer() {
+		if !pt.healerMember(m.Account, c) {
 			continue
 		}
 		cause := AbsentDead
-		if !c.Online {
+		if c == nil || !c.Online {
 			cause = AbsentOffline
 		}
 		return pl.absent(m.Account, c, leader, cause)

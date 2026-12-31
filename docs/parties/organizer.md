@@ -128,7 +128,7 @@ fitting free candidate a pass fills a short party, a healer first for one with n
 The `party broken` line of a `no healer` or a `no bot member` break names the member the party
 lacks (`Party.Missing`, #1718): `missing` (the account), `cause` (`left` or `timeout`, as it cleared
 its own slot; `behind`; `gone`; `ineligible`; `in a player's party`; `left the pin`; and for a
-healer still a member `dead` or `offline`), then what it was doing when the party dropped it, or at
+healer still a member `dead` or `offline`, the latter one with no live run too), then what it was doing when the party dropped it, or at
 the break for one still a member: `rule`, `errand`, `dead`, `distance` from its leader (-1
 unknown) and `ago`, the time from then to the break. For `no healer` it is a healer member, else the
 latest healer dropped.

@@ -2,6 +2,7 @@ package botparty
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -19,8 +20,10 @@ func TestPlanHealerFirst(t *testing.T) {
 		party []Candidate
 		free  []Candidate
 		st    func(*State)
-		want  map[string][]string
-		why   map[string]string
+		// ends is the account whose run ends after a first pass, for a second one.
+		ends string
+		want map[string][]string
+		why  map[string]string
 	}{
 		{
 			name:  "a healer a waiting group would hold",
@@ -66,6 +69,14 @@ func TestPlanHealerFirst(t *testing.T) {
 			why:  map[string]string{"h": WhySeatWaits},
 		},
 		{
+			name:  "a healer whose run ended holds its seat",
+			p:     waiting,
+			party: []Candidate{farmer("F", 20, 0), healer("Own", 20, 100)}, free: free,
+			ends: "own",
+			want: map[string][]string{"F": {"Own"}},
+			why:  map[string]string{"h": WhySeatWaits},
+		},
+		{
 			name:  "a banned healer is passed over for another",
 			p:     waiting,
 			party: short, free: []Candidate{healer("H", 20, 100), healer("I", 20, 9000)},
@@ -82,6 +93,10 @@ func TestPlanHealerFirst(t *testing.T) {
 				tt.st(&st)
 			}
 			st, _ = Plan(st, cs, tt.p, t0)
+			if tt.ends != "" {
+				cs = slices.DeleteFunc(cs, func(c Candidate) bool { return c.Account == tt.ends })
+				st, _ = Plan(st, cs, tt.p, t0.Add(30*time.Second))
+			}
 			if got := sortedParties(st); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("parties %v, want %v", got, tt.want)
 			}
@@ -143,13 +158,7 @@ func TestPlanMissing(t *testing.T) {
 	}
 	remove := func(account string) func([]Candidate) []Candidate {
 		return func(cs []Candidate) []Candidate {
-			var out []Candidate
-			for _, c := range cs {
-				if c.Account != account {
-					out = append(out, c)
-				}
-			}
-			return out
+			return slices.DeleteFunc(cs, func(c Candidate) bool { return c.Account == account })
 		}
 	}
 	behind := func(c *Candidate) { c.Position, c.Rule, c.Errand = Point{X: 5000}, "errand", "shop" }
@@ -160,6 +169,7 @@ func TestPlanMissing(t *testing.T) {
 		name   string
 		party  []Candidate
 		free   []Candidate
+		st     func(*State)
 		passes []pass
 		why    string
 		want   Absent
@@ -197,6 +207,17 @@ func TestPlanMissing(t *testing.T) {
 			want: Absent{Account: "h", Cause: AbsentGone, Distance: -1, At: t0.Add(6 * time.Minute)},
 		},
 		{
+			name: "no healer: a member with no run, the other member lost after it", why: WhyNoHealer,
+			party: append(append([]Candidate(nil), duo...), support("T", 20, 300)),
+			passes: []pass{
+				{change: change("h", dead)},
+				{at: 6 * time.Minute, change: remove("h")},
+				{at: 7 * time.Minute, change: change("s", left)},
+				{at: 10 * time.Minute},
+			},
+			want: Absent{Account: "h", Cause: AbsentOffline, Distance: -1, At: t0.Add(10 * time.Minute)},
+		},
+		{
 			name: "no healer: the replacement, not the first", party: duo, why: WhyNoHealer,
 			free: []Candidate{healer("I", 20, 300)},
 			passes: []pass{
@@ -216,6 +237,24 @@ func TestPlanMissing(t *testing.T) {
 			want: Absent{Account: "s", Cause: AbsentIneligible, Rule: "store", Distance: 200, At: t0},
 		},
 		{
+			name: "no bot member: a pin's last one left it", why: WhyNoMember,
+			party: []Candidate{farmer("F", 20, 0), support("S", 20, 200)},
+			st: func(st *State) {
+				st.Parties[0].Pinned, st.Parties[0].Group = true, "Pin"
+			},
+			passes: []pass{{change: change("s", left)}},
+			want:   Absent{Account: "s", Cause: AbsentLeftPin, Rule: "idle", Distance: 200, At: t0},
+		},
+		{
+			name: "no bot member: the last one strayed into a player's party", why: WhyNoMember,
+			party: []Candidate{farmer("F", 20, 0), support("S", 20, 200)},
+			st:    func(st *State) { st.Parties[0].Await = map[string]bool{"s": true} },
+			passes: []pass{{change: change("s", func(c *Candidate) {
+				c.Slot, c.Leader, c.Members, c.Rule = "", "Player", []string{c.Character}, "idle"
+			})}},
+			want: Absent{Account: "s", Cause: AbsentStrayed, Rule: "idle", Distance: 200, At: t0},
+		},
+		{
 			name: "another break names none", party: duo, why: WhyLeaderGone,
 			passes: []pass{{change: change("f", func(c *Candidate) { c.Online = false })}, {at: 5 * time.Minute}},
 		},
@@ -224,6 +263,9 @@ func TestPlanMissing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			st, cs := established(append([]Candidate(nil), tt.party...)...)
 			cs = append(cs, tt.free...)
+			if tt.st != nil {
+				tt.st(&st)
+			}
 			for _, s := range tt.passes {
 				if s.change != nil {
 					cs = s.change(cs)

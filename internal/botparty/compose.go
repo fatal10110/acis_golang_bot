@@ -156,14 +156,14 @@ func compareBool(a, b bool) int {
 // group forms new parties and fills short ones (composition.md, "Grouping") from the eligible
 // bots with a known name in no party, holding no slot, with no order pending and none refused
 // (never resent), not cooling down, weighing more than 0 and in their preset's farming phase
-// (offOnPurpose, #1008). First, each short auto party with no healer member (holdsHealer) takes
-// a free healer of its town, in the order below (#1718): it is that pass's member. Then Damage
-// candidates from the heaviest down (Policy.Weights), of a weight from the highest level down, but a stranded one, each take the heaviest then nearest free
-// healer, else are healerless; the first FormPerPass groups and the short auto parties then, in
-// the same order, take the free stranded candidate below their leader (carries, #946), a group
-// whose leader farms a spot first (#1045), else the
-// heaviest of the free Support candidates and the healerless Damage ones, a Support one first
-// of a weight, then the nearest. A candidate a group carries comes first at every pick and may
+// (offOnPurpose, #1008). First, each auto party below MaxSize with no healer member (holdsHealer)
+// takes a free healer of its town, in the order below (#1718): it is that pass's member. Then Damage
+// candidates from the heaviest down (Policy.Weights), of a weight from the highest level down, but a
+// stranded one, each take the heaviest then nearest free healer, else are healerless; the first
+// FormPerPass groups and the short auto parties then, in the same order, take the free stranded
+// candidate below their leader (carries, #946), a group whose leader farms a spot first (#1045),
+// else the heaviest of the free Support candidates and the healerless Damage ones, a Support one
+// first of a weight, then the nearest. A candidate a group carries comes first at every pick and may
 // stand MaxSpread below. A waiting group's members are neither; a short party takes one member a
 // pass. A workshop whose hunt target the spot of a short party that wants it drops comes next
 // after a carried one, and no other group takes it this pass (spotHeld, #1019). Last, the same
@@ -343,12 +343,11 @@ func (pl *planner) autoGroup(pt *Party) *group {
 	return g
 }
 
-// holdsHealer reports a healer among pt's members: dead, out of range or offline, it holds its
-// seat until pt drops it.
+// holdsHealer reports a healer among pt's members: dead, out of range or offline (no live run
+// included), it holds its seat until pt drops it.
 func (pl *planner) holdsHealer(pt *Party) bool {
 	return slices.ContainsFunc(pt.Members, func(m Member) bool {
-		c := pl.by[m.Account]
-		return c != nil && c.healer()
+		return pt.healerMember(m.Account, pl.by[m.Account])
 	})
 }
 

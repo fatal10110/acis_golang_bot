@@ -266,7 +266,8 @@ const (
 	AbsentBehind     = "behind"
 	AbsentStrayed    = "in a player's party"
 	AbsentLeftPin    = "left the pin"
-	// AbsentDead and AbsentOffline are a healer still a member at a no healer break.
+	// AbsentDead and AbsentOffline are a healer still a member at a no healer break, offline one
+	// with no live run too.
 	AbsentDead    = "dead"
 	AbsentOffline = "offline"
 )

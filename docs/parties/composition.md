@@ -141,7 +141,7 @@ its leader comes first (`spotDrops`, `botparty/compose.go`). The workshop must f
 workshop that party does not carry is not held from the party that does. With no such party the
 plain weight order applies. A new group has no spot yet, so the match counts for live parties only.
 
-**Healer first** (#1718): before the steps below, each short auto party with no healer member
+**Healer first** (#1718): before the steps below, each auto party below `MaxSize` with no healer member
 takes the heaviest, then nearest, free healer that fits it (its town, `MaxTravel`, `Band`, no pair
 ban), the parties in the order of their leaders (heaviest, then highest level). That is the
 party's one member of the pass. A healer member holds its seat while the party keeps it, dead, out
