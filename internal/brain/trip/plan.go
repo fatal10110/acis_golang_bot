@@ -321,7 +321,7 @@ func (t *Trip) SearchPath(here walk.NavPoint, now time.Time, q Query) (Label, bo
 					if price > budget {
 						continue
 					}
-					dp, ok := t.d.Walker.Locate(d.At())
+					dp, ok := t.d.Walker.LocatePlace(d.At())
 					if !ok {
 						continue
 					}
@@ -349,7 +349,7 @@ func (t *Trip) SearchPath(here walk.NavPoint, now time.Time, q Query) (Label, bo
 				}
 				at, seen := gks[gi]
 				if !seen {
-					at.p, at.ok = t.d.Walker.Locate(g.At())
+					at.p, at.ok = t.d.Walker.LocatePlace(g.At())
 					gks[gi] = at
 				}
 				if !at.ok {

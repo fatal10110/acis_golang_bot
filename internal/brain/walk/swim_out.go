@@ -52,6 +52,27 @@ func (w *Walker) Locate(p botclient.Point) (NavPoint, bool) {
 	return NavPoint{At: p, M: m}, true
 }
 
+// LocatePlace is Locate for a static place, the same for every bot (a
+// gatekeeper, a teleport's landing): the hierarchy's place table answers it
+// after the first time, however long ago the LRU dropped its cluster
+// (nav.Hierarchy.LocatePlace). Never where a bot stands: the table keeps every
+// cell it is asked.
+func (w *Walker) LocatePlace(p botclient.Point) (NavPoint, bool) {
+	if w.nav == nil {
+		return NavPoint{}, false
+	}
+	c, ok := w.plan.Locate(toLoc(p))
+	if !ok {
+		return NavPoint{}, false
+	}
+	m, err := w.nav.Hier.LocatePlace(c)
+	if err != nil {
+		return NavPoint{}, false
+	}
+	p.Z = int32(c.Z)
+	return NavPoint{At: p, M: m}, true
+}
+
 // SwimOut is the swimming cell planner's route from from, in water, to the
 // dry landing in an abstract SCC that land takes and that it reaches first
 // (Planner.RouteToNearest, wet steps weighed at their swim cost), however far
