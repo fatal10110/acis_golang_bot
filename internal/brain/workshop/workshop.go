@@ -225,7 +225,8 @@ type Workshop struct {
 	keep    keepSets
 	planKey keepKey
 	planned bool
-	// scrolls maps each recipe scroll template to the recipes it teaches, built on first use.
+	// scrolls maps each recipe scroll template to the recipes it teaches (scrollsOf), read on
+	// first use.
 	scrolls map[int32][]int32
 	// refused are the scrolls whose learning the server refused this session: stock to sell
 	// (D57 Q5), not learned again.

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/recipeindex"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 )
@@ -88,16 +89,11 @@ func (w *Workshop) keepSets(now time.Time) keepSets {
 // soldCrystal reports whether template t is Crystal D or C, the crystals the workshop sells.
 func soldCrystal(t int32) bool { return t == botclient.CrystalD || t == botclient.CrystalC }
 
-// scrollsOf maps each recipe scroll template to the recipes it teaches, built on first use.
+// scrollsOf maps each recipe scroll template of the travel map to the recipes it teaches: the
+// process's table (recipeindex), read only.
 func (w *Workshop) scrollsOf() map[int32][]int32 {
 	if w.scrolls == nil {
-		w.scrolls = make(map[int32][]int32)
-		recipes := w.d.Cfg.Travel.Recipes()
-		for _, id := range slices.Sorted(maps.Keys(recipes)) {
-			if s := recipes[id].ScrollID; s != 0 {
-				w.scrolls[s] = append(w.scrolls[s], id)
-			}
-		}
+		w.scrolls = recipeindex.Of(w.d.Cfg.Travel).Scrolls
 	}
 	return w.scrolls
 }

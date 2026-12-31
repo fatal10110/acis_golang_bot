@@ -233,10 +233,10 @@ type Loot struct {
 	visit pileVisit
 	// counts are the items the loot counted, by object id, bounded by what lies
 	// in sight (count.go); sess is the session's tally of them; scrolls is the
-	// recipe scrolls' template ids, built on first use (isScroll).
+	// process's table of recipe scrolls (recipeindex), read on first use (isScroll).
 	counts  map[int32]counted
 	sess    tally
-	scrolls map[int32]bool
+	scrolls map[int32][]int32
 	// shedding is set from the immobile weight band until the load is under
 	// the half-speed band again (shedStep).
 	shedding bool

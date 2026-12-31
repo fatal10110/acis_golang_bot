@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/recipeindex"
 )
 
 // The loot counters (#1550). With 100 rolls a kill a corpse leaves several
@@ -109,17 +110,17 @@ func (l *Loot) settle(id int32, ev int) {
 	}
 }
 
-// isScroll reports whether template id is a recipe scroll of the travel map.
+// isScroll reports whether template id is a recipe scroll of the travel map, by the process's
+// table (recipeindex).
 func (l *Loot) isScroll(id int32) bool {
 	if l.scrolls == nil {
-		l.scrolls = make(map[int32]bool)
-		if t := l.cfg.Travel; t != nil {
-			for _, r := range t.Recipes() {
-				l.scrolls[r.ScrollID] = true
-			}
+		if l.cfg.Travel == nil {
+			return false
 		}
+		l.scrolls = recipeindex.Of(l.cfg.Travel).Scrolls
 	}
-	return l.scrolls[id]
+	_, ok := l.scrolls[id]
+	return ok
 }
 
 // End writes the session's line: what became of the recipe scrolls and the

@@ -61,7 +61,8 @@ The project reads market (`Board`, `StoredOf`, `StepShares`, `ChainStock`, `Sale
 (`BoardTown`, `Hand`, `HandoverHanded`, `DropHandover`), warehouse (`Running`, `Private`, `Queue`), gear, shop, clan, trip,
 spots, party and shots, all peeked and nil when off. The market already owns the recipe book, the stored stock and the
 sale scroll test; market and project read the scroll table (scroll to recipes) and the recipe id list from
-`internal/brain/recipeindex`, one read-only index a process (#1733), not a copy a bot.
+`internal/brain/recipeindex`, one read-only index a process (#1733), not a copy a bot; the workshop, the clan member
+and the loot read its scroll table too.
 
 Exports added to packages below (names only, each nil-safe and off by `on()`):
 

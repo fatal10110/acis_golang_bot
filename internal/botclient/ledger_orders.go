@@ -155,10 +155,11 @@ func (l *Ledger) orders(spots []datapack.Spot, level int, spoils bool, open func
 	}
 	slices.Sort(npcs)
 	npcs = slices.Compact(npcs)
+	holds := spotsByNPC(spots)
 	var out []HuntOrder
 	for _, npc := range npcs {
 		o := HuntOrder{NPC: npc, Level: l.m.LevelOf(npc)}
-		o.Spots = orderSpots(spots, npc, open)
+		o.Spots = orderSpots(spots, holds[npc], open)
 		if len(o.Spots) == 0 {
 			continue
 		}
@@ -203,23 +204,72 @@ func (l *Ledger) killWorth(hunt map[int32]LedgerItem, npc int32, share float64) 
 	return drop, spoiled
 }
 
-// orderSpots are the spots holding npc that open admits (all for a nil
-// open), each with npc's share of its spawns.
-func orderSpots(spots []datapack.Spot, npc int32, open func(int) bool) []OrderSpot {
-	var out []OrderSpot
+// npcSpot is a spot holding a template: its index and the template's share
+// of its spawns.
+type npcSpot struct {
+	spot  int
+	share float64
+}
+
+// npcSpots is the index built last, of the n spots at spots: for each
+// template the spots holding it, in spot order. The spots are the same for
+// every bot (the registry's slice, whose Monsters are never changed), so a
+// process builds it once and none writes it after (#1733). mu guards the
+// fields; the map and its slices are read only.
+var npcSpots struct {
+	mu    sync.Mutex
+	spots *datapack.Spot
+	n     int
+	by    map[int32][]npcSpot
+}
+
+// spotsByNPC is the index of spots by the templates they hold: built again
+// only for another slice. It is safe for concurrent use.
+func spotsByNPC(spots []datapack.Spot) map[int32][]npcSpot {
+	if len(spots) == 0 {
+		return nil
+	}
+	x := &npcSpots
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if x.spots != &spots[0] || x.n != len(spots) {
+		x.spots, x.n, x.by = &spots[0], len(spots), indexSpots(spots)
+	}
+	return x.by
+}
+
+// indexSpots builds spotsByNPC's index: a template is in a spot once,
+// whatever its spawn entries there, with their count's share of the spot's
+// spawns, and not at all for a count of 0.
+func indexSpots(spots []datapack.Spot) map[int32][]npcSpot {
+	by := make(map[int32][]npcSpot)
+	counts := make(map[int32]float64)
 	for i := range spots {
-		s := &spots[i]
-		var n, c float64
-		for _, mob := range s.Monsters {
+		var n float64
+		clear(counts)
+		for _, mob := range spots[i].Monsters {
 			n += float64(mob.Count)
-			if mob.NPCID == npc {
-				c += float64(mob.Count)
+			counts[mob.NPCID] += float64(mob.Count)
+		}
+		for npc, c := range counts {
+			if c != 0 {
+				by[npc] = append(by[npc], npcSpot{spot: i, share: c / n})
 			}
 		}
-		if c == 0 || open != nil && !open(i) {
+	}
+	return by
+}
+
+// orderSpots are the spots of holds (spotsByNPC's of one template) that open
+// admits (all for a nil open), nil for none. Event is read from spots now,
+// not kept in the index.
+func orderSpots(spots []datapack.Spot, holds []npcSpot, open func(int) bool) []OrderSpot {
+	var out []OrderSpot
+	for _, h := range holds {
+		if open != nil && !open(h.spot) {
 			continue
 		}
-		out = append(out, OrderSpot{Spot: i, Share: c / n, Event: s.Event})
+		out = append(out, OrderSpot{Spot: h.spot, Share: h.share, Event: spots[h.spot].Event})
 	}
 	return out
 }
