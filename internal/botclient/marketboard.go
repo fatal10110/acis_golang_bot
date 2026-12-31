@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -316,6 +317,16 @@ type MarketView struct {
 	// by item then bot, their expiry left out.
 	wants  []marketWant
 	claims []wantClaim
+	// hunt keeps HuntTotals once worked out, shared by every copy of the
+	// view; nil for a view that was not built.
+	hunt *huntMemo
+}
+
+// huntMemo is a view's HuntTotals, built on the first call: every bot that
+// reads the view reads the same map (#1733).
+type huntMemo struct {
+	once   sync.Once
+	totals map[int32]wantTotal
 }
 
 // Publish sets the listing of the store holding claim at now, its town and
@@ -457,7 +468,11 @@ func (r *StoreRegistry) ReleaseHunt(bot, item int32) {
 // the highest price a unit any of them pays, and the bots that claim it,
 // hunting or found.
 type wantTotal struct {
-	units          int32
+	units int32
+	// over is the units of the workshops' wants past one a want: what a
+	// hunter's room leaves out for an item taken one unit a workshop
+	// (#1595). Only a view's totals count it.
+	over           int32
 	price          int64
 	hunting, found []int32
 }
@@ -512,26 +527,39 @@ func (v *MarketView) wantTotals() map[int32]wantTotal {
 // HuntTotals are the view's wantTotal by item over the workshops' wants and
 // the customers' demand pieces (DH6): a piece adds its units at its pays,
 // one at pays 0 nothing, so it draws no hunter. What a hunter hunts
-// (demandWants) and the bound of its claims (claimWant).
+// (demandWants) and the bound of its claims (claimWant). Built once for a view
+// and shared by its readers: the map and the claimers' slices are read only.
 func (v *MarketView) HuntTotals() map[int32]wantTotal {
-	return v.totals(true)
+	m := v.hunt
+	if m == nil {
+		return v.totals(true)
+	}
+	m.once.Do(func() {
+		m.totals = v.totals(true)
+		for item, t := range m.totals {
+			t.hunting, t.found = slices.Clip(t.hunting), slices.Clip(t.found)
+			m.totals[item] = t
+		}
+	})
+	return m.totals
 }
 
 // totals are wantTotals, with the demand pieces with a pays for demand.
 func (v *MarketView) totals(demand bool) map[int32]wantTotal {
 	out := make(map[int32]wantTotal)
-	add := func(item, units int32, price int64) {
+	add := func(item, units, over int32, price int64) {
 		t := out[item]
 		t.units += units
+		t.over += over
 		t.price = max(t.price, price)
 		out[item] = t
 	}
 	for _, w := range v.wants {
-		add(w.item, w.units, w.price)
+		add(w.item, w.units, w.units-1, w.price)
 	}
 	for _, d := range v.demand {
 		if demand && d.pays > 0 {
-			add(d.item, d.units, d.pays)
+			add(d.item, d.units, 0, d.pays)
 		}
 	}
 	if len(out) == 0 {
@@ -846,7 +874,7 @@ func (b *marketBoard) copyLocked() marketBoard {
 // build is the view of a copy of the board (copyLocked): it reads no map
 // the registry changes.
 func (b *marketBoard) build() MarketView {
-	v := MarketView{version: b.version}
+	v := MarketView{version: b.version, hunt: new(huntMemo)}
 	for _, claim := range slices.Sorted(maps.Keys(b.listings)) {
 		v.listings = append(v.listings, b.listings[claim].clone())
 	}

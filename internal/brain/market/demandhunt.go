@@ -82,19 +82,18 @@ type demandHunt struct {
 	huntAt     time.Time
 	refused    *botclient.PartyHunt
 	refusedWhy string
-	// totals are the board's hunt totals as last worked out, totalPrices their price by item
-	// and totalsOf what of (huntTotals); all zero for an empty board.
-	totals      []huntTotal
-	totalPrices map[int32]int64
-	totalsOf    totalsKey
+	// totals are the board's hunt totals as last worked out and totalsOf what of
+	// (huntTotals); both zero for an empty board.
+	totals   []huntTotal
+	totalsOf totalsKey
 }
 
 // huntTotal is one wanted item of the board's hunt totals (MarketView.HuntTotals) as the
 // bot reads it: the highest price a buyer posted, and whether it is open to the bot, one it
 // has not found and whose claims leave room for it.
 type huntTotal struct {
-	item  int32
 	price int64
+	item  int32
 	open  bool
 }
 
@@ -107,8 +106,9 @@ type totalsKey struct {
 
 // huntTotals are the board's hunt totals at now, worked out once for a version of the
 // board: the demand tick asks for them twice, for its finds (wantChecks) and for the loot's
-// set (DemandWants), and they cost a pass over every want, demand piece and claim of the
-// board (#1613). A new slice each time they are worked out, so a caller keeps its own.
+// set (DemandWants) (#1613). The sums over every want, demand piece and claim of the board are
+// the same for all bots and the view keeps them (MarketView.HuntTotals, #1733); the bot works
+// out only what is open to it. A new slice each time, so a caller keeps its own.
 //
 // For the hunters' room a workshop's want of a material is one unit, whatever its units
 // (#1595): a want of 80 would let 160 bots hunt it. A part of the drive keeps its units (#1587).
@@ -117,20 +117,15 @@ func (m *Market) huntTotals(now time.Time) []huntTotal {
 	d := &m.hunt
 	if key := (totalsKey{version: v.Version(), self: self}); key != d.totalsOf {
 		d.totals, d.totalsOf = nil, key
-		// Refilled in place, unlike totals: no caller keeps it.
-		if d.totalPrices == nil {
-			d.totalPrices = make(map[int32]int64)
-		}
-		clear(d.totalPrices)
-		board, more := m.drive(), make(map[int32]int32)
-		for _, w := range v.Wants() {
-			if m.countable(w.Item()) && !board.HasPart(w.Item()) {
-				more[w.Item()] += w.Units() - 1
+		board, sums := m.drive(), v.HuntTotals()
+		d.totals = slices.Grow(d.totals, len(sums))
+		for item, t := range sums {
+			// The units a want's hunting room leaves out (#1595).
+			var less int32
+			if over := t.Over(); over != 0 && m.countable(item) && !board.HasPart(item) {
+				less = over
 			}
-		}
-		for item, t := range v.HuntTotals() {
-			d.totals = append(d.totals, huntTotal{item: item, price: t.Price(), open: !slices.Contains(t.Found(), self) && t.RoomLess(self, more[item])})
-			d.totalPrices[item] = t.Price()
+			d.totals = append(d.totals, huntTotal{item: item, price: t.Price(), open: !slices.Contains(t.Found(), self) && t.RoomLess(self, less)})
 		}
 	}
 	return d.totals

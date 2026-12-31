@@ -48,7 +48,7 @@ func (m *Market) scrollRecipes() map[int32][]int32 {
 // saleScroll reports whether template t is a scroll the bot keeps for a sale (scrollSaleOn): a
 // recipe scroll with a reference price, one of whose recipes makes a product of
 // ProjectPolicy.SellGrade or above (its crystal type), that is not the open project's scroll;
-// and the scroll of an ungraded intermediate (interScroll) while a workshop wants it on the
+// and the scroll of an ungraded intermediate (intermediates) while a workshop wants it on the
 // board (refreshInterScrolls, #1580).
 func (m *Market) saleScroll(t int32) bool {
 	tm := m.travel()
@@ -65,30 +65,11 @@ func (m *Market) saleScroll(t int32) bool {
 	})
 }
 
-// interScroll reports whether template t is the scroll of an ungraded intermediate: every recipe
-// it teaches makes a product with no crystal grade that is no weapon or armor, as the Crafted
-// Leather or the Mithril Alloy is. SellGrade has no meaning for it, so the gear scrolls keep
-// theirs.
-func (m *Market) interScroll(t int32) bool {
-	tm := m.travel()
-	ids := m.scrollRecipes()[t]
-	return len(ids) > 0 && !slices.ContainsFunc(ids, func(id int32) bool {
-		p := tm.Recipes()[id].Product.ItemID
-		_, graded := tm.Grades()[p]
-		return graded || tm.Equipment()[p]
-	})
-}
-
-// intermediates are the scrolls of the ungraded intermediates (interScroll), built once: the travel
-// map alone says which, and a tick asks it of every want of the board (#1613).
+// intermediates are the scrolls of the ungraded intermediates (recipeindex.Index.Inters), the
+// same for every bot: a tick asks it of every want of the board (#1613).
 func (m *Market) intermediates() map[int32]bool {
 	if m.inters == nil {
-		m.inters = make(map[int32]bool)
-		for t := range m.scrollRecipes() {
-			if m.interScroll(t) {
-				m.inters[t] = true
-			}
-		}
+		m.inters = recipeindex.Of(m.travel()).Inters
 	}
 	return m.inters
 }
@@ -476,8 +457,11 @@ func (m *Market) demandKeepTick(now time.Time) {
 // (#1657). 0 for none.
 func (m *Market) buyerPrice(t int32, now time.Time) int64 {
 	price := m.registry().Ledger().HuntWorth(t)
+	// The bot's totals are worked out here as at any other read of them: the drive's board
+	// is read then and kept for the board's version.
 	m.huntTotals(now)
-	if want := m.hunt.totalPrices[t]; want > price && m.demandRoute(t) && !m.demands(t) {
+	total := m.board.HuntTotals()[t]
+	if want := total.Price(); want > price && m.demandRoute(t) && !m.demands(t) {
 		return want
 	}
 	return price

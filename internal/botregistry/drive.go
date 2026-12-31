@@ -295,20 +295,10 @@ func armorPiece(it datapack.Item) bool {
 // of each spot's spawns, the spot's event and the point a leader claims it by.
 func driveSpots(spots []datapack.Spot, npc int32) []botparty.OrderSpot {
 	var out []botparty.OrderSpot
-	for i := range spots {
-		sp := &spots[i]
-		var n, c float64
-		for _, mob := range sp.Monsters {
-			n += float64(mob.Count)
-			if mob.NPCID == npc {
-				c += float64(mob.Count)
-			}
-		}
-		if c == 0 {
-			continue
-		}
+	for _, o := range botclient.OrderSpotsOf(spots, npc, nil) {
+		sp := &spots[o.Spot]
 		out = append(out, botparty.OrderSpot{
-			Spot: sp.Maker, Share: c / n, Event: sp.Event,
+			Spot: sp.Maker, Share: o.Share, Event: o.Event,
 			Center: botparty.Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z},
 		})
 	}

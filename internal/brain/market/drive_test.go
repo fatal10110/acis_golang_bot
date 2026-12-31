@@ -19,7 +19,7 @@ const (
 // driveRig is a workshop (selfID, owner 1) on a board of three more workshops, owners above it, each
 // holding the book given, that hunts the scrolls A, B and C as its targets with the drive's board
 // published as given; nil publishes none.
-func driveRig(t *testing.T, books map[int32][]int32, board *botclient.DriveBoard, carried ...botclient.Item) *rig {
+func driveRig(t testing.TB, books map[int32][]int32, board *botclient.DriveBoard, carried ...botclient.Item) *rig {
 	t.Helper()
 	r := newRig(t, nil, append([]botclient.Item{adena(2_000_000)}, carried...)...)
 	r.m.d.Now = func() time.Time { return t0 }

@@ -111,9 +111,8 @@ func TestSalePastLoad(t *testing.T) {
 			if !h.m.WantedForSale(skinTpl, t0) {
 				t.Fatal("the deposit takes the wanted material")
 			}
-			h.m.huntTotals(t0)
-			if h.m.hunt.totalPrices[skinTpl] != 100 {
-				t.Fatalf("hunted at %d, want 100", h.m.hunt.totalPrices[skinTpl])
+			if got := byItem(h.m.huntTotals(t0))[skinTpl].price; got != 100 {
+				t.Fatalf("hunted at %d, want 100", got)
 			}
 		})
 	}
