@@ -169,9 +169,13 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
       the board view's version (every want, listing and roster entry), the held scrolls the bot may sell (the bag, the
       warehouse, `SaleScroll`, `CraftAside`), the bot's object id and the room of each recipe page (`view.BookRoom`,
       which says whose book is full). The board is read either way, at the same times, as the read takes its sell
-      listings into the market's cache. A live board's version mostly moves between two readings, so a reading that is
-      worked out passes over the board's wants once, behind a 64-bit mask of the held scrolls' ids that leaves out most
-      of them unread (`wantedOf`), asks only the workshops that want a held scroll (`ownersAmong`), and which recipe pages of a roster
+      listings into the market's cache (`market.md`, "What did not change is not taken again"). A live board's version
+      mostly moves between two readings, so a reading that is worked out reads no want but the held scrolls': the view
+      carries each item's want owners, built with it and shared by every brain (`MarketView.WantOwners`). Whether an item
+      of the bag or the warehouse is a recipe scroll is one bit of a set the process builds once
+      (`recipeindex.Index.ScrollSet`); the held scrolls are still read off the bag and the warehouse each time, so a
+      change there needs no notice. The reading asks only the workshops that want a held scroll (`ownersAmong`), and
+      which recipe pages of a roster
       entry's book are full is counted once, until the book or the room changes (`bookFull`). A workshop of the new brain with a full
       book is named all the same for a scroll its entry does not skip: it deletes a recipe for it (`shut`, #1614,
       `workshop.md`).

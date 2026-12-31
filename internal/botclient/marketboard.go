@@ -36,6 +36,9 @@ const (
 type marketBoard struct {
 	// version moves on every change of what a read returns.
 	version uint64
+	// sellVersion is the version of the last change of a sell store's
+	// listing, published, replaced or gone (#1613).
+	sellVersion uint64
 	// listings are the open stores' listings by registry claim.
 	listings map[int]MarketListing
 	// demand is each customer's gear goal pieces, by its object id.
@@ -307,11 +310,16 @@ type MarketHandover struct {
 // to one copies; the slices inside them (book, skip, crafters, rows, sell,
 // buy, craft) may have, so a reader clones one before it appends.
 type MarketView struct {
-	version   uint64
-	listings  []MarketListing
-	demand    []MarketDemand
-	handovers []MarketHandover
-	roster    []RosterEntry
+	version uint64
+	// sellVersion is the version of the last change of a sell store's
+	// listing, and wantOwners the owners of each wanted item, in the order
+	// of wants (wantOwners), both as of version (#1613).
+	sellVersion uint64
+	wantOwners  map[int32][]int32
+	listings    []MarketListing
+	demand      []MarketDemand
+	handovers   []MarketHandover
+	roster      []RosterEntry
 	// wants are the workshops' wants by owner, claims the claims on them
 	// by item then bot, their expiry left out.
 	wants  []marketWant
@@ -329,13 +337,17 @@ func (r *StoreRegistry) Publish(claim int, l MarketListing, now time.Time) bool 
 		return false
 	}
 	l.town, l.at = place.town, place.at
-	if old, ok := r.board.listings[claim]; ok && old.sameRows(&l) {
+	old, listed := r.board.listings[claim]
+	if listed && old.sameRows(&l) {
 		return true
 	}
 	l = l.clone()
 	l.updated = now
 	r.board.listings[claim] = l
 	r.board.version++
+	if l.kind == StoreKindSell || listed && old.kind == StoreKindSell {
+		r.board.sellVersion = r.board.version
+	}
 	return true
 }
 
@@ -734,7 +746,11 @@ func (r *StoreRegistry) Leave(bot int32) {
 	defer r.mu.Unlock()
 	b := &r.board
 	n := len(b.listings) + len(b.demand) + len(b.handovers) + len(b.roster) + len(b.wants) + len(b.claims)
-	maps.DeleteFunc(b.listings, func(_ int, l MarketListing) bool { return l.owner == bot })
+	var sold bool
+	maps.DeleteFunc(b.listings, func(_ int, l MarketListing) bool {
+		sold = sold || l.owner == bot && l.kind == StoreKindSell
+		return l.owner == bot
+	})
 	delete(b.demand, bot)
 	delete(b.roster, bot)
 	delete(b.wants, bot)
@@ -746,6 +762,9 @@ func (r *StoreRegistry) Leave(bot int32) {
 	delete(b.stock, bot)
 	if len(b.listings)+len(b.demand)+len(b.handovers)+len(b.roster)+len(b.wants)+len(b.claims) != n {
 		b.version++
+		if sold {
+			b.sellVersion = b.version
+		}
 	}
 }
 
@@ -833,20 +852,21 @@ func (r *StoreRegistry) finishBuildLocked(f *viewBuild) {
 // the lock. r.mu must be held.
 func (b *marketBoard) copyLocked() marketBoard {
 	return marketBoard{
-		version:   b.version,
-		listings:  maps.Clone(b.listings),
-		demand:    maps.Clone(b.demand),
-		handovers: maps.Clone(b.handovers),
-		roster:    maps.Clone(b.roster),
-		wants:     maps.Clone(b.wants),
-		claims:    maps.Clone(b.claims),
+		version:     b.version,
+		sellVersion: b.sellVersion,
+		listings:    maps.Clone(b.listings),
+		demand:      maps.Clone(b.demand),
+		handovers:   maps.Clone(b.handovers),
+		roster:      maps.Clone(b.roster),
+		wants:       maps.Clone(b.wants),
+		claims:      maps.Clone(b.claims),
 	}
 }
 
 // build is the view of a copy of the board (copyLocked): it reads no map
 // the registry changes.
 func (b *marketBoard) build() MarketView {
-	v := MarketView{version: b.version}
+	v := MarketView{version: b.version, sellVersion: b.sellVersion}
 	for _, claim := range slices.Sorted(maps.Keys(b.listings)) {
 		v.listings = append(v.listings, b.listings[claim].clone())
 	}
@@ -866,6 +886,7 @@ func (b *marketBoard) build() MarketView {
 			v.wants = append(v.wants, marketWant{owner: o, WantPiece: p})
 		}
 	}
+	v.wantOwners = wantOwners(v.wants)
 	for _, c := range b.claims {
 		c.expires = time.Time{}
 		v.claims = append(v.claims, c)
@@ -876,6 +897,31 @@ func (b *marketBoard) build() MarketView {
 	v.listings, v.demand, v.handovers = slices.Clip(v.listings), slices.Clip(v.demand), slices.Clip(v.handovers)
 	v.roster, v.wants, v.claims = slices.Clip(v.roster), slices.Clip(v.wants), slices.Clip(v.claims)
 	return v
+}
+
+// wantOwners are the owners of wants by item, each item's in the order of
+// wants; nil for no want. They are counted first and share one array, so a
+// build allocates for the board, not for each item.
+func wantOwners(wants []marketWant) map[int32][]int32 {
+	if len(wants) == 0 {
+		return nil
+	}
+	counts := make(map[int32]int)
+	for i := range wants {
+		counts[wants[i].item]++
+	}
+	all := make([]int32, len(wants))
+	out := make(map[int32][]int32, len(counts))
+	at := 0
+	for item, n := range counts {
+		// Full at the item's count, so no append reaches the next item's.
+		out[item] = all[at : at : at+n]
+		at += n
+	}
+	for i := range wants {
+		out[wants[i].item] = append(out[wants[i].item], wants[i].owner)
+	}
+	return out
 }
 
 // ledgerInput copies the board at now as the ledger reads it: the view, the
@@ -994,8 +1040,11 @@ func (b *marketBoard) lowerExpiry(end time.Time) {
 // unlistLocked drops claim's listing as its place goes back. r.mu must be
 // held.
 func (r *StoreRegistry) unlistLocked(claim int) {
-	if _, ok := r.board.listings[claim]; ok {
+	if l, ok := r.board.listings[claim]; ok {
 		delete(r.board.listings, claim)
 		r.board.version++
+		if l.kind == StoreKindSell {
+			r.board.sellVersion = r.board.version
+		}
 	}
 }

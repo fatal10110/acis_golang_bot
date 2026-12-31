@@ -19,6 +19,26 @@ type Index struct {
 	Scrolls map[int32][]int32
 	// IDs is every recipe id, in order.
 	IDs []int32
+	// ScrollSet is the templates Scrolls maps, for a test of one on a hot path (#1613).
+	ScrollSet Set
+}
+
+// Set is a set of template ids, one bit each. It is never written after it is built.
+type Set []uint64
+
+// Has reports whether template id is in the set.
+func (s Set) Has(id int32) bool {
+	// A negative id is past the end of any set.
+	i := uint32(id)
+	return int(i>>6) < len(s) && s[i>>6]&(1<<(i&63)) != 0
+}
+
+// add puts id, which is positive, in the set.
+func (s *Set) add(id int32) {
+	for int(id>>6) >= len(*s) {
+		*s = append(*s, 0)
+	}
+	(*s)[id>>6] |= 1 << (id & 63)
 }
 
 // last is the index built last, of travel: a process has one travel map, so it is built once. mu
@@ -42,7 +62,8 @@ func Of(tm *botclient.TravelMap) *Index {
 // build is the index of recipes. Its slices are clipped, so a reader's append does not write into
 // what the others read.
 func build(recipes map[int32]datapack.Recipe) *Index {
-	x := &Index{Scrolls: make(map[int32][]int32), IDs: slices.Clip(slices.Sorted(maps.Keys(recipes)))}
+	// ScrollSet is non-nil with no scroll too, so that a holder of it can tell it was read.
+	x := &Index{Scrolls: make(map[int32][]int32), IDs: slices.Clip(slices.Sorted(maps.Keys(recipes))), ScrollSet: Set{}}
 	for _, id := range x.IDs {
 		if s := recipes[id].ScrollID; s != 0 {
 			x.Scrolls[s] = append(x.Scrolls[s], id)
@@ -50,6 +71,7 @@ func build(recipes map[int32]datapack.Recipe) *Index {
 	}
 	for s, ids := range x.Scrolls {
 		x.Scrolls[s] = slices.Clip(ids)
+		x.ScrollSet.add(s)
 	}
 	return x
 }

@@ -102,30 +102,16 @@ func (p *Project) refreshWanted(now time.Time) {
 }
 
 // wantedOf are the scrolls of sale that a workshop of board wants and that may buy them in some town of
-// it (saleOwners). The wants are read once, whatever the number of scrolls and of wants, and only the
-// workshops that want a scroll are asked about it (ownersAmong): the answer depends on no other's
-// listing or roster entry.
+// it (saleOwners). Each scroll's wants are looked up in the board's index of them, which every brain
+// shares (MarketView.WantOwners), and only the workshops that want a scroll are asked about it
+// (ownersAmong): the answer depends on no other's listing or roster entry.
 func (p *Project) wantedOf(board *botclient.MarketView, sale []int32, now time.Time) map[int32]bool {
 	out := make(map[int32]bool)
-	if len(sale) == 0 {
-		return out
-	}
-	// The mask passes over most wants without reading sale: the board has thousands, the bot's scrolls
-	// are few.
-	var mask uint64
-	for _, s := range sale {
-		mask |= 1 << (s & 63)
-	}
+	// Every scroll's wants are taken before a workshop is asked: ownersAmong reads the board again,
+	// which may overwrite the view board points at.
 	askers := make([][]int32, len(sale))
-	wants := board.Wants()
-	for j := range wants {
-		item := wants[j].Item()
-		if mask&(1<<(item&63)) == 0 {
-			continue
-		}
-		if i := slices.Index(sale, item); i >= 0 {
-			askers[i] = append(askers[i], wants[j].Owner())
-		}
+	for i, s := range sale {
+		askers[i] = board.WantOwners(s)
 	}
 	var towns []int
 	for i, s := range sale {
@@ -150,7 +136,7 @@ func (p *Project) wantedOf(board *botclient.MarketView, sale []int32, now time.T
 func (p *Project) heldScrolls() map[int32]bool {
 	var out map[int32]bool
 	add := func(t int32, n int64) {
-		if n <= 0 || p.recipeScrolls()[t] == nil {
+		if n <= 0 || !p.isRecipeScroll(t) {
 			return
 		}
 		if out == nil {
