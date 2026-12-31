@@ -388,6 +388,28 @@ Table-driven, with an injected clock:
   way), `no_route`, `isolated` (the /unstuck asks counted too, but for a bot shut in by closed
   doors, whose ask counts as `door`) and `no_nav` (the bot off the navigation). `nav_plan_us` is each plan's duration on the brain's clock, in microseconds.
   Both are on the panel's dashboard ("Route plans") and in `/debug/vars`.
+- **Plan causes (#1613)**. `nav_plan_causes_total` splits the new brain's plans by why each was
+  made, counted once a plan beside `nav_plans_total`, so in a run of new brains the two add up to
+  the same number (the present brain counts no cause). The dashboard shows it in "Route plans".
+  - `new_goal`: a destination more than `walkSameDest` from the last walk's, the first walk, and the
+    first after the bot's teleport. A walk another rule's walk came between counts so too.
+  - `new_slot`: the same for a follow purpose: a new follow slot (or a new chase point of the
+    party's PvP), and a leader on another floor.
+  - `after_click`: the same goal, after another rule's move, attack or talk click dropped the route.
+  - `watchdog`: the same goal, after the watchdog dropped the route: an unanswered or overdue
+    segment, or one that no longer passes the check before it is sent.
+  - `refused_again`: the same goal after the walk to it ended unreachable, asked again `walkRetry`
+    later or for another purpose.
+  - `other`: every other plan: the route dropped for a server answer (blocked, desync, door,
+    StopMove, a move the walker did not send, a click-ahead off its fan), a change of purpose, a
+    route walked out short of the goal, the plan after `/unstuck`, a bot pushed off after it
+    arrived.
+
+  The first cause after a plan holds, except that a new or refused goal replaces it.
+- **Static places (#1613)**. The gatekeeper trip's search (`trip.SearchPath`) locates the
+  gatekeepers and their destinations through the place table (`Walker.LocatePlace`,
+  `docs/navigation.md`, "Cache"): one kept answer a cell for the process, so their clusters are not
+  computed again for every search once the LRU dropped them. A cell in no abstract SCC is not kept.
 - **Metric** `nav_follow_water_total` (#1276): the episodes of a follow that stayed unreachable
   because of water, counted with the INFO line `follow unreachable by water`.
 - **Spot rule back-off**: a walk to a spot that ends unreachable gives the spot up for `walkRetry`

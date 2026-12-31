@@ -27,6 +27,7 @@ func record(b *Bot, n int) {
 		b.NavWalkEfficiency(800)
 		b.NavPlan(PlanOK, 40*time.Microsecond)
 		b.NavPlan(PlanDoor, time.Millisecond)
+		b.NavPlanCause(CauseNewGoal)
 		b.NavBlocked()
 		b.NavDesync()
 		b.NavDoorReplan()

@@ -33,8 +33,7 @@ var (
 func splitNav(tb testing.TB) *botclient.Nav {
 	tb.Helper()
 	splitOnce.Do(func() {
-		t := (&geotest.Terrain{}).Raise(512, 0, 515, block.RegionBlocksY*block.CellsY-1, geotest.Wall)
-		splitShared, splitErr = buildTestNav(t, navWindow(0, 0, 3, 1))
+		splitShared, splitErr = buildTestNav(wallTerrain(), navWindow(0, 0, 3, 1), nav.DefaultMemberCacheBytes)
 	})
 	if splitErr != nil {
 		tb.Fatal(splitErr)
@@ -42,9 +41,15 @@ func splitNav(tb testing.TB) *botclient.Nav {
 	return splitShared
 }
 
+// wallTerrain is the terrain of splitNav.
+func wallTerrain() *geotest.Terrain {
+	return (&geotest.Terrain{}).Raise(512, 0, 515, block.RegionBlocksY*block.CellsY-1, geotest.Wall)
+}
+
 // buildTestNav is the navigation over terrain t, its hierarchy built over the
-// clusters keys, with no water and no covered-ground cost.
-func buildTestNav(t *geotest.Terrain, keys []nav.ClusterKey) (*botclient.Nav, error) {
+// clusters keys, with no water and no covered-ground cost, its cluster result
+// LRU bounded by cacheBytes.
+func buildTestNav(t *geotest.Terrain, keys []nav.ClusterKey, cacheBytes int64) (*botclient.Nav, error) {
 	dir, err := os.MkdirTemp("", "botnav")
 	if err != nil {
 		return nil, err
@@ -84,7 +89,7 @@ func buildTestNav(t *geotest.Terrain, keys []nav.ClusterKey) (*botclient.Nav, er
 	if err != nil {
 		return nil, err
 	}
-	return &botclient.Nav{Engine: e, Hier: nav.NewHierarchy(g, e, nil, nav.DefaultMemberCacheBytes)}, nil
+	return &botclient.Nav{Engine: e, Hier: nav.NewHierarchy(g, e, nil, cacheBytes)}, nil
 }
 
 const navTestCluster = nav.DefaultClusterCells
