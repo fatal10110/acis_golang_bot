@@ -75,8 +75,9 @@ type Hooks struct {
 	// member (party's partyTrip), which rule "leader" leaves to rule "travel":
 	// false.
 	PartyTrip func() bool
-	// MemberWalk is what the death record of a join member of a bot party adds of
-	// its leader (party's memberDeath), read once a death: nil.
+	// MemberWalk is what the death record of a bot of a bot party adds of its
+	// party: a join member's walk to its leader, and the fight of the leader or a
+	// member (party's memberDeath), read once a death: nil.
 	MemberWalk func(now time.Time) []any
 	// ChaseRecall reports whether a member of a player's party recalls after its
 	// leader at now, and by Scroll of Escape rather than /unstuck (party's
