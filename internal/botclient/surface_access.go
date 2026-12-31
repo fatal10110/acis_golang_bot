@@ -1134,6 +1134,12 @@ func (w *WantPiece) SetPrice(val int64) { w.price = val }
 // SetUnits sets the units of a WantPiece.
 func (w *WantPiece) SetUnits(val int32) { w.units = val }
 
+// Full returns the full of a WantPiece.
+func (w WantPiece) Full() bool { return w.full }
+
+// SetFull sets the full of a WantPiece.
+func (w *WantPiece) SetFull(val bool) { w.full = val }
+
 // World
 
 // Gen returns the gen of a World.

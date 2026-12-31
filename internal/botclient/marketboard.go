@@ -194,10 +194,14 @@ type DemandPiece struct {
 
 // WantPiece is a workshop's want on the board (DH1,
 // docs/demand-hunts.md): units of item at price adena a unit, a price its
-// adena past its workshop tier's floor pays (salePays).
+// adena past its workshop tier's floor pays (salePays). full is set by the new
+// brain for a workshop whose load takes not one unit of the item: a customer
+// sale does not name it, and every other reader, the hunt totals too, reads the
+// want as before.
 type WantPiece struct {
 	item, units int32
 	price       int64
+	full        bool
 }
 
 // GradePiece is a piece of a customer's next grade (DH3,

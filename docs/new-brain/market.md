@@ -221,6 +221,46 @@ adena. The line now names up to 8 buyers (`named`).
 The trade tells the market of an expiry (`ItemSaleUnclaimed`). The present brain waits the whole
 window, as before.
 
+## A workshop past its load (#1719, new brain only)
+
+A workshop claims no unit that would take it to the half-speed band (`BuysUnits`, `Gear.LoadFits`),
+but its wants stayed on the board, so a seller named it and waited out the post: up to 20 min for a
+claim that could not come. In each of the night runs of 2026-12-29 and 2026-12-30 one workshop of
+30 bought nothing while posts named it alone (213 posts, 52 h; 440 posts, 119 h), and both logged
+drops too heavy to pick up.
+
+| Rule | Value |
+| --- | --- |
+| the mark | a want whose item not one unit of fits the load says so (`WantPiece.Full`); the want and its units stay on the board |
+| who reads it | the customer sale's offers only (`itemOffers`): no post names the workshop for the item, a standing post with no other buyer ends ("no buyer") and the visit's next one follows |
+| who does not | the hunt totals and want claims, the loot, the keep for a buyer, the deposit (`WantedForSale`), the scroll sales, a claim (`BuysUnits` reads the load itself) |
+| named again | at the workshop's next publish after its load has room: once per `demandGap` (1 min), `demandCheck` (5 s) after a purchase |
+| the log | "demand: wants past the load" when the first want is marked (`full`, `wants`), and again with `full=0` when the last one is not |
+
+No packet is sent: the board is in the process's memory. The present brain marks no want and reads no
+mark.
+
+**The estimate, units sold.** Posts that name a workshop, replayed over both nights' logs. A buyer
+counts as past its load from a "party loot: a crafting drop too heavy" line until its next "demand:
+item bought". A post is not made when every buyer it names is, and a standing one ends when the last
+of them becomes so.
+
+| | posts open | open time the mark ends | units of the posts it would not have made |
+| --- | --- | --- | --- |
+| night of 2026-12-29 | 1,095 h | 222 h of unsold posts | 28 of 7,596 (0.4 %) |
+| night of 2026-12-30 | 882 h | 219 h of unsold posts | 67 of 11,350 (0.6 %) |
+
+The logs carry no load, so this is a proxy: the line is written only for party loot, also when the
+loot has no room for the drop for another reason, and a workshop that unloaded since counts as full
+until it buys again (the mark would not). A unit counted as lost stays in the seller's bag for a
+later post, and a post that leaves a full workshop out may name a buyer at a lower price; the replay
+can show neither.
+
+**What it was not.** A shorter wait for a buyer that missed posts before, as for customers above:
+it cost units. Over 2026-12-30, every named buyer having missed 6 posts in a row (memory shared by
+all sellers) and the wait then cut to 60 s ends 313 h, and the posts claimed after the cut carried
+162 units (1.4 %). A memory of the seller's own lost 5 units and ended 21 h.
+
 ## A buy store and the kept items (#1674, new brain only)
 
 `demandKept` holds an item a buyer posts more for than a merchant pays from the merchant and every
