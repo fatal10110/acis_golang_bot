@@ -71,6 +71,7 @@ func (w *Workshop) Rule(now time.Time) (Action, bool) {
 	if w.step == stepCraft {
 		if !w.waitsLogged {
 			w.waitsLogged = true
+			w.logLoad()
 			w.logWaits()
 		}
 		w.trackAgain(now)
@@ -172,8 +173,9 @@ func rowCount(n int64) int32 { return int32(min(n, math.MaxInt32)) }
 // crafts learned targets the stock covers, and beside them one craft of each learned shot target
 // the stock covers), deposit the keep hook's materials no such chain takes, and keep one unit of
 // every base material carried, withdrawing one when none is: what the buy store may list (#791);
-// withdraw the unwanted gear the craft step crystallizes (gearRows); and withdraw and keep the
-// planned exchange's crystals (the Crystal C batch).
+// withdraw the unwanted gear the craft step crystallizes (gearRows); withdraw and keep the
+// planned exchange's crystals (the Crystal C batch); and unload a bag that nears the half-speed
+// band or its slot limit (unload).
 func (w *Workshop) stockRequest(now time.Time) Request {
 	keep := w.keepSets(now)
 	carried := view.CraftStock(w.d.World, w.d.Persona, w.d.Cfg.Travel)
@@ -191,6 +193,9 @@ func (w *Workshop) stockRequest(now time.Time) Request {
 	m := w.d.Cfg.Travel
 	targets := craftplan.Targets(in, w.Gear())
 	taken := make(map[int32]bool)
+	// held is the load the bag keeps past this spell's crafts: what it cannot take
+	// out, and the parts of the chains that wait for a purchase.
+	held := w.fixedLoad(keep)
 	// Two passes over the targets by value: the chains the stock covers whole (and a shot's), then,
 	// for the crafts slots left, the gear chains that wait for a purchase and nothing else
 	// (view.SoldChain: the market's plan has the shop errand buy it, #1574, so the chain's parts
@@ -209,6 +214,18 @@ func (w *Workshop) stockRequest(now time.Time) Request {
 			whole := !slices.ContainsFunc(need.Lacks, func(g datapack.Ingredient) bool { return g.ItemID != adenaID })
 			if pass == 0 && !whole || pass == 1 && (shot || whole || !view.SoldChain(m, left, craftplan.DefaultConfig(), t.Recipe, need)) {
 				continue
+			}
+			if pass == 1 {
+				// A waiting chain's parts stay carried, so it is taken only while
+				// they leave the bag under the half-speed band (#1725).
+				var parts int64
+				for _, g := range need.Takes {
+					parts += w.unit(g.ItemID) * int64(g.Count)
+				}
+				if w.weighs(held+parts, crafterWeightPercent) {
+					continue
+				}
+				held += parts
 			}
 			taken[t.Recipe] = true
 			for _, g := range need.Takes {
@@ -256,6 +273,7 @@ func (w *Workshop) stockRequest(now time.Time) Request {
 			req.Deposit = append(req.Deposit, Row{TemplateID: id, Count: rowCount(c)})
 		}
 	}
+	w.unload(&req, keep, takes)
 	return req
 }
 

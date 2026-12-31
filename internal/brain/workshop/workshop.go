@@ -119,12 +119,18 @@ type Errand interface {
 	// it is left alone at now.
 	NoPrivate(npc int32) bool
 	Shunned(npc int32, now time.Time) bool
+	// StashRows are the carried stacks the bot keeps and does not use, Spare whether stock it
+	// keeps only to sell may be banked (the unload, unload.go).
+	StashRows() []Row
+	Spare(it Item) bool
 }
 
 // noErrand is the errand of a brain with the warehouse off: it queues nothing and knows nothing.
 type noErrand struct{}
 
 func (noErrand) Put(warehouse.Source, Request)      {}
+func (noErrand) StashRows() []Row                   { return nil }
+func (noErrand) Spare(Item) bool                    { return false }
 func (noErrand) Private() botclient.WarehouseStatus { return botclient.WarehouseStatus{} }
 func (noErrand) Running() bool                      { return false }
 func (noErrand) From() warehouse.Source             { return warehouse.SourceLook }

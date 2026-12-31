@@ -1,6 +1,7 @@
 package shop
 
 import (
+	"log/slog"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -99,6 +100,9 @@ type Hooks struct {
 	// MerchantGoal narrows goal to the pieces the exchange's merchant sells
 	// (multisell's merchantGoal): goal as it is.
 	MerchantGoal func(goal []int32) []int32
+	// Sheds reports whether the bot unloads its bag in its town spell (workshop's
+	// Sheds), so a visit sells what junk it has: false.
+	Sheds func() bool
 	// NoteBuy is told of the rows a purchase is about to ask for (crafting's
 	// noteShopBuy): nothing.
 	NoteBuy func(rows []botwire.BuyRow)
@@ -128,7 +132,9 @@ type Deps struct {
 	// give-up (errand's). Without a Visitor the shop starts no visit.
 	Visitor  *errand.Visitor
 	Recorder *errand.Recorder
-	Hooks    Hooks
+	// Log takes the line of a refused or unanswered request, nil for none.
+	Log   *slog.Logger
+	Hooks Hooks
 }
 
 // Shop is the shop of one bot: the spellbooks it waits for and holds, and the
@@ -158,6 +164,12 @@ type Shop struct {
 	shunned kit.Holds[int32]
 	// towns are the travel map's towns, read on the first pick.
 	towns []botclient.Point
+	// refused are the items of a refused or unanswered buy, and sale the hold of
+	// the sales after one (refused.go). at is the time of the last Rule or
+	// refusal, which the holds are read at.
+	refused map[int32]hold
+	sale    hold
+	at      time.Time
 }
 
 // New returns the shop of a bot.

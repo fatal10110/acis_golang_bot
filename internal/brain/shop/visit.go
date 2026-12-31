@@ -69,6 +69,10 @@ type visit struct {
 	// sale is the rows of the last sale sent: the sale is answered once one of them
 	// left the inventory (saleTaken).
 	sale []botwire.SellRow
+	// buy is the rows of the last buy sent and listID its buylist, or the sale
+	// window's list: what a refusal holds and names (failed).
+	buy    []botwire.BuyRow
+	listID int32
 	// asked counts the windows the visit asked for.
 	asked int
 }
@@ -262,6 +266,7 @@ func (s *Shop) Rule(now time.Time) (Action, bool) {
 	if !s.on() || s.d.Visitor == nil {
 		return Action{}, false
 	}
+	s.at = now
 	vs := &s.vis
 	v := &vs.v
 	if s.d.World.Self.InCombat || (!v.Active() && !s.start(now)) {
@@ -271,26 +276,14 @@ func (s *Shop) Rule(now time.Time) (Action, bool) {
 		if v.Waiting(now) {
 			return Action{}, true
 		}
-		// Unanswered: the server refused in silence or for weight, slots or adena.
-		// That part of the visit is not tried again.
-		switch vs.step {
-		case stepAskSell, stepSelling:
-			vs.sell = false
-		case stepAskBuy, stepBuying:
-			vs.dropList()
-		}
-		at := errand.StepRequest
-		if vs.step == stepAskSell || vs.step == stepAskBuy {
-			at = errand.StepLink
-		}
-		s.giveUp(at, errand.ReasonUnanswered)
-		vs.step = stepIdle
-		v.Reopen(false)
-		v.Await(time.Time{})
+		// Unanswered: the server refused in silence, or for weight, slots or adena
+		// with a system message that did not arrive. That part of the visit is not
+		// tried again.
+		s.failed(now, errand.ReasonUnanswered, 0)
 	}
 	if l := vs.sellList; l != nil {
 		if rows := s.SellRows(*l); len(rows) > 0 {
-			vs.sale = rows
+			vs.sale, vs.listID = rows, l.ListID
 			return request(botclient.ActSellItem, botwire.EncodeRequestSellItem(l.ListID, rows), v.Obj()), true
 		}
 		vs.sellList, vs.sell = nil, false
@@ -300,6 +293,7 @@ func (s *Shop) Rule(now time.Time) (Action, bool) {
 			if s.d.Hooks.NoteBuy != nil {
 				s.d.Hooks.NoteBuy(rows)
 			}
+			vs.buy, vs.listID = rows, l.ListID
 			return request(botclient.ActBuyItem, botwire.EncodeRequestBuyItem(l.ListID, rows), v.Obj()), true
 		}
 		vs.buyList = nil
@@ -437,8 +431,10 @@ func (s *Shop) start(now time.Time) bool {
 	// load that sends the bot home (Hooks.LoadSendsHome): the load trip sheds that
 	// junk, and the half-speed stash leaves it to the visit (#449).
 	loadHome := d.Hooks.LoadSendsHome != nil && d.Hooks.LoadSendsHome()
-	sellDue := p.SellAt > 0 && (junk >= p.SellAt || junk > 0 && (view.BagFull(d.World) || loadHome))
-	sell := sellDue || (p.SellAt > 0 && len(want) > 0 && junk > 0)
+	sheds := d.Hooks.Sheds != nil && d.Hooks.Sheds()
+	held := s.sale.held(now)
+	sellDue := !held && p.SellAt > 0 && (junk >= p.SellAt || junk > 0 && (view.BagFull(d.World) || loadHome || sheds))
+	sell := sellDue || (!held && p.SellAt > 0 && len(want) > 0 && junk > 0)
 	if len(want) == 0 && !sell {
 		return false
 	}
@@ -591,6 +587,7 @@ func (s *Shop) Event(ev botclient.Event) bool {
 		}
 	case botclient.ItemList:
 		if vs.step == stepBuying {
+			s.bought()
 			vs.dropList()
 			vs.step = stepIdle
 			v.Await(time.Time{})
@@ -616,6 +613,7 @@ func (s *Shop) saleTaken() {
 	}) {
 		return
 	}
+	s.sale = hold{}
 	vs.sell, vs.step = false, stepIdle
 	vs.v.Await(time.Time{})
 }

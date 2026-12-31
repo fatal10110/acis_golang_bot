@@ -31,6 +31,10 @@ import (
 // customer asks only a crafter standing within trade range, and the workshop stands ready
 // only once it stands still: neither side's confirm waits on a walk.
 //
+// A bot that holds its party's lead does not stand on a sale: its unclaimed one is taken off the
+// board leaderSaleWait after the town visit's sales began to stand under that lead, and the visit
+// posts no further one (LeaderSaleDone, #1722). A claimed one is traded as any.
+//
 // Pacing: one trade request per claim (RequestTimeout bounds the wait for its answer), one
 // add (the scroll; a crafting hand-over's one a row), one confirm per side; the claim TTL
 // bounds every retry. The walk to the crafter is paced as every walk.
@@ -47,6 +51,12 @@ const (
 	// leftTownAfter is how long the customer must stand outside every board town before
 	// its hand-over counts as left behind: a walk that clips a town zone's edge is not.
 	leftTownAfter = errand.RequestTimeout
+	// leaderSaleWait is how long a town visit's sales may stand unclaimed once the bot leads its
+	// party. The planner breaks a party whose leader has had no spot for 15 min, the trip to
+	// town among them, and a leader that stands in town picks none. Of night 7's (db26cd5) such
+	// breaks behind a sale standing for half of the 15 min before, every one came over 2 min
+	// after this wait would have ended the sale; 10 min missed some, a shorter one sells less.
+	leaderSaleWait = botclient.HandoverPostTTL
 )
 
 // Run is a bot's part in recipe hand-overs, as the customer and as the crafter (the present
@@ -58,6 +68,9 @@ type Run struct {
 	// hand-over. Further customer sales after a customer sale are the market's
 	// (Hooks.PostItemSale).
 	Post bool
+	// LedSale is since when the town visit's sales stood with the bot holding its party's lead,
+	// zero for none; a supply trip's arrival and the lead's end clear it (LeaderSaleDone).
+	LedSale time.Time
 	// ID is the board id of the customer's own hand-over, 0 for none; Sent is when its one
 	// trade request went out, Failed set once that request ended without a trade. Handed is
 	// the recipe whose scroll changed hands: the project stays open with its scroll gone
@@ -154,7 +167,7 @@ func (t *Trade) Hand() *Run {
 // TownArrived, the hook handoverArrival). Off: nothing.
 func (t *Trade) Arrived() {
 	if t != nil {
-		t.hand.Post = true
+		t.hand.Post, t.hand.LedSale = true, time.Time{}
 	}
 }
 
@@ -289,6 +302,7 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 	}
 	e, ok := t.boardHandover(h.ID, now)
 	h.Taken = h.Taken || ok && e.State() != botclient.HandoverPosted
+	done := t.LeaderSaleDone(now)
 	if !ok && h.Sells && !h.Taken && !h.Failed && hk.ItemSaleUnclaimed != nil {
 		hk.ItemSaleUnclaimed(now)
 	}
@@ -311,6 +325,12 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 		// The visit's next customer sale goes in this decision: a rule below could start
 		// the return leg between the two.
 		return Action{}, sells && t.postItemSale(now)
+	}
+	if done && h.Sale != 0 && e.State() == botclient.HandoverPosted {
+		// Nobody claimed it and the party waits: the rules below run in this decision.
+		t.itemSaleOver(0)
+		t.dropHandover("party lead")
+		return Action{}, false
 	}
 	switch e.State() {
 	case botclient.HandoverPosted, botclient.HandoverClaimed, botclient.HandoverDone:
@@ -344,12 +364,36 @@ func (t *Trade) postCraft(now time.Time) bool {
 
 func (t *Trade) postScrollSale(now time.Time) bool {
 	f := t.d.Hooks.PostScrollSale
-	return f != nil && f(now)
+	return f != nil && !t.LeaderSaleDone(now) && f(now)
 }
 
 func (t *Trade) postItemSale(now time.Time) bool {
 	f := t.d.Hooks.PostItemSale
 	return f != nil && f(now)
+}
+
+// LeaderSaleDone reports whether the bot holds its party's lead and the town visit's sales have
+// had their leaderSaleWait at now (#1722): a sale still unclaimed is then withdrawn and no further
+// one posted, the units staying in the bag for a later visit. The lead is the slot's kind alone:
+// the planner times a party with no spot from its forming, before any window. The clock starts at
+// the first decision that finds a sale standing under the lead, whenever it was posted, and afresh
+// after a supply trip's arrival or the lead's end. Off: false.
+func (t *Trade) LeaderSaleDone(now time.Time) bool {
+	if !t.on() {
+		return false
+	}
+	h := &t.hand
+	if view.Slot(t.d.Cfg).Kind != botclient.CommandLead {
+		h.LedSale = time.Time{}
+		return false
+	}
+	if h.LedSale.IsZero() {
+		if h.ID == 0 || h.Sale == 0 {
+			return false
+		}
+		h.LedSale = now
+	}
+	return now.Sub(h.LedSale) >= leaderSaleWait
 }
 
 // meet holds the customer's request back while partner, in its sight, walks or stands out

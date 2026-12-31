@@ -114,6 +114,7 @@ entries 40 of their 315 claim hours.
 | the seller's request ends without a trade (unanswered, refused, unsettled, no way to the claimer) | takes the sale off the board (`StoreRegistry.ReleaseHandover`) |
 | the seller drops the sale (item gone, no buyer, refused) | the same; while the trade its request opened is open it drops nothing, the trade's end settles it |
 | the seller dies, or stands outside every board town for 15 s | `HandoverTick`, a call before the first rule, drops it; not with a trade open |
+| the seller leads a party and nobody claimed the sale within its wait | rule `handover` releases it and gives up the turn ("A party leader's sale") |
 | the seller's run ends or its connection is lost | `StoreRegistry.Leave`, as before |
 | a customer claimer waited `HandoverWait` (2 min) | releases the sale |
 | a workshop claimer's `HandoverWait` passed and the holder is not in its sight | releases the sale |
@@ -149,11 +150,27 @@ several, one after the other, a bot at most one post at a time (`market/salevisi
 | the first post | any buyer. One that names a workshop waits the whole window; one that names only customers waits `itemCustomerWait` (10 min) at most, `HandoverPostTTL` while a workshop's want waits behind it, and `unclaimedWait` (1 min) for a piece that keeps going unclaimed ("A sale only customers are named in") |
 | a later post | only an item a workshop of the town wants, the same item again while one still does |
 | the next post | once the one before sold, expired, was released by its claimer, or ended unclaimed with no buyer it names offering its price any more (`ItemSaleStands`: a workshop's want filled), in the same decision |
-| the visit's sales end | a trade request ended without a trade, the bot died or left the town, or a decision found nothing to post |
+| the visit's sales end | a trade request ended without a trade, the bot died or left the town, a party leader's wait was over ("A party leader's sale"), or a decision found nothing to post |
 
 The trade's end comes before the `InventoryUpdate` that takes the sold units out of the bag, so the
 market counts them gone by itself (`ItemSaleOver`). A visit that posted a project's, a
 crafting or a scroll hand-over posts no item sale, as before.
+
+### A party leader's sale (#1722)
+
+A leader that stands in town on a sale picks no spot, and the planner breaks its party on `no spot` after 15 min.
+So a bot whose slot is lead (the kind alone: a party still forming has no window) waits `leaderSaleWait`
+(`HandoverPostTTL`, 5 min) at most, one clock for all the posts of the town visit, from the first decision that
+finds a sale standing under the lead (posted by the leader, or standing when the lead order came). Past it a sale
+nobody claimed is taken off the board (`recipe hand-over over`, `why="party lead"`) and no further one is posted;
+the units stay in the bag for a later visit. A claimed one is traded as any. A supply trip's arrival and the
+lead's end clear the clock. The customer sale and the scroll sale end so; a project's and a crafting hand-over
+are no sales and do not. A withdrawn post is not counted as one only customers left unclaimed.
+
+A night 7 replay (build db26cd5, an upper bound, the units stay in the bag): 654 of the 2,956 units leaders
+sold were claimed after this wait (22 %; night 6: 352 of 1,394, 25 %). Of its 1,192 `no spot` breaks, 377 had a
+leader's sale standing for half of the 15 min before; each of those sales would have been off the board 2 min
+before the break.
 
 ### What a sale leaves out
 
