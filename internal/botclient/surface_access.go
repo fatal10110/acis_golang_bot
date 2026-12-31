@@ -1315,6 +1315,9 @@ func (w *wantTotal) RoomLess(bot, less int32) bool {
 // Found returns the found of a wantTotal.
 func (w *wantTotal) Found() []int32 { return w.found }
 
+// Over returns the over of a wantTotal.
+func (w *wantTotal) Over() int32 { return w.over }
+
 // Price returns the price of a wantTotal.
 func (w *wantTotal) Price() int64 { return w.price }
 

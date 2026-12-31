@@ -219,7 +219,7 @@ type Market struct {
 	unclaimed map[int32]unclaimed
 	ownKeeps  bool
 	scrolls   map[int32][]int32
-	// inters are the scrolls of the ungraded intermediates (intermediates), built once.
+	// inters are the scrolls of the ungraded intermediates (intermediates), the process's table.
 	inters map[int32]bool
 }
 

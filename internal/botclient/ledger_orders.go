@@ -274,6 +274,14 @@ func orderSpots(spots []datapack.Spot, holds []npcSpot, open func(int) bool) []O
 	return out
 }
 
+// OrderSpotsOf are npc's spots among spots that open admits (all for a nil
+// open), in spot order, each with npc's share of its spawns and its event: nil
+// for none. A spot where npc's spawn entries count 0 is none of them. It reads
+// the index of spots that Ledger.Orders reads (spotsByNPC), not every spot.
+func OrderSpotsOf(spots []datapack.Spot, npc int32, open func(int) bool) []OrderSpot {
+	return orderSpots(spots, spotsByNPC(spots)[npc], open)
+}
+
 // spotMobLevel is npc's level among s's monsters, 0 for none.
 func spotMobLevel(s *datapack.Spot, npc int32) int {
 	for _, mob := range s.Monsters {
