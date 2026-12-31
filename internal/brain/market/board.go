@@ -63,10 +63,23 @@ func (m *Market) Board(now time.Time) *botclient.MarketView {
 // readBoard calls it when the board's version moved, which on a live board is mostly
 // for something else than a sell store: an owner whose rows are the cached ones keeps
 // them, their prices held anew as endListing holds them, and the market prices are
-// rebuilt only when some owner's rows changed, came or went (#1613).
+// rebuilt only when some owner's rows changed, came or went (#1613). While no sell
+// listing of the board changed since the last intake and the cache dropped none
+// (boardIntake), every board listing of the cache is the one the board still lists: their
+// prices are held anew and no listing of the board is read.
 func (m *Market) boardListings(now time.Time) {
 	p, k := m.policy(), &m.book
 	if p.ListingTTL <= 0 || p.MaxOverReference <= 0 || m.travel() == nil {
+		return
+	}
+	read := boardIntake{sell: m.board.SellVersion(), self: m.d.World.Self.ObjectID, maxOver: p.MaxOverReference}
+	if k.intake == read {
+		for owner, l := range k.byOwner {
+			if l.board {
+				m.holdPrices(l.rows, now)
+				k.byOwner[owner] = storeListing{rows: l.rows, read: now, board: true}
+			}
+		}
 		return
 	}
 	listed := make(map[int32]bool)
@@ -111,6 +124,8 @@ func (m *Market) boardListings(now time.Time) {
 	if changed {
 		m.priceListings()
 	}
+	// Set past every endListing above, which forgets it.
+	k.intake = read
 }
 
 // townListings are the market board's listings of kind (the brain's copy, readBoard) in

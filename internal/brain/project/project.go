@@ -118,6 +118,9 @@ type Project struct {
 	// scroll template to the recipes it teaches. Both are the process's (recipeindex): read only.
 	book    []int32
 	scrolls map[int32][]int32
+	// scrollSet is the templates of scrolls (recipeindex.Index.ScrollSet), which heldScrolls asks
+	// about every item: the process's, read only.
+	scrollSet recipeindex.Set
 	// last is the previous decision, which play time counts from.
 	last time.Time
 	// due is set by a supply trip's arrival in town: the visit's private request (Queue) is due.
@@ -308,6 +311,15 @@ func (p *Project) recipeScrolls() map[int32][]int32 {
 		p.scrolls = recipeindex.Of(p.travel()).Scrolls
 	}
 	return p.scrolls
+}
+
+// isRecipeScroll reports whether template t is a recipe scroll: a key of recipeScrolls, asked of a
+// set, as every item of the bag and the warehouse is (#1613).
+func (p *Project) isRecipeScroll(t int32) bool {
+	if p.scrollSet == nil {
+		p.scrollSet = recipeindex.Of(p.travel()).ScrollSet
+	}
+	return p.scrollSet.Has(t)
 }
 
 // End ends the open project as why says it completed (market's Hooks.EndProject: the order the

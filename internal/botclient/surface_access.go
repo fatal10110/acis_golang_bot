@@ -618,6 +618,16 @@ func (m *MarketView) Version() uint64 { return m.version }
 // by item then bot, their expiry left out.
 func (m *MarketView) Wants() []marketWant { return m.wants }
 
+// SellVersion returns the version of the board's last change of a sell
+// store's listing, as of the MarketView: two views of one board with the
+// same hold the same sell listings.
+func (m *MarketView) SellVersion() uint64 { return m.sellVersion }
+
+// WantOwners returns the owners of the wants of item, in the order of
+// Wants, an owner once a piece; nil for none. It is shared with every
+// reader of the view, which never writes to it.
+func (m *MarketView) WantOwners(item int32) []int32 { return m.wantOwners[item] }
+
 // MultisellPage
 
 // Bypasses returns the bypasses of a MultisellPage.

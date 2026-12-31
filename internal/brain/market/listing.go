@@ -13,6 +13,9 @@ import (
 type listings struct {
 	// byOwner are the lists read, by owner object id.
 	byOwner map[int32]storeListing
+	// intake is what the last intake of the board was made of (boardListings), the zero value
+	// once a listing was dropped since (endListing).
+	intake boardIntake
 	// faded are the templates whose last listing is gone, by template: its price, held
 	// for MarketPolicy.ListingTTL after it went so a gear goal does not flip with a store
 	// opening and closing.
@@ -37,6 +40,16 @@ type storeListing struct {
 type listingRow struct {
 	item, enchant, count int32
 	price                int64
+}
+
+// boardIntake is what an intake of the board's sell listings reads (boardListings), beside the
+// cache itself and what never changes (the travel map): the board's sell listings as of their last
+// change, the bot, whose store is left out, and the cap of a row (marketCap). The zero value is no
+// intake's, as a cap is above zero.
+type boardIntake struct {
+	sell    uint64
+	self    int32
+	maxOver int
 }
 
 // fadedPrice is the price of a template whose last listing is gone, held until until.
@@ -116,6 +129,9 @@ func (m *Market) ListingsTick(now time.Time) {
 // rebuilds the prices.
 func (m *Market) endListing(owner int32, now time.Time) {
 	k := &m.book
+	// Every drop, and every list read in a store window, comes through here: the next intake
+	// reads the board's listings again.
+	k.intake = boardIntake{}
 	l, ok := k.byOwner[owner]
 	if !ok {
 		return

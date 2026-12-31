@@ -97,7 +97,10 @@ The package builds `Action`s only; the kernel's one writer sends them.
 7. **What did not change is not taken again (#1613).** A board's version moves about seven times a second on a live
    fleet, mostly for wants, demand and claims. `boardListings` keeps an owner's cached rows when the list shows the
    same ones, holds their prices anew as before (`holdPrices`, so a held price ends when it did) and rebuilds the
-   market prices only when some owner's rows changed, came or went. The demand tick works out the board's hunt totals
+   market prices only when some owner's rows changed, came or went. The board's view also says at which version a
+   sell store's listing last changed (`MarketView.SellVersion`): while that, the bot's object id and its price cap are
+   those of the last intake and the cache has dropped no list since (`boardIntake`, forgotten in `endListing`), the
+   intake reads no listing of the board and only holds anew the prices of the cached board lists. The demand tick works out the board's hunt totals
    once for a view's version and the bot's object id (`huntTotals`) and counts the bag once a pass (`bag`); what a
    bot hunts, finds and takes first is as before. The tick asks whether a customer sale may post an item (`sells`,
    the keep set among it) only of the carried, unequipped parts of the drive (`noteHeldParts`), not of the whole bag,
