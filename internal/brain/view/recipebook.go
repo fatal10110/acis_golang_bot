@@ -73,6 +73,8 @@ type Shelf struct {
 	knowers map[int32]int
 	// needs are the items a recipe of the book takes and no 100 % recipe of the book makes.
 	needs map[int32]bool
+	// given reports whether a monster drops or spoils an item (Given), nil when not told.
+	given func(item int32) bool
 	// shot is set once the book holds a shot the workshop crafts (WorkshopShot).
 	shot   bool
 	isShot func(product int32) bool
@@ -117,6 +119,22 @@ func NewShelf(w *botclient.World, m *botclient.TravelMap, roster []botclient.Ros
 	return s
 }
 
+// Given is the shelf told which items a monster drops or spoils: on a full page it then also makes
+// room for an intermediate its book waits for that no monster gives (waits), however many other
+// workshops know it (#1614).
+func (s Shelf) Given(given func(item int32) bool) Shelf {
+	s.given = given
+	return s
+}
+
+// waits reports whether recipe id is of an intermediate the book can only wait for: the recipe never
+// fails, a recipe of the book takes its product and no 100 % recipe of the book makes it (needs),
+// and no monster gives it (Given).
+func (s Shelf) waits(id int32) bool {
+	r := s.recipes[id]
+	return r.SuccessRate >= 100 && s.needs[r.Product.ItemID] && s.given != nil && !s.given(r.Product.ItemID)
+}
+
 // Takes reports whether the workshop takes the scroll of recipe id. With a place left on its page it
 // does while fewer than EnoughKnowers other workshops know it; however many know it, it is still
 // taken when it is the workshop's first shot recipe (every workshop starts its Crystal D chain with
@@ -137,13 +155,13 @@ func (s Shelf) Takes(id int32) bool {
 }
 
 // Spare reports whether the book has no use for the scroll of recipe id (#1614): it holds the
-// recipe, or its page is full and EnoughKnowers other workshops or more know it, so the workshop
-// never makes room for it (MakesRoom) and no other full one does on the same count. It is narrower
+// recipe, or its page is full, EnoughKnowers other workshops or more know it and the book does not
+// wait for it (waits), so the workshop never makes room for it (MakesRoom). It is narrower
 // than !Takes, which also answers for a full page with no recipe to delete or a recipe above the
 // craft: both keep the scroll. An unknown recipe and the zero Shelf are not spare.
 func (s Shelf) Spare(id int32) bool {
 	r, ok := s.recipes[id]
-	return ok && (slices.Contains(s.held, id) || s.full[r.Dwarven] && s.knowers[id] >= EnoughKnowers)
+	return ok && (slices.Contains(s.held, id) || s.full[r.Dwarven] && s.knowers[id] >= EnoughKnowers && !s.waits(id))
 }
 
 // Full reports whether the dwarven (else common) page has no place left.
@@ -168,29 +186,31 @@ func (s Shelf) MakingRoom(keep func(id int32) bool, madeBy map[int32][]int32) Sh
 }
 
 // VictimsFor are the recipes the workshop may delete to learn recipe id: those of its full page
-// (MakingRoom) but the ones id's own chain needs, the book's only recipe of an item it takes.
+// (MakingRoom) but the ones id's own chain needs, the book's only recipe of an item it takes, and,
+// for an intermediate the book waits for (waits), the ones whose chain takes its product: the
+// pieces it is learned for.
 func (s Shelf) VictimsFor(id int32) []int32 {
 	r := s.recipes[id]
 	if len(s.victims[r.Dwarven]) == 0 {
 		return nil
 	}
-	chain := ChainItems(s.recipes, s.madeBy, id)
+	chain, waited := ChainItems(s.recipes, s.madeBy, id), s.waits(id)
 	return slices.DeleteFunc(slices.Clone(s.victims[r.Dwarven]), func(v int32) bool {
 		p := s.recipes[v].Product.ItemID
-		return chain[p] && s.makers[p] == 1
+		return chain[p] && s.makers[p] == 1 || waited && ChainItems(s.recipes, s.madeBy, v)[r.Product.ItemID]
 	})
 }
 
 // MakesRoom reports whether the workshop learns recipe id by deleting one: its page is full, the
 // book lacks id, the craft reaches its level now, fewer than EnoughKnowers other workshops know it
-// and the page has a recipe to delete for it (VictimsFor).
+// or the book waits for it (waits), and the page has a recipe to delete for it (VictimsFor).
 func (s Shelf) MakesRoom(id int32) bool {
 	r, ok := s.recipes[id]
 	if !ok || !s.full[r.Dwarven] || slices.Contains(s.held, id) {
 		return false
 	}
 	lvl := s.levels[r.Dwarven]
-	return lvl > 0 && r.Level <= lvl && s.knowers[id] < EnoughKnowers && len(s.VictimsFor(id)) > 0
+	return lvl > 0 && r.Level <= lvl && (s.knowers[id] < EnoughKnowers || s.waits(id)) && len(s.VictimsFor(id)) > 0
 }
 
 // ChainItems are the items the recipes of ids take, and down their whole chains the items every

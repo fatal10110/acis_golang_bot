@@ -10,7 +10,7 @@ import (
 
 // Room in a full recipe book (#1614, owner decision 2026-12-28; docs/new-brain/workshop.md). A
 // workshop with a full page deletes a recipe EnoughKnowers other workshops or more know, to learn a
-// short one it lacks: one deletion for one learn, the scroll in the bag first. What it never deletes
+// short one it lacks or an intermediate its book waits for that no monster gives: one deletion for one learn, the scroll in the bag first. What it never deletes
 // is keptRecipes; which one goes, the board's registry says under its lock
 // (StoreRegistry.HoldForget), so that two workshops never delete a recipe on the same count.
 //
@@ -163,6 +163,25 @@ func (w *Workshop) partItems() map[int32]bool {
 	return w.parts
 }
 
+// given reports whether a monster drops or spoils item (view.Shelf.Given). The travel map's drops
+// are read on first use.
+func (w *Workshop) given(item int32) bool {
+	if w.dropped == nil {
+		w.dropped = make(map[int32]bool)
+		for _, drops := range w.d.Cfg.Travel.Drops() {
+			for _, x := range drops {
+				w.dropped[x.Item()] = true
+			}
+		}
+	}
+	return w.dropped[item]
+}
+
+// newShelf is the workshop's book against the board's roster at now, before its deletions.
+func (w *Workshop) newShelf(now time.Time) view.Shelf {
+	return view.NewShelf(w.d.World, w.d.Cfg.Travel, w.d.Market.Board(now).Roster()).Given(w.given)
+}
+
 // makingRoom is shelf with the deletions of a full page (view.Shelf.MakingRoom), over the recipes
 // kept at now; fresh reads them anew. Before the roster settled (rosterSettle) it has none, so a full
 // page takes no scroll: none is bought, wanted, hunted or deleted for.
@@ -200,7 +219,7 @@ func (w *Workshop) Room(scroll int32) (victim int32, dwarven, ok bool) {
 	}
 	if reg := w.d.Cfg.Market; reg != nil {
 		now := w.now()
-		shelf := w.makingRoom(view.NewShelf(w.d.World, w.d.Cfg.Travel, w.d.Market.Board(now).Roster()), now, true)
+		shelf := w.makingRoom(w.newShelf(now), now, true)
 		for _, id := range ids {
 			// The make loop's plan is of the book as it was: nothing goes under it.
 			if !shelf.MakesRoom(id) || w.d.Crafting.Own() {
