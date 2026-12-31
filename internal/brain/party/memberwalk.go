@@ -67,7 +67,8 @@ func (p *Party) withLeader(at Point, now time.Time) bool {
 
 // MemberDeath is what the record of the bot's death at now adds for a bot of a bot
 // party, its leader or a join member, and for a join member still on its way to
-// one; nil for any other. It is death's Hooks.MemberWalk. Off: nil.
+// one; nil for any other. It is death's Hooks.MemberWalk. The fight log ends with
+// the life, whatever the death wrote. Off: nil.
 func (p *Party) MemberDeath(now time.Time) []any {
 	if !p.active() {
 		return nil
@@ -76,6 +77,7 @@ func (p *Party) MemberDeath(now time.Time) []any {
 	if view.InBotParty(p.w, p.slot()) {
 		attrs = append(attrs, p.fightAttrs(now)...)
 	}
+	p.fight = fightLog{}
 	return attrs
 }
 

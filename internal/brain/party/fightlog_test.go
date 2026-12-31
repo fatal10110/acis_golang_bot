@@ -1,6 +1,7 @@
 package party
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -64,6 +65,27 @@ func TestMemberDeathFight(t *testing.T) {
 			r.w.Apply(botclient.CharInfo{ObjectID: talbotID, Name: "Talbot"}, t0)
 			r.p.FoughtHit(talbotID, mateID, 0, sec(59))
 		}, want: map[string]any{"attackers": 0, "party_foes": ""}},
+		{name: "a player's hit is no attacker", run: func(r *srig) {
+			r.w.Apply(botclient.CharInfo{ObjectID: talbotID, Name: "Talbot"}, t0)
+			r.w.HitBy(talbotID, 10, sec(59))
+		}, want: map[string]any{"attackers": 0}},
+		{name: "a monster silent past the window is no attacker", run: func(r *srig) {
+			r.w.HitBy(mob(r, 1), 10, sec(30))
+		}, want: map[string]any{"attackers": 0}},
+		{name: "a hit and a cast before the bot is in a party", run: func(r *srig) {
+			r.w.Apply(botclient.PartySmallWindowDeleteAll{}, t0)
+			r.p.FoughtHit(mob(r, 1), selfID, 0, sec(59))
+			r.p.FoughtHit(selfID, selfID, 1015, sec(59))
+			r.window(selfID, row(mateID, "Mate", 70))
+		}, want: map[string]any{"party_foes": "", "self_cast": ""}},
+		{name: "a death outside the bot party ends the log", run: func(r *srig) {
+			r.p.FoughtHit(mateID, selfID, 1015, sec(10))
+			r.p.SetSlot(Command{})
+			r.p.MemberDeath(sec(20))
+			r.p.SetSlot(leadSlot("Mate Abel Beth"))
+		}, want: map[string]any{
+			"mates": "52 hp=100 mp=25 dist=2000 age=5s cast=|2 hp=0 mp=-1 dist=-1 age= cast=|30 hp=45 mp=60 dist=500 age=0s cast=",
+		}},
 		{name: "a monster back after the window starts anew", run: func(r *srig) {
 			id := mob(r, 1)
 			r.p.FoughtHit(id, selfID, 0, sec(30))
@@ -118,6 +140,47 @@ func TestMemberDeathFightBounds(t *testing.T) {
 	got, _ := memberDeathAttrs(t, r, at(time.Minute))["party_foes"].(string)
 	if foes := strings.Split(got, ","); len(foes) != foesMax || foes[0] != "self@-5s" {
 		t.Errorf("party_foes = %q, want %d of them, the first hit at 55 s dropped", got, foesMax)
+	}
+}
+
+// TestMemberDeathFightCasts holds that the record keeps at most castsMax casters,
+// the one that cast the longest ago making room: a mate replaced in a full party.
+func TestMemberDeathFightCasts(t *testing.T) {
+	r := fightRig(t)
+	mates := make([]botclient.PartyMember, castsMax-1)
+	for n := range mates {
+		id := int32(0x10000100 + n)
+		mates[n] = row(id, "Caster"+strconv.Itoa(n), 70)
+		mates[n].ClassID = int32(10 + n)
+	}
+	r.window(selfID, mates...)
+	cast := func(id int32, sec int) { r.p.FoughtHit(id, id, 1229, at(time.Duration(sec)*time.Second)) }
+	for n, m := range mates {
+		cast(m.ObjectID, 10+n)
+	}
+	cast(selfID, 30)
+	cast(mates[0].ObjectID, 31) // no longer the stalest, though the first one kept
+
+	last := &mates[len(mates)-1]
+	*last = row(0x10000200, "Newcomer", 70)
+	last.ClassID = 99
+	r.window(selfID, mates...)
+	cast(last.ObjectID, 40)
+
+	got := memberDeathAttrs(t, r, at(time.Minute))
+	list, _ := got["mates"].(string)
+	casts := map[string]string{}
+	for _, m := range strings.Split(list, "|") {
+		class, _, _ := strings.Cut(m, " ")
+		_, casts[class], _ = strings.Cut(m, "cast=")
+	}
+	for class, want := range map[string]string{"10": "1229>own@-29s", "11": "", "12": "1229>own@-48s", "99": "1229>own@-20s"} {
+		if casts[class] != want {
+			t.Errorf("class %s cast = %q, want %q (mates %q)", class, casts[class], want, list)
+		}
+	}
+	if got["self_cast"] != "1229>self@-30s" {
+		t.Errorf("self_cast = %v, want the bot's own kept", got["self_cast"])
 	}
 }
 

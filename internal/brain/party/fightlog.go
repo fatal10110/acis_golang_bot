@@ -109,7 +109,7 @@ func (l *fightLog) hit(id, on int32, now time.Time) {
 //   - self_cast: the bot's own last cast.
 //
 // A target reads "self" for the bot, "own" for the caster, a mate's class, "foe"
-// for a monster, else "other". The log ends with the life.
+// for a monster, else "other".
 func (p *Party) fightAttrs(now time.Time) []any {
 	w := p.w
 	label := func(id, caster int32) string {
@@ -176,7 +176,6 @@ func (p *Party) fightAttrs(now time.Time) []any {
 		"attackers", attackers, "party_foes", strings.Join(on, ","),
 		"mates", strings.Join(mates, "|"), "self_cast", lastCast(w.Self.ObjectID),
 	}
-	p.fight = fightLog{}
 	return attrs
 }
 

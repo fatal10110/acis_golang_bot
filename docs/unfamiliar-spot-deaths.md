@@ -1640,4 +1640,3 @@ Deaths at an open stay a party hour:
 - The logs hold neither the monsters on the party, nor where the mates stood, nor what the healer
   cast. So no change of the party's play was made; `bot: died` now says them (docs/parties/members.md,
   "The fight in a death record").
-
