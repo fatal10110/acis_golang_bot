@@ -221,8 +221,8 @@ func (m *Market) stocked(p botclient.DemandPiece) bool {
 
 // itemOffers are what the buyers of item in town offer at now, by buyer: the customers but
 // the bot whose demand piece of it has a pays and is not stocked, and the workshops of town
-// (a listing or a roster entry there) that want it, a customer its pays, a workshop its
-// want's price.
+// (a listing or a roster entry there) that want it and have the load for it (WantPiece.Full,
+// #1719), a customer its pays, a workshop its want's price.
 func (m *Market) itemOffers(item int32, town int, now time.Time) map[int32]int64 {
 	v, self := m.readBoard(now), m.d.World.Self.ObjectID
 	offers := make(map[int32]int64)
@@ -236,7 +236,7 @@ func (m *Market) itemOffers(item int32, town int, now time.Time) map[int32]int64
 			slices.ContainsFunc(v.Roster(), func(e botclient.RosterEntry) bool { return e.Town() == town && e.Owner() == o })
 	}
 	for _, w := range v.Wants() {
-		if w.Item() == item && w.Owner() != self && w.Price() > 0 && inTown(w.Owner()) {
+		if w.Item() == item && w.Owner() != self && w.Price() > 0 && !w.Full() && inTown(w.Owner()) {
 			offers[w.Owner()] = max(offers[w.Owner()], w.Price())
 		}
 	}
