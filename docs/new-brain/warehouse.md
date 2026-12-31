@@ -117,7 +117,9 @@ All nil-safe, off answers as the zero value: `Running`, `OpenDue`, `RetryAt`, `F
 and `Clan` (the statuses, by value), the queue (`Put`, `Ahead`, `Pending`), `StartPrivate`,
 `CancelPrivate`, `NoPrivate` and `MarkNoPrivate` (valuables hands in its marks), `Step` (the
 valuables' round steps the request under its own rule), `Stored` and `Stash` (the status and spots
-hooks), `StashRows`, `HasStash`, `StashOpen`, `StashArrival`. The queue types are the package's
+hooks), `StashRows`, `HasStash`, `StashOpen`, `StashArrival`, `Spare` (whether stock the bot
+keeps only to sell may be banked: not worn, not used, no valuable; the workshop's unload, #1725,
+`workshop.md`). The queue types are the package's
 (`Queue`, `Source`: `SourceLook` to `SourceWorkshop`); the requests, outcomes and statuses stay
 botclient's (the persona's `Want` and the status speak them).
 
