@@ -1594,3 +1594,49 @@ other stays hold at the stay's start are taken as a claim takes them. The two pi
   claim takes a spot no bot holds first). A split run would settle it.
 - **Open on #1572:** the early deaths, the deaths at demand spots over 5 kills (the larger part), and the
   one attacker the reading takes.
+
+## A party's deaths at its own spot (#1738; new brain only)
+
+Nights 6 (build 1d1635a) and 7 (build db26cd5), bots whose last party order is `join` or `lead`,
+`godard04_2416` left out (#1688). **At its spot** is within 2,500 of the party leader's open stay, or,
+with none open, of the spot the leader last routed to. A **near** spot is one whose highest monster is
+at most 8 levels below the leader (`spots-final.json`); hardly any stay is between 4 and 15 levels
+below, so the two bands are apart.
+
+### The spot's level is the largest cause
+
+Stays of `outcomes.jsonl` with a party of 2 or more at arrival; the deaths here are the leader's own.
+
+| | night 6 near | night 6 low | night 7 near | night 7 low |
+| --- | --- | --- | --- | --- |
+| stays | 76 | 1,928 | 188 | 3,156 |
+| hours | 11 | 451 | 26 | 889 |
+| leader deaths an hour | 3.28 | 0.10 | 3.64 | 0.12 |
+| exp an hour of stay | 18.7M | 15.2M | 16.0M | 15.6M |
+| kills an hour | 42 | 100 | 36 | 102 |
+| model seconds to die, median | 62 | 633 | 68 | 500 |
+| model seconds a kill, median | 34 | 6 | 35 | 7 |
+
+Near spots take 148 of 341 (night 6) and 278 of 592 (night 7) deaths of bots at a party's spot. This
+is the choice of the spot (`internal/brain/spots/`, #1591), not the party's play.
+
+### The play, with the bands apart
+
+Deaths at an open stay a party hour:
+
+| | night 6 near / low | night 7 near / low |
+| --- | --- | --- |
+| first minute | 21.7 / 0.07 | 10.8 / 0.04 |
+| minutes 1 to 4 | 14.2 / 0.12 | 13.6 / 0.26 |
+| minutes 4 to 16 | 6.5 / 0.19 | 6.3 / 0.28 |
+| later | 6.0 / 0.18 | 3.5 / 0.16 |
+| a healer-class bot in the party | 8.7 / 0.14 | 8.3 / 0.19 |
+| none | 10.8 / 0.23 | 6.3 / 0.22 |
+
+- The deaths of the first minutes are the near stays, short because they end in a death. A low spot has
+  no early peak, so the logs give no support to waiting longer for all before the first pull.
+- At a low spot most deaths are single (74 of 81 episodes on night 6, 177 of 192 on night 7) with no
+  mate already dead (83 of 88, 182 of 209).
+- The logs hold neither the monsters on the party, nor where the mates stood, nor what the healer
+  cast. So no change of the party's play was made; `bot: died` now says them (docs/parties/members.md,
+  "The fight in a death record").

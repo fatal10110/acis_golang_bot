@@ -125,6 +125,9 @@ type Party struct {
 	fare   fareSide
 	// member is where a join member has stood against its leader (memberwalk.go).
 	member memberWalk
+	// fight is what a bot of a bot party saw of its party's fight, read by its
+	// death record (fightlog.go).
+	fight fightLog
 }
 
 // New is the party of the bot in d.World. The holds are made here: kit.Holds
