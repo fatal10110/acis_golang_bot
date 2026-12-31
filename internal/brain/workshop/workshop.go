@@ -234,6 +234,8 @@ type Workshop struct {
 	// travel map's recipe parts, built on first use.
 	kept  keptCache
 	parts map[int32]bool
+	// dropped are the items a monster drops or spoils (given), built on first use.
+	dropped map[int32]bool
 	// craftHold is until when the craft breaker holds the craft step.
 	craftHold time.Time
 	// settled is from when a recipe may be deleted (rosterSettle), set by Start.

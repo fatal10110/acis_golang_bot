@@ -258,5 +258,5 @@ func (w *Workshop) Shelf() view.Shelf {
 		return view.Shelf{}
 	}
 	now := w.now()
-	return w.makingRoom(view.NewShelf(w.d.World, w.d.Cfg.Travel, w.d.Market.Board(now).Roster()), now, false)
+	return w.makingRoom(w.newShelf(now), now, false)
 }

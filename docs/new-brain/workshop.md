@@ -71,13 +71,14 @@ workshops know the recipe (the recipe drive's count, `botparty.DriveKnowers`, `v
 Past two it still takes two kinds: a shot recipe while the book holds none (every workshop starts its
 Crystal D chain with one, `Project.HandoverOrder`), and a 100 % recipe of an intermediate a recipe of
 its book needs and none of its recipes makes (the craft plans intermediates from the own book only,
-`craftplan.Shortfall`). A full page takes neither: it takes only what the workshop makes room for.
+`craftplan.Shortfall`). A full page takes only what the workshop makes room for.
 
 ### Making room (owner decision 2026-12-28)
 
 A workshop with a full page deletes one recipe to learn one (`workshop/forget.go`). All of these hold:
 
-- the new recipe is one it lacks, its craft reaches it now, and fewer than two other workshops know it;
+- the new recipe is one it lacks, its craft reaches it now, and fewer than two other workshops know it, or
+  the book waits for it (below), however many know it;
 - the recipe that goes is on the same page and two or more other workshops' roster books hold it
   (bots online now), so two copies always stay; of several, the one the most know;
 - the scroll is in the bag before the deletion (`Workshop.Room` is asked by the recipe errand just
@@ -88,6 +89,20 @@ A workshop with a full page deletes one recipe to learn one (`workshop/forget.go
   looks short (the home run of 2026-12-28: 28 of the first 73 deletions made room for a recipe more
   than three of the 30 workshops knew). Until then a full page takes no scroll, so none is bought,
   wanted, hunted or deleted for. A bot that restarts alone waits too.
+
+**An intermediate the book waits for.** A full page also makes room for a 100 % recipe of an intermediate
+that a recipe of the book takes, no 100 % recipe of the book makes and no monster drops or spoils
+(`view.Shelf.Given`, `Workshop.given`, the travel map's drops). Only a craft gives such an item, and a
+workshop crafts intermediates from its own book: in the night run of 2026-12-30 Silver Mold, Varnish of
+Purity, Mithril Alloy and Blacksmith's Frame were each known by two to four workshops, so no full book
+asked for their scrolls, and no knower of a C-grade armor piece could make all it takes. An intermediate
+that monsters drop is bought or hunted, not learned on a full page. The deletion's rules are the same, and
+one more: a recipe whose chain takes the new recipe's product never goes (`view.Shelf.VictimsFor`), for
+it is what the intermediate is learned for. A two-level chain fills one level at a time: the Frame first,
+then, the Frame's materials now the book's own needs, the Silver Mold and the Varnish. The scroll asked
+for is still the one of `view.ChainScrolls`, one a plan. No bound is set on how many workshops learn one:
+each needs it in its own book, and each deletion still leaves two copies of what goes. Selling a surplus
+of intermediates (#1593) is not built.
 
 A page with places left does not wait: it takes a short scroll from the start, though the count may be
 short then too. Such a buy costs the scroll and a free place and deletes nothing; holding it back would
@@ -132,7 +147,7 @@ want on the board), then the lowest template.
 | `Workshop.Learn`, `Learnable` | a carried scroll, and a project's hand-over, with a full page too when it makes room |
 | `Workshop.passedScrolls` (`rosterSkips`) | the roster entry lists every scroll with no recipe taken (a full page: all but those it makes room for), so the sellers of **both** brains name it for no other; read again every `demandGap`, at once when the book or its room changed |
 | `Market.wantPieces`, `planWorkshopWants` (`Hooks.Shelf`) | no want of a scroll it does not take; the errand buys one scroll a plan for a full page, the chain's intermediate first |
-| `Workshop.SpareScroll` (read with `passedScrolls`) | the sell store of products lists a carried scroll each of whose recipes is in the book, or is on a full page and known by `EnoughKnowers` other workshops (`view.Shelf.Spare`): one its own rule never deletes for, and no other full workshop buys on the same count. A full page with no recipe to delete, or a recipe above the craft, keeps the scroll while fewer others know it |
+| `Workshop.SpareScroll` (read with `passedScrolls`) | the sell store of products lists a carried scroll each of whose recipes is in the book, or is on a full page, known by `EnoughKnowers` other workshops and not waited for (`view.Shelf.Spare`): one its own rule never deletes for, and no other full workshop buys on that count. A full page with no recipe to delete, or a recipe above the craft, keeps the scroll while fewer others know it |
 | `Spots.unheld` (`Hooks.Shelf`) | a scroll it does not take is not hunted and not among the published hunt targets |
 | `Market.driveAsk` | a full dwarven page is left out of `DriveBoard.Assign` unless its entry is a new brain's that does not skip one of the asks |
 | `Project.saleOwners`, `dead` | a roster entry whose book has no place is named by no post, but a new brain's (`ReadsDrive`) whose skips lack the scroll |
