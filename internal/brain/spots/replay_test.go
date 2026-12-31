@@ -155,7 +155,7 @@ func TestReplayThinSpots(t *testing.T) {
 					continue
 				}
 				s.price = rl.price
-				pickAt, path, low := replayPick(s, spots, b, now, !rl.byWorth)
+				pickAt, path, low := replayPick(s, spots, b, now, !rl.byWorth, demandKills)
 				k := key{si, ri, b.Brain}
 				if res[k] == nil {
 					res[k] = &tally{}
@@ -193,25 +193,26 @@ func TestReplayThinSpots(t *testing.T) {
 
 // stay is one line of outcomes.jsonl.
 type stay struct {
-	Spot      string  `json:"spot"`
-	X         int32   `json:"x"`
-	Y         int32   `json:"y"`
-	Class     int32   `json:"class"`
-	Level     int32   `json:"level"`
-	Role      string  `json:"role"`
-	Margin    float64 `json:"margin"`
-	Party     int     `json:"party"`
-	Minutes   float64 `json:"minutes"`
-	Deaths    int     `json:"deaths"`
-	Kills     int     `json:"kills"`
-	Adena     float64 `json:"adena"`
-	Exp       float64 `json:"exp"`
-	Beside    bool    `json:"beside"`
-	Earning   bool    `json:"earning"`
-	Lower     bool    `json:"lower"`
-	Brain     string  `json:"brain"`
-	ModelKill float64 `json:"model_kill_seconds"`
-	ModelDie  float64 `json:"model_die_seconds"`
+	Start     time.Time `json:"start"`
+	Spot      string    `json:"spot"`
+	X         int32     `json:"x"`
+	Y         int32     `json:"y"`
+	Class     int32     `json:"class"`
+	Level     int32     `json:"level"`
+	Role      string    `json:"role"`
+	Margin    float64   `json:"margin"`
+	Party     int       `json:"party"`
+	Minutes   float64   `json:"minutes"`
+	Deaths    int       `json:"deaths"`
+	Kills     int       `json:"kills"`
+	Adena     float64   `json:"adena"`
+	Exp       float64   `json:"exp"`
+	Beside    bool      `json:"beside"`
+	Earning   bool      `json:"earning"`
+	Lower     bool      `json:"lower"`
+	Brain     string    `json:"brain"`
+	ModelKill float64   `json:"model_kill_seconds"`
+	ModelDie  float64   `json:"model_die_seconds"`
 }
 
 func (s stay) ratio() float64 { return s.ModelDie / s.ModelKill }
@@ -455,9 +456,10 @@ func logCalibration(t *testing.T, cs []calibration) {
 }
 
 // replayPick is claimSpot's choice of a solo bot standing where the stay was: the spots of its level
-// and the demand spots ranked together, else claimLower's order. It returns the spot and the path,
+// and the demand spots ranked together, else claimLower's order. A demand spot leaves the bot kills
+// kills (demandLasts; 0: no floor). It returns the spot and the path,
 // "own", "demand", "lower" or "none", and the demand spots it ranked (none for a bot with no want).
-func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bool) (int, string, []Cand) {
+func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bool, kills float64) (int, string, []Cand) {
 	level := int(b.Level)
 	far := float64(max(s.p.Spots.MaxTravel, s.p.Spots.Wander))
 	var own, low, lower []Cand
@@ -473,7 +475,7 @@ func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bo
 			own = append(own, c)
 		case s.lowerFits(sp, now):
 			lower = append(lower, c)
-			if s.demandSource(sp) && s.readFits(sp, now) {
+			if s.demandSource(sp) && s.readFits(sp, now) && s.lastsKills(sp, kills, now) {
 				low = append(low, c)
 			}
 		}

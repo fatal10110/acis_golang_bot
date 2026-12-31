@@ -1510,3 +1510,83 @@ and 3.8 %).
 - **It does little for the town bots.** Their lower spots that pay mostly lie past the same monsters.
 - The replacement is assumed to die as other `lower` claims do; no run has walked one taken this way. A
   later run's `kept: safe lower` lines say it.
+
+## The thin demand claim (#1572, the first minutes; new brain only)
+
+Nights 6 (build 1d1635a) and 7 (build db26cd5), solo stays of the new brain, `godard04_2416` left out
+(#1688). An early death is one in a stay of under 5 minutes; a good stay lasts 15 minutes or more with no
+death, at a spot with an early death. The claim kind is that of the last `spots: route` line for the spot.
+
+### The early deaths
+
+| night | claim | early deaths | die/kill at arrival, median: early / good | seconds to die, median: early / good |
+| --- | --- | --- | --- | --- |
+| 7 | demand | 286 | 7.2 / 12.1 | 147 / 181 |
+| 7 | pick (own level) | 107 | 2.6 / 3.1 | 103 / 111 |
+| 7 | lower | 19 | 4.5 / 11.3 | 188 / 158 |
+| 6 | demand | 158 | 6.6 / 11.4 | 149 / 167 |
+| 6 | pick (own level) | 50 | 2.7 / 4.1 | 106 / 141 |
+| 6 | lower | 4 | 4.2 / 8.0 | 164 / 187 |
+
+- A first death comes 122 and 132 s after arrival at the median, 39 and 36 s at the tenth percentile.
+- Warcryers (145 and 63) and Bounty Hunters (70 and 44) lead.
+- The `pick` deaths are at the zero-pay own-level spots: which of them a bot takes is #1688's question.
+
+### What the reading misses
+
+- **Several attackers at once.** The mean reading reads one. The HP lost a combat minute, taken over the
+  seconds the model gave the bot to die, is 7,364 HP at the median of the early-death demand stays and
+  2,255 at that of the good stays at the same spots (8,188 and 2,382 on night 6): about 3 times the damage.
+  In the death lines of night 7 (408 joined) the last attacker is another kind of monster than the killer
+  in 35 %, the killer is not of the spot in 22 %, and 38 % of the stays had no kill at all.
+- **The spot's own pack.** `ReadAdded` counts one monster of it. A demand spot with no neighbor monsters,
+  where it adds next to nothing, dies more at the same reading: under 4 kills 3.65 against 1.96 an hour,
+  4 to 6 kills 1.94 against 1.08 (night 7).
+- **Not the arrival after a death**: none of the 408 came within a minute of the account's last death, 5
+  within 5 minutes (2 % of all stays do).
+- **Not the level**: stays 30 or more levels over the spot's highest monster die 0.07 and 0.04 an hour.
+- **Monsters that call others** do not tell the spots apart: every demand spot of the nights has a clan
+  call range.
+- **Buffs, HP and MP on arrival** are in no log.
+
+### The rule
+
+A solo bot claims a lower spot for a want only where the mean reading leaves it 5 kills
+(`demandKills`, `Spots.demandLasts`, in `DemandFits` alone). The fallback (`lowerFits`), a held spot
+(`DemandReadFits`), parties and the spots of the bot's level are as before. The floor is on the mean, not
+on `ReadAdded`: the mean at arrival tells the deaths apart at no cost in exp; `ReadAdded` rebuilt from the
+replay's stats and the seconds to die alone tell them apart alike, but refuse better-paying spots.
+
+### The replay
+
+`TestReplayDemandKills` (`internal/brain/spots/replay_demand_test.go`). Refused stays are the demand stays
+whose recorded die/kill is under the floor. The pick from the stay's place takes another spot; its deaths
+are the night's deaths an hour at its die/kill, over the refused hours.
+
+| night | floor | refused stays | hours | deaths | the pick takes: demand / lower / own / none | deaths there | avoided |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 7 | 3.5 | 159 | 19 | 62 | 144 / 8 / 3 / 4 | 14 | 48 |
+| 7 | 4 | 299 | 37 | 98 | 259 / 19 / 6 / 15 | 25 | 73 |
+| 7 | **5** | 660 | 102 | 188 | 515 / 64 / 10 / 71 | 59 | 129 |
+| 7 | 6 | 966 | 149 | 242 | 765 / 107 / 10 / 84 | 78 | 164 |
+| 6 | 3.5 | 77 | 9 | 31 | 69 / 1 / 3 / 4 | 7 | 24 |
+| 6 | 4 | 150 | 23 | 67 | 133 / 2 / 5 / 10 | 15 | 52 |
+| 6 | **5** | 332 | 56 | 105 | 267 / 26 / 7 / 32 | 27 | 78 |
+| 6 | 6 | 514 | 97 | 144 | 425 / 50 / 7 / 32 | 41 | 103 |
+
+Exp and adena, the refused stays against the same accounts' kept demand stays over the same hours (floor
+5):
+
+| night | hours | deaths | exp | adena |
+| --- | --- | --- | --- | --- |
+| 7 | 89 | 159 against 29 | 208M against 194M | 177M against 148M |
+| 6 | 42 | 79 against 12 | 49M against 86M | 82M against 78M |
+
+- **Saved.** 129 of night 7's demand deaths and 78 of night 6's, about 1 in 5.
+- **Exp.** -14M on night 7 (0.3 % of the demand stays' exp), +37M on night 6 (1.5 %). Adena -29M and -4M.
+- **Claims given up.** A pick that takes no demand spot: 145 of 10,063 demand stays and 65 of 6,130.
+- **5 and not 6.** 5 avoids three quarters of what 6 does and refuses two thirds of the stays.
+- `none` is the replay's stand-in stats failing the spot the bot farmed. The floor leaves no bot without a
+  spot: the refused spot is still a fallback (`claimLower`) when nothing else is.
+- **Not covered.** The deaths at demand spots over 5 kills, the larger part, and the count of attackers the
+  reading takes: #1572 stays open.

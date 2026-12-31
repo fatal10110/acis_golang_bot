@@ -86,7 +86,7 @@ func TestReplayEscortPrice(t *testing.T) {
 			var picks [2]escortPick
 			for k, price := range prices {
 				s.price = price
-				i, path, _ := replayPick(s, spots, b, t0, false)
+				i, path, _ := replayPick(s, spots, b, t0, false, demandKills)
 				p := escortPick{i: i, path: path}
 				if path != "none" {
 					sp := &spots[i]
