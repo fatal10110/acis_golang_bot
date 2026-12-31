@@ -51,6 +51,14 @@ func TestMemberDeathWalk(t *testing.T) {
 			r.p.MemberDeath(at(time.Second))
 			tick(r, far, at(30*time.Second))
 		}, want: map[string]any{"was_with_leader": true, "walk": walkReturning}},
+		{name: "a corpse beside its leader has not walked back to it", run: func(r *srig) {
+			tick(r, near, t0)
+			r.w.Apply(botclient.Die{ObjectID: selfID}, at(time.Second))
+			r.p.MemberDeath(at(time.Second))
+			tick(r, near, at(2*time.Second))
+			r.w.Apply(botclient.Revive{ObjectID: selfID}, at(20*time.Second))
+			tick(r, far, at(30*time.Second))
+		}, want: map[string]any{"was_with_leader": true, "walk": walkReturning}},
 		{name: "back with its leader after a death", run: func(r *srig) {
 			r.p.MemberDeath(at(time.Second))
 			tick(r, near, at(2*time.Second))

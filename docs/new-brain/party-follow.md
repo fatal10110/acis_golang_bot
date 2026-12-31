@@ -154,8 +154,8 @@ adds (one line a death, `memberwalk.go`):
 | --- | --- |
 | `join_leader` | the leader the slot names |
 | `leader_dist`, `leader_pos_age` | how far off it was (-1 unknown) and how old that position is (`0s`: in sight) |
-| `join_age`, `seated_age` | how long the slot has named it, and the bot has been in the party under it (empty: not seated) |
-| `was_with_leader` | whether the bot stood within `GatherRange` of it at any time since the join |
+| `join_age`, `seated_age` | how long the slot has named it in this session (the slot itself may be older), and the bot has been in the party under it (empty: not seated) |
+| `was_with_leader` | whether the bot stood within `GatherRange` of it, alive, at any time since the join |
 | `walk` | `with` (within `GatherRange`), `behind` (was, this life), `returning` (not since its death), `joining` (never yet) |
 | `walk_rule`, `walk_rule_ago` | the last rule of this life that says what the bot was on: none that answers a fight, a heal, a mate or a message (`death/trail.go`) |
 

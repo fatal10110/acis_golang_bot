@@ -6,7 +6,6 @@ package party
 
 import (
 	"math"
-	"strings"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -25,8 +24,8 @@ type memberWalk struct {
 	leader string    // "" with no join slot
 	joined time.Time // the first decision that found the slot naming leader
 	seated time.Time // since when the bot has been in a party under it; zero while not
-	// near is set once the bot stands within GatherRange of the leader, and cleared
-	// by its death; ever stays set for as long as the join does.
+	// near is set once the bot stands within GatherRange of the leader alive, and
+	// cleared by its death; ever stays set for as long as the join does.
 	near, ever bool
 	died       bool // died since the join
 }
@@ -37,7 +36,7 @@ func (p *Party) trackMember(now time.Time) {
 	slot, m := p.slot(), &p.member
 	name := ""
 	if slot.Kind == botclient.CommandJoin {
-		name, _, _ = strings.Cut(slot.Arg, " ")
+		name = slotLeader(slot)
 	}
 	if name != m.leader {
 		*m = memberWalk{leader: name, joined: now}
@@ -52,7 +51,8 @@ func (p *Party) trackMember(now time.Time) {
 	if m.seated.IsZero() {
 		m.seated = now
 	}
-	if at, _, ok := p.mateAt(p.w.Party.LeaderID, now); ok && p.withLeader(at, now) {
+	// A corpse beside its leader has not walked back to it: the rules run while dead.
+	if at, _, ok := p.mateAt(p.w.Party.LeaderID, now); ok && !p.w.Self.Dead && p.withLeader(at, now) {
 		m.near, m.ever = true, true
 	}
 }
