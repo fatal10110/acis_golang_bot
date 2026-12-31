@@ -440,10 +440,11 @@ func (s *Spots) claimOwn(here walk.NavPoint, now time.Time) bool {
 
 // logNoBandSpot logs that the leader found no spot of its members' band to claim
 // from where it stands and no trip (#849): its band, the spot it farms instead
-// and refused, the counts of what refused the band's spots (bandRefusals), at
-// INFO while it farms none, else at DEBUG. claimSpot runs it once per spotRetry
-// at most (retryAt).
-func (s *Spots) logNoBandSpot(now time.Time, refused []any) {
+// and refused, the counts of what refused the band's spots (refused, of
+// bandRefusals), at INFO while it farms none, else at DEBUG; the counts are
+// asked for only for a line the logger writes. claimSpot runs it once per
+// spotRetry at most (retryAt).
+func (s *Spots) logNoBandSpot(now time.Time, refused func() []any) {
 	lo, hi, band := s.fitBand()
 	v, level := &s.visit, slog.LevelDebug
 	spot := ""
@@ -452,8 +453,12 @@ func (s *Spots) logNoBandSpot(now time.Time, refused []any) {
 	} else {
 		level = slog.LevelInfo
 	}
-	s.logger().Log(context.Background(), level, "party leader: no spot of its band in reach, no trip",
-		append([]any{"lo", lo, "hi", hi, "band", band, "spot", spot, "beside", v.beside, "retry", v.retryAt.Sub(now)}, refused...)...)
+	log := s.logger()
+	if !log.Enabled(context.Background(), level) {
+		return
+	}
+	log.Log(context.Background(), level, "party leader: no spot of its band in reach, no trip",
+		append([]any{"lo", lo, "hi", hi, "band", band, "spot", spot, "beside", v.beside, "retry", v.retryAt.Sub(now)}, refused()...)...)
 }
 
 // claimLower is pickSpot's fallback for a bot with no spot of its level to

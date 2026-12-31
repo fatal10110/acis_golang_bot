@@ -5,9 +5,10 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// bandRefusals are the counts of the leader's band line (logNoBandSpot, #1373):
+// bandRefusals counts for the leader's band line (logNoBandSpot, #1373):
 // how many spots of the map fit the levels lo to hi of its band by level
 // (band_spots) and how many of them the pick from here refuses at each step of
 // its scan. Each spot is counted once, by the first step that refuses it, in the
@@ -30,23 +31,30 @@ import (
 // The trip, which the pick asked for before and which planned none, is read by
 // two more, outside the sum:
 //   - far_fit: how many of the far spots are open, not covered and pass the
-//     model (bandPackFits), a trip's goals; 0 is no trip at any price. The bars
-//     are not asked of them;
+//     model (bandPackFits). The bars are not asked of them. A trip's goals may
+//     also be spots counted under nav (no walk from here, but a gatekeeper may
+//     land beside them), so only with both 0 has no trip a goal;
 //   - gates: the gatekeepers within MaxTravel in straight line, where a trip's
 //     first walk may end (trip's SearchPath); 0 is no trip from here.
 //
 // It asks of a spot in reach only what the scan asked of it, and of a far one
 // only what reads no pick state, so it changes nothing the pick reads (the fleet
 // bar records a refusal once a spot). It must run before claimOwn or leaveSpot
-// change what the bot holds. It runs within the pick's memo, which holds the
-// terms of the spots the scan and the trip's search already worked out.
-func (s *Spots) bandRefusals(here walk.NavPoint, now time.Time) []any {
+// change what the bot holds, and within the pick's memo, which holds the terms
+// of the spots the scan and the trip's search already worked out.
+//
+// It returns the line's attributes, to be asked for only for a line that is
+// written and before the pick's memo is closed: far_fit runs the model over the
+// far spots, which nothing else in the pick need have asked, so it waits until
+// then. It reads nothing claimOwn or leaveSpot change.
+func (s *Spots) bandRefusals(here walk.NavPoint, now time.Time) (attrs func() []any) {
 	v, p, self := &s.visit, &s.p.Spots, &s.w.Self
 	lo, hi, _ := s.fitBand()
 	far := max(float64(p.MaxTravel), float64(p.Wander))
 	var n struct {
-		spots, held, route, avoided, far, farFit, closed, covered, model, member, bars, nav, gates int
+		spots, held, route, avoided, far, closed, covered, model, member, bars, nav, gates int
 	}
+	var farSpots []*datapack.Spot
 	spots := s.registry().Spots()
 	for i := range spots {
 		sp := &spots[i]
@@ -67,9 +75,7 @@ func (s *Spots) bandRefusals(here walk.NavPoint, now time.Time) []any {
 			continue
 		case math.Sqrt(float64(horizontal2(here.At, Point{X: sp.Center.X, Y: sp.Center.Y}))) > far:
 			n.far++
-			if s.spotOpen(sp, now) && !v.pack.covers(sp, int(self.Level), self.RunSpeed, now) && s.bandPackFits(sp, lo, hi, now) {
-				n.farFit++
-			}
+			farSpots = append(farSpots, sp)
 			continue
 		case !s.spotOpen(sp, now):
 			n.closed++
@@ -104,9 +110,17 @@ func (s *Spots) bandRefusals(here walk.NavPoint, now time.Time) []any {
 			}
 		}
 	}
-	return []any{
-		"band_spots", n.spots, "held", n.held, "route", n.route, "avoided", n.avoided, "far", n.far, "closed", n.closed,
-		"covered", n.covered, "model", n.model, "member", n.member, "bars", n.bars, "nav", n.nav,
-		"far_fit", n.farFit, "gates", n.gates,
+	return func() []any {
+		farFit := 0
+		for _, sp := range farSpots {
+			if s.spotOpen(sp, now) && !v.pack.covers(sp, int(self.Level), self.RunSpeed, now) && s.bandPackFits(sp, lo, hi, now) {
+				farFit++
+			}
+		}
+		return []any{
+			"band_spots", n.spots, "held", n.held, "route", n.route, "avoided", n.avoided, "far", n.far, "closed", n.closed,
+			"covered", n.covered, "model", n.model, "member", n.member, "bars", n.bars, "nav", n.nav,
+			"far_fit", farFit, "gates", n.gates,
+		}
 	}
 }
