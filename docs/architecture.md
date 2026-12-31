@@ -247,7 +247,8 @@ run (`swarm.go`, `ui.go`) adds the rest. Each piece has one owner.
   (`-nav-lru-bytes`) holds recently planned route pieces. Geodata never lands on the Go heap
   ([D13](decisions.md#d13-bots-find-their-own-routes)).
 - **Game data:** the datapack tables, the travel map between towns, and the registry of farming
-  spots, which caps how many bots share a spot.
+  spots, which caps how many bots share a spot. The new brain derives its recipe index (recipe
+  scrolls to the recipes they teach) from the travel map once (`internal/brain/recipeindex`).
 - **Coordination between bots:** the store registry and advertising limits, the clan crafting
   board, claims on party slots and ground items, and duel challenge holds.
 - **GM authority:** a fixed list of GM ids, or a lookup in the game database.

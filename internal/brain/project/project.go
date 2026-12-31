@@ -2,7 +2,6 @@ package project
 
 import (
 	"log/slog"
-	"maps"
 	"slices"
 	"time"
 
@@ -11,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/recipeindex"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
@@ -115,7 +115,7 @@ type Project struct {
 	judged   map[int32]score
 	judgedAt time.Time
 	// book is every recipe id, the book a project's chain is planned with; scrolls maps each recipe
-	// scroll template to the recipes it teaches.
+	// scroll template to the recipes it teaches. Both are the process's (recipeindex): read only.
 	book    []int32
 	scrolls map[int32][]int32
 	// last is the previous decision, which play time counts from.
@@ -301,17 +301,11 @@ func (p *Project) carriedRecipes() []int32 {
 	return slices.Compact(out)
 }
 
-// recipeScrolls maps the travel map's recipe scroll templates to the recipes each teaches, built
-// once.
+// recipeScrolls maps the travel map's recipe scroll templates to the recipes each teaches: the
+// process's table (recipeindex), read only.
 func (p *Project) recipeScrolls() map[int32][]int32 {
 	if p.scrolls == nil {
-		p.scrolls = make(map[int32][]int32)
-		recipes := p.travel().Recipes()
-		for _, id := range slices.Sorted(maps.Keys(recipes)) {
-			if s := recipes[id].ScrollID; s != 0 {
-				p.scrolls[s] = append(p.scrolls[s], id)
-			}
-		}
+		p.scrolls = recipeindex.Of(p.travel()).Scrolls
 	}
 	return p.scrolls
 }
@@ -435,10 +429,11 @@ func (p *Project) input(inv, stock map[int32]int64) craftplan.Input {
 	}
 }
 
-// recipeBook is every recipe id of the datapack, ascending, built once.
+// recipeBook is every recipe id of the datapack, ascending: the process's list (recipeindex), read
+// only.
 func (p *Project) recipeBook() []int32 {
 	if p.book == nil {
-		p.book = slices.Sorted(maps.Keys(p.travel().Recipes()))
+		p.book = recipeindex.Of(p.travel()).IDs
 	}
 	return p.book
 }
