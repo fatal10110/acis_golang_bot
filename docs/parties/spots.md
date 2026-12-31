@@ -80,7 +80,9 @@ the factor are the server's `KillLevelPenaltyLevelGap` and `KillLevelPenaltyFact
 leader reads them at each spot pick, so a panel change reaches it at its next one. Factor 1 is no
 falloff: the rank is plain exp an hour. Such a
 leader outlevels none of its band's spots (`outleveled`); solo bots keep `Above` and `Outlevel`. A
-band within `Below + Above` fits and ranks as before. When no spot of the map fits the band, the
+band within `Below + Above` fits and ranks as before. All of such a band's spots are
+within 8 levels of its leader, where leaders die 3 to 4 times an hour; a floor on the pack reading does
+not sort them ([replay, #1591](../unfamiliar-spot-deaths.md#a-partys-near-picks-replayed-1591-new-brain-only)). When no spot of the map fits the band, the
 leader fits by its own level. The test (`fitBand`) is map-wide, by
 level only (`SpotPolicy.fitsBand`), not reach, avoidance or pack risk as `spotCands`: band-fitting
 spots only beyond reach (another SCC, past `Wander`, avoided, barred by the model) leave the

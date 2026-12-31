@@ -1640,3 +1640,170 @@ Deaths at an open stay a party hour:
 - The logs hold neither the monsters on the party, nor where the mates stood, nor what the healer
   cast. So no change of the party's play was made; `bot: died` now says them (docs/parties/members.md,
   "The fight in a death record").
+
+## A party's near picks, replayed (#1591; new brain only)
+
+What would a leader's pick take instead of a near spot, and what would that cost? A measurement for an
+owner decision: **no rule changed**. `TestReplayPartyNear`
+(`internal/brain/spots/replay_party_test.go`), nights 6 and 7, `godard04_2416` left out (#1688). It
+skips without a run directory, so CI runs only its helpers' tests.
+
+**In short: a spot 18 or more levels below gives up about nine tenths of the adena.** A leader's stay
+at a near spot pays 16 to 19M adena an hour, at a lower spot 1.4 to 1.5M.
+
+**Population.** 264 near stays (the table above), 258 of them joined to the claim that made them (6 fit
+more than one leader): 105 leaders, 58 spots, 36.5 stay hours. 253 of the claims are of a band within
+the level window (`Below + Above`, 5 levels). For such a band **every spot of the band is near**: a
+spot's highest monster is at most 3 levels under the band's top.
+
+**Replay.** Each claim is picked again with the real rule "spot" and the party's hooks on the shipped
+datapack and geodata, from where the leader last was, with the places the run's other stays held then
+claimed (leaving those spots out altogether gives the same picture). The model is scaled per claim to
+what the run recorded at its own spot. **Judge.** An arm's pick is compared with the control's by the
+record of **other leaders' party stays** at the two spots, never by the reading a floor selects on; a
+spot without half an hour of record is read by all party stays of its gap class at that level.
+
+**How well the control repeats the run.** The run's own spot passes the replay's fit for 195 claims of
+258; the control picks it for 119, and finds no spot for 20 where the run had one. At the run's own
+spots with another leader's record (27.3 of the 36.5 h) the record reads 2.42 leader deaths an hour
+where the claims' own stays had 2.27, so the judge is near the truth there. **It is not elsewhere:**
+the other 9.2 h, at spots with no other leader's record, had about 7 deaths an hour (all 36.5 h:
+3.53), and the judge reads a pick at such a spot by the near class's average. So the control reads
+2.68 deaths an hour where these claims did 3.53, and a near pick at an unrecorded spot, in any arm,
+is likely read too safe. Whether those spots are deadlier or their stays only short is not told apart.
+
+### The adena is not a few lucky drops
+
+`TestReplayPartyAdena`, party stays, the leader's own adena:
+
+| | night 6 near | night 6 low | night 7 near | night 7 low |
+| --- | --- | --- | --- | --- |
+| stays / hours | 76 / 11 | 1,923 / 451 | 188 / 26 | 3,132 / 884 |
+| adena of the night's stays (all: 3,448M and 6,736M) | 209M | 652M | 428M | 1,312M |
+| adena an hour | 19.1M | 1.4M | 16.2M | 1.5M |
+| the middle stay's, an hour | 12.6M | 1.1M | 11.5M | 1.3M |
+| an hour without the twentieth of stays with the most | 16.4M | 1.2M | 16.2M | 1.3M |
+
+The cause is the server's drop penalty by level (18 % a level past the monster's level + 5, down to
+10 %; `UseDeepBlueDropRules = True` on the live server). Low here is 18 or more levels below.
+
+### The arms
+
+- **control**: the pick as it is.
+- **floor K**: a near spot is refused when its pack reading (seconds to die over seconds a kill) is
+  under K. A higher margin is the same test. Recorded readings of near claims: p10 1.5, median 2.0,
+  p90 2.7.
+- **+ lower spots**: when that pick finds nothing, a band within the window also takes spots 18 or more
+  levels under the leader (option A of #1373). These lower spots rank by hunt value, then distance:
+  `Above = 1000` leaves the band narrow, so the pick never asks the party's exp an hour, by which a
+  wide band ranks. Option A on #1373 names that ranking, or preferring a spot 18 or more under; the
+  arm does only the second.
+
+Leader's numbers, control's pick -> arm's pick, over the claims where both have a spot. **No spot** is
+the claims the control has a spot for and the arm has none; asked again 5, 10 and 15 minutes later
+they still have none, so the party would break (`NoSpotFor`).
+
+| arm | adena an hour | adena lost a night (night 6 / 7) | no spot (of 238) | picks near / low | deaths an hour | exp an hour | exp less death loss |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| control | 17.1M | - | (20 of 258) | 235 / 2 | 2.68 | 16.4M | 6.1M |
+| floor 2.5 | 15.1M -> 16.0M | up to 0.10G / 0.21G | 116 (49 %) | 120 / 2 | 2.27 -> 2.31 | 14.8M -> 15.0M | 7.8M -> 8.3M |
+| floor 3 | 14.9M -> 15.5M | up to 0.13G / 0.27G | 147 (62 %) | 89 / 2 | 2.24 -> 2.22 | 14.7M -> 14.2M | 8.4M -> 8.3M |
+| floor 4 | 15.3M -> 14.7M | up to 0.15G / 0.32G | 175 (74 %) | 61 / 2 | 2.56 -> 2.63 | 15.9M -> 14.8M | 9.2M -> 8.1M |
+| no near spot | too few left | up to 0.21G / 0.42G | 235 (99 %) | 0 / 2 | too few left | | |
+| floor 2.5 + lower spots | 17.1M -> **9.7M** | 0.08G / 0.19G | 3 (1 %) | 143 / 110 | 2.67 -> **1.38** | 16.5M -> 16.8M | 6.1M -> 12.8M |
+| floor 3 + lower spots | 17.2M -> **8.2M** | 0.10G / 0.23G | 4 (2 %) | 114 / 138 | 2.67 -> **1.14** | 16.5M -> 17.0M | 6.1M -> 13.9M |
+| no near spot + lower spots | 17.3M -> **1.7M** | 0.17G / 0.41G | 27 (11 %) | 0 / 229 | 2.65 -> **0.20** | 16.6M -> 17.4M | 5.9M -> 16.9M |
+
+**Adena lost a night** is the leaders' own, against the night's near stays (11 and 26 h): with lower
+spots, the arm's difference an hour times those hours; for a floor alone, the share left with no spot
+times the near stays' adena, an upper bound, since a broken party's bots farm again afterwards. The
+server splits a party's picked adena evenly among the members in range, so the parties (2.9 bots) lose
+about three times as much; members' adena is not in any stay.
+
+**In C-grade wants.** On night 7 a C weapon was asked for at up to 6.45M, and the C-grade weapon and
+armor wants posted at its end add up to 45M (night 6: 3M; `market-final.json`, `demand`, the `most`
+price). The leaders' 0.41G of the last arm is about 60
+such weapons, nine times the posted wants; the 0.19G of floor 2.5 + lower spots about 30, four times. No
+merchant sells C gear ([crafter market](crafter-market.md)), so adena alone buys none, and whether
+these leaders would have bought any is not measured.
+
+90 % intervals of the difference, resampled by leader: deaths -1.84 to -0.83 (floor 2.5 + lower
+spots), -2.98 to -2.04 (no near spot + lower spots), -0.22 to +0.28 (floor 2.5 alone); adena -9.7M to
+-5.1M and -17.3M to -14.2M for the first two; no exp difference of the three lower-spot arms is
+clear of zero. Each floor row has its own control column, since it compares only the claims that keep a
+spot. Over only the claims where both spots have their own record (11 to 16 h) the direction is the
+same: no near spot + lower spots reads 2.42 -> 0.21 deaths, exp 17.3M -> 21.4M, adena 18.3M -> 2.1M.
+
+**The floor rows are weaker than they look.** Both picks have a record of their own for only 37 of
+the 122 claims with a spot in both (floor 2.5), 19 of 91 (floor 3) and 7 of 63 (floor 4). In the rest
+at least one pick is read by the near class's average, so their difference says little. On record
+alone, control -> floor: 2.5 reads 1.38 -> 1.51 deaths an hour (-0.28 to +0.46) and 13.2M -> 15.3M
+adena; 3 reads 1.17 -> 1.09 (-0.15 to +0.03) and 12.7M -> 15.0M; 4 reads 0.98 -> 0.80 (-0.50 to 0.00,
+1.2 h) and 9.1M -> 10.8M.
+
+**The arms may still pick `godard04_2416`**, whose stays the record leaves out (the claims stay
+without it, #1688): at least 10 of floor 3's 92 picks and 16 of floor 4's 64 (the log names only the
+three spots most picked). The judge reads them by the near class's average, although the runs have a
+record of that spot: its party stays did 2.58 / 1.93 leader deaths an hour (night 6 / 7; 19.8 and
+62.7 h), 11.7M exp and 13.2M / 13.3M adena an hour. The near stays of the other spots had 3.3 to 3.6
+deaths, so judged by its own record a floor of 3 or 4 might save some deaths; not judged here.
+
+**Exp less death loss** takes the whole loss of each death (`playerLevels.xml`, `expLossAtDeath` of the
+level's span), before any raise gives a part back, so it is the worst case of both columns.
+
+### Why a floor shows no saving
+
+Among near stays of both nights, deaths do not fall as the reading rises (`TestReplayPartyAdena`):
+
+| recorded die / kill | under 1.6 | 1.6 to 2 | 2 to 2.5 | 2.5 to 3 | 3 and over |
+| --- | --- | --- | --- | --- | --- |
+| hours | 5.7 | 14.2 | 12.1 | 2.7 | 2.7 |
+| leader deaths an hour | 3.33 | 3.04 | 3.56 | 5.49 | 4.47 |
+
+As far as this shows, a floor therefore removes parties' only spots without picking safer ones. A
+floor on the demand claim's reading showed no saving either
+([above](#the-thin-demand-claim-1572-the-first-minutes-new-brain-only)).
+
+### How sure, and what it does not say
+
+- **Sure:** a floor or a higher margin alone leaves half to three quarters of these parties with no
+  spot. With no lower spots to fall to, a narrow band has only near spots.
+- **At most fairly sure:** it saves no death per hour farmed. This rests on the reading table above,
+  whose bins over 2.5 hold 2.7 h each, and on floor rows that are mostly class average and leave out
+  the own record of `godard04_2416`, which floor 3 and 4 pick.
+- **The judge reads near spots too safe where it has no record:** the run's claims there did about 7
+  deaths an hour, and the control reads 2.68 against 3.53. So the near spots' deaths, and what a lower
+  spot saves, may be larger than the table says.
+- **Fairly sure:** a lower spot takes a party from 2.7 deaths an hour to a fraction, at the same exp and
+  far less adena. The record of lower spots is mostly wide bands' (4,262 of 4,380 stays), but the
+  narrow bands' own 17 h there read the same (0.12 against 0.10 deaths an hour, 14.8M against 15.3M
+  exp, 1.7M against 1.4M adena), and the leader's share of the party's exp is the same as at near spots
+  (0.36 against 0.35).
+- **Less sure:** the sizes. The replay has class-template gear, no breaker or fleet record and no
+  demand hunt; the lower spots are ranked by hunt value, not by the party's exp an hour as most of
+  their record was (wide bands), so a rule that ranks by exp would pick others; for 118 of 258
+  claims the leader's last place was out of reach (a trip's landing is not
+  logged), so the pick starts at the run's spot. Over the other claims the results are the same
+  (no near spot + lower spots: 2.47 -> 0.16 deaths, adena 16.9M -> 1.7M).
+- Deaths, exp and adena are the **leader's** only. Members' are not in a stay.
+- **Scale.** Near claims are 2.6 % of the two nights' party hours and held about 6 % of the fleet's
+  adena in stays. Giving all of them up for lower spots would save about 90 leader deaths of 2,355 by
+  the judge (about 120 against what the claims did) and lose about 0.6G of 10.2G adena over the two
+  nights.
+
+### The options (owner decision)
+
+1. **Leave it.** No adena given up. About 3 to 3.5 leader deaths an hour at near spots, which pay ten
+   times a lower spot's adena.
+2. **A floor or a higher margin alone.** Costs up to 0.1 to 0.3G a night of leaders' adena and leaves
+   half to three quarters of these parties with no spot; for the rest no saving of deaths shows
+   (fairly sure).
+3. **Refuse some near spots and let the band go lower** (floor 2.5 or 3 with option A of #1373): adena at
+   these claims about halves (0.1 to 0.2G a night of the leaders'), deaths about halve, hardly any party
+   is left with no spot.
+4. **Refuse every near spot and let the band go lower:** gives up nine tenths of the adena these leaders
+   make there (0.2 to 0.4G a night, the parties about three times that), for hardly any deaths; one claim
+   in nine finds nothing.
+
+Option A of #1373 by itself changes none of these picks: it acts only when nothing of the band passes.
+Options 3 and 4 also change #849 ("no other fallback").
