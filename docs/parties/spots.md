@@ -97,8 +97,11 @@ spots of the map that fit the band by level (`band_spots`) by the first step of 
 refuses each (#1373): `held`, `route` (refused by the route question), `avoided` (a failed walk or a
 death), `far` (past `MaxTravel` and `Wander`, a trip's ground), `closed`, `covered` (a learned
 pack), `model`, `member` (a wide band's lowest member), `bars` (the breaker or the fleet's record)
-and `nav` (no walkable ground or walk). The claim cap and the trip have no count: with no candidate
-no spot reached a claim, and the trip was asked for first. No pin flag is needed: a pin past
+and `nav` (no walkable ground or walk). Two more read the trip, which was asked for first and
+planned none: `far_fit`, the far spots that are open, not covered and pass the model (0: no trip at
+any price), and `gates`, the gatekeepers within `MaxTravel` of where the leader stands (0: no trip
+from here). The claim cap has no count: with no candidate no spot reached a claim. No pin flag is
+needed: a pin past
 `MaxSpread`, or an auto party up to one `PartyTick` after a level-up past it, sees the wide band's
 fit.
 

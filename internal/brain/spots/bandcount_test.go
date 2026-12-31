@@ -22,7 +22,7 @@ func TestBandRefusals(t *testing.T) {
 	walled := band("walled", 8220)
 	walled.Territory = square(8200, 8240, 1960, 2040)
 	spots := []datapack.Spot{
-		band("held", 2000), band("route", 2100), band("avoided", 2200), band("far", 50000), band("closed", 2400),
+		band("held", 2000), band("route", 2100), band("avoided", 2200), band("far", 50000), band("farDeadly", 60000), band("closed", 2400),
 		covered, band("model", 2600), band("member", 2700), band("bars", 2900), walled,
 		farmSpot("otherLevel", 2300, 29, 31),
 	}
@@ -45,11 +45,13 @@ func TestBandRefusals(t *testing.T) {
 	for i := range s.registry().Spots() {
 		sp := s.spotAt(i)
 		odds[sp] = spotOdds{margin: 3, kill: 10, die: 100, ok: true}
-		if sp.Maker == "model" {
+		if sp.Maker == "model" || sp.Maker == "farDeadly" {
 			odds[sp] = spotOdds{margin: 3, kill: 10, die: 20, ok: true}
 		}
 	}
 	s.visit.fights = &fightMemo{now: now, odds: odds}
+	// One gatekeeper 2,000 off, inside MaxTravel.
+	s.cfg.Travel = gateAt(Point{X: 3000, Y: 2000})
 	here, ok := s.walker.Locate(s.walker.Standing(at(0)))
 	if !ok {
 		t.Fatal("off the navigation")
@@ -68,7 +70,7 @@ func TestBandRefusals(t *testing.T) {
 		{"held", 1},
 		{"route", 1},
 		{"avoided", 1},
-		{"far", 1},
+		{"far", 2},
 		{"closed", 1},
 		{"covered", 1},
 		{"model", 1},
@@ -81,11 +83,20 @@ func TestBandRefusals(t *testing.T) {
 		}
 		sum += got[tt.name]
 	}
-	if got["band_spots"] != sum || sum != 10 {
-		t.Errorf("band_spots = %d, counts add up to %d, want 10", got["band_spots"], sum)
+	if got["band_spots"] != sum || sum != 11 {
+		t.Errorf("band_spots = %d, counts add up to %d, want 11", got["band_spots"], sum)
 	}
 	if slices.Contains(asked, "far") {
 		t.Errorf("the bars were asked of a spot out of reach: %v", asked)
+	}
+	// Of the two out of reach, one passes the model: the bars, which would bar
+	// it, are not asked.
+	if got["far_fit"] != 1 || got["gates"] != 1 {
+		t.Errorf("far_fit = %d, gates = %d, want 1 and 1 (%v)", got["far_fit"], got["gates"], attrs)
+	}
+	s.p.Spots.MaxTravel = 1999
+	if attrs = s.bandRefusals(here, now); attrs[len(attrs)-1] != 0 {
+		t.Errorf("a gatekeeper past MaxTravel is counted: %v", attrs)
 	}
 }
 

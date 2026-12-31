@@ -27,18 +27,25 @@ import (
 //     it (navDistance).
 //
 // The claim cap has no count: with no candidate no spot got as far as a claim.
-// Nor has the trip, which the pick asked for before and which planned none.
+// The trip, which the pick asked for before and which planned none, is read by
+// two more, outside the sum:
+//   - far_fit: how many of the far spots are open, not covered and pass the
+//     model (bandPackFits), a trip's goals; 0 is no trip at any price. The bars
+//     are not asked of them;
+//   - gates: the gatekeepers within MaxTravel in straight line, where a trip's
+//     first walk may end (trip's SearchPath); 0 is no trip from here.
 //
-// It asks of a spot only what the scan asked of it, so it changes nothing the
-// pick reads (the fleet bar records a refusal once a spot). It must run before
-// claimOwn or leaveSpot change what the bot holds. Within the pick's memo the
-// model's terms cost nothing more, and no spot beyond reach runs the model.
+// It asks of a spot in reach only what the scan asked of it, and of a far one
+// only what reads no pick state, so it changes nothing the pick reads (the fleet
+// bar records a refusal once a spot). It must run before claimOwn or leaveSpot
+// change what the bot holds. It runs within the pick's memo, which holds the
+// terms of the spots the scan and the trip's search already worked out.
 func (s *Spots) bandRefusals(here walk.NavPoint, now time.Time) []any {
 	v, p, self := &s.visit, &s.p.Spots, &s.w.Self
 	lo, hi, _ := s.fitBand()
 	far := max(float64(p.MaxTravel), float64(p.Wander))
 	var n struct {
-		spots, held, route, avoided, far, closed, covered, model, member, bars, nav int
+		spots, held, route, avoided, far, farFit, closed, covered, model, member, bars, nav, gates int
 	}
 	spots := s.registry().Spots()
 	for i := range spots {
@@ -60,6 +67,9 @@ func (s *Spots) bandRefusals(here walk.NavPoint, now time.Time) []any {
 			continue
 		case math.Sqrt(float64(horizontal2(here.At, Point{X: sp.Center.X, Y: sp.Center.Y}))) > far:
 			n.far++
+			if s.spotOpen(sp, now) && !v.pack.covers(sp, int(self.Level), self.RunSpeed, now) && s.bandPackFits(sp, lo, hi, now) {
+				n.farFit++
+			}
 			continue
 		case !s.spotOpen(sp, now):
 			n.closed++
@@ -86,8 +96,17 @@ func (s *Spots) bandRefusals(here walk.NavPoint, now time.Time) []any {
 			n.nav++
 		}
 	}
+	if m := s.travel(); m != nil {
+		reach := int64(p.MaxTravel) * int64(p.MaxTravel)
+		for gi := range m.Gatekeepers() {
+			if horizontal2(here.At, m.Gate(gi).At()) <= reach {
+				n.gates++
+			}
+		}
+	}
 	return []any{
 		"band_spots", n.spots, "held", n.held, "route", n.route, "avoided", n.avoided, "far", n.far, "closed", n.closed,
 		"covered", n.covered, "model", n.model, "member", n.member, "bars", n.bars, "nav", n.nav,
+		"far_fit", n.farFit, "gates", n.gates,
 	}
 }
