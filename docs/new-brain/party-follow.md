@@ -144,6 +144,27 @@ once a recall took it nowhere it walks off by water (#1684). That walk keeps the
 `follow` wherever the leader is, and a follower takes no swim or drop that ends on such ground. The
 present brain has neither.
 
+## A member's death away from its leader (#1732)
+
+A third of a night's deaths were join members, which hold no spot, and the record of the death named
+neither the leader nor the walk. For a member with a `join` slot the new brain's `bot: died` line
+adds (one line a death, `memberwalk.go`):
+
+| Field | Holds |
+| --- | --- |
+| `join_leader` | the leader the slot names |
+| `leader_dist`, `leader_pos_age` | how far off it was (-1 unknown) and how old that position is (`0s`: in sight) |
+| `join_age`, `seated_age` | how long the slot has named it in this session (the slot itself may be older), and the bot has been in the party under it (empty: not seated) |
+| `was_with_leader` | whether the bot stood within `GatherRange` of it, alive, at any time since the join |
+| `walk` | `with` (within `GatherRange`), `behind` (was, this life), `returning` (not since its death), `joining` (never yet) |
+| `walk_rule`, `walk_rule_ago` | the last rule of this life that says what the bot was on: none that answers a fight, a heal, a mate or a message (`death/trail.go`) |
+
+Nights 6 and 7 (runs 1d1635a and db26cd5; the tables are on #1732) put joining from elsewhere first
+among the deaths far from the leader, and supported no change of the walk itself: refusing the walks
+the route question (#1564) reads as crowded would cost hundreds of member-hours of party time for
+a few dozen deaths, a gatekeeper does not make the walk safer, and a leader's wait answers few of
+them. The next home run's lines say where on its way a member dies.
+
 ## What is left
 
 The entry (`party-entry`), the strand and the spots' gather (`party-spots`: `Stranded`, `Carried`,
