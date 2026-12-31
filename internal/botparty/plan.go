@@ -1,6 +1,8 @@
 package botparty
 
 import (
+	"cmp"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -323,7 +325,15 @@ func (pl *planner) tend(pt *Party) {
 		// An offline snapshot keeps a stale position: only both online count.
 		pl.setMapTimer(pt.BehindSince, m.Account,
 			mOnline && lOnline != nil && dist2(c.Position, lOnline.Position) > rng)
-		if pl.dropped(pt, m, c) {
+		isHealer := c != nil && c.healer()
+		if isHealer {
+			pt.healerSeen = m.Account
+		}
+		if cause := pl.dropped(pt, m, c); cause != "" {
+			pt.lost = pl.absent(m.Account, c, lOnline, cause)
+			if isHealer || m.Account == pt.healerSeen {
+				pt.lostHealer = pt.lost
+			}
 			delete(pt.GoneSince, m.Account)
 			delete(pt.BehindSince, m.Account)
 			delete(pt.Ordered, m.Account)
@@ -361,6 +371,7 @@ func (pl *planner) tend(pt *Party) {
 		case leader != nil && pl.leftPin(leader, pt):
 			pl.breakParty(pt, WhyLeaderLeft)
 		case len(pt.Members) == 0:
+			pt.Missing = pt.lost
 			pl.breakParty(pt, WhyNoMember)
 		}
 		return
@@ -379,8 +390,10 @@ func (pl *planner) tend(pt *Party) {
 		// party ended on the find, not on their going.
 		pl.breakParty(pt, WhyDemandFound)
 	case len(pt.Members) == 0:
+		pt.Missing = pt.lost
 		pl.breakParty(pt, WhyNoMember)
 	case pl.since(pt.NoHealerSince, pl.p.NoHealerFor):
+		pt.Missing = pl.missingHealer(pt, lOnline)
 		pl.breakParty(pt, WhyNoHealer)
 	case pt.CarryTripSince.IsZero() && pl.since(pt.NoSpotSince, pl.p.NoSpotFor):
 		for _, m := range pt.Members {
@@ -418,35 +431,80 @@ func (pl *planner) badCommand(pt *Party) string {
 	return ""
 }
 
-// dropped reports a member pt drops this pass. An auto party drops a member that cleared its
-// slot, was gone past LeaderGone, fell behind past BehindFor (the pair banned) or was made
-// ineligible on purpose; a pin only one that left it. Either drops an awaiting bot that strayed
-// into a player's party.
-func (pl *planner) dropped(pt *Party, m Member, c *Candidate) bool {
+// dropped is why pt drops a member this pass (Absent*), "" while it keeps it. An auto party
+// drops a member that cleared its slot, was gone past LeaderGone, fell behind past BehindFor
+// (the pair banned) or was made ineligible on purpose; a pin only one that left it. Either drops
+// an awaiting bot that strayed into a player's party.
+func (pl *planner) dropped(pt *Party, m Member, c *Candidate) string {
 	if c != nil && pl.strayed(pt, c) {
 		delete(pt.Await, m.Account)
 		if pt.Pinned {
 			pl.st.Unpin = append(pl.st.Unpin, m.Account)
 		}
-		return true
+		return AbsentStrayed
 	}
 	if pt.Pinned {
 		if c != nil && pl.leftPin(c, pt) {
 			pl.st.Unpin = append(pl.st.Unpin, m.Account)
-			return true
+			return AbsentLeftPin
 		}
-		return false
+		return ""
 	}
 	switch {
-	case c != nil && (cleared(c, pt) || pl.offOnPurpose(c)):
-		return true
+	case c != nil && cleared(c, pt):
+		return cmp.Or(c.PartyLeft, AbsentCleared)
+	case c != nil && pl.offOnPurpose(c):
+		return AbsentIneligible
 	case pl.since(pt.GoneSince[m.Account], pl.p.LeaderGone):
-		return true
+		return AbsentGone
 	case pl.since(pt.BehindSince[m.Account], pl.p.BehindFor):
 		pl.st.PairBans[pairKey(pt.Leader.Account, m.Account)] = pl.now.Add(pl.p.RePairAfter)
-		return true
+		return AbsentBehind
 	}
-	return false
+	return ""
+}
+
+// absent is account as its party lacks it from this pass on for cause: what its candidate c,
+// nil for no live run, was doing, and how far it stood from its online leader.
+func (pl *planner) absent(account string, c, leader *Candidate, cause string) Absent {
+	a := Absent{Account: account, Cause: cause, Distance: -1, At: pl.now}
+	if c == nil {
+		return a
+	}
+	a.Dead, a.Rule, a.Errand = c.HP <= 0, c.Rule, c.Errand
+	if c.Online && leader != nil {
+		a.Distance = int64(math.Sqrt(float64(dist2(c.Position, leader.Position))))
+	}
+	return a
+}
+
+// healerMember reports a healer in pt's member of account: what its candidate c is, and with no
+// live run (c nil) what pt last saw of it.
+func (pt *Party) healerMember(account string, c *Candidate) bool {
+	if c == nil {
+		return account == pt.healerSeen
+	}
+	return c.healer()
+}
+
+// missingHealer is the healer a party broken for want of one lacks: a healer member, dead or
+// offline (no live run included), else the latest healer it dropped, else its latest member dropped.
+func (pl *planner) missingHealer(pt *Party, leader *Candidate) Absent {
+	for _, m := range pt.Members {
+		c := pl.by[m.Account]
+		if !pt.healerMember(m.Account, c) {
+			continue
+		}
+		cause := AbsentDead
+		if c == nil || !c.Online {
+			cause = AbsentOffline
+		}
+		return pl.absent(m.Account, c, leader, cause)
+	}
+	if pt.lostHealer.Account != "" {
+		return pt.lostHealer
+	}
+	return pt.lost
 }
 
 // spread is the level spread of the party's bot members with a live run.
