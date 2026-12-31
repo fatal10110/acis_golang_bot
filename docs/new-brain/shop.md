@@ -96,6 +96,35 @@ question.
   no real template is 0.
 - `castReady` and `affords` (reagents.go) are not ported: combat has its own.
 - `bowWaits` and `unarmedBow` are `view.BowWaits` and `view.UnarmedBow`.
+- The room a purchase has and the holds of refused requests (#1727, below): the present brain
+  asks again for what the server refuses.
+
+## Refused requests (#1727, `refused.go`)
+
+What the server answers a buy it refuses (network/merchant.go `requestBuyItem`):
+
+| refusal | answer |
+| --- | --- |
+| more than one of a non-stackable item | system message 1036 |
+| weight past the limit (`ValidateWeight`: carried plus the rows) | 422 |
+| new stacks and pieces past the slot limit | 129 |
+| adena short | 279 |
+| unknown list, merchant not targeted, out of reach, bot dead, in a store mode or in a pending trade, item off the list, stock overrun | silent |
+
+Every refusal of a sale is silent (network/sell.go `requestSellItem`).
+
+- **Room.** `BuyRows` keeps its rows within the weight left (`MaxLoad - Load`) and the slots left
+  (`InvLimit` less the carried objects); a stackable item carried takes no slot, a new stack one,
+  a piece (`Piece`) one a unit. `DueWants` leaves a want with no room for one unit out, unless
+  `anyAdena` (the visit that sells first). A limit not heard is no bound.
+- **The answer.** `Refused` (the handler `shop`, on `SystemMessage` 129, 279, 422 and 1036) ends
+  the buy waited for, instead of `replyTimeout`.
+- **The hold.** The items of a refused or unanswered buy are left out of the wants and the rows:
+  `retryGap` after the first refusal (the next visit's time, so no other merchant is asked at
+  once), twice as long after each next one in a row, at most an hour; a buy the server answers
+  ends it. The sales hold the same way after an unanswered one.
+- **The line.** `shop: request refused` names the request (buy or sell), the list, the items, the
+  message (0 for none), the load and the slots.
 
 ## Section 6 of `docs/new-brain.md` (the surface), as this lane leaves it
 
@@ -152,7 +181,8 @@ left out, without it the click bound would count talks alone.
   `LoadSendsHome` (supplytrip, row 19: false), `SupplyActive` (supplytrip's `Active`: false;
   `Landed`, the handler `shopWarp`, keeps a miss's wait at the landing of a supply trip that goes on,
   #1451), `ShopGoal` (market, row 17: none), `MerchantGoal`
-  (multisell: the goal as it is), `NoteBuy` (crafting: nothing). `bagFull` is `view.BagFull`.
+  (multisell: the goal as it is), `NoteBuy` (crafting: nothing), `Sheds` (workshop: false; a visit
+  then sells what junk it has, #1725). `bagFull` is `view.BagFull`.
 - **Hooks the shop sets** (`Wire` and the entry): loot's `Keeps`, the death penalty's `Floor`,
   shots' `NextWeapon`, and inspect's `Shop` (`Active`), so an inspect's ItemList no longer ends
   a purchase.

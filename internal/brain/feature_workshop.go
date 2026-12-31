@@ -11,6 +11,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/project"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/store"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
@@ -28,7 +29,7 @@ import (
 // It sets what the packages around it read of it: crafting's WorkshopLearn, OwnReplan, OwnTrip,
 // OwnEnd and the crystal supply's reads; the spots' WorkshopGear and WorkshopRotate; the party's
 // WorkshopCall; the supply trip's HuntOver; the market's WorkshopGear, HuntScrolls, HuntShortfall
-// and WorkshopFinds; the trade's WorkshopSessions, ScrollRefused, ForceWorkshop and Learnable; and
+// and WorkshopFinds; the shop's Sheds; the trade's WorkshopSessions, ScrollRefused, ForceWorkshop and Learnable; and
 // the inspect's Workshop. What it reads of the store, which sits above it, are the workshop's
 // Hooks, closures over the store's value that run after the wiring (a peek in a call, not in the
 // wire); the store's sessions are store-sessions-port's.
@@ -49,6 +50,9 @@ func wireWorkshop(b *Brain) {
 	})
 	w.Wire()
 	wireWorkshopStore(b, w)
+	if h := peek[*shop.Shop](b, "shop").Hooks(); h != nil {
+		h.Sheds = w.Sheds
+	}
 	if h := w.Hooks(); h != nil {
 		// The project sits above the workshop: found when the call runs (Recipe is nil-safe).
 		h.ProjectRecipe = func() int32 { return peek[*project.Project](b, "project").Recipe() }

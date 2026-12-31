@@ -160,6 +160,28 @@ book are keyed by `view.BookSum`, not the book's size: a deletion and a learn le
 was. Still open on #1614: the home run; and the wants of the present brain's workshops, which also never
 delete.
 
+## Unload (#1725, `unload.go`)
+
+A workshop claims a sale and takes a crafting drop only while the load stays under the half-speed
+band, so one past it buys nothing. The town spell's stock request therefore ends with an unload:
+
+- **When.** The load the request leaves is `unloadPercent` (40 %) of the weight limit or more, or
+  fewer than `unloadSlots` (5) slots are left short of `view.FreeSlots`.
+- **What, until neither holds.** First what the bot keeps and does not use (the warehouse's
+  `StashRows`), then the sale stock (learned targets' products and Crystal D and C no chain
+  takes), each heaviest stack first. Junk is left to the shop, which sells it meanwhile (`Sheds`).
+  Never a worn item, one the persona's own hook keeps, gear the gear errand wears next, falls
+  back to or keeps for a set, gear the craft step crystallizes, or a stack a craft takes. No sale
+  waits for a material of the bag (#1713): a workshop makes no customer sale (`view.ItemSaleOn`).
+- **The way back.** With room, the stored sale stock is withdrawn again while the load stays under
+  40 %, so what a fuller spell banked is still sold.
+- **Waiting chains.** A chain that waits for a purchase keeps its parts carried, so it is taken
+  only while they leave the bag under the half-speed band.
+- **The line.** `workshop town spell load` at the craft step: band, load, limit, slots, and the
+  three heaviest stacks while the bag still wants unloading.
+
+The present brain has none of this.
+
 ## Decisions
 
 1. **The store is above the workshop.** The workshop cannot import `store`, so `workshop.Kind` (Sell, Buy,
@@ -186,7 +208,8 @@ delete.
    `OwnNext`, `OwnReset`, `ClearShopGear`); the three callbacks (`OwnReplan`, `OwnTrip`, `OwnEnd`) were already
    crafting's hooks. `OwnStart` builds the crystallizing set from `Hooks.Workshop.Unwanted`. Nothing else of
    crafting changed.
-5. **The warehouse is an interface.** `workshop.Errand` (Put, Private, Running, From, Queued, NoPrivate, Shunned) is
+5. **The warehouse is an interface.** `workshop.Errand` (Put, Private, Running, From, Queued, NoPrivate, Shunned, StashRows,
+   Spare) is
    a real test seam: the tests script the errand's answers. Every other package it reads (spots, crafting, market,
    trade, multisell, gear) is a concrete nil-safe pointer. There is no errand of its own: the present brain lists none.
 6. **The persona's `Holds` is wrapped once, on the brain's own copy**, after the clan member's wrap, so the wrap never

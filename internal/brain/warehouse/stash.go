@@ -53,15 +53,12 @@ func (w *Warehouse) stashes(it Item) bool {
 	} else {
 		return false
 	}
-	if it.Equipped || it.TemplateID == adenaID || it.SubCategory == subCategoryQuest || weights[it.TemplateID] <= 0 {
+	if it.TemplateID == adenaID || it.SubCategory == subCategoryQuest || weights[it.TemplateID] <= 0 {
 		return false
 	}
 	h := &w.d.Hooks
-	has := func(f func(Item) bool) bool { return f != nil && f(it) }
 	byID := func(f func(int32) bool) bool { return f != nil && f(it.TemplateID) }
-	return !w.d.Shop.Uses(it.TemplateID) && !byID(h.SaleScroll) && !byID(h.CraftAside) && !has(h.Valuable) &&
-		!view.Hold(w.d.World, w.d.Persona, it).Keep && !has(h.Upgrade) && !has(h.FallsBack) &&
-		(!has(h.KeepsForSet) || has(h.SpareSetPiece))
+	return w.Spare(it) && !byID(h.SaleScroll) && !byID(h.CraftAside) && !view.Hold(w.d.World, w.d.Persona, it).Keep
 }
 
 // StashRows are the rows of the items the stash deposits (stashes), the heaviest stack

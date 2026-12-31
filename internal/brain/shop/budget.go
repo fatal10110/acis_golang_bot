@@ -131,14 +131,20 @@ func (s *Shop) ShopWants(anyAdena bool) []botwire.BuyRow {
 }
 
 // DueWants are ShopWants with their tiers, in budget order; none when every one
-// is a rider (a want that makes no visit due on its own). Off: none.
+// is a rider (a want that makes no visit due on its own). An item whose buy the
+// server refused is left out while it is held (failed), and, unless anyAdena, one
+// the bag has no load or slot for (room). Off: none.
 func (s *Shop) DueWants(anyAdena bool) []needs.Want {
 	if !s.on() {
 		return nil
 	}
 	adena := int64(s.carried(adenaID))
 	var out []needs.Want
+	room := s.room()
 	for _, w := range s.Wants(false) {
+		if s.refused[w.Item].held(s.at) || !anyAdena && !room.takes(s, w.Item) {
+			continue
+		}
 		if !anyAdena && s.d.Travel != nil {
 			price, ok := s.cheapest()[w.Item]
 			left := adena - s.Floor(w.Tier)
@@ -228,6 +234,8 @@ func (s *Shop) gearPart(id int32) (int32, bool) {
 // of the set still paid at its cheapest base price, wherever it is sold (but for
 // a piece of the slot the open project's product fills, Hooks.Unsaved); a whole
 // row in full only, leaving its keep; a piece (a weapon or armor) a row a unit.
+// The rows stay within the load and the slots the server allows the purchase
+// (room), and name no item held after a refused buy (failed).
 // The comfort tier is skipped while the visit saves for the gear goal, or in the
 // grade jump's window for the jump goal (Hooks.JumpGoal), never for a piece of
 // the slot the open project's product fills, and tops up nothing an earlier row
@@ -253,6 +261,7 @@ func (s *Shop) BuyRows(l botwire.BuyList) []botwire.BuyRow {
 	// saved: the planned set's pieces the rest reserve holds.
 	goal, saved := s.unsaved(goal), s.unsaved(set)
 	share := int64(-1) // the project tier's adena left, set at its first row
+	room := s.room()   // the load and slots the rows before this one leave
 	checked, saving := false, false
 	for i := 0; i < len(wants); i++ {
 		w := wants[i]
@@ -283,7 +292,7 @@ func (s *Shop) BuyRows(l botwire.BuyList) []botwire.BuyRow {
 			}
 		}
 		j := slices.IndexFunc(l.Items, func(it botwire.ShopItem) bool { return it.TemplateID == w.Item })
-		if j < 0 || l.Items[j].Price <= 0 {
+		if j < 0 || l.Items[j].Price <= 0 || s.refused[w.Item].held(s.at) {
 			continue
 		}
 		it := l.Items[j]
@@ -305,6 +314,7 @@ func (s *Shop) BuyRows(l botwire.BuyList) []botwire.BuyRow {
 			}
 			n = min(n, share/int64(it.Price))
 		}
+		n = room.fit(s, w.Item, n)
 		if n < 1 || w.Whole && n < int64(w.Count) {
 			continue
 		}
@@ -313,6 +323,7 @@ func (s *Shop) BuyRows(l botwire.BuyList) []botwire.BuyRow {
 		}
 		bought[slot] = true
 		spent += n * int64(it.Price)
+		room.take(s, w.Item, n)
 		if piece {
 			for range n {
 				rows = append(rows, botwire.BuyRow{Item: w.Item, Count: 1})
