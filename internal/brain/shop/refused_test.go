@@ -23,11 +23,18 @@ func TestBuyRowsRoom(t *testing.T) {
 		want(needs.TierWorkshop, pants, 1),
 		want(needs.TierWorkshop, lesser, 3),
 	}
+	// A Whole want is bought in full or not at all.
+	whole := func(item, count int32) []needs.Want {
+		w := want(needs.TierWorkshop, item, count)
+		w.Whole = true
+		return []needs.Want{w}
+	}
 	items := []botwire.ShopItem{sells(alacrity, 100), sells(shirt, 2430), sells(pants, 4970), sells(lesser, 20)}
 	for _, tt := range []struct {
 		name                     string
 		load, maxLoad, slotLimit int32
 		carried                  []botclient.Item
+		wants                    []needs.Want // nil: the four above
 		rows                     []botwire.BuyRow
 		due                      []int32
 	}{
@@ -39,11 +46,17 @@ func TestBuyRowsRoom(t *testing.T) {
 		{name: "a full bag", slotLimit: 1, rows: nil, due: nil},
 		// A piece takes a slot a unit, carried or not.
 		{name: "a piece already carried", slotLimit: 2, carried: []botclient.Item{stack(shirt, 1)}, rows: nil, due: nil},
+		{name: "a whole row past the slots", slotLimit: 3, wants: whole(shirt, 3), rows: nil, due: nil},
+		{name: "a whole row within the slots", slotLimit: 4, wants: whole(shirt, 3), rows: []botwire.BuyRow{row(shirt, 1), row(shirt, 1), row(shirt, 1)}, due: []int32{shirt}},
+		{name: "a whole row past the weight", load: 100 - 6*potionWeight - 1, maxLoad: 100, wants: whole(alacrity, 10), rows: nil, due: nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRig(t, nil)
 			r.bag(append([]botclient.Item{adena(100000)}, tt.carried...)...)
-			r.provider("workshop", 1, wants...)
+			if tt.wants == nil {
+				tt.wants = wants
+			}
+			r.provider("workshop", 1, tt.wants...)
 			r.w.Self.Load, r.w.Self.MaxLoad, r.w.Self.InvLimit = tt.load, tt.maxLoad, tt.slotLimit
 			if got := r.s.BuyRows(window(100000, items...)); !slices.Equal(got, tt.rows) {
 				t.Errorf("BuyRows = %v, want %v", got, tt.rows)

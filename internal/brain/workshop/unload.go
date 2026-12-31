@@ -56,9 +56,8 @@ func saleStock(keep keepSets, t int32) bool {
 // first. Never what the warehouse does not spare (Spare: worn, used, a valuable,
 // gear the gear errand wants), what the persona's own hook keeps (StashRows has
 // that test of its own, which holds crystal gear too), or sale stock the craft
-// step crystallizes. No sale waits
-// for a material of the bag (#1713): a workshop makes no customer sale
-// (view.ItemSaleOn).
+// step crystallizes. No sale waits for a material of the bag (#1713): a workshop
+// makes no customer sale (view.ItemSaleOn).
 func (w *Workshop) unloadable(keep keepSets) []Row {
 	house, world := w.errand(), w.d.World
 	var idle, stock []Row

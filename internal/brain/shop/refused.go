@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 )
 
 // The refusals of a buy (#1727). The server answers a purchase refused for its
@@ -149,8 +150,15 @@ func (r *room) fit(s *Shop, id int32, n int64) int64 {
 	return n
 }
 
-// takes reports whether the room takes one unit of item id.
-func (r *room) takes(s *Shop, id int32) bool { return r.fit(s, id, 1) == 1 }
+// takes reports whether the room takes want w: one unit of it, or, for a Whole
+// want, which is bought in full or not at all, its whole count.
+func (r *room) takes(s *Shop, w needs.Want) bool {
+	n := int64(1)
+	if w.Whole {
+		n = int64(w.Count)
+	}
+	return r.fit(s, w.Item, n) == n
+}
 
 // take uses up n units of item id.
 func (r *room) take(s *Shop, id int32, n int64) {

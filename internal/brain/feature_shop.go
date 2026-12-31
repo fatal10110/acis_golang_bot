@@ -20,9 +20,10 @@ import (
 // The shop feature's entry (docs/new-brain.md section 1 and section 5): the row
 // "shop" of the play table, the errand "shop", the handler "shop" of the
 // merchant's page, the buy and sell windows, the item list, the inventory
-// update and the system message that refuses a buy, the handler "shopWarp" of the bot's own warp and the sent hook
-// "shopSent" of the clicks, links and requests. A spellbook that arrived is the
-// derived event BookBought, which training handles.
+// update and the system message that refuses a buy, the handler "shopWarp" of
+// the bot's own warp and the sent hook "shopSent" of the clicks, links and
+// requests. A spellbook that arrived is the derived event BookBought, which
+// training handles.
 //
 // It sets what the packages below read of it: loot's Keeps, the death penalty's
 // Floor and shots' NextWeapon (Shop.Wire) and inspect's Shop (a visit under way:

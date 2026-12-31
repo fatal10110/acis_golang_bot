@@ -29,10 +29,10 @@ import (
 // It sets what the packages around it read of it: crafting's WorkshopLearn, OwnReplan, OwnTrip,
 // OwnEnd and the crystal supply's reads; the spots' WorkshopGear and WorkshopRotate; the party's
 // WorkshopCall; the supply trip's HuntOver; the market's WorkshopGear, HuntScrolls, HuntShortfall
-// and WorkshopFinds; the shop's Sheds; the trade's WorkshopSessions, ScrollRefused, ForceWorkshop and Learnable; and
-// the inspect's Workshop. What it reads of the store, which sits above it, are the workshop's
-// Hooks, closures over the store's value that run after the wiring (a peek in a call, not in the
-// wire); the store's sessions are store-sessions-port's.
+// and WorkshopFinds; the shop's Sheds; the trade's WorkshopSessions, ScrollRefused, ForceWorkshop
+// and Learnable; and the inspect's Workshop. What it reads of the store, which sits above it, are
+// the workshop's Hooks, closures over the store's value that run after the wiring (a peek in a
+// call, not in the wire); the store's sessions are store-sessions-port's.
 func init() {
 	register(featureEntry{place: "workshop", feature: botclient.FeatureWorkshop, tags: []string{"workshop"}, wire: wireWorkshop})
 }

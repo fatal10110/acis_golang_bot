@@ -133,7 +133,7 @@ func (s *Shop) ShopWants(anyAdena bool) []botwire.BuyRow {
 // DueWants are ShopWants with their tiers, in budget order; none when every one
 // is a rider (a want that makes no visit due on its own). An item whose buy the
 // server refused is left out while it is held (failed), and, unless anyAdena, one
-// the bag has no load or slot for (room). Off: none.
+// the bag has no load or slot for (room.takes). Off: none.
 func (s *Shop) DueWants(anyAdena bool) []needs.Want {
 	if !s.on() {
 		return nil
@@ -142,7 +142,7 @@ func (s *Shop) DueWants(anyAdena bool) []needs.Want {
 	var out []needs.Want
 	room := s.room()
 	for _, w := range s.Wants(false) {
-		if s.refused[w.Item].held(s.at) || !anyAdena && !room.takes(s, w.Item) {
+		if s.refused[w.Item].held(s.at) || !anyAdena && !room.takes(s, w) {
 			continue
 		}
 		if !anyAdena && s.d.Travel != nil {
