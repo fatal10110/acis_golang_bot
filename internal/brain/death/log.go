@@ -65,7 +65,7 @@ func (d *Death) Died(e botclient.Die, now time.Time) {
 	if d.rule != nil {
 		rule = d.rule()
 	}
-	d.info("bot: died",
+	attrs := []any{
 		"entered_dead", d.enteredDie, "character", s.Name, "char_level", s.Level, "class", s.ClassID,
 		"x", p.X, "y", p.Y, "z", p.Z,
 		"spot", spot, "earning", earning, "rule", rule,
@@ -76,7 +76,14 @@ func (d *Death) Died(e botclient.Die, now time.Time) {
 		"last_rule", d.trail.rule, "last_rule_ago", d.trail.lastRuleAgo(now),
 		"debuffs", d.debuffs(now),
 		"last_attacker", hit.ID(), "last_attacker_npc", hit.NPC(), "last_attacker_ago", hit.Ago(now),
-		"z_drop", d.trail.zDrop(p.Z, now))
+		"z_drop", d.trail.zDrop(p.Z, now),
+	}
+	if d.hooks.MemberWalk != nil {
+		if walk := d.hooks.MemberWalk(now); walk != nil {
+			attrs = append(append(attrs, walk...), "walk_rule", d.trail.walkRule, "walk_rule_ago", d.trail.walkRuleAgo(now))
+		}
+	}
+	d.info("bot: died", attrs...)
 	d.trail.reset()
 }
 

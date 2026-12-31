@@ -64,7 +64,11 @@ type trail struct {
 	zN     int
 	rule   string
 	ruleAt time.Time
-	stand  standStreak
+	// walkRule is the last rule taken this life that says what the bot was on: none
+	// of notWalks.
+	walkRule   string
+	walkRuleAt time.Time
+	stand      standStreak
 }
 
 // Observe is the handler "trail", after the world applied an event: it samples
@@ -91,6 +95,9 @@ func (d *Death) Observe(now time.Time) {
 func (d *Death) Ruled(name string, now time.Time) {
 	if d != nil && name != "" {
 		d.trail.rule, d.trail.ruleAt = name, now
+		if !notWalks[name] {
+			d.trail.walkRule, d.trail.walkRuleAt = name, now
+		}
 	}
 }
 
@@ -124,6 +131,24 @@ func (t *trail) zDrop(z int32, now time.Time) int32 {
 		}
 	}
 	return top - z
+}
+
+// notWalks are the rules that answer a fight, a heal, a mate or a message: they
+// take a turn of any walk, so they say nothing of which walk it was (#1732).
+var notWalks = map[string]bool{
+	"dead": true, "prompt": true, "command": true, "critical": true, "escape": true, "guard": true,
+	"heal": true, "servitor": true, "raise": true, "leave": true, "duel": true, "olympiad": true,
+	"party buff": true, "outnumbered": true, "sweep": true, "corpse": true, "party fight": true,
+	"chat": true, "announce": true, "party": true, "channel": true, "shots": true, "overweight": true,
+	"combat rebuff": true, "attacked": true,
+}
+
+// walkRuleAgo is how long before now walkRule ran; "" for none.
+func (t *trail) walkRuleAgo(now time.Time) string {
+	if t.walkRule == "" {
+		return ""
+	}
+	return agoOf(t.walkRuleAt, now)
 }
 
 // lastRuleAgo is how long before now the last rule ran; "" for none.

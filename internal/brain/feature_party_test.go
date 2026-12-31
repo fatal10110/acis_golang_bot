@@ -91,7 +91,7 @@ func TestPartyEntry(t *testing.T) {
 	if h := peek[*orders.Orders](on.b, "orders").Hooks(); h.ClearSlot == nil || h.SetSlot == nil || h.Unparty == nil || h.HeardJoin == nil || h.InviteMe == nil || h.DropPlans == nil {
 		t.Error("an orders' hook of the party is not set")
 	}
-	if h := peek[*death.Death](on.b, "death").Hooks(); h.Crew == nil || h.PartyTrip == nil || h.ChaseRecall == nil || h.RecallAfterLeader == nil || h.LeaderReported == nil || h.ClearJoin == nil {
+	if h := peek[*death.Death](on.b, "death").Hooks(); h.Crew == nil || h.PartyTrip == nil || h.ChaseRecall == nil || h.RecallAfterLeader == nil || h.LeaderReported == nil || h.ClearJoin == nil || h.MemberWalk == nil {
 		t.Error("a death's hook of the party is not set")
 	}
 	if h := peek[*status.Status](on.b, "status").Hooks(); h.Stranded == nil || h.Carried == nil || h.CarryTrip == nil || h.PartyCall == nil {
