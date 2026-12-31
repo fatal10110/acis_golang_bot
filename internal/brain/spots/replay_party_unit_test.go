@@ -281,6 +281,22 @@ func TestReplayPartyJudge(t *testing.T) {
 	}
 }
 
+func TestReplayPartyAdenaSplit(t *testing.T) {
+	// 19 stays of half an hour at 10 an hour and one of two hours that dropped 1000.
+	var stays []pstay
+	for range 19 {
+		stays = append(stays, pstay{Minutes: 30, Adena: 5})
+	}
+	stays = append(stays, pstay{Minutes: 120, Adena: 1000})
+	want := adenaSplit{n: 20, hours: 11.5, rate: 1095 / 11.5, median: 10, trimmed: 10, topPart: 1000. / 1095}
+	if got := splitAdena(stays); got != want {
+		t.Errorf("split %+v, want %+v", got, want)
+	}
+	if got := splitAdena(nil); got != (adenaSplit{}) {
+		t.Errorf("split of no stay %+v", got)
+	}
+}
+
 func TestReplayPartyFrom(t *testing.T) {
 	spot := func(maker string, x int32) datapack.Spot {
 		sp := datapack.Spot{Maker: maker}

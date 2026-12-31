@@ -6,6 +6,7 @@ package spots_test
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"io"
 	"math"
@@ -330,6 +331,50 @@ func classRecord(stays []pstay, tops map[string]int, class string, level int32, 
 		top, ok := tops[s.Spot]
 		return ok && s.party() && s.account != leader && gapClass(s.Level, top) == class && max(s.Level-level, level-s.Level) <= recordLevels
 	})
+}
+
+// adenaSplit is what stays paid in adena and how far a few of them make it: the rate an hour, the
+// middle stay's rate, the rate without the twentieth of stays with the most adena and the share of
+// all adena those hold.
+type adenaSplit struct {
+	n                                     int
+	hours, rate, median, trimmed, topPart float64
+}
+
+func splitAdena(stays []pstay) adenaSplit {
+	x := adenaSplit{n: len(stays)}
+	byAdena := slices.Clone(stays)
+	slices.SortFunc(byAdena, func(a, b pstay) int { return cmp.Compare(b.Adena, a.Adena) })
+	var rates []float64
+	var total, top, rest, restHours float64
+	for i, s := range byAdena {
+		h := s.Minutes / 60
+		x.hours += h
+		total += s.Adena
+		if h > 0 {
+			rates = append(rates, s.Adena/h)
+		}
+		if i < len(byAdena)/20 {
+			top += s.Adena
+		} else {
+			rest += s.Adena
+			restHours += h
+		}
+	}
+	slices.Sort(rates)
+	if len(rates) > 0 {
+		x.median = rates[len(rates)/2]
+	}
+	if x.hours > 0 {
+		x.rate = total / x.hours
+	}
+	if restHours > 0 {
+		x.trimmed = rest / restHours
+	}
+	if total > 0 {
+		x.topPart = top / total
+	}
+	return x
 }
 
 // arm is one way the replay picks.

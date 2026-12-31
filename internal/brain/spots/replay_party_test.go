@@ -85,6 +85,51 @@ func TestReplayPartyNear(t *testing.T) {
 	}
 }
 
+// TestReplayPartyAdena is the adena of a run's party stays at near and at lower spots (#1591): per
+// run, a night's totals and whether a few stays make them. It skips without BOT_DATAPACK_XML and
+// BOT_THIN_RUN (as TestReplayPartyNear, without the navigation).
+func TestReplayPartyAdena(t *testing.T) {
+	xmlDir, runs := os.Getenv("BOT_DATAPACK_XML"), os.Getenv("BOT_THIN_RUN")
+	if xmlDir == "" || runs == "" {
+		t.Skip("BOT_DATAPACK_XML or BOT_THIN_RUN not set")
+	}
+	dp, err := datapack.Load(xmlDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tops := make(map[string]int)
+	for _, sp := range dp.Spots() {
+		tops[sp.Maker] = sp.MaxLevel
+	}
+	for _, dir := range strings.Split(runs, ",") {
+		f, err := os.Open(filepath.Join(dir, "outcomes.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		stays, err := readPartyStays(f)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fleet float64
+		by := make(map[string][]pstay)
+		for _, s := range stays {
+			if s.Brain == "new" {
+				fleet += s.Adena
+			}
+			if top, ok := tops[s.Spot]; ok && s.party() {
+				class := gapClass(s.Level, top)
+				by[class] = append(by[class], s)
+			}
+		}
+		for _, class := range []string{"near", "mid", "low"} {
+			x := splitAdena(by[class])
+			t.Logf("%s, %s: %d stays, %.0f h, adena %.0fM of the %.0fM of all stays; %.1fM an hour, the middle stay %.1fM, without the top twentieth of stays %.1fM (they hold %.0f %%)",
+				filepath.Base(dir), class, x.n, x.hours, x.rate*x.hours/1e6, fleet/1e6, x.rate/1e6, x.median/1e6, x.trimmed/1e6, 100*x.topPart)
+		}
+	}
+}
+
 type nearClock struct{ now time.Time }
 
 func (c *nearClock) Now() time.Time                         { return c.now }
