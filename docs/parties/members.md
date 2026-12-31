@@ -108,10 +108,25 @@ answers), while carried (#946: its leader takes it), on a supply or arena trip, 
 (planned before it joined: a member claims no spot) ends once it is in the party, in its leader's
 town as in another, as a player's party member's does (`endOwnVisits`): `endJoinTrip`, ahead of
 the rules each turn and ahead of the answer to its leader's gatekeeper jump, so that jump is
-followed (#1024); its leader's trip, a supply trip and an arena trip go on. No trip its adena pays, a fare that leaves its way back from there to
+followed (#1024); its leader's trip, a supply trip and an arena trip go on.
+
+The trip search walks to a gatekeeper at most `Spots.MaxTravel` in a straight line, so a member
+farther than that from every gatekeeper finds no path at any adena: the largest cause found in the
+home runs of 2026-12-30 and 31 (#1720). On the new brain such a member that carries a Scroll of
+Escape, and gets to its leader's town from where the scroll lands it (in walking reach of it, or by
+gatekeeper for fares that, with its way back, its adena pays), reads one scroll instead of leaving
+(`leader_recall.go`; rule `follow` stands it up, reads it and holds while it casts) and takes the
+trip from there. It reads none while attacked, and it never asks `/unstuck` (D29). Still out of
+reach 30 s after the cast, it leaves. The present brain leaves at once.
+
+No trip its adena pays, a fare that leaves its way back from there to
 a spot of its level unpaid (`wayBack`, #915), karma, or the server's refusal (no teleport within
 the wait) take it out of the party cleanly: slot cleared (`left`), withdrawal, no whisper or
-`/unstuck`, as the [gatekeeper trip](#events) member does. The trip's packets are rule `travel`'s
+`/unstuck`, as the [gatekeeper trip](#events) member does. The new brain's line
+`party trip: leaving the party` names which in `reason`: `no_gatekeeper_in_reach` (with
+`gatekeeper_distance`), `fare` (the path's fares in `fee`, over the adena or `Travel.MaxPrice`),
+`town_not_reached` (no teleport lands in the leader's town), `gatekeeper_shunned`, `no_way`, `karma`
+or `no_trips`; `recalled` says it had read its scroll. The trip's packets are rule `travel`'s
 (talk, the list, the destination's link), paced as every gatekeeper trip's; `BehindFor` (10 min)
 bounds the trip and the walk to the leader.
 
@@ -282,6 +297,11 @@ or the dropped `withdraw` flag, each resetting the watch
   `left`, withdrawal, no whisper or `/unstuck`. `TestStatusPaidTowns`: `Status.PaidTowns` holds the
   town whose fare and way back the adena pays, none short of either, past `MaxPrice` or with
   karma.
+- `TestStrandedRecall`, `TestStrandedRecallGate`, `TestStrandedRecallSteps`, `TestWhyNoTrip`
+  (#1720, `internal/brain/party`): a member out of every gatekeeper's reach reads one Scroll of
+  Escape, holds while it casts and takes the trip from where it lands; no scroll, no fare or way
+  back from there, or karma: it leaves; attacked or on a trip: no read; still out of reach after the
+  cast: it leaves; each reason of the leave line.
 - `TestPartyMemberSupply` (P2b): a Damage and a Support member, no spot, within 1200 of the leader,
   potions gone (or a consumable out, or load past `ReturnLoad`): a trip at the next `supplyCheck`,
   slot and party kept, following after; beyond 1200, within `supplyTripGap`, or no slot and no
