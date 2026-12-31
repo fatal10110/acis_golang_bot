@@ -157,8 +157,8 @@ func compareBool(a, b bool) int {
 // bots with a known name in no party, holding no slot, with no order pending and none refused
 // (never resent), not cooling down, weighing more than 0 and in their preset's farming phase
 // (offOnPurpose, #1008). First, each short auto party with no healer member (holdsHealer) takes
-// the free healer of its town, in the order below (#1718): it is that pass's member. Damage candidates from the heaviest down (Policy.Weights), of a weight
-// from the highest level down, but a stranded one, each take the heaviest then nearest free
+// a free healer of its town, in the order below (#1718): it is that pass's member. Then Damage
+// candidates from the heaviest down (Policy.Weights), of a weight from the highest level down, but a stranded one, each take the heaviest then nearest free
 // healer, else are healerless; the first FormPerPass groups and the short auto parties then, in
 // the same order, take the free stranded candidate below their leader (carries, #946), a group
 // whose leader farms a spot first (#1045), else the
