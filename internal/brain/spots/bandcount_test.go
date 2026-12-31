@@ -1,0 +1,117 @@
+package spots
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+)
+
+// TestBandRefusals holds the counts of the leader's band line (#1373): each spot
+// of the band counts once, by the first step of the pick's scan that refuses it,
+// and no step is asked of a spot an earlier one refused. The leader is 20 with a
+// member of 28, a wide band, at (1000, 2000).
+func TestBandRefusals(t *testing.T) {
+	band := func(name string, x int32) datapack.Spot { return farmSpot(name, x, 19, 22) }
+	covered := packSpot("covered", 2800, 2000, 4, 20, 0)
+	covered.MinLevel, covered.MaxLevel = 19, 22
+	// In the wall between the two SCCs: no ground of its territory is walkable.
+	walled := band("walled", 8220)
+	walled.Territory = square(8200, 8240, 1960, 2040)
+	spots := []datapack.Spot{
+		band("held", 2000), band("route", 2100), band("avoided", 2200), band("far", 50000), band("closed", 2400),
+		covered, band("model", 2600), band("member", 2700), band("bars", 2900), walled,
+		farmSpot("otherLevel", 2300, 29, 31),
+	}
+	s := leader(t, splitNav(t), botclient.NewSpotRegistry(spots, 1), 20, 28)
+	now := at(time.Second)
+	s.visit.held, s.visit.idx = true, 0
+	s.visit.route.avoided.Set(1, at(time.Hour))
+	s.visit.avoid.Set(1, at(time.Hour))
+	s.visit.avoid.Set(2, at(time.Hour))
+	s.visit.pack = packBound{pack: 1, above: -100, until: at(time.Hour)}
+	var asked []string
+	s.Hooks().SiegeBlocks = func(p Point, _ time.Time) bool { return p.X == 2400 }
+	s.Hooks().DeathBars = func(sp *datapack.Spot, _ time.Time) bool {
+		asked = append(asked, sp.Maker)
+		return sp.Maker == "bars" || sp.Maker == "far"
+	}
+	s.Hooks().MemberDie = func(sp *datapack.Spot, _ int) (float64, bool) { return 1, sp.Maker == "member" }
+	// The pick's memo, holding the odds the pack fights would come to.
+	odds := map[*datapack.Spot]spotOdds{}
+	for i := range s.registry().Spots() {
+		sp := s.spotAt(i)
+		odds[sp] = spotOdds{margin: 3, kill: 10, die: 100, ok: true}
+		if sp.Maker == "model" {
+			odds[sp] = spotOdds{margin: 3, kill: 10, die: 20, ok: true}
+		}
+	}
+	s.visit.fights = &fightMemo{now: now, odds: odds}
+	here, ok := s.walker.Locate(s.walker.Standing(at(0)))
+	if !ok {
+		t.Fatal("off the navigation")
+	}
+
+	got := map[string]int{}
+	attrs := s.bandRefusals(here, now)
+	for i := 0; i+1 < len(attrs); i += 2 {
+		got[attrs[i].(string)] = attrs[i+1].(int)
+	}
+	sum := 0
+	for _, tt := range []struct {
+		name string
+		want int
+	}{
+		{"held", 1},
+		{"route", 1},
+		{"avoided", 1},
+		{"far", 1},
+		{"closed", 1},
+		{"covered", 1},
+		{"model", 1},
+		{"member", 1},
+		{"bars", 1},
+		{"nav", 1},
+	} {
+		if got[tt.name] != tt.want {
+			t.Errorf("%s = %d, want %d (%v)", tt.name, got[tt.name], tt.want, attrs)
+		}
+		sum += got[tt.name]
+	}
+	if got["band_spots"] != sum || sum != 10 {
+		t.Errorf("band_spots = %d, counts add up to %d, want 10", got["band_spots"], sum)
+	}
+	if slices.Contains(asked, "far") {
+		t.Errorf("the bars were asked of a spot out of reach: %v", asked)
+	}
+}
+
+// TestBandLineCounts holds that the leader's band line carries the counts of what
+// the pick's scan saw: a spot of its band that fails only its lowest member is
+// counted against the member, though claimOwn takes it as one of the leader's own
+// level right after.
+func TestBandLineCounts(t *testing.T) {
+	spots := []datapack.Spot{farmSpot("own", 2500, 19, 22)}
+	s := leader(t, splitNav(t), botclient.NewSpotRegistry(spots, 1), 20, 28)
+	s.Hooks().MemberDie = func(*datapack.Spot, int) (float64, bool) { return 1, true }
+	s.visit.fights = &fightMemo{now: at(0), odds: map[*datapack.Spot]spotOdds{s.spotAt(0): {margin: 3, kill: 10, die: 100, ok: true}}}
+	buf := logTo(s)
+	s.pickSpot(at(0))
+	if f := s.Farm(); !f.Held || f.Spot != 0 {
+		t.Fatalf("farms %+v, want its own level's spot\n%s", f, buf)
+	}
+	line := ""
+	for l := range strings.Lines(buf.String()) {
+		if strings.Contains(l, "no spot of its band") {
+			line = l
+		}
+	}
+	for _, want := range []string{"band_spots=1 ", "held=0 ", "member=1 ", "model=0 "} {
+		if !strings.Contains(line, want) {
+			t.Errorf("line lacks %q: %q\n%s", want, line, buf)
+		}
+	}
+}
