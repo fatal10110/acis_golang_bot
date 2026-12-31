@@ -73,12 +73,14 @@ type handler func(ev botclient.Event, now time.Time)
 // follow and the chat, the whisper's reply, the walk's wake. due says when and
 // whether it is armed, spend disarms it once its time has come.
 type wakeSource struct {
+	// name is the deadline's name in the late-wakeup line.
+	name  string
 	due   func() (time.Time, bool)
 	spend func(now time.Time)
 }
 
 // alarm is the wake source of a kit alarm.
-func alarm(a *kit.Alarm) wakeSource { return wakeSource{due: a.Due, spend: a.Spend} }
+func alarm(a *kit.Alarm) wakeSource { return wakeSource{name: "alarm", due: a.Due, spend: a.Spend} }
 
 // logoutState is the kernel's logout: the fact inspect reads, and the steps
 // of the Logout the kernel sends for it.
@@ -131,6 +133,11 @@ type Brain struct {
 	appearedAt time.Time
 	// decided is the rule of the last wake's decision, "" when it made none.
 	decided string
+	// lag is what Run keeps to tell how late a timed wakeup ran (lateness).
+	lag lateness
+	// swimTimes is how long the swim searches since its last call waited for
+	// the process's gate and ran under it, nil with no walk.
+	swimTimes func() (wait, search time.Duration)
 	// deciding is set while a decision's own frame goes out.
 	deciding bool
 

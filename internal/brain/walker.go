@@ -178,6 +178,7 @@ func (b *Brain) walker() *walk.Walker {
 		}
 	})
 	b.supplyCall("walkAsked", func(time.Time) { w.BeginDecision() })
-	b.wakes = append(b.wakes, wakeSource{due: w.WakeAt, spend: w.SpendWake})
+	b.wakes = append(b.wakes, wakeSource{name: "walk", due: w.WakeAt, spend: w.SpendWake})
+	b.swimTimes = w.TakeSwimTimes
 	return w
 }

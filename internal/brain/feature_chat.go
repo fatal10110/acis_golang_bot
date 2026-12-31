@@ -30,5 +30,5 @@ func wireChat(b *Brain) {
 	b.supplyRule(botclient.FeatureChat, "chat", r)
 	b.supplyStoreRule(botclient.FeatureChat, "chat", r)
 	b.supplySent("chatSent", []botclient.ActionKind{botclient.ActChatReply}, func(_ botclient.Action, now time.Time) { c.Sent(now) })
-	b.wakes = append(b.wakes, wakeSource{due: c.Due, spend: c.Spend})
+	b.wakes = append(b.wakes, wakeSource{name: "chat", due: c.Due, spend: c.Spend})
 }
