@@ -21,6 +21,10 @@ type Index struct {
 	IDs []int32
 	// ScrollSet is the templates Scrolls maps, for a test of one on a hot path (#1613).
 	ScrollSet Set
+	// Inters are the scrolls of the ungraded intermediates: every recipe such a scroll teaches
+	// makes a product with no crystal grade that is no weapon or armor, as the Crafted Leather
+	// or the Mithril Alloy is.
+	Inters map[int32]bool
 }
 
 // Set is a set of template ids, one bit each. It is never written after it is built.
@@ -54,16 +58,17 @@ func Of(tm *botclient.TravelMap) *Index {
 	mu.Lock()
 	defer mu.Unlock()
 	if last == nil || travel != tm {
-		last, travel = build(tm.Recipes()), tm
+		last, travel = build(tm.Recipes(), tm.Grades(), tm.Equipment()), tm
 	}
 	return last
 }
 
-// build is the index of recipes. Its slices are clipped, so a reader's append does not write into
-// what the others read.
-func build(recipes map[int32]datapack.Recipe) *Index {
+// build is the index of recipes, grades the crystal grades of the item templates that have one and
+// equipment the templates that are a weapon or armor. Its slices are clipped, so a reader's append
+// does not write into what the others read.
+func build(recipes map[int32]datapack.Recipe, grades map[int32]int, equipment map[int32]bool) *Index {
 	// ScrollSet is non-nil with no scroll too, so that a holder of it can tell it was read.
-	x := &Index{Scrolls: make(map[int32][]int32), IDs: slices.Clip(slices.Sorted(maps.Keys(recipes))), ScrollSet: Set{}}
+	x := &Index{Scrolls: make(map[int32][]int32), IDs: slices.Clip(slices.Sorted(maps.Keys(recipes))), ScrollSet: Set{}, Inters: make(map[int32]bool)}
 	for _, id := range x.IDs {
 		if s := recipes[id].ScrollID; s != 0 {
 			x.Scrolls[s] = append(x.Scrolls[s], id)
@@ -72,6 +77,13 @@ func build(recipes map[int32]datapack.Recipe) *Index {
 	for s, ids := range x.Scrolls {
 		x.Scrolls[s] = slices.Clip(ids)
 		x.ScrollSet.add(s)
+		if !slices.ContainsFunc(ids, func(id int32) bool {
+			p := recipes[id].Product.ItemID
+			_, graded := grades[p]
+			return graded || equipment[p]
+		}) {
+			x.Inters[s] = true
+		}
 	}
 	return x
 }

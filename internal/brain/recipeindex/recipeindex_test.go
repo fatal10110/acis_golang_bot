@@ -103,3 +103,25 @@ func TestOfConcurrently(t *testing.T) {
 	}
 	check(t, got[0], []int32{1, 2, 3}, map[int32][]int32{100: {1, 2}, 200: {3}})
 }
+
+// TestInters holds the ungraded intermediates' scrolls: every recipe such a scroll teaches makes a
+// product with no grade that is no weapon or armor.
+func TestInters(t *testing.T) {
+	const plain, graded, armor, gradedArmor = 1, 2, 3, 4
+	recipe := func(scroll, product int32) datapack.Recipe {
+		return datapack.Recipe{ScrollID: scroll, Product: datapack.Ingredient{ItemID: product, Count: 1}}
+	}
+	got := build(map[int32]datapack.Recipe{
+		1: recipe(10, plain),
+		2: recipe(20, graded),
+		3: recipe(30, armor),
+		4: recipe(40, gradedArmor),
+		5: recipe(50, plain), 6: recipe(50, plain),
+		7: recipe(60, plain), 8: recipe(60, graded),
+		9: recipe(70, armor), 10: recipe(70, plain),
+		11: recipe(0, plain),
+	}, map[int32]int{graded: 1, gradedArmor: 1}, map[int32]bool{armor: true, gradedArmor: true}).Inters
+	if want := map[int32]bool{10: true, 50: true}; !maps.Equal(got, want) {
+		t.Errorf("Inters = %v, want %v", got, want)
+	}
+}

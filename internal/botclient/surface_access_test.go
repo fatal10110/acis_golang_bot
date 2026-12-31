@@ -98,7 +98,7 @@ func TestSurfaceMethods(t *testing.T) {
 		{reflect.TypeFor[*SpotTable](), []string{"Factors"}},
 		{reflect.TypeFor[*statusBoard](), []string{"At", "Load", "SetAt", "Store"}},
 		{reflect.TypeFor[*valueScore](), []string{"R", "Ref", "V", "W"}},
-		{reflect.TypeFor[*wantTotal](), []string{"Found", "Price", "Room", "RoomLess"}},
+		{reflect.TypeFor[*wantTotal](), []string{"Found", "Over", "Price", "Room", "RoomLess"}},
 	}
 	for _, tt := range tests {
 		for _, name := range tt.methods {

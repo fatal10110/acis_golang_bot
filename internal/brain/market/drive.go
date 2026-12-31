@@ -228,13 +228,9 @@ func (m *Market) driveKills(out []botclient.OrderKill, all []datapack.Spot, open
 		return out
 	}
 	here, onNav := m.locate(now)
+	isOpen := func(i int) bool { return open[i] }
 	for _, npc := range b.Watch {
-		var holds []botclient.OrderSpot
-		for i := range all {
-			if open[i] && slices.ContainsFunc(all[i].Monsters, func(mob datapack.Mob) bool { return mob.NPCID == npc }) {
-				holds = append(holds, botclient.OrderSpot{Spot: i})
-			}
-		}
+		holds := botclient.OrderSpotsOf(all, npc, isOpen)
 		if len(holds) == 0 {
 			continue
 		}
