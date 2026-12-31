@@ -84,7 +84,7 @@ var eventKinds = []kindLists{
 			// a refusal of Sweeper counts only while its cast is in flight,
 			// and castRefused ends the cast in flight on 109.
 			"spoil", "corpse", "castOutcome",
-			"raiseProposed", "warehouse", "recipe", "craft", "crystallize", "dyeRefused", "lootRefused",
+			"raiseProposed", "shop", "warehouse", "recipe", "craft", "crystallize", "dyeRefused", "lootRefused",
 			"servitorRefused", "order", "workshopOrder", "signsMessage", "shadowMessage", "exchangeMessage",
 		},
 	},

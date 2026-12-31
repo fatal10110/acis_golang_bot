@@ -339,7 +339,7 @@ func TestEventsOrder(t *testing.T) {
 			ev:   botclient.SystemMessage{ID: 109},
 			want: beforeT + " walkAnswer partyLead handover fare craftGive enteredDead deathMark | " +
 				"trail penaltyLog pvp fightMeter leader partyEnd invite room reweighSpot stay " +
-				"spoil corpse castOutcome castRefused raiseProposed warehouse recipe craft crystallize dyeRefused lootRefused " +
+				"spoil corpse castOutcome castRefused raiseProposed shop warehouse recipe craft crystallize dyeRefused lootRefused " +
 				"servitorRefused order workshopOrder signsMessage shadowMessage exchangeMessage",
 		},
 		{
