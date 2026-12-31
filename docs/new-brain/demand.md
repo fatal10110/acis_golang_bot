@@ -140,6 +140,12 @@ sales bounded in number and time ([market](market.md), "A town visit's sales", #
 writes (`SetDemand`, `SetWants`, claims, posts) are in-process, no wire. The publish is bounded by `demandGap` (a minute)
 and the tick by `demandCheck` (5 s).
 
+## Shared tables
+
+The ledger's orders (`botclient.Ledger.Orders`, both brains and the organizer) find a monster's spots in an index of
+the registry's spots by template (`spotsByNPC`, `ledger_orders.go`), built once a process and never written after
+(#1733), instead of reading every spot for every hunted monster. A spot's event is read when the order is made.
+
 ## What is left
 
 - #1163 (group 4, NB10): the workshop, project, store, crafting and valuables halves of the hand-over. The live

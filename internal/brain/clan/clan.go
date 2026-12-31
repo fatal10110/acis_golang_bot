@@ -1,12 +1,11 @@
 package clan
 
 import (
-	"maps"
-	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/recipeindex"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/usemeter"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
@@ -97,8 +96,8 @@ type state struct {
 	// trip's arrival in town, the asked visit's exact ones once handed to the errand, zero once
 	// it is settled. They are fixed at those two points because reserve runs on every tick.
 	fees int64
-	// scrolls maps each recipe scroll template of the travel map to the recipes it teaches,
-	// built on first use.
+	// scrolls maps each recipe scroll template of the travel map to the recipes it teaches
+	// (RecipeScrolls), read on first use.
 	scrolls map[int32][]int32
 	// inHold and inShots guard the hooks against their own re-entry: the keep hook asks the gear
 	// errand whether it would wear an item, which asks the keep hook back; the shot orders are
@@ -211,20 +210,14 @@ func (c *Clan) keep(it Item, materials map[int32]bool) Hold {
 }
 
 // RecipeScrolls maps the travel map's recipe scroll templates to the recipes each teaches
-// (trade's Hooks.RecipeScrolls). Off: none.
+// (trade's Hooks.RecipeScrolls): the process's table (recipeindex), read only. Off: none.
 func (c *Clan) RecipeScrolls() map[int32][]int32 {
 	if !c.on() || c.d.Cfg.Travel == nil {
 		return nil
 	}
 	st := &c.st
 	if st.scrolls == nil {
-		recipes := c.d.Cfg.Travel.Recipes()
-		st.scrolls = make(map[int32][]int32)
-		for _, id := range slices.Sorted(maps.Keys(recipes)) {
-			if s := recipes[id].ScrollID; s != 0 {
-				st.scrolls[s] = append(st.scrolls[s], id)
-			}
-		}
+		st.scrolls = recipeindex.Of(c.d.Cfg.Travel).Scrolls
 	}
 	return st.scrolls
 }
