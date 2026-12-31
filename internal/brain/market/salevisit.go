@@ -231,7 +231,8 @@ func (m *Market) shopUnits(item int32, town int, now time.Time) int64 {
 // HandoverPostTTL while a workshop's want waits behind it, since a customer that comes does so
 // early. Each later post, made once the one before
 // it sold or expired, is the first offer a workshop of the town wants, the same item again
-// while one still does, at most itemVisitPosts a visit. It is the trade's Hooks.PostItemSale.
+// while one still does, at most itemVisitPosts a visit, and none once a party leader's wait is
+// over (Trade.LeaderSaleDone). It is the trade's Hooks.PostItemSale.
 // Off: false.
 func (m *Market) PostItemSale(now time.Time) bool {
 	if !m.on() {
@@ -243,7 +244,7 @@ func (m *Market) PostItemSale(now time.Time) bool {
 		return false
 	}
 	town, ok := m.d.Trade.BoardTown(now)
-	if !ok || !first && (town != v.town || v.end.Sub(now) < botclient.HandoverPostTTL) {
+	if !ok || !first && (town != v.town || v.end.Sub(now) < botclient.HandoverPostTTL) || m.d.Trade.LeaderSaleDone(now) {
 		v.over, v.stored = true, false
 		return false
 	}
