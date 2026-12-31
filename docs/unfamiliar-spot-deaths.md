@@ -1510,3 +1510,87 @@ and 3.8 %).
 - **It does little for the town bots.** Their lower spots that pay mostly lie past the same monsters.
 - The replacement is assumed to die as other `lower` claims do; no run has walked one taken this way. A
   later run's `kept: safe lower` lines say it.
+
+## The thin demand claim (#1572, the first minutes; new brain only)
+
+Nights 6 (build 1d1635a) and 7 (build db26cd5), solo stays of the new brain, `godard04_2416` left out
+(#1688). An early death is one in a stay of under 5 minutes; a good stay lasts 15 minutes or more with no
+death, at a spot with an early death. The claim kind is that of the last `spots: route` line for the spot.
+
+### The early deaths
+
+| night | claim | early deaths | die/kill at arrival, median: early / good | seconds to die, median: early / good |
+| --- | --- | --- | --- | --- |
+| 7 | demand | 286 | 7.2 / 12.1 | 147 / 181 |
+| 7 | pick (own level) | 107 | 2.6 / 3.1 | 103 / 111 |
+| 7 | lower | 19 | 4.5 / 11.3 | 188 / 158 |
+| 6 | demand | 158 | 6.6 / 11.4 | 149 / 167 |
+| 6 | pick (own level) | 50 | 2.7 / 4.1 | 106 / 141 |
+| 6 | lower | 4 | 4.2 / 8.0 | 164 / 187 |
+
+- A first death comes 122 and 132 s after arrival at the median, 39 and 36 s at the tenth percentile.
+- Warcryers (145 and 63) and Bounty Hunters (70 and 44) lead.
+- The `pick` deaths are at the zero-pay own-level spots: which of them a bot takes is #1688's question.
+
+### What the reading misses
+
+- **Several attackers at once.** The mean reading reads one. The HP lost a combat minute, taken over the
+  seconds the model gave the bot to die, is 7,364 HP at the median of the early-death demand stays and
+  2,255 at that of the good stays at the same spots (8,188 and 2,382 on night 6): about 3 times the damage.
+  In the death lines of night 7 (408 joined) the last attacker is another kind of monster than the killer
+  in 35 %, the killer is not of the spot in 22 %, and 38 % of the stays had no kill at all.
+- **The spot's own pack.** `ReadAdded` counts one monster of it. A demand spot with no neighbor monsters,
+  where it adds next to nothing, dies more at the same reading: under 4 kills 3.65 against 1.96 an hour,
+  4 to 6 kills 1.94 against 1.08 (night 7).
+- **Not the arrival after a death**: none of the 408 came within a minute of the account's last death, 5
+  within 5 minutes (2 % of all stays do).
+- **Not the level**: stays 30 or more levels over the spot's highest monster die 0.07 and 0.04 an hour.
+- **Monsters that call others** do not tell the spots apart: every demand spot of the nights has a clan
+  call range.
+- **Buffs, HP and MP on arrival** are in no log.
+
+### A floor on the kills: replayed, not built
+
+One change was replayed: a demand claim asks that the mean reading leave the bot N kills before it dies.
+The stays it is aimed at, the demand stays under 5 die/kill, are 5 to 7 % of the demand stays and hold 3 in
+10 of their deaths (188 of 614 on night 7, 105 of 368 on night 6), though they pass the fit (margin 2) and
+`ReadAdded`.
+
+`TestReplayDemandKills` (`internal/brain/spots/replay_demand_test.go`). For each stay the floor refuses,
+the pick from the stay's place runs twice, without the floor (the control) and with it, and the spots
+other stays hold at the stay's start are taken as a claim takes them. The two picks are judged twice:
+
+- **by the reading:** the night's deaths an hour at the die/kill the picked spot reads. The floor selects on
+  this number, so a gain here is close to built in;
+- **by the record:** the deaths an hour the night's other solo stays near the bot's level had at the picked
+  spot, over the stays where both picks have one. It does not use the reading.
+
+| night | N | refused stays / deaths | saved by the reading, all refused stays | demand claims given up | stays with a record for both picks / hours | deaths there by the record, control to floor | the same stays by the reading |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 7 | 3.5 | 159 / 62 | 22 | 5 | 90 / 10 | 4.6 to 4.2 | 15.7 to 7.8 |
+| 7 | 4 | 299 / 98 | 38 | 10 | 168 / 20 | 10.6 to 9.6 | 29.9 to 12.1 |
+| 7 | 5 | 660 / 188 | 60 | 17 | 362 / 59 | 28.6 to 23.9 | 62.6 to 28.8 |
+| 7 | 6 | 966 / 242 | 77 | 34 | 560 / 91 | 47.3 to 36.1 | 87.6 to 42.3 |
+| 7 | 8 | 1652 / 316 | 52 | 112 | 995 / 169 | 85.2 to 62.0 | 131.0 to 73.8 |
+| 6 | 3.5 | 77 / 31 | 8 | 3 | 42 / 6 | 2.9 to 1.7 | 8.4 to 4.1 |
+| 6 | 4 | 150 / 67 | 15 | 5 | 84 / 12 | 5.5 to 3.3 | 15.8 to 7.8 |
+| 6 | 5 | 332 / 105 | 21 | 10 | 170 / 30 | 14.1 to 12.8 | 28.0 to 14.8 |
+| 6 | 6 | 514 / 144 | 16 | 22 | 273 / 58 | 29.6 to 36.2 | 45.2 to 27.3 |
+| 6 | 8 | 883 / 177 | -21 | 69 | 478 / 102 | 60.2 to 49.2 | 64.7 to 47.6 |
+
+- **The record does not bear the reading out.** At N = 5 it saves 4.7 deaths on night 7 and 1.3 on night 6,
+  where the reading says 34 and 13 for the same stays. No N saves clearly by both on both nights: at 8 the
+  record saves 23 and 11, but the reading over all refused stays then loses 21 on night 6, and the claims
+  given up grow to 112 and 69. So **no floor is built**.
+- **Exp and adena** do not decide it: against the control, by the record of the picked spots, exp moves by
+  +2M to +40M and adena by -3M to +8M.
+- **A cost of the floor:** at N = 5 it also sends 11 stays (night 7) and 9 (night 6) more to a spot of the
+  bot's level, the thin demand spot gone from the pick and no lower spot paying.
+- **Withdrawn:** this replay first had no control and no held spots, so every death the replay's own pick
+  moved away from counted as the floor's (129 and 78 at N = 5).
+- **Limits.** Template stats in grade gear scaled to each stay's recorded reading, no walk and no avoided
+  spots: the control picks the spot the bot farmed in only 77 of 660 and 34 of 332 stays at N = 5. The
+  record mixes classes and gear. Leaving every held spot out changes the figures by less than a death (a
+  claim takes a spot no bot holds first). A split run would settle it.
+- **Open on #1572:** the early deaths, the deaths at demand spots over 5 kills (the larger part), and the
+  one attacker the reading takes.
