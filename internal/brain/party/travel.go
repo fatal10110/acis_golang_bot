@@ -199,6 +199,8 @@ func (p *Party) TripToBotLeader(now time.Time) {
 	if !p.active() {
 		return
 	}
+	// The call runs every decision: the walk a death's record names (MemberDeath).
+	p.trackMember(now)
 	s := &p.side
 	// A recall goes on only while this decision finds the member still stranded.
 	recall := p.follow.recall
