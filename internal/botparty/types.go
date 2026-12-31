@@ -157,6 +157,9 @@ type Candidate struct {
 	// it until the party ends. It keeps a carried pvp bot in its party (#957), and a carried bot of
 	// weight 0 (a `town` bot, #1045).
 	Carried bool
+	// Rule is botclient.Status.Rule, the rule of the bot's latest decision while online: only
+	// what a lost member was doing is told by it (Absent).
+	Rule string
 	// Errand is botclient.Status.Errand: the town errand that holds the bot off a spot ("train",
 	// "shop", "preparing" and the like), "" for none (#1045). No group whose leader is on one takes
 	// a stranded candidate (joins): the carry would wait in town on the errand, and the party break
@@ -254,6 +257,34 @@ type Member struct {
 	Character string
 }
 
+// Why a party lacks a member (Absent.Cause). A member that cleared its own slot gives its
+// PartyLeft (LeftLeft, LeftTimeout), AbsentCleared when it gave none.
+const (
+	AbsentCleared    = "cleared its slot"
+	AbsentIneligible = "ineligible"
+	AbsentGone       = "gone"
+	AbsentBehind     = "behind"
+	AbsentStrayed    = "in a player's party"
+	AbsentLeftPin    = "left the pin"
+	// AbsentDead and AbsentOffline are a healer still a member at a no healer break, offline one
+	// with no live run too.
+	AbsentDead    = "dead"
+	AbsentOffline = "offline"
+)
+
+// Absent is a member a party lacks (#1718): who, why, and what it was doing when the party
+// dropped it, or at the break for one still a member.
+type Absent struct {
+	Account string
+	Cause   string
+	Dead    bool
+	// Rule and Errand are Candidate.Rule and Candidate.Errand then.
+	Rule, Errand string
+	// Distance is how far it stood from its leader in world units, -1 unknown.
+	Distance int64
+	At       time.Time
+}
+
 // Party is the record of one bot party. A timer is the zero time while its condition fails, and
 // the first pass it held while it holds.
 type Party struct {
@@ -294,6 +325,13 @@ type Party struct {
 	// account (rated); Detail what the party's worth was computed from when it broke on the margin.
 	Kills  map[string]float64
 	Detail string
+	// Missing is the member a party broken on no healer or on no bot member lacks, the zero
+	// value on another break. lost and lostHealer are the latest member and healer dropped,
+	// and healerSeen the latest member seen to be a healer: a member with no live run at its
+	// drop tells none itself.
+	Missing          Absent
+	lost, lostHealer Absent
+	healerSeen       string
 	// NoHealerSince: no living healer member online.
 	NoHealerSince time.Time
 	// NoSpotSince: the leader online in the world with no spot, or a demand party's leader off its
