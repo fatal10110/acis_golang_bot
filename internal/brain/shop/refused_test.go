@@ -27,6 +27,7 @@ func TestBuyRowsRoom(t *testing.T) {
 	for _, tt := range []struct {
 		name                     string
 		load, maxLoad, slotLimit int32
+		carried                  []botclient.Item
 		rows                     []botwire.BuyRow
 		due                      []int32
 	}{
@@ -36,10 +37,12 @@ func TestBuyRowsRoom(t *testing.T) {
 		// The bag holds the adena: two slots more take the potion's new stack and one piece.
 		{name: "the slots left", slotLimit: 3, rows: []botwire.BuyRow{row(alacrity, 10), row(shirt, 1)}, due: []int32{alacrity, shirt, pants, lesser}},
 		{name: "a full bag", slotLimit: 1, rows: nil, due: nil},
+		// A piece takes a slot a unit, carried or not.
+		{name: "a piece already carried", slotLimit: 2, carried: []botclient.Item{stack(shirt, 1)}, rows: nil, due: nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRig(t, nil)
-			r.bag(adena(100000))
+			r.bag(append([]botclient.Item{adena(100000)}, tt.carried...)...)
 			r.provider("workshop", 1, wants...)
 			r.w.Self.Load, r.w.Self.MaxLoad, r.w.Self.InvLimit = tt.load, tt.maxLoad, tt.slotLimit
 			if got := r.s.BuyRows(window(100000, items...)); !slices.Equal(got, tt.rows) {

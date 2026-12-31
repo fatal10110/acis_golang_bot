@@ -33,9 +33,15 @@ func unloadData(dp *datapack.Datapack) {
 
 // loaded is a workshop whose limit is 100000, at load, carrying items, the
 // private warehouse known to hold stored; the errand's stash rows are idle.
-func loaded(t *testing.T, load int32, items []Item, stored []botclient.WarehouseItem) *rig {
+// edits change the datapack past unloadData.
+func loaded(t *testing.T, load int32, items []Item, stored []botclient.WarehouseItem, edits ...func(*datapack.Datapack)) *rig {
 	t.Helper()
-	r := newRigWith(t, unloadData, items...)
+	r := newRigWith(t, func(dp *datapack.Datapack) {
+		unloadData(dp)
+		for _, edit := range edits {
+			edit(dp)
+		}
+	}, items...)
 	r.w.Self.Load, r.w.Self.MaxLoad = load, 100000
 	r.wh.private = botclient.WarehouseStatus{Known: true, Contents: stored}
 	for _, it := range items {
@@ -116,6 +122,31 @@ func TestStockRequestUnloadTakes(t *testing.T) {
 	}
 }
 
+// TestStockRequestUnloadCrystalGear checks sale stock the craft step
+// crystallizes is not banked by the unload.
+func TestStockRequestUnloadCrystalGear(t *testing.T) {
+	r := loaded(t, 90000, []Item{stack(10, wsSword, 1), stack(11, wsSword, 1)}, nil, dGear)
+	r.w.Skills[skillCrystallize] = botclient.KnownSkill{ID: skillCrystallize, Level: 1}
+	r.ws.MarkBought(10)
+	if got, want := r.ws.stockRequest(t0).Deposit, []Row{{TemplateID: wsSword, Count: 1, Object: 11}}; !slices.Equal(got, want) {
+		t.Fatalf("deposit %v, want %v: the piece bought to crystallize stays", got, want)
+	}
+}
+
+// TestLogLoadAtCraftStep checks the craft step logs the load the stock request
+// left.
+func TestLogLoadAtCraftStep(t *testing.T) {
+	r := loaded(t, 1000, nil, nil)
+	var log bytes.Buffer
+	r.ws.d.Log = slog.New(slog.NewTextHandler(&log, nil))
+	r.ws.Rotate(t0)
+	r.ws.step = stepCraft
+	r.ws.Rule(t0)
+	if n := strings.Count(log.String(), "workshop town spell load"); n != 1 {
+		t.Fatalf("%d load lines at the craft step, want one: %s", n, log.String())
+	}
+}
+
 // TestStockRequestSaleStockBack checks stored sale stock comes back while the
 // bag stays under unloadPercent with it.
 func TestStockRequestSaleStockBack(t *testing.T) {
@@ -130,7 +161,7 @@ func TestStockRequestSaleStockBack(t *testing.T) {
 		{name: "room for both", load: 1000, want: []Row{{TemplateID: wsSword, Count: 1, Object: 700}, {TemplateID: wsSword, Count: 1, Object: 701}}},
 		{name: "no room", load: 35000},
 		{name: "a valuable", load: 1000},
-		{name: "no slot to spare", load: 1000, limit: 7},
+		{name: "no slot to spare", load: 1000, limit: 10},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := loaded(t, tt.load, nil, stored)

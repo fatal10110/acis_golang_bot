@@ -175,7 +175,9 @@ func TestSpecShopRefusedBuy(t *testing.T) {
 				if n := s.visits(wait + hold - 2*time.Second); n != 0 {
 					t.Fatalf("%d frames of the shop in the %s after the refusal, want none", n, hold)
 				}
-				s.wantShop(10*time.Second, click)
+				// No later: an answered refusal is not waited out.
+				s.wantShop(6*time.Second, click)
+
 				s.feed(merchantPage(grocerID, grocerList))
 			}
 		})

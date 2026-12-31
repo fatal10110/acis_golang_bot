@@ -54,15 +54,16 @@ func saleStock(keep keepSets, t int32) bool {
 // no craft takes, in the order it banks them: first what the bot neither uses nor
 // sells (the warehouse's StashRows), then the sale stock, each heaviest stack
 // first. Never what the warehouse does not spare (Spare: worn, used, a valuable,
-// gear the gear errand wants), what the persona's own hook keeps, or gear the
-// craft step crystallizes. No sale waits
+// gear the gear errand wants), what the persona's own hook keeps (StashRows has
+// that test of its own, which holds crystal gear too), or sale stock the craft
+// step crystallizes. No sale waits
 // for a material of the bag (#1713): a workshop makes no customer sale
 // (view.ItemSaleOn).
 func (w *Workshop) unloadable(keep keepSets) []Row {
 	house, world := w.errand(), w.d.World
 	var idle, stock []Row
 	for _, r := range house.StashRows() {
-		if it := world.Inventory.Items[r.Object]; !w.unwantedGear(it) && !keep.materials[it.TemplateID] && !saleStock(keep, it.TemplateID) {
+		if it := world.Inventory.Items[r.Object]; !keep.materials[it.TemplateID] && !saleStock(keep, it.TemplateID) {
 			idle = append(idle, r)
 		}
 	}
@@ -128,7 +129,7 @@ func (w *Workshop) unload(req *Request, keep keepSets, takes map[int32]int64) {
 	for _, it := range w.errand().Private().Contents {
 		t := it.TemplateID
 		stored := Item{ObjectID: it.ObjectID, TemplateID: t, Count: it.Count, Enchant: it.Enchant}
-		if !saleStock(keep, t) || takes[t] > 0 || free-1 < unloadSlots || !w.errand().Spare(stored) || w.unwantedGear(stored) {
+		if !saleStock(keep, t) || takes[t] > 0 || free-1 < unloadSlots || !w.errand().Spare(stored) {
 			continue
 		}
 		n := int64(it.Count)
