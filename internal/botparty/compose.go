@@ -168,10 +168,12 @@ func compareBool(a, b bool) int {
 // pass. A workshop whose hunt target the spot of a short party that wants it drops comes next
 // after a carried one, and no other group takes it this pass (spotHeld, #1019). Last, the same
 // groups and the auto parties at Size, in the same order, each seat the heaviest then nearest
-// free healer still left up to MaxSize, a fourth member and a second healer (#977); a free healer no party of its town takes then leads, in a new party within FormPerPass,
-// a healerless Damage candidate left free in a town its adena pays the trip to and back
-// (crossTown, #995); and every free healer left out gets its reason in State.Unseated
-// (unseated). A new party that seats a workshop is formed with loot rule 0 (Party.Keepers).
+// free healer still left up to MaxSize, a fourth member and a second healer (#977); a free healer
+// no party of its town takes then joins a live party without a healer in another town its adena
+// pays the trip to and back, else leads, in a new party within FormPerPass, with a healerless
+// Damage candidate left free in one (crossTown, #995, #1720); and every free healer left out gets
+// its reason in State.Unseated (unseated). A new party that seats a workshop is formed with loot
+// rule 0 (Party.Keepers).
 func (pl *planner) group() {
 	if pl.st.AutoOff {
 		return
@@ -439,38 +441,50 @@ func paysTrip(c *Candidate, town Point) bool {
 	return !c.Stranded && slices.Contains(c.PaidTowns, town)
 }
 
-// crossTown seats each free healer that no party of its town takes (WhySeatNone) with a healerless
-// Damage candidate grouping left free in another town its adena pays the trip to and back from
-// (away, #977 rule 3, #995): the Damage candidates from the heaviest down, each with the first
-// such healer in grouping's order, each pair a new party the Damage candidate leads, at most room
-// of them (what FormPerPass leaves). The healer joins from where it stands and takes the
-// gatekeeper trip to its leader's town (docs/parties/members.md, "Joining from another town").
-// It returns fillers with the new groups.
+// crossTown seats each free healer that no party of its town takes (WhySeatNone) in another town
+// its adena pays the trip to and back from (away, #977 rule 3, #995): first with a live party that
+// holds no healer and took no member this pass (#1720), in the order of the leaders, each with the
+// first such healer in grouping's order, whatever FormPerPass; then with a healerless Damage
+// candidate grouping left free, the Damage candidates from the heaviest down, each pair a new party
+// the Damage candidate leads, at most room of them (what FormPerPass leaves). The healer joins from
+// where it stands and takes the gatekeeper trip to its leader's town (docs/parties/members.md,
+// "Joining from another town"). It returns fillers with the new groups.
 func (pl *planner) crossTown(free, healerless []*Candidate, fillers []*group, used map[string]bool, room int) []*group {
-	if room <= 0 {
-		return fillers
-	}
 	groups := pl.seatGroups(fillers)
+	sends := func(g *group) bool {
+		for _, h := range free {
+			if !used[h.Account] && h.healer() && pl.away(g, h) && pl.townWhy(h, groups) == WhySeatNone {
+				used[h.Account] = true
+				g.add(h)
+				return true
+			}
+		}
+		return false
+	}
+	for _, g := range fillers {
+		if pl.wantsHealer(g) && g.take > 0 && len(g.accounts) < MaxSize {
+			sends(g)
+		}
+	}
 	for _, d := range healerless {
+		if room <= 0 {
+			break
+		}
 		if used[d.Account] {
 			continue
 		}
-		g := solo(d)
-		for _, h := range free {
-			if used[h.Account] || !h.healer() || !pl.away(g, h) || pl.townWhy(h, groups) != WhySeatNone {
-				continue
-			}
-			used[d.Account], used[h.Account] = true, true
-			g.add(h)
+		if g := solo(d); sends(g) {
+			used[d.Account] = true
 			fillers = append(fillers, g)
 			room--
-			break
-		}
-		if room == 0 {
-			break
 		}
 	}
 	return fillers
+}
+
+// wantsHealer reports g a live party that holds no healer and takes none this pass yet.
+func (pl *planner) wantsHealer(g *group) bool {
+	return g.pt != nil && !pl.holdsHealer(g.pt) && !slices.ContainsFunc(g.added, (*Candidate).healer)
 }
 
 // seatGroups are the groups a free healer may be seated in this pass: fillers and the auto
@@ -504,11 +518,22 @@ func (pl *planner) townWhy(c *Candidate, groups []*group) string {
 	return why
 }
 
-// awayWhy is why h, a healer no party of its town takes, is left out of crossTown: a healerless
-// Damage candidate still free in another town that takes h and whose trip h's adena pays waits for
-// FormPerPass; one whose trip it does not pay leaves it WhySeatNoTrip; with none, WhySeatNone.
-func (pl *planner) awayWhy(h *Candidate, healerless []*Candidate, used map[string]bool) string {
+// awayWhy is why h, a healer no party of its town takes, is left out of crossTown. A live party of
+// another town that wants a healer and takes h: it took a member this pass (WhySeatNextPass) when
+// h's adena pays the trip. Else a healerless Damage candidate still free in another town that takes
+// h and whose trip h's adena pays waits for FormPerPass. A party or a candidate whose trip it does
+// not pay leaves it WhySeatNoTrip; with neither, WhySeatNone.
+func (pl *planner) awayWhy(h *Candidate, healerless []*Candidate, fillers []*group, used map[string]bool) string {
 	why := WhySeatNone
+	for _, g := range fillers {
+		if !pl.wantsHealer(g) || *g.lead.Town == *h.Town || !pl.joins(g, h) {
+			continue
+		}
+		if paysTrip(h, *g.lead.Town) {
+			return WhySeatNextPass
+		}
+		why = WhySeatNoTrip
+	}
 	for _, d := range healerless {
 		if used[d.Account] || d.Town == nil || *d.Town == *h.Town || !pl.joins(solo(d), h) {
 			continue
@@ -524,8 +549,7 @@ func (pl *planner) awayWhy(h *Candidate, healerless []*Candidate, used map[strin
 // unseated records in State.Unseated why each free healer grouping left in no party (#977): its
 // group waits for FormPerPass; a party it fits takes no more this pass (one member a pass); every
 // party it fits is at MaxSize; or no party of its town takes it (reach, band, pair bans), and then
-// a healerless Damage candidate elsewhere (crossTown, #995) waits for FormPerPass, or its trip is
-// not paid (WhySeatNoTrip), or there is none.
+// a party or a healerless Damage candidate elsewhere takes it (awayWhy).
 func (pl *planner) unseated(free, healerless []*Candidate, fillers []*group, used map[string]bool) {
 	seated := make(map[string]bool)
 	for _, g := range fillers {
@@ -542,7 +566,7 @@ func (pl *planner) unseated(free, healerless []*Candidate, fillers []*group, use
 		why := WhySeatWaits
 		if !used[c.Account] {
 			if why = pl.townWhy(c, groups); why == WhySeatNone {
-				why = pl.awayWhy(c, healerless, used)
+				why = pl.awayWhy(c, healerless, fillers, used)
 			}
 		}
 		if pl.st.Unseated == nil {

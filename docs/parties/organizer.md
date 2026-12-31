@@ -123,7 +123,9 @@ the record, cooled
 down, `unparty` if it has a live run and no order pending (else once answered; meanwhile at most a
 `PartyTick` in the [join hold](members.md#join-hold)), shorter `join`s and `lead` to the rest. One
 fitting free candidate a pass fills a short party, a healer first for one with no healer member
-([composition](composition.md#grouping), #1718); working parties are never merged or reshuffled.
+([composition](composition.md#grouping), #1718). A party without a healer also takes, past that,
+one of another town that pays the trip and that no party of its own town takes (step 4 there, #1720);
+working parties are never merged or reshuffled.
 
 The `party broken` line of a `no healer` or a `no bot member` break names the member the party
 lacks (`Party.Missing`, #1718): `missing` (the account), `cause` (`left` or `timeout`, as it cleared

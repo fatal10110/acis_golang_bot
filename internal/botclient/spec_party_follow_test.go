@@ -1004,7 +1004,12 @@ func followLeaderAt(bot botclient.Point) botclient.CharInfo {
 // second town, so a bot party's member has a way back from it.
 func followAcross(t *testing.T, adena int32, slot botclient.Command, spot bool) *spec {
 	t.Helper()
-	cfg := specConfig()
+	return followAcrossOf(t, specConfig(), adena, slot, spot)
+}
+
+// followAcrossOf is followAcross of cfg, with more in the member's entry burst.
+func followAcrossOf(t *testing.T, cfg botclient.BrainConfig, adena int32, slot botclient.Command, spot bool, more ...botclient.Event) *spec {
+	t.Helper()
 	cfg.Nav, cfg.Travel = botclient.SplitNav(t), followGate() // the town across a wall
 	farm := datapack.Point{X: 100000}                         // far from both towns
 	if spot {
@@ -1012,8 +1017,11 @@ func followAcross(t *testing.T, adena int32, slot botclient.Command, spot bool) 
 	}
 	cfg.Spots = botclient.NewSpotRegistry([]datapack.Spot{{Maker: "farm", Center: farm, MinLevel: 18, MaxLevel: 22, MaximumNPCs: 3}}, 1)
 	s := newSpec(t, cfg)
-	s.enter(me(0, 20, 0), leader, botclient.NPCInfo{ObjectID: followGatekeeper, NPCID: 30006, Pos: botclient.Point{X: 2000}},
-		itemGained(0x30000009, int32(followAdena), adena))
+	s.enter(append([]botclient.Event{
+		me(0, 20, 0), leader,
+		botclient.NPCInfo{ObjectID: followGatekeeper, NPCID: 30006, Pos: botclient.Point{X: 2000}},
+		itemGained(0x30000009, int32(followAdena), adena),
+	}, more...)...)
 	if slot.Kind != 0 {
 		s.slot(slot.Kind, slot.Arg)
 	} else {

@@ -99,6 +99,9 @@ type follow struct {
 	// trip (town.go).
 	raise raiseState
 	town  townState
+	// recall is the stranded member's recall toward its bot leader's town
+	// (leader_recall.go).
+	recall townRecall
 }
 
 // newFollow is the follow side of p.
@@ -265,6 +268,13 @@ func (p *Party) Follow(now time.Time) (Action, bool) {
 	if !p.followsLeader() {
 		f.leader = 0
 		return Action{}, false
+	}
+	// A member stranded out of every gatekeeper's reach recalls before it walks
+	// on (TripToBotLeader).
+	if p.follow.recall.due {
+		if a, ok := p.recallToLeader(now); ok {
+			return a, true
+		}
 	}
 	// A member of a player's party on an errand in its leader's town holds no slot
 	// (#941): it goes back to one once the errand ends.
