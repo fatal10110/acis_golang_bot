@@ -115,9 +115,9 @@ func (p *Party) CannotFollow(why string, fee int32) {
 // leaveParty takes a join member that cannot follow its leader's gatekeeper trip out of
 // its bot party: it clears its slot (Status.PartyLeft "left", so the organizer drops it)
 // and withdraws, and forgets its leader, so it neither whispers it nor casts /unstuck
-// for it (D29); it plays solo.
-func (p *Party) leaveParty(why string, fee int32) {
-	p.info("party trip: leaving the party", "why", why, "fee", fee)
+// for it (D29); it plays solo. attrs are the line's own attributes.
+func (p *Party) leaveParty(why string, fee int32, attrs ...any) {
+	p.info("party trip: leaving the party", append([]any{"why", why, "fee", fee}, attrs...)...)
 	p.ClearSlot()
 	p.death.ResetWatch()
 }
@@ -185,18 +185,25 @@ func (s *spotSide) memberAway(now time.Time) bool {
 // (EndJoinTrip); within Travel.Gap of that end it waits. The trip is the leader's
 // gatekeeper trip to the member's rules (Trip.FollowTrip): rules "leader" and "follow"
 // leave it to rule "travel", which lands it there, and rule "follow" walks it to its
-// leader from the landing. No path whose fares (within Travel.MaxPrice) its adena pays, a
-// fare that leaves its way back from there to a spot of its level unpaid (Trip.WayBack,
-// #915), karma, or the server's refusal (rule "travel") takes it out of the party
-// (leaveParty, slot cleared "left"). The trip's bypasses are rule "travel"'s, spaced as
-// every gatekeeper trip's; it plans none within Travel.Gap of the last but the next
-// teleport of its path. It is the kernel's call "tripToBotLeader". Off: nothing.
+// leader from the landing. With no path, a member farther from every gatekeeper than the
+// trip search walks first recalls by Scroll of Escape to a town it gets there from
+// (townRecall, rule "follow"; #1720). Else no path whose fares (within Travel.MaxPrice)
+// its adena pays, a fare that leaves its way back from there to a spot of its level unpaid
+// (Trip.WayBack, #915), karma, or the server's refusal (rule "travel") takes it out of
+// the party (leaveParty, slot cleared "left", the reason logged, whyNoTrip). A trip
+// under way (a trainer's hop outlives EndJoinTrip) is waited out. The trip's bypasses are
+// rule "travel"'s, spaced as every gatekeeper trip's; it plans none within Travel.Gap of
+// the last but the next teleport of its path. It is the kernel's call "tripToBotLeader".
+// Off: nothing.
 func (p *Party) TripToBotLeader(now time.Time) {
 	if !p.active() {
 		return
 	}
 	s := &p.side
-	if p.cfg.Travel == nil || !p.botJoinMember() || p.trip.Follow() || p.follow.d.SupplyTrip.Active() ||
+	// A recall goes on only while this decision finds the member still stranded.
+	recall := p.follow.recall
+	p.follow.recall = townRecall{}
+	if p.cfg.Travel == nil || !p.botJoinMember() || p.trip.Follow() || p.trip.Active() || p.follow.d.SupplyTrip.Active() ||
 		p.hooks.ArenaTrip != nil && p.hooks.ArenaTrip() || s.strand.carried || !p.death.Watch().Lost.IsZero() {
 		return
 	}
@@ -220,17 +227,29 @@ func (p *Party) TripToBotLeader(now time.Time) {
 	if !ok {
 		return
 	}
+	if recall.pending(p.w, now) && !p.gatekeeperInReach(here.At, now) {
+		recall.due = true
+		p.follow.recall = recall
+		return
+	}
 	if end := p.trip.EndedAt(); p.trip.Onward() == 0 && !end.IsZero() && now.Sub(end) < p.p.Travel.Gap {
 		return
 	}
+	hops := p.trip.Onward()
 	if !p.trip.PlanPath(here, now, []Point{*t}, botclient.StoreTownRadius) {
-		p.leaveParty("no gatekeeper trip its adena pays to its leader's town", 0)
+		why := p.whyNoTrip(here, now, *t, hops)
+		if why.reason == noTripReach && recall.asked.IsZero() && p.recallReaches(from, *t) {
+			p.follow.recall = townRecall{due: true, town: *t}
+			return
+		}
+		p.leaveParty("no gatekeeper trip to its leader's town", why.fare, "reason", why.reason, "town", *t, "at", from,
+			"adena", view.Adena(p.w), "max_price", p.p.Travel.MaxPrice, "gatekeeper_distance", why.gatekeeper, "recalled", !recall.asked.IsZero())
 		return
 	}
 	if back, ok := p.trip.WayBack(*t); !ok || p.trip.Price()+back > view.Adena(p.w) {
 		fee := int32(p.trip.Price())
 		p.trip.End(now, 0)
-		p.leaveParty("the trip to its leader's town leaves it no way back to a spot of its level", fee)
+		p.leaveParty("the trip to its leader's town leaves it no way back to a spot of its level", fee, "town", *t, "at", from, "adena", view.Adena(p.w))
 		return
 	}
 	p.trip.FollowTrip()
