@@ -67,6 +67,9 @@ func fixtureData(dp *datapack.Datapack) {
 
 // fakeErrand is the warehouse errand as the tests script it.
 type fakeErrand struct {
+	stash []Row
+	// kept are the templates the errand does not spare.
+	kept          map[int32]bool
 	private       botclient.WarehouseStatus
 	queue         map[warehouse.Source]Request
 	running       bool
@@ -85,6 +88,8 @@ func (f *fakeErrand) Put(s warehouse.Source, req Request) {
 	f.queue[s] = req
 }
 func (f *fakeErrand) Private() botclient.WarehouseStatus { return f.private }
+func (f *fakeErrand) StashRows() []Row                   { return f.stash }
+func (f *fakeErrand) Spare(it Item) bool                 { return !it.Equipped && !f.kept[it.TemplateID] }
 func (f *fakeErrand) Running() bool                      { return f.running }
 func (f *fakeErrand) From() warehouse.Source             { return f.from }
 func (f *fakeErrand) Queued(s warehouse.Source) bool     { _, ok := f.queue[s]; return ok }
