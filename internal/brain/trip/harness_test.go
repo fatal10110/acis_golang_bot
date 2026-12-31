@@ -43,7 +43,7 @@ func (c *fakeClock) NewTimer(time.Duration) botclient.Timer { panic("trip: no ti
 // gatekeeper, a persona with the default travel policy, a travel map of two
 // towns and the hooks a test sets before it takes the value.
 type rig struct {
-	t   *testing.T
+	t   testing.TB
 	w   *botclient.World
 	p   *botclient.Persona
 	cfg *botclient.BrainConfig
@@ -86,7 +86,7 @@ func townsMap() *botclient.TravelMap {
 // newRig is a level 20 bot at x 1900 carrying adena, with the travel map and no
 // spot registry. The trip is built on first use (take), so a test sets its
 // hooks first.
-func newRig(t *testing.T, adena int32) *rig {
+func newRig(t testing.TB, adena int32) *rig {
 	t.Helper()
 	p := botclient.DefaultPersona()
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: selfID, Name: "Bot"}, t0)

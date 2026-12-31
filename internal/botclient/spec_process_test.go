@@ -428,7 +428,7 @@ func TestSpecOutcomeRecord(t *testing.T) {
 var processMetricNames = strings.Fields(`at bots events sent paced reconnects aborts panics_total
 	decode_errors_total nav_blocked_total nav_desync_total nav_door_replan_total nav_follow_water_total nav_segments_total
 	breaker_open login_accept_closed_total rules rules_by_preset errand_giveups_total exchange_blocked_total rest_causes rest_causes_by_preset queue_depth wake_lag_us wake_stalls runtime nav_walk_idle_ms
-	nav_walk_efficiency_permille nav_plans_total nav_plan_us nav_locate_total nav_lru_bytes nav_places
+	nav_walk_efficiency_permille nav_plans_total nav_plan_causes_total nav_plan_us nav_locate_total nav_lru_bytes nav_places
 	valuables_ads_total valuables_replies_total valuables_sold_total valuables_deposits_total
 	valuables_released_total valuables_held parties_formed_total parties_broken_total
 	party_buffs_lapsed_total pvp_fights_total pvp_deaths_total duels_total pvp_interrupts_total
@@ -449,6 +449,7 @@ var processLabels = map[string]string{
 	"market_store_sessions_total": "buy manufacture sell",
 	"market_orders_total":         "failed made missing no_adena no_mp silent",
 	"nav_plans_total":             "blocked budget door isolated no_nav no_route ok",
+	"nav_plan_causes_total":       "after_click new_goal new_slot other refused_again watchdog",
 	"send_limit_breaches_total":   "bypass chat craft drop emote frames multisell",
 	"send_limit_stops_total":      "bypass chat craft drop emote frames multisell",
 }

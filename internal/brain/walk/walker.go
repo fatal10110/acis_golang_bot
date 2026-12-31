@@ -385,6 +385,11 @@ type Walker struct {
 	// next slot to fill.
 	lags  [walkLags]time.Duration
 	lagAt int
+	// cause is why the next route plan is made, as far as the walk has seen
+	// (planWalk counts it): reset sets it for a new or refused goal
+	// (resetCause), and a dropped route under the same goal keeps the first
+	// cause (replanFor).
+	cause botmetrics.PlanCause
 	// far is the last failed swim search of a follow plan to a far goal
 	// (walker.swimFailed), swimSearches how many swim searches ran.
 	far          farFailure
@@ -419,6 +424,31 @@ func (w *Walker) reset(dest botclient.Point, arrive int32, purpose Purpose) {
 	w.blocked, w.desync, w.watchdog, w.doors = 0, 0, 0, 0
 	w.plan.Avoid.Clear()
 	w.meter = walkMeter{}
+}
+
+// resetCause sets why the walk reset is about to start plans, from the walk it
+// replaces: another goal (a follow's: a new slot), or the same one again
+// after it ended unreachable. A change of purpose alone leaves the cause.
+func (w *Walker) resetCause(dest botclient.Point, purpose Purpose) {
+	switch {
+	case w.dest == (botclient.Point{}) || horizontal2(w.dest, dest) > walkSameDest*walkSameDest ||
+		purpose.follows() && w.OtherFloor(dest, w.dest):
+		if purpose.follows() {
+			w.cause = botmetrics.CauseNewSlot
+		} else {
+			w.cause = botmetrics.CauseNewGoal
+		}
+	case w.status == Unreachable:
+		w.cause = botmetrics.CauseRefusedAgain
+	}
+}
+
+// replanFor notes that the route under way was dropped for c, unless a cause
+// is pending: a new goal, or the drop before this one.
+func (w *Walker) replanFor(c botmetrics.PlanCause) {
+	if w.cause == botmetrics.CauseOther {
+		w.cause = c
+	}
 }
 
 // keepsRoute reports whether the route under way serves the walk's same
@@ -491,6 +521,7 @@ func (w *Walker) walkStep(dest botclient.Point, arrive int32, purpose Purpose, n
 		// A follower's place on another floor is another place, however
 		// near on the map (#1672).
 		purpose.follows() && w.OtherFloor(dest, w.dest) {
+		w.resetCause(dest, purpose)
 		w.reset(dest, arrive, purpose)
 	}
 	w.purpose = purpose
@@ -529,7 +560,7 @@ func (w *Walker) walkStep(dest botclient.Point, arrive int32, purpose Purpose, n
 	// A follower under or over its destination has not arrived (#1672).
 	if horizontal2(pos, w.dest) <= int64(arrive)*int64(arrive) && !s.Moving(now) &&
 		!(w.purpose.follows() && w.OtherFloor(w.dest, pos)) {
-		w.status, w.route = Arrived, nil
+		w.status, w.route, w.cause = Arrived, nil, botmetrics.CauseOther
 		w.meterArrived(now)
 		return botclient.Action{}, Arrived
 	}
@@ -552,6 +583,7 @@ func (w *Walker) walkStep(dest botclient.Point, arrive int32, purpose Purpose, n
 		// The door state or the bot's position changed since the route
 		// was planned: plan again from here next decision.
 		w.route = nil
+		w.replanFor(botmetrics.CauseWatchdog)
 		if w.watchdog++; w.watchdog >= walkMaxWatchdog {
 			w.unreachable(reasonWatchdog)
 			return botclient.Action{}, Unreachable
@@ -678,6 +710,7 @@ func (w *Walker) segmentDone(now, end time.Time) bool {
 			w.stale = *seg
 		}
 		w.seg, w.route = segment{}, nil
+		w.replanFor(botmetrics.CauseWatchdog)
 		if w.watchdog++; w.watchdog >= walkMaxWatchdog {
 			w.unreachable(reasonWatchdog)
 		}
@@ -740,8 +773,9 @@ func (w *Walker) foreignPending() bool {
 
 // planWalk plans the route from pos, the bot standing there, to the walk's
 // destination (planRoute), and records the plan's outcome and how long it
-// took on the injected clock (botmetrics.Bot.NavPlan): the one place every
-// walk plans, whatever rule asked for it (#497).
+// took on the injected clock (botmetrics.Bot.NavPlan) and why it was made
+// (NavPlanCause): the one place every walk plans, whatever rule asked for it
+// (#497).
 func (w *Walker) planWalk(pos botclient.Point, now time.Time) (botclient.Action, bool) {
 	// A karma bot's walk keeps karmaClear from towns and guards (its karma
 	// route, docs/pvp/karma.md); none without karma. Every walk keeps out
@@ -764,6 +798,8 @@ func (w *Walker) planWalk(pos botclient.Point, now time.Time) (botclient.Action,
 		a, ok = w.planRoute(pos, now)
 	}
 	w.metrics.NavPlan(w.planOutcome(ok), w.clock.Now().Sub(start))
+	w.metrics.NavPlanCause(w.cause)
+	w.cause = botmetrics.CauseOther
 	if ok && w.purpose == Place {
 		// The bot can walk to a place: it is not shut in.
 		w.shut.n = 0
@@ -1330,6 +1366,9 @@ func (w *Walker) sent(a botclient.Action, now time.Time) {
 		// route no longer starts where the bot stands. The server answers
 		// the click ahead of the next segment's, and past the given-up
 		// segments' (walker.foreignPending, walker.stale).
+		if len(w.route) > 0 {
+			w.replanFor(botmetrics.CauseAfterClick)
+		}
 		w.seg, w.route = segment{}, nil
 		w.meter = walkMeter{}
 		w.stale = segment{}
