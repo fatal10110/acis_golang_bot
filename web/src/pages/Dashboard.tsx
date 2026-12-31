@@ -39,6 +39,7 @@ export function Dashboard({ dash, samples, ask }: { dash: DashboardData | undefi
   const stops = sendStops(m?.send_limit_stops_total);
   const rules = Object.entries(m?.rules ?? {}).sort((a, b) => b[1] - a[1]);
   const plans = Object.entries(m?.nav_plans_total ?? {}).sort((a, b) => b[1] - a[1]);
+  const causes = Object.entries(m?.nav_plan_causes_total ?? {}).sort((a, b) => b[1] - a[1]);
   const planTime = m?.nav_plan_us;
   const planMean = planTime && planTime.count > 0 ? (planTime.sum / planTime.count / 1000).toFixed(1) : "—";
   const planMax = planTime && planTime.count > 0 ? (planTime.max / 1000).toFixed(1) : "—";
@@ -137,6 +138,24 @@ export function Dashboard({ dash, samples, ask }: { dash: DashboardData | undefi
           </thead>
           <tbody>
             {plans.map(([k, v]) => (
+              <tr key={k} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="py-1">{k}</td>
+                <td className="py-1 text-right tabular-nums">{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="mt-3 w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-slate-500 uppercase">
+              <th scope="col">Cause (new brain)</th>
+              <th scope="col" className="text-right">
+                Plans
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {causes.map(([k, v]) => (
               <tr key={k} className="border-t border-slate-100 dark:border-slate-800">
                 <td className="py-1">{k}</td>
                 <td className="py-1 text-right tabular-nums">{v}</td>

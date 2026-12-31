@@ -165,6 +165,8 @@ export interface Metrics {
   runtime: Runtime;
   /** The walker's route plans by outcome (ok, budget, door, blocked, no_route, isolated, no_nav). */
   nav_plans_total: Record<string, number> | null;
+  /** The new brain's route plans by cause (other, new_goal, new_slot, after_click, watchdog, refused_again). */
+  nav_plan_causes_total: Record<string, number> | null;
   /** How long each route plan took, in microseconds. */
   nav_plan_us: Histogram;
   /** The nav hierarchy's Locates by how they were answered (pinned, cached, computed, place). */

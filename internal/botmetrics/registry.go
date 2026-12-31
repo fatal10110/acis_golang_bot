@@ -267,6 +267,10 @@ type Snapshot struct {
 	// microseconds (docs/walking.md, "Plan metrics (#497)").
 	NavPlans      map[string]uint64 `json:"nav_plans_total"`
 	NavPlanMicros HistogramSnapshot `json:"nav_plan_us"`
+	// NavPlanCauses counts the new brain's route plans by why each was made
+	// (the PlanCause names, every one present); the present brain counts none
+	// (docs/walking.md, "Plan causes (#1613)").
+	NavPlanCauses map[string]uint64 `json:"nav_plan_causes_total"`
 	// NavLocates counts the nav hierarchy's Locates by how they were
 	// answered (the Locate* names, every one present); NavLRUBytes is the
 	// bytes its cluster result LRU holds and NavPlaces the cells its place
@@ -356,6 +360,35 @@ func (o PlanOutcome) String() string {
 	return planNames[o]
 }
 
+// PlanCause is why one of the walker's route plans was made.
+type PlanCause uint8
+
+// The causes of a route plan (docs/walking.md, "Plan causes (#1613)"): a goal
+// other than the last walk's, the same of a follow walk, the same goal after
+// another rule's click dropped the route, after the watchdog dropped it, and
+// again after the walk to it ended unreachable. CauseOther, the zero value, is
+// every other plan.
+const (
+	CauseOther PlanCause = iota
+	CauseNewGoal
+	CauseNewSlot
+	CauseAfterClick
+	CauseWatchdog
+	CauseRefusedAgain
+	planCauses
+)
+
+// causeNames are the Snapshot.NavPlanCauses keys, indexed by PlanCause.
+var causeNames = [planCauses]string{"other", "new_goal", "new_slot", "after_click", "watchdog", "refused_again"}
+
+// String is the cause's Snapshot.NavPlanCauses key.
+func (c PlanCause) String() string {
+	if c >= planCauses {
+		return "unknown"
+	}
+	return causeNames[c]
+}
+
 // Collect sums every Bot and the removed Bots' retained total as of at,
 // stores the sum as the latest and returns it.
 func (r *Registry) Collect(at time.Time) *Snapshot {
@@ -414,6 +447,10 @@ func (r *Registry) collect(at time.Time) (*Snapshot, int64) {
 	s.NavPlans = make(map[string]uint64, planOutcomes)
 	for i := range sum.navPlans {
 		s.NavPlans[planNames[i]] = sum.navPlans[i].Load()
+	}
+	s.NavPlanCauses = make(map[string]uint64, planCauses)
+	for i := range sum.navPlanCauses {
+		s.NavPlanCauses[causeNames[i]] = sum.navPlanCauses[i].Load()
 	}
 	s.SendLimitBreaches = make(map[string]uint64, SendLimits)
 	s.SendLimitStops = make(map[string]uint64, SendLimits)
@@ -476,7 +513,11 @@ func (r *Registry) Last() *Snapshot {
 	for _, n := range planNames {
 		plans[n] = 0
 	}
-	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}, SendLimitBreaches: zeroSendBreaches(), SendLimitStops: zeroSendBreaches()}
+	causes := make(map[string]uint64, planCauses)
+	for _, n := range causeNames {
+		causes[n] = 0
+	}
+	s := &Snapshot{Rules: map[string]uint64{}, RulesByPreset: map[string]uint64{}, NavPlans: plans, NavPlanCauses: causes, NavLocates: navLocates(NavCache{}), WakeStalls: []WakeStall{}, ValuablesSold: map[string]uint64{ViaTrade: 0, ViaStore: 0}, DecodeErrors: map[string]uint64{}, SendLimitBreaches: zeroSendBreaches(), SendLimitStops: zeroSendBreaches()}
 	(&pvpSums{}).fill(s)
 	(&marketSums{}).fill(s)
 	(&lootSums{}).fill(s)
@@ -523,6 +564,7 @@ type Bot struct {
 	navBlocked, navDesync, navDoorReplan    atomic.Uint64
 	navSegments, navFollowWater             atomic.Uint64
 	navPlans                                [planOutcomes]atomic.Uint64
+	navPlanCauses                           [planCauses]atomic.Uint64
 	valuablesAds, valuablesReplies          atomic.Uint64
 	valuablesSoldTrade, valuablesSoldStore  atomic.Uint64
 	valuablesDeposits, valuablesReleased    atomic.Uint64
@@ -571,6 +613,9 @@ func (b *Bot) fold(src *Bot) {
 	}
 	for i := range src.navPlans {
 		b.navPlans[i].Add(src.navPlans[i].Load())
+	}
+	for i := range src.navPlanCauses {
+		b.navPlanCauses[i].Add(src.navPlanCauses[i].Load())
 	}
 	b.valuablesAds.Add(src.valuablesAds.Load())
 	b.valuablesReplies.Add(src.valuablesReplies.Load())
@@ -735,6 +780,15 @@ func (b *Bot) NavPlan(o PlanOutcome, d time.Duration) {
 	}
 	b.navPlans[o].Add(1)
 	b.planTime.Observe(d.Microseconds())
+}
+
+// NavPlanCause records why one of the walker's route plans was made. A cause
+// out of range counts nothing.
+func (b *Bot) NavPlanCause(c PlanCause) {
+	if b == nil || c >= planCauses {
+		return
+	}
+	b.navPlanCauses[c].Add(1)
 }
 
 // NavFollowWater records an episode of a follow that stayed unreachable
