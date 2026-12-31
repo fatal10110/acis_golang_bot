@@ -60,7 +60,8 @@ are still due (`more`), and what a clan deposit moved (`clanMoved`).
 The project reads market (`Board`, `StoredOf`, `StepShares`, `ChainStock`, `SaleScroll`, `KnownWorkshops`), trade
 (`BoardTown`, `Hand`, `HandoverHanded`, `DropHandover`), warehouse (`Running`, `Private`, `Queue`), gear, shop, clan, trip,
 spots, party and shots, all peeked and nil when off. The market already owns the recipe book, the stored stock and the
-sale scroll test; the project keeps its own `recipeScrolls` (scroll to recipes) for its two readers.
+sale scroll test; market and project read the scroll table (scroll to recipes) and the recipe id list from
+`internal/brain/recipeindex`, one read-only index a process (#1733), not a copy a bot.
 
 Exports added to packages below (names only, each nil-safe and off by `on()`):
 

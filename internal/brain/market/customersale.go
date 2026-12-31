@@ -11,6 +11,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/errand"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/recipeindex"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
@@ -35,16 +36,11 @@ import (
 // the customer's trip to the post's town the supply trip's (its gap, the gatekeeper trip's
 // Travel.Gap). Nothing on the wire is new.
 
-// scrollRecipes maps the travel map's recipe scroll templates to the recipes each teaches.
+// scrollRecipes maps the travel map's recipe scroll templates to the recipes each teaches: the
+// process's table (recipeindex), read only.
 func (m *Market) scrollRecipes() map[int32][]int32 {
 	if m.scrolls == nil {
-		m.scrolls = make(map[int32][]int32)
-		recipes := m.travel().Recipes()
-		for _, id := range slices.Sorted(maps.Keys(recipes)) {
-			if s := recipes[id].ScrollID; s != 0 {
-				m.scrolls[s] = append(m.scrolls[s], id)
-			}
-		}
+		m.scrolls = recipeindex.Of(m.travel()).Scrolls
 	}
 	return m.scrolls
 }

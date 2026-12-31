@@ -27,8 +27,10 @@ func TestWantedScan(t *testing.T) {
 	for seed := range uint64(400) {
 		rng := rand.New(rand.NewPCG(seed, 3))
 		r := newRig(t, nil, noProject, adena(5000))
+		// The bot's own copy takes the aliases: the process's table is read only.
+		r.pj.scrolls = maps.Clone(r.pj.recipeScrolls())
 		for id, like := range aliases {
-			r.pj.recipeScrolls()[id] = r.pj.recipeScrolls()[like]
+			r.pj.scrolls[id] = r.pj.scrolls[like]
 		}
 		for w := range int32(rng.IntN(6)) {
 			owner := 0x7100 + w

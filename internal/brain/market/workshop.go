@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/recipeindex"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -272,10 +273,11 @@ func (m *Market) WorkshopWants() []needs.Want {
 	return m.workshopWants()
 }
 
-// recipeBook is every recipe id of the datapack, ascending, built once.
+// recipeBook is every recipe id of the datapack, ascending: the process's list (recipeindex), read
+// only.
 func (m *Market) recipeBook() []int32 {
 	if m.recipes == nil {
-		m.recipes = slices.Sorted(maps.Keys(m.travel().Recipes()))
+		m.recipes = recipeindex.Of(m.travel()).IDs
 	}
 	return m.recipes
 }
