@@ -19,7 +19,7 @@ func init() {
 // Features: market, workshop, crafting.
 //
 // The book holds Mithril Boots and an old recipe, with room for two, and the bag the Crafted
-// Leather's scroll. Two workshops that know the old recipe are on the roster, none that knows the
+// Leather's scroll, which monsters drop. Two workshops that know the old recipe are on the roster, none that knows the
 // Crafted Leather's. Three minutes in, two that do either come or not; the old recipe goes only when
 // they did not, and not within nine minutes of the start.
 func TestSpecWorkshopFullBookWaitsForRoster(t *testing.T) {
@@ -36,7 +36,7 @@ func TestSpecWorkshopFullBookWaitsForRoster(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			scroll := stack(120, botclient.ArmorLeatherScroll, 1)
-			s, reg := intermediatesWorkshopOver(t, botclient.ArmorForgetTravel(), []int32{botclient.ArmorRecipe, botclient.ArmorOldRecipe}, append(armorParts()[2:], scroll)...)
+			s, reg := intermediatesWorkshopOver(t, botclient.ArmorForgetDroppedTravel(), []int32{botclient.ArmorRecipe, botclient.ArmorOldRecipe}, append(armorParts()[2:], scroll)...)
 			// Before the page is full to the bot, so that it uses no scroll yet.
 			rosterKnows(reg, botclient.ArmorOldRecipe, 0x10000f21, 0x10000f22)
 			s.feed(botclient.ExStorageMaxCount{DwarfRecipe: 2, CommonRecipe: 50})
