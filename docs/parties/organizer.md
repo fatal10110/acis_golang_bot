@@ -122,7 +122,16 @@ weighted to 0 unless it is carried (`Status.Carried`, #1045: it stays until its 
 the record, cooled
 down, `unparty` if it has a live run and no order pending (else once answered; meanwhile at most a
 `PartyTick` in the [join hold](members.md#join-hold)), shorter `join`s and `lead` to the rest. One
-fitting free candidate a pass fills a short party; working parties are never merged or reshuffled.
+fitting free candidate a pass fills a short party, a healer first for one with no healer member
+([composition](composition.md#grouping), #1718); working parties are never merged or reshuffled.
+
+The `party broken` line of a `no healer` or a `no bot member` break names the member the party
+lacks (`Party.Missing`, #1718): `missing` (the account), `cause` (`left` or `timeout`, as it cleared
+its own slot; `behind`; `gone`; `ineligible`; `in a player's party`; `left the pin`; and for a
+healer still a member `dead` or `offline`), then what it was doing when the party dropped it, or at
+the break for one still a member: `rule`, `errand`, `dead`, `distance` from its leader (-1
+unknown) and `ago`, the time from then to the break. For `no healer` it is a healer member, else the
+latest healer dropped.
 
 An auto party is **broken** (an `unparty` to every member, the leader first) when:
 

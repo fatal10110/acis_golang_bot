@@ -106,6 +106,7 @@ func partyCandidateOf(hook func(preset string) Traits, account, preset string, v
 		Spot:      v.Spot,
 		Stranded:  v.Stranded,
 		Carried:   v.Carried,
+		Rule:      v.Rule,
 		Errand:    v.Errand,
 		NoWayOut:  v.NoWayOut,
 		CarryTrip: v.CarryTrip,
@@ -167,7 +168,12 @@ func countParties(st botparty.State, next int, m *botmetrics.Registry, log *slog
 				log.Info("party demand: "+pt.Why, "id", pt.ID, "leader", pt.Leader.Account, "npc", h.NPC, "spot", h.Spot,
 					"worth", pt.Worth, "earn", pt.Earn, "detail", pt.Detail)
 			}
-			log.Info("party broken", "id", pt.ID, "leader", pt.Leader.Account, "why", pt.Why)
+			attrs := []any{"id", pt.ID, "leader", pt.Leader.Account, "why", pt.Why}
+			if a := pt.Missing; a.Account != "" {
+				attrs = append(attrs, "missing", a.Account, "cause", a.Cause, "ago", pt.Since.Sub(a.At),
+					"rule", a.Rule, "errand", a.Errand, "dead", a.Dead, "distance", a.Distance)
+			}
+			log.Info("party broken", attrs...)
 			if m != nil {
 				m.PartyBroken(pt.Why)
 			}
