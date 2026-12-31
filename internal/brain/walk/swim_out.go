@@ -3,6 +3,7 @@ package walk
 import (
 	"math"
 	"slices"
+	"time"
 
 	"github.com/fatal10110/acis_golang/shared/model/location"
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -115,10 +116,24 @@ func (w *Walker) swimOutSearch(from location.Location, want SwimFor, land func(N
 	far.Swim, far.Budget = math.Inf(1), swimOutBudget
 	w.joinShore(&far, want, from.Z)
 	gate := botclient.SwimOutGate()
+	asked := w.clock.Now()
 	gate.Lock()
 	defer gate.Unlock()
+	held := w.clock.Now()
+	w.gateWait += held.Sub(asked)
+	defer func() { w.searched += w.clock.Now().Sub(held) }()
 	return far.RouteToNearest(from, func(c nav.Cell) bool {
 		m, err := h.Locate(c, nil)
 		return err == nil && m.Kind() == nav.InSCC && land(NavPoint{At: fromLoc(c.World()), M: m})
 	})
+}
+
+// TakeSwimTimes is how long the swim searches since its last call waited for
+// the process's swim-out gate and how long they ran under it: a wait and a
+// computation of a brain's goroutine that last seconds, for the late-wakeup
+// line.
+func (w *Walker) TakeSwimTimes() (wait, search time.Duration) {
+	wait, search = w.gateWait, w.searched
+	w.gateWait, w.searched = 0, 0
+	return wait, search
 }

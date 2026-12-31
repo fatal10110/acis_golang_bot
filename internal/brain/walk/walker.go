@@ -378,6 +378,9 @@ type Walker struct {
 	// each decision; wokeAt is when the walk wake last fired (walkWake).
 	asked  bool
 	wokeAt time.Time
+	// gateWait and searched are how long the swim searches since the last
+	// TakeSwimTimes waited for the process's swim-out gate and ran under it.
+	gateWait, searched time.Duration
 	// lags are the answer latencies of the recent segments, lagAt the
 	// next slot to fill.
 	lags  [walkLags]time.Duration

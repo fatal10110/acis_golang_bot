@@ -78,7 +78,7 @@ func wireValuables(b *Brain) {
 	b.supplyCall("endStaleRound", v.EndStale)
 	handleKind(b, "valuableSale", func(e botclient.SendTradeDone, _ time.Time) { v.Done(e) })
 	b.handle("invite", func(ev any, _ time.Time) { v.Answered(ev.(botclient.Event)) }, botclient.SystemMessage{}, botclient.TradeStart{})
-	b.wakes = append(b.wakes, wakeSource{due: v.Due, spend: v.Spend})
+	b.wakes = append(b.wakes, wakeSource{name: "whisper", due: v.Due, spend: v.Spend})
 
 	peek[*chat.Chat](b, "chat").SetResponder(v.Whisper, v.WhisperSent)
 	if h := peek[*orders.Orders](b, "orders").Hooks(); h != nil {
