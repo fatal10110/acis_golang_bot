@@ -21,9 +21,6 @@ A solo bot (DemandCands is none for a bot in or leading a bot party, DH5) takes 
    86-88 %; the pool of demand spots is small and the readings are for its choice (#1108, #1501). `lowerFits` itself, which
    the fallback and the lower trip use, does not read it; `claimLower` only ranks the spots the reading fails after the
    others (#1659, docs/unfamiliar-spot-deaths.md, "The golem mines").
-   **And the mean reading leaves it 5 kills** (`demandKills`, `Spots.demandLasts`, #1572), in `DemandFits` alone: the
-   row's margin of 1.5 to 3 lets through the claims that die most (docs/unfamiliar-spot-deaths.md, "The thin demand
-   claim"). It is asked of a claim, not of a held spot, a recipe drive or a party.
 3. **Nearer level first among want spots** (`Spots.claimOrderWants`, `nearerWants`): the order the spot value gave
    (`claimOrder`) is kept, then each run of consecutive demand spots in it is put nearest the bot's level first (the gap
    to the highest monster of the spot). A far spot is ordered after a nearer one of its run, never dropped. A plain spot
@@ -55,7 +52,7 @@ numbers are in docs/unfamiliar-spot-deaths.md, "The risky walk past the budget".
 
 ## The spot held
 
-The same source and reading judge it (not the floor of 5 kills), or the bot would take a spot and give it back. `DemandHolds`
+The same rule judges it, or the bot would take a spot and give it back, or keep one it would not take. `DemandHolds`
 (the hook that keeps a lower spot past the outlevelled and fallback re-picks while a want claim holds it) asks
 `heldNear`: a monster of the held spot that is a source of a hunting claim's item, and the reading of `DemandReadFits`.
 Only a bot that takes its demand near its level asks it; another keeps the spot it claimed till the hold ends (#1659).
@@ -73,9 +70,9 @@ the one it holds, as any lower spot it cannot leave.
 ## Files
 
 `market/demandhunt.go` (`nearLevel`, `wantSources`, `DemandCands`, `DemandHolds`, `heldNear`),
-`spots/export_demand.go` (`DemandFits`, `DemandReadFits`), `spots/danger.go` (`readOdds`, `readFits`, `demandLasts`),
+`spots/export_demand.go` (`DemandFits`, `DemandReadFits`), `spots/danger.go` (`readOdds`, `readFits`),
 `spots/claim.go` (`wantSpots`, `nearerWants`, `claimOrderWants`), `spots/route_lower.go`, `spots/fightmemo.go` (`read`). Tests:
-`spots/near_level_test.go`, `spots/demand_lasts_test.go`, `market/demand_test.go`, `botclient/spec_demand_near_test.go` with its fixtures in
+`spots/near_level_test.go`, `market/demand_test.go`, `botclient/spec_demand_near_test.go` with its fixtures in
 `botclient/export_demand_near_test.go`.
 
 ## What the home run compares

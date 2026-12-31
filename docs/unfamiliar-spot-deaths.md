@@ -1549,44 +1549,48 @@ death, at a spot with an early death. The claim kind is that of the last `spots:
   call range.
 - **Buffs, HP and MP on arrival** are in no log.
 
-### The rule
+### A floor on the kills: replayed, not built
 
-A solo bot claims a lower spot for a want only where the mean reading leaves it 5 kills
-(`demandKills`, `Spots.demandLasts`, in `DemandFits` alone). The fallback (`lowerFits`), a held spot
-(`DemandReadFits`), parties and the spots of the bot's level are as before. The floor is on the mean, not
-on `ReadAdded`: the mean at arrival tells the deaths apart at no cost in exp; `ReadAdded` rebuilt from the
-replay's stats and the seconds to die alone tell them apart alike, but refuse better-paying spots.
+One change was replayed: a demand claim asks that the mean reading leave the bot N kills before it dies.
+The stays it is aimed at, the demand stays under 5 die/kill, are 5 to 7 % of the demand stays and hold 3 in
+10 of their deaths (188 of 614 on night 7, 105 of 368 on night 6), though they pass the fit (margin 2) and
+`ReadAdded`.
 
-### The replay
+`TestReplayDemandKills` (`internal/brain/spots/replay_demand_test.go`). For each stay the floor refuses,
+the pick from the stay's place runs twice, without the floor (the control) and with it, and the spots
+other stays hold at the stay's start are taken as a claim takes them. The two picks are judged twice:
 
-`TestReplayDemandKills` (`internal/brain/spots/replay_demand_test.go`). Refused stays are the demand stays
-whose recorded die/kill is under the floor. The pick from the stay's place takes another spot; its deaths
-are the night's deaths an hour at its die/kill, over the refused hours.
+- **by the reading:** the night's deaths an hour at the die/kill the picked spot reads. The floor selects on
+  this number, so a gain here is close to built in;
+- **by the record:** the deaths an hour the night's other solo stays near the bot's level had at the picked
+  spot, over the stays where both picks have one. It does not use the reading.
 
-| night | floor | refused stays | hours | deaths | the pick takes: demand / lower / own / none | deaths there | avoided |
+| night | N | refused stays / deaths | saved by the reading, all refused stays | demand claims given up | stays with a record for both picks / hours | deaths there by the record, control to floor | the same stays by the reading |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 7 | 3.5 | 159 | 19 | 62 | 144 / 8 / 3 / 4 | 14 | 48 |
-| 7 | 4 | 299 | 37 | 98 | 259 / 19 / 6 / 15 | 25 | 73 |
-| 7 | **5** | 660 | 102 | 188 | 515 / 64 / 10 / 71 | 59 | 129 |
-| 7 | 6 | 966 | 149 | 242 | 765 / 107 / 10 / 84 | 78 | 164 |
-| 6 | 3.5 | 77 | 9 | 31 | 69 / 1 / 3 / 4 | 7 | 24 |
-| 6 | 4 | 150 | 23 | 67 | 133 / 2 / 5 / 10 | 15 | 52 |
-| 6 | **5** | 332 | 56 | 105 | 267 / 26 / 7 / 32 | 27 | 78 |
-| 6 | 6 | 514 | 97 | 144 | 425 / 50 / 7 / 32 | 41 | 103 |
+| 7 | 3.5 | 159 / 62 | 22 | 5 | 90 / 10 | 4.6 to 4.2 | 15.7 to 7.8 |
+| 7 | 4 | 299 / 98 | 38 | 10 | 168 / 20 | 10.6 to 9.6 | 29.9 to 12.1 |
+| 7 | 5 | 660 / 188 | 60 | 17 | 362 / 59 | 28.6 to 23.9 | 62.6 to 28.8 |
+| 7 | 6 | 966 / 242 | 77 | 34 | 560 / 91 | 47.3 to 36.1 | 87.6 to 42.3 |
+| 7 | 8 | 1652 / 316 | 52 | 112 | 995 / 169 | 85.2 to 62.0 | 131.0 to 73.8 |
+| 6 | 3.5 | 77 / 31 | 8 | 3 | 42 / 6 | 2.9 to 1.7 | 8.4 to 4.1 |
+| 6 | 4 | 150 / 67 | 15 | 5 | 84 / 12 | 5.5 to 3.3 | 15.8 to 7.8 |
+| 6 | 5 | 332 / 105 | 21 | 10 | 170 / 30 | 14.1 to 12.8 | 28.0 to 14.8 |
+| 6 | 6 | 514 / 144 | 16 | 22 | 273 / 58 | 29.6 to 36.2 | 45.2 to 27.3 |
+| 6 | 8 | 883 / 177 | -21 | 69 | 478 / 102 | 60.2 to 49.2 | 64.7 to 47.6 |
 
-Exp and adena, the refused stays against the same accounts' kept demand stays over the same hours (floor
-5):
-
-| night | hours | deaths | exp | adena |
-| --- | --- | --- | --- | --- |
-| 7 | 89 | 159 against 29 | 208M against 194M | 177M against 148M |
-| 6 | 42 | 79 against 12 | 49M against 86M | 82M against 78M |
-
-- **Saved.** 129 of night 7's demand deaths and 78 of night 6's, about 1 in 5.
-- **Exp.** -14M on night 7 (0.3 % of the demand stays' exp), +37M on night 6 (1.5 %). Adena -29M and -4M.
-- **Claims given up.** A pick that takes no demand spot: 145 of 10,063 demand stays and 65 of 6,130.
-- **5 and not 6.** 5 avoids three quarters of what 6 does and refuses two thirds of the stays.
-- `none` is the replay's stand-in stats failing the spot the bot farmed. The floor leaves no bot without a
-  spot: the refused spot is still a fallback (`claimLower`) when nothing else is.
-- **Not covered.** The deaths at demand spots over 5 kills, the larger part, and the count of attackers the
-  reading takes: #1572 stays open.
+- **The record does not bear the reading out.** At N = 5 it saves 4.7 deaths on night 7 and 1.3 on night 6,
+  where the reading says 34 and 13 for the same stays. No N saves clearly by both on both nights: at 8 the
+  record saves 23 and 11, but the reading over all refused stays then loses 21 on night 6, and the claims
+  given up grow to 112 and 69. So **no floor is built**.
+- **Exp and adena** do not decide it: against the control, by the record of the picked spots, exp moves by
+  +2M to +40M and adena by -3M to +8M.
+- **A cost of the floor:** at N = 5 it also sends 11 stays (night 7) and 9 (night 6) more to a spot of the
+  bot's level, the thin demand spot gone from the pick and no lower spot paying.
+- **Withdrawn:** this replay first had no control and no held spots, so every death the replay's own pick
+  moved away from counted as the floor's (129 and 78 at N = 5).
+- **Limits.** Template stats in grade gear scaled to each stay's recorded reading, no walk and no avoided
+  spots: the control picks the spot the bot farmed in only 77 of 660 and 34 of 332 stays at N = 5. The
+  record mixes classes and gear. Leaving every held spot out changes the figures by less than a death (a
+  claim takes a spot no bot holds first). A split run would settle it.
+- **Open on #1572:** the early deaths, the deaths at demand spots over 5 kills (the larger part), and the
+  one attacker the reading takes.

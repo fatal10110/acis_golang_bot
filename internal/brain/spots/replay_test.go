@@ -155,7 +155,7 @@ func TestReplayThinSpots(t *testing.T) {
 					continue
 				}
 				s.price = rl.price
-				pickAt, path, low := replayPick(s, spots, b, now, !rl.byWorth, demandKills)
+				pickAt, path, low := replayPick(s, spots, b, now, !rl.byWorth, 0)
 				k := key{si, ri, b.Brain}
 				if res[k] == nil {
 					res[k] = &tally{}
@@ -456,8 +456,8 @@ func logCalibration(t *testing.T, cs []calibration) {
 }
 
 // replayPick is claimSpot's choice of a solo bot standing where the stay was: the spots of its level
-// and the demand spots ranked together, else claimLower's order. A demand spot leaves the bot kills
-// kills (demandLasts; 0: no floor). It returns the spot and the path,
+// and the demand spots ranked together, else claimLower's order. With kills above 0, not the bot's
+// rule, a demand spot also leaves the bot kills kills (lastsKills). It returns the spot and the path,
 // "own", "demand", "lower" or "none", and the demand spots it ranked (none for a bot with no want).
 func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bool, kills float64) (int, string, []Cand) {
 	level := int(b.Level)
@@ -491,7 +491,7 @@ func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bo
 	}
 	if len(all) > 0 {
 		order, _ := s.claimOrderWants(all, s.wantSpots(low), now)
-		i := order[0]
+		i := claimFirst(s, order)
 		if slices.ContainsFunc(low, func(c Cand) bool { return c.I == i }) {
 			return i, "demand", low
 		}
@@ -507,7 +507,31 @@ func replayPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, asWas bo
 		hunt = s.lowerWorth(lower, now)
 	}
 	s.sortLower(lower, func(int) int { return 0 }, hunt)
-	return lower[0].I, "lower", low
+	order := make([]int, len(lower))
+	for k, c := range lower {
+		order[k] = c.I
+	}
+	return claimFirst(s, order), "lower", low
+}
+
+// claimFirst is the spot of order a claim of one takes (ClaimN: a spot no bot holds first, else one
+// with room under its cap), given back at once; the first of order when every one is full. A replay
+// that sets no holder gets the first of order.
+func claimFirst(s *Spots, order []int) int {
+	r := s.registry()
+	i, ok := r.ClaimN(order, 1)
+	if !ok {
+		return order[0]
+	}
+	r.ReleaseN(i, 1)
+	return i
+}
+
+// lastsKills reports whether the pack's mean reading at sp leaves the bot kills kills; true with no
+// margin or nothing to judge by. It is the replay's floor (TestReplayDemandKills), not the bot's rule.
+func (s *Spots) lastsKills(sp *datapack.Spot, kills float64, now time.Time) bool {
+	_, kill, die, ok := s.packOdds(sp, now)
+	return !ok || die >= kills*kill
 }
 
 // demandSource is market's wantSources for the replay's wants (ProjectHunt): sp has a monster that drops

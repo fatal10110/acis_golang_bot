@@ -137,28 +137,6 @@ func (s *Spots) fightOdds(sp *datapack.Spot, now time.Time) (margin, kill, die f
 // 98-99 % of them.
 const demandReading = charmodel.ReadAdded
 
-// demandKills is how many of its monsters a solo bot kills, at least, in the time the
-// pack's mean reading gives it to live, on a lower spot it takes for a want (#1572).
-// The fit's margin of 1.5 to 3 is too thin there: the stays under 5 kills are 5 to 7 % of
-// the demand stays of two nights and hold 3 in 10 of their deaths, the bot mostly
-// having another demand spot to take (docs/unfamiliar-spot-deaths.md, "The thin demand
-// claim").
-const demandKills = 5.0
-
-// demandLasts reports whether the pack's mean reading at sp leaves the bot demandKills
-// kills; true with no margin or nothing to judge by. A claim asks it (DemandFits), a held
-// spot does not (DemandReadFits), so a buff running out moves no bot.
-func (s *Spots) demandLasts(sp *datapack.Spot, now time.Time) bool {
-	return s.lastsKills(sp, demandKills, now)
-}
-
-// lastsKills reports whether the pack's mean reading at sp leaves the bot kills kills; true
-// with no margin or nothing to judge by.
-func (s *Spots) lastsKills(sp *datapack.Spot, kills float64, now time.Time) bool {
-	_, kill, die, ok := s.packOdds(sp, now)
-	return !ok || die >= kills*kill
-}
-
 // readOdds is PackOdds's terms read as demandReading, for a lower demand spot: the
 // spot's neighbors and their privates hit the bot, and a spot with no aggressive monster
 // of its own is judged by the monsters the bot kills there (sp.Monsters). The running

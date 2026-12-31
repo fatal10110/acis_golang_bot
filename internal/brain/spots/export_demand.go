@@ -71,17 +71,15 @@ func (s *Spots) TakeHunt(i int, at Point, weight int) bool {
 }
 
 // DemandFits reports whether lower demand spot sp fits the bot at now: it passes lowerFits,
-// which the fallback of #1425 keeps as it is, the pack read as demandReading (readOdds):
-// the neighbors and their privates count, and the mean reading leaves the bot demandKills
-// kills (demandLasts). Off: false.
+// which the fallback of #1425 keeps as it is, and the pack read as demandReading (readOdds):
+// the neighbors and their privates count. Off: false.
 func (s *Spots) DemandFits(sp *datapack.Spot, now time.Time) bool {
-	return s.active() && sp != nil && s.lowerFits(sp, now) && s.readFits(sp, now) && s.demandLasts(sp, now)
+	return s.active() && sp != nil && s.lowerFits(sp, now) && s.readFits(sp, now)
 }
 
 // DemandReadFits reports whether sp still passes the reading of DemandFits at now: what a
 // lower demand spot held by a bot that takes its demand near its level is judged by
-// (#1501), and what the recipe drive asks of its hunt's spot. Neither asks demandLasts,
-// which bounds a solo bot's new claim alone. Off: true.
+// (#1501), so that it keeps the spot it took by the rule it took it by. Off: true.
 func (s *Spots) DemandReadFits(sp *datapack.Spot, now time.Time) bool {
 	return !s.active() || sp == nil || s.readFits(sp, now)
 }
