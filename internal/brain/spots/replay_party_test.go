@@ -164,6 +164,8 @@ type nearEnv struct {
 	index  map[string]int
 	tops   map[string]int
 	towns  []botclient.Point
+	// log is the logger of the bots built while it is set; else they log nothing.
+	log *slog.Logger
 }
 
 func newNearEnv(t *testing.T, xmlDir string, files botclient.NavFiles) *nearEnv {
@@ -197,6 +199,12 @@ func newNearEnv(t *testing.T, xmlDir string, files botclient.NavFiles) *nearEnv 
 		e.tops[sp.Maker] = sp.MaxLevel
 	}
 	return e
+}
+
+// who is a bot of the run's bots-final.json, by its character's name.
+type who struct {
+	account      string
+	class, level int32
 }
 
 type nearMember struct {
@@ -261,10 +269,6 @@ func (e *nearEnv) readRun(dir string) ([]pstay, []*nearClaim) {
 		t.Fatal(err)
 	}
 	class := make(map[string]int32)
-	type who struct {
-		account      string
-		class, level int32
-	}
 	byName := make(map[string]who)
 	for _, b := range bots {
 		class[b.Account] = b.Class
@@ -431,7 +435,7 @@ func (e *nearEnv) bot(c *nearClaim, reg *botclient.SpotRegistry, a arm, lowered 
 	w.Apply(botclient.PartySmallWindowAll{LeaderID: 1, Loot: 1, Members: members}, at)
 	w.Apply(botclient.PartyMemberPosition{Members: places}, at)
 
-	quiet := slog.New(slog.DiscardHandler)
+	quiet := cmp.Or(e.log, slog.New(slog.DiscardHandler))
 	clock := &nearClock{at}
 	o.wk = walk.New(w, clock, quiet, botmetrics.NewRegistry().NewBot(), e.nav, walk.Hooks{Dry: func() { o.s.Dry() }})
 	var build kit.BuildCache
