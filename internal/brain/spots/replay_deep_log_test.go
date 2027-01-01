@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
 // deepBins are the gaps of a party stay, its leader's level less the spot's highest monster (#1745).
@@ -117,12 +115,12 @@ func readDeep(r io.Reader) (map[string]*deepAccount, error) {
 }
 
 // routeBefore is the account's last claim at or before at.
-func (a *deepAccount) routeBefore(at time.Time) (deepRoute, int, bool) {
+func (a *deepAccount) routeBefore(at time.Time) (deepRoute, bool) {
 	i, _ := slices.BinarySearchFunc(a.routes, at.Add(time.Nanosecond), func(r deepRoute, t time.Time) int { return r.at.Compare(t) })
 	if i == 0 {
-		return deepRoute{}, 0, false
+		return deepRoute{}, false
 	}
-	return a.routes[i-1], i - 1, true
+	return a.routes[i-1], true
 }
 
 // linesNear are the account's claim lines within span of at.
@@ -142,7 +140,6 @@ const (
 type deepJoin struct {
 	account string
 	route   deepRoute
-	index   int
 	// preParty is a claim made before the leader led anyone.
 	preParty bool
 }
@@ -158,11 +155,11 @@ func joinDeep(s pstay, accounts map[string]*account, deep map[string]*deepAccoun
 		if class[name] != s.Class || d == nil || len(a.membersAt(start)) == 0 {
 			continue
 		}
-		r, i, found := d.routeBefore(start)
+		r, found := d.routeBefore(start)
 		if !found || r.maker != s.Spot || s.Level < r.level || s.Level-r.level > deepLevels || start.Sub(r.at) > deepKept {
 			continue
 		}
-		x := deepJoin{name, r, i, len(a.membersAt(r.at)) == 0}
+		x := deepJoin{name, r, len(a.membersAt(r.at)) == 0}
 		all = append(all, x)
 		if start.Sub(r.at) <= claimFresh {
 			fresh = append(fresh, x)
@@ -219,15 +216,6 @@ func (w *walks) speed() float64 {
 	return at(all, .5)
 }
 
-func (w *walks) add(o walks) {
-	for k := range lineBins {
-		w.claims[k] += o.claims[k]
-		w.deaths[k] += o.deaths[k]
-		w.speeds[k] = append(w.speeds[k], o.speeds[k]...)
-		w.seconds[k] = append(w.seconds[k], o.seconds[k]...)
-	}
-}
-
 // hoursBy sums hours, deaths, exp and adena of stays by a label.
 type hoursBy map[string]*rate
 
@@ -272,24 +260,3 @@ func ageLabel(age time.Duration) string {
 }
 
 var ageLabels = []string{"claim <=20m", "claim <=1h", "claim <=3h", "claim >3h"}
-
-// wideBand is whether the leader's band with the members it led at at is wider than the level
-// window.
-func wideBand(accounts map[string]*account, leader string, names []string, byName map[string]who, level int32, at time.Time) bool {
-	lo, hi := level, level
-	for _, name := range names {
-		m, ok := byName[name]
-		if !ok {
-			continue
-		}
-		l := m.level
-		if ma := accounts[m.account]; ma != nil {
-			if near, ok := ma.levelNear(at); ok {
-				l = near
-			}
-		}
-		lo, hi = min(lo, l), max(hi, l)
-	}
-	p := botclient.DefaultPersona().Spots
-	return p.WideBand(int(lo), int(hi))
-}

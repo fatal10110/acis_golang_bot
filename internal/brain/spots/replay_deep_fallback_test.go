@@ -80,8 +80,8 @@ func (e *nearEnv) lowerOnly(level int32, wide bool, change func([]spots.Cand, ma
 // TestReplayPartyDeepFallback is the order of a party's lower fallback (#1373): each episode of a
 // leader with no spot of its band and no trip is picked again as it is (the control) and with the
 // fallback's candidates ranked without the MaxTravel part, or by the exp an hour with the time
-// between kills, judged as TestReplayPartyDeep judges,
-// each pick as a stay of the run's middle claim. It skips as TestReplayPartyNear does.
+// between kills, judged as TestReplayPartyDeep judges, each pick as a stay of the run's middle
+// claim. It skips as TestReplayPartyNear does.
 func TestReplayPartyDeepFallback(t *testing.T) {
 	xmlDir, runs := os.Getenv("BOT_DATAPACK_XML"), os.Getenv("BOT_THIN_RUN")
 	files := botclient.NavFiles{

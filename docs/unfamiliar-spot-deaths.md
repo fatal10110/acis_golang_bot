@@ -1855,13 +1855,16 @@ third claim of night 6 (584) and every fifth of night 7 (570). Shares of the hou
 So the party's lowest member rarely holds it down (a wide band fits any spot safe for it), and about
 45 % of the hours had a nearer spot with room in walking reach that the order put behind.
 
-**The figure the order ranks by is the reason.** `PartyExpRates` is a kill's exp over the model's kill
-time. Over the candidates with a record it reads 1.25M at 18 to 23 under and 1.9 to 2.0M at 46 or
-more (the party's pool, before bonus and rates); the leaders' stays at the same spots recorded 21
-against 7M. In the party stays (`outcomes.jsonl`) a leader landed a kill every 31 to 38 seconds at
-every gap from 18 under up, while its fights (`kill_seconds`) took about 5 at 24 to 35 under and 2 or
-less at 46 or more. The walk to the next mob and the wait for one are not in the figure, so the shorter
-the fight, the more it overrates the spot.
+**The figure the order ranks by is the reason.** `PartyExpRates` is a kill's exp over the model's
+kill time. Over the candidates with a record it reads 1.25M at 18 to 23 under and 1.9 to 2.0M at 46
+or more (the party's pool, before bonus and rates); the leaders' stays at the same spots recorded 21
+against 7M. In the party stays (`outcomes.jsonl`) a leader landed a kill every 31 to 38 seconds from
+24 under up (18 to 23 under: 37.5 s on night 6, 44 s on night 7), while the model's fight
+(`model_kill_seconds`) took 8 to 10 at 24 to 35 under and 2 or less at 46 or more. The walk to the
+next mob and the wait for one are not in the figure, so the shorter the fight, the more it overrates
+the spot. The pace is the leader's own: a stay's `kills` are the monsters the leader itself hit, so
+a member's kill apart is not among them and the party's pace is not measured. It does not get
+quicker with easier monsters.
 
 ### The arms
 
@@ -1871,8 +1874,9 @@ the fight, the more it overrates the spot.
   and the walk to it.
 - **kill gap**: the exp an hour with 20 seconds added to each kill; with the `MaxTravel` split kept,
   and once with one reach. (The 20 came from a first reading of the stays that counted shared kills
-  twice; the reading above says 23 to 31 seconds beside the model's fight, so the arm is on the mild
-  side.)
+  twice. The reading above puts the leader's own kills 25 to 33 seconds apart beyond the model's
+  fight from 24 under up. The party's kills come closer together than the leader's, by how much is
+  not measured, so whether 20 is too little or too much is not known.)
 
 **Judge.** An arm's pick is compared with the control's by the record of other leaders' party stays at
 the two spots (within 3 levels, half an hour or more), never by a model figure. Each pick is charged
@@ -1914,12 +1918,19 @@ And with the spots others held left out of both picks:
 
 (`one reach` and `net of walk` were run with the held spots left out only.)
 
-**The bar.** No more deaths than the stays 24 to 35 under: 0.108 an hour on night 6 and 0.18 on night 7
-(#1745's table, stays on the spot). The arms' figures hold the walk's deaths too; the same charge on
-the replayed claims' own stays 24 to 35 under reads 0.10 on night 6 and 0.25 on night 7. On night 6
-the kill gap arm is over either way (0.125 to 0.136 charged, 0.11 to 0.12 on the spot alone) and shows
-no exp gain beyond noise; night 7 is at the bar (0.173 and 0.184). **So the order is not changed.** The arm stays the candidate: it is the owner's
-call whether about 0.02 to 0.04 deaths an hour more is worth a quarter fewer far-under picks.
+**The better-known positions.** On the claims whose position agrees with the claim lines (held
+claimed) night 6 is the worst for the kill gap arm: exp 19.9M -> 21.1M, deaths 0.115 -> 0.193 an
+hour (resampled +0.019 to +0.151); night 7 reads exp 18.4M -> 18.7M, deaths 0.092 -> 0.100. With
+unrecorded spots filled from their gap band's average, deaths read 0.114 -> 0.189 and 0.140 ->
+0.188.
+
+**The bar.** No more deaths than the stays 24 to 35 under: 0.108 an hour on night 6 and 0.18 on
+night 7 (#1745's table, stays on the spot). The arms' figures hold the walk's deaths too; the same
+charge on the replayed claims' own stays 24 to 35 under reads 0.10 on night 6 and 0.25 on night 7.
+On night 6 the kill gap arm is over either way (0.125 to 0.193 charged, 0.11 to 0.19 on the spot
+alone) for an exp gain of nothing to 6 %; night 7 reads 0.10 to 0.19, about the bar. **So the order
+is not changed.** The arm stays the candidate: it is the owner's call whether about 0.01 to 0.08
+deaths an hour more, by subset, is worth a quarter fewer far-under picks.
 
 ### The fallback's order (#1373)
 
@@ -1941,13 +1952,14 @@ included.
 ### A gatekeeper trip, not built
 
 For about a third of the far-under hours nothing nearer passed in walking reach, and for nearly all
-of the hours with no nearer spot safe by level there, one with room lay somewhere on the map (straight reading: no gatekeeper
-landing was checked). A trip today is planned only after every claim failed (`trip/plan.go`
-`PlanTrip`), and takes the cheapest path to any spot of a tier, not the best spot. A value trip would
-need: a trigger while a claim is possible (the best reachable spot pays under some bar), a goal chosen
-by the party's rate less the trip's time rather than by path, each member paying its own fare inside
-`MaxPrice` and the trip gap, and the gather wait (`partylead.go`) charged against it. The rate it would
-choose by is the one above, which first has to stop overrating low spots.
+of the hours with no nearer spot safe by level there, one with room lay somewhere on the map
+(straight reading: no gatekeeper landing was checked). A trip today is planned only after every
+claim failed (`trip/plan.go` `PlanTrip`), and takes the cheapest path to any spot of a tier, not the
+best spot. A value trip would need: a trigger while a claim is possible (the best reachable spot
+pays under some bar), a goal chosen by the party's rate less the trip's time rather than by path,
+each member paying its own fare inside `MaxPrice` and the trip gap, and the gather wait
+(`partylead.go`) charged against it. The rate it would choose by is the one above, which first has
+to stop overrating low spots.
 
 ### How sure, and what it does not say
 
@@ -1957,5 +1969,5 @@ choose by is the one above, which first has to stop overrating low spots.
 - Records cover about 40 % of the claims. A far spot nobody stayed at is not judged.
 - The 20 seconds came from the same two nights' kill counts, not from the exp records the arms are
   judged by. One value was tried.
-- A half to a sixth of the claims were replayed, by arm. On night 6 the intervals over resampled
+- Every 3rd to 6th claim was replayed, by arm. On night 6 the intervals over resampled
   leaders include no change of exp for kill gap and net of walk.

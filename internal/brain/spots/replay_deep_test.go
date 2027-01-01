@@ -463,8 +463,9 @@ func netOfWalk(hours, speed float64) func([]spots.Cand, map[int]float64) {
 }
 
 // betweenKills is the time a party's kill takes beyond the model's fight: the walk to the next mob
-// and the wait for one. The runs' party leaders landed a kill every 31 to 38 seconds at every gap from
-// 18 levels under up, while the model's fight took about 9 at 24 to 35 under and 2 at 46.
+// and the wait for one. From 24 levels under up the runs' party leaders landed a kill every 31 to 38
+// seconds (44 at 18 to 23 under on night 7), while the model's fight took 8 to 10 at 24 to 35 under
+// and 2 at 46. Those are a leader's own kills: the party's pace is not measured.
 const betweenKills = 20.0
 
 // killGap ranks the candidates by their exp a kill over the model's kill time and between seconds.
@@ -685,8 +686,8 @@ func (e *nearEnv) ownFit(claims []*deepClaim) (out [3]int, level int) {
 // TestReplayPartyDeep is the replay of a party leader's claims with a wide band (#1745): why each
 // claim that held its party farUnder or more under its leader took that spot, and the pick's order
 // as it is (the control) beside the order without the MaxTravel part (one reach), with each
-// candidate's exp net of its walk, and with time between kills in the exp an hour (kill gap). A pick is judged by the other leaders' stays at its spot, never
-// by the model figure it ranks by, with the walk to it charged: its time by the middle speed of the
+// candidate's exp net of its walk, and with time between kills in the exp an hour (kill gap). A pick
+// is judged by the other leaders' stays at its spot, never by the model figure it ranks by, with the walk to it charged: its time by the middle speed of the
 // run's claims and its deaths by the run's deaths on the way for its line. The report is in
 // docs/unfamiliar-spot-deaths.md, "A party far under its leader, replayed". It skips as
 // TestReplayPartyNear does. BOT_DEEP_RUN replays one run's claims, the records still pooled,
