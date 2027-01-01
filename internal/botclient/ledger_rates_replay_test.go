@@ -91,7 +91,11 @@ func TestRatedDrops(t *testing.T) {
 	}}
 	tm := &TravelMap{drops: indexDrops(map[int32]datapack.NPC{7: npc})}
 	want := map[int32]float64{1: 100 * 0.05, 2: 0.2}
-	for _, d := range ratedDrops(tm, replayRates).drops[7] {
+	rated := ratedDrops(tm, replayRates).drops[7]
+	if len(rated) != len(want) {
+		t.Fatalf("drops: %d, want %d", len(rated), len(want))
+	}
+	for _, d := range rated {
 		if math.Abs(d.each-want[d.item]) > 1e-12 {
 			t.Errorf("item %d: %v units a kill, want %v", d.item, d.each, want[d.item])
 		}
@@ -357,9 +361,10 @@ func replayHunts(l *Ledger, spots []datapack.Spot) []botparty.HuntOrder {
 }
 
 // replayEarn is what a bot of level farming sp reports an hour (market
-// earnHour): the spot's earn rate, a kill's value, plus its hunt value, a
-// kill's value again and what the hunt items pay above their sale. The death
-// shares, the kill gap and the fight model are left out.
+// earnHour): the spot's earn rate, a kill's DROP and CURRENCY value, plus its
+// hunt value, that value again, a spoiler's SPOIL value and what the hunt items
+// pay above their sale. The death shares, the kill gap and the fight model are
+// left out.
 func replayEarn(tm *TravelMap, l *Ledger, sp *datapack.Spot, level int, spoils bool, r DropRates) float64 {
 	var total float64
 	for _, mob := range sp.Monsters {
@@ -372,11 +377,11 @@ func replayEarn(tm *TravelMap, l *Ledger, sp *datapack.Spot, level int, spoils b
 	var v float64
 	for _, mob := range sp.Monsters {
 		c := float64(mob.Count) / total * dropShare(level, mob.Level)
-		worth := kill[mob.NPCID]
+		worth := 2 * kill[mob.NPCID]
 		if spoils {
 			worth += spoil[mob.NPCID]
 		}
-		v += 2 * c * worth
+		v += c * worth
 		for _, d := range tm.drops[mob.NPCID] {
 			if x := float64(l.HuntWorth(d.item)) - sellValue(d.item, tm.prices); x > 0 && (!d.spoil || spoils) {
 				v += c * d.RatedEach(r) * x
@@ -647,7 +652,10 @@ func TestReplayOrderRates(t *testing.T) {
 	for i := range spots {
 		open[i] = !spots[i].Unfarmable() && spots[i].Event == ""
 	}
-	var bots, changed, kept, of int
+	// Spoil apart: without it the item rate multiplies every order alike, and
+	// only the cap by outstanding units can reorder them.
+	type split struct{ bots, changed, kept, of int }
+	var all, spoilers, others split
 	for _, b := range n.bots {
 		if b.Live.State != "online" {
 			continue
@@ -667,12 +675,23 @@ func TestReplayOrderRates(t *testing.T) {
 				same++
 			}
 		}
-		bots, kept, of = bots+1, kept+same, of+len(x)
-		if same < len(x) {
-			changed++
+		part := &others
+		if spoils {
+			part = &spoilers
+		}
+		for _, c := range []*split{&all, part} {
+			c.bots, c.kept, c.of = c.bots+1, c.kept+same, c.of+len(x)
+			if same < len(x) {
+				c.changed++
+			}
 		}
 	}
-	t.Logf("a bot's top %d orders: %d of %d bots see a change, %d of %d orders kept", orderKillsTop, changed, bots, kept, of)
+	for _, c := range []struct {
+		who string
+		split
+	}{{"bots", all}, {"spoilers", spoilers}, {"others", others}} {
+		t.Logf("a bot's top %d orders: %d of %d %s see a change, %d of %d orders kept", orderKillsTop, c.changed, c.bots, c.who, c.kept, c.of)
+	}
 
 	// The organizer's parties, in the three readings.
 	byNPC := func(npc int32) string { return fmt.Sprintf("%s (%d)", dp.NPCs[npc].Name, dp.NPCs[npc].Level) }
