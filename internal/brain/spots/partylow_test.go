@@ -35,6 +35,10 @@ func TestPartyLower(t *testing.T) {
 		{name: "4 to 17 under is not", spots: []datapack.Spot{band, near17, near4}, want: -1},
 		{name: "a spot of its own level comes first", spots: []datapack.Spot{band, deep, own}, want: 2},
 		{name: "a solo bot takes the highest under its window", spots: []datapack.Spot{band, deep, near4}, solo: true, want: 2, lower: true},
+		{name: "a solo bot with its level's spot full takes none", spots: []datapack.Spot{own, deep}, solo: true, want: -1, setup: func(s *Spots) {
+			s.registry().ClaimOverN([]int{0}, 3)
+			s.p.Spots.Beside = false
+		}},
 		{name: "a trip of the pick takes nothing", spots: []datapack.Spot{band, deep}, want: -1, setup: func(s *Spots) {
 			s.Hooks().TripActive = func() bool { return trip }
 			s.Hooks().PlanTrip = func(walk.NavPoint, time.Time, bool) { trip = true }
@@ -224,6 +228,85 @@ func TestPartyLowerAfterTheYields(t *testing.T) {
 		s.pickSpot(at(0))
 		if f := s.Farm(); !f.Held || f.Spot != 0 || !strings.Contains(log.String(), "fleet bar yields") {
 			t.Fatalf("farms %+v, want the barred band spot\n%s", f, log)
+		}
+	})
+}
+
+// TestPartyLowerRefused holds the rest of what a lower spot passes: its levels
+// against the lowest member, its closing, a pack a death taught the bot and the
+// leader's own pack model.
+func TestPartyLowerRefused(t *testing.T) {
+	covered := packSpot("covered", 3000, 2000, 4, 20, 0)
+	covered.MinLevel, covered.MaxLevel = 19, 20
+	for _, tt := range []struct {
+		name  string
+		mate  int32
+		spot  datapack.Spot
+		setup func(s *Spots)
+	}{
+		{name: "over its lowest member", mate: 20, spot: farmSpot("deep", 3000, 21, 23)},
+		{name: "closed", mate: 41, spot: farmSpot("deep", 3000, 18, 20), setup: func(s *Spots) {
+			s.Hooks().SiegeBlocks = func(Point, time.Time) bool { return true }
+		}},
+		{name: "a learned pack", mate: 41, spot: covered, setup: func(s *Spots) {
+			s.visit.pack = packBound{pack: 1, above: -100, until: at(time.Hour)}
+		}},
+		{name: "the leader's pack model", mate: 41, spot: farmSpot("deep", 3000, 18, 20), setup: func(s *Spots) {
+			s.visit.fights = &fightMemo{now: at(0), odds: map[*datapack.Spot]spotOdds{s.spotAt(0): {margin: 3, kill: 10, die: 20, ok: true}}}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := leader(t, splitNav(t), botclient.NewSpotRegistry([]datapack.Spot{tt.spot}, 1), 41, tt.mate)
+			if tt.setup != nil {
+				tt.setup(s)
+			}
+			s.pickSpot(at(0))
+			if f := s.Farm(); f.Held || f.Beside {
+				t.Fatalf("farms %+v, want nothing", f)
+			}
+		})
+	}
+}
+
+// TestPartyLowerClaim holds how the lower spot is claimed: one beyond MaxTravel
+// with none within it, past its cap with every one full, and on a safe walk.
+func TestPartyLowerClaim(t *testing.T) {
+	t.Run("beyond MaxTravel", func(t *testing.T) {
+		deep := farmSpot("deep", 5000, 18, 20)
+		deep.MaximumNPCs = 9 // room for the party without overflow
+		s := leader(t, splitNav(t), botclient.NewSpotRegistry([]datapack.Spot{deep}, 1), 40, 41)
+		// No overflow, which would take it whatever its distance.
+		s.p.Spots.MaxTravel, s.p.Spots.Overflow = 1000, false
+		s.pickSpot(at(0))
+		if f := s.Farm(); !f.Held || f.Spot != 0 {
+			t.Fatalf("farms %+v, want the far lower spot", f)
+		}
+	})
+	t.Run("past its cap", func(t *testing.T) {
+		deep := farmSpot("deep", 3000, 18, 20)
+		deep.MaximumNPCs = 9
+		reg := botclient.NewSpotRegistry([]datapack.Spot{deep}, 1)
+		reg.ClaimN([]int{0}, 2)
+		s := leader(t, splitNav(t), reg, 40, 41)
+		s.pickSpot(at(0))
+		if f := s.Farm(); !f.Held || reg.Held(0) != 4 {
+			t.Fatalf("farms %+v, registry %d, want the full spot shared", f, reg.Held(0))
+		}
+	})
+	t.Run("a safe walk", func(t *testing.T) {
+		probe := claimer(t, splitNav(t), botclient.NewSpotRegistry(nil, 1), 40)
+		here, ok := probe.walker.Locate(Point{X: 1000, Y: 2000})
+		if !ok {
+			t.Fatal("off the navigation")
+		}
+		safe := farmSpot("safe", 1000, 18, 20)
+		safe.Center.Y = 6500
+		spots := []datapack.Spot{farmSpot("past", 4500, 18, 20), packSpot("pack", 2750, 2000, 10, 60, here.At.Z), safe}
+		s := leader(t, splitNav(t), botclient.NewSpotRegistry(spots, 1), 40, 41)
+		log := logTo(s)
+		s.pickSpot(at(0))
+		if f := s.Farm(); !f.Held || f.Spot != 2 || !strings.Contains(log.String(), "answer=refused") {
+			t.Fatalf("farms %+v, want the spot on the safe walk\n%s", f, log)
 		}
 	})
 }
