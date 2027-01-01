@@ -69,6 +69,9 @@ type visit struct {
 	// toBand is whether the pick that is running may claim a spot of the band for a
 	// demand party's leader, or is one for its hunt spot alone (pickSpot).
 	toBand bool
+	// lowPass is set while the running pick claims a party's lower fallback alone
+	// (pickPartyLower).
+	lowPass bool
 
 	// retryAt is when the bot may look for a spot again after finding none.
 	retryAt time.Time

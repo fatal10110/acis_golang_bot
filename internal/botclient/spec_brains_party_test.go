@@ -50,6 +50,8 @@ func init() {
 		TestSpecPartyLeadOustsADroppedMember, TestSpecPartyLeadRefusedWaitsToBeAskedAgain,
 		TestSpecPartyLeadSkipsItselfAndItsMembers, TestSpecPartyLeadStopsWhenFull,
 		TestSpecPartyLeadWaitsOutItsOpenWindow, TestSpecPartyLeadWaitsOutItsOpenWindowForAPlayer, TestSpecPartyNoCarryTrip,
+		TestSpecPartyLowerSpotKeptThenLeft, TestSpecPartyLowerSpotNoneForASoloBot, TestSpecPartyLowerSpotRefusedNear,
+		TestSpecPartyLowerSpotTaken,
 		TestSpecPartySlotAnswersInvitations, TestSpecPartySlotEndsInAPlayersParty, TestSpecPartySlotOrders,
 		TestSpecPartySlotRefusedWhileWhispered, TestSpecPartySlotReplacesTheStandingOrder,
 		TestSpecPartySpotFitsTheBand, TestSpecPartySpotMisfitMoves, TestSpecPartySpotOwnLevelFallback,

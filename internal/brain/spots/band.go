@@ -92,6 +92,12 @@ func (s *Spots) lowerFits(sp *datapack.Spot, now time.Time) bool {
 // memo, #1013). With no margin, nothing to judge by, or no such member, only
 // the leader's own fit bounds the spot.
 func (s *Spots) bandPackFits(sp *datapack.Spot, lo, hi int, now time.Time) bool {
+	return s.packLasts(sp, lo, s.p.Spots.WideBand(lo, hi), now)
+}
+
+// packLasts is bandPackFits with lowest saying whether the member of level lo is
+// asked too.
+func (s *Spots) packLasts(sp *datapack.Spot, lo int, lowest bool, now time.Time) bool {
 	margin, kill, die, ok := s.packOdds(sp, now)
 	if !ok {
 		return true
@@ -99,7 +105,7 @@ func (s *Spots) bandPackFits(sp *datapack.Spot, lo, hi int, now time.Time) bool 
 	if die < margin*kill {
 		return false
 	}
-	if !s.p.Spots.WideBand(lo, hi) {
+	if !lowest {
 		return true
 	}
 	mdie, ok := s.LowestDie(sp, lo, now, func() (float64, bool) {

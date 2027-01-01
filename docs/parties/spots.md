@@ -91,7 +91,8 @@ trip falls back to its own level (`claimOwn`, #849): it keeps a held spot the ba
 level fits (by level; a band spot left on an `overCap` or `overRisk` re-pick with no other band spot
 in reach stays held), else claims a spot of its level in reach for its whole party, past its cap
 with every one full (`Overflow`), or farms beside one (`Beside`), giving back a held spot that fits
-neither in the same pick. It never idles into `NoSpotFor`
+neither in the same pick, but for a [lower spot](#lower-spot) it keeps (new brain), which it may
+also take after the pick (#1373). It never idles into `NoSpotFor`
 while a spot of its level is in reach, and re-picks every `spotRetry` (`misfit`) for a band spot
 coming in reach. Each fruitless band search logs one line (band, the spot farmed instead), at INFO
 while it farms none, else DEBUG, at most once per `spotRetry`. The new brain's line also counts the
@@ -106,6 +107,39 @@ from here). The claim cap has no count: with no candidate no spot reached a clai
 needed: a pin past
 `MaxSpread`, or an auto party up to one `PartyTick` after a level-up past it, sees the wide band's
 fit.
+
+## Lower spot
+
+New brain only (#1373, owner decision 2027-01-01; `internal/brain/spots/partylow.go`). A leader of
+bot members with nothing of its levels to take, neither in reach nor by a trip, takes a spot far
+under them rather than break its party up on "no spot". It is the only fallback below its own level,
+and no bot without a party changes. The [old brain](#fit-by-level) has none.
+
+- **Which spot.** Its highest monster is 18 or more levels under the leader (`partyLowerGap`). A spot
+  4 to 17 under is never a fallback (stays there end in deaths); with none 18 under the party does as
+  before. The spot is safe by level for the lowest bot member (`Below`, `AggroAbove` against it, which
+  `fitBand` hides when no spot of the map fits the band), its pack is one the leader and that member
+  last against (the [model](model.md), asked of a band of any width), and no learned pack, closed
+  spot or death bar (breaker, fleet record) takes it.
+- **When.** Last in a pick, after the route question's and the fleet bar's yields
+  (`pickPartyLower`): a spot of the party's levels that only a yield gives is taken before a lower
+  one. A spot of its levels farmed beside counts as taken. A trip of the pick holds it off. With a
+  demand hunt the hunt spot is claimed first, as before, and a pick for the hunt spot alone takes no
+  lower one.
+- **Order and claim.** By the party's exp an hour, as a [wide band](#fit-by-level) ranks (a workshop
+  leader's hunt still leads), within `MaxTravel` before beyond it, for the whole party, past its cap
+  with every one full (`Overflow`); never farmed beside. The route question is asked as of any claim,
+  with its own yields. The fleet bar does not yield for a lower spot.
+- **Held.** The spot is `lower` (outcomes.jsonl), so the leader re-picks every `spotRetry`, and a
+  spot of its levels, in reach or by a band [trip](#gatekeeper-trip), takes it away then. Until
+  one can be taken it is kept past `misfit` and `outleveled` (`keepPartyLower`), and past its cap
+  with no other with room. One that stops fitting (its pack, a death bar) is given back. The party
+  holds a spot, so `NoSpot` stays empty and the organizer does not break it.
+- **No trip.** A lower spot out of walking reach is not taken. On the night-7 log 464 of the 510
+  breaks with nothing that passes have one in reach; about 10 of the 510 have one by a trip alone.
+- **Log.** `party leader: nothing of its levels to take, a lower spot taken`, at INFO, with `spot`,
+  `level` (the leader's), `lo`, `hi` (the bot members'), `spot_level` (its highest monster), `gap`
+  (`level - spot_level`) and `places`.
 
 ## Misfit
 
@@ -177,7 +211,8 @@ past reach with room for its party, within its limit or to farm beside, or no ad
 neither, with no spot of its level to claim or farm beside, would be kept for good, so it gives the
 spot back (`leaveSpot`, the whole weight), farms beside nothing, and `NoSpotSince` starts; the spot
 fails the fit, so it is not reclaimed, until `NoSpotFor`
-([organizer](organizer.md#breaks-and-drops)) breaks the party.
+([organizer](organizer.md#breaks-and-drops)) breaks the party. The new brain keeps and takes a
+[lower spot](#lower-spot) here instead, and breaks only with none.
 
 ## Gather gate
 

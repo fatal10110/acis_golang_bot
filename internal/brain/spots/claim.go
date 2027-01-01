@@ -113,11 +113,14 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 				// leaveSpot change it.
 				refused := s.bandRefusals(*here, now)
 				own := s.claimOwn(*here, now)
-				if !own && unfit {
+				// With none of its level either, a lower spot it holds stays (#1373);
+				// it takes one last, after the pick's yields (pickPartyLower).
+				low := !own && s.keepPartyLower(*here, now)
+				if !own && !low && unfit {
 					s.leaveSpot()
 				}
 				s.logNoBandSpot(now, refused)
-				if own || unfit {
+				if own || low || unfit {
 					return
 				}
 			} else if s.claimLower(*here, now) || s.claimStarter(*here, now) {
@@ -300,9 +303,16 @@ func (s *Spots) nearerWants(cands []Cand, want, undead map[int]bool) {
 // claimOrderWants is claimOrder with the cands that are want spots (nearerWants), none
 // for nil.
 func (s *Spots) claimOrderWants(cands []Cand, want map[int]bool, now time.Time) (order []int, n int) {
+	return s.claimOrderBy(cands, want, s.leadsWide(), now)
+}
+
+// claimOrderBy is claimOrderWants with byExp saying whether the party's exp an
+// hour ranks the cands, as a wide band's do and a party's lower fallback does
+// (claimPartyLower); a workshop leader's hunt still leads it (huntLeads).
+func (s *Spots) claimOrderBy(cands []Cand, want map[int]bool, byExp bool, now time.Time) (order []int, n int) {
 	hunt, undead := s.claimHunt(cands, now), s.undeadSpots(cands)
 	var exp map[int]float64
-	if s.leadsWide() && !s.huntLeads(hunt) && s.hooks.PartyExpRates != nil {
+	if byExp && !s.huntLeads(hunt) && s.hooks.PartyExpRates != nil {
 		exp = s.hooks.PartyExpRates(cands, now)
 	}
 	s.tableScale(hunt, now)
