@@ -125,10 +125,13 @@ nearest such a town takes the member to the town with a landing nearest the lead
 walk to the leader plans (`leader_town.go`), and rule `follow` walks it from there. The fare, karma
 and recall rules are those of any such trip, and the way back is counted from the leader's town,
 where the member ends up. It takes none in that town's cell, or once its walk to the leader is at
-most `Spots.MaxTravel` longer than that town's, which holds it to that walk. Nor does it pay for a
-walk it would not finish before the organizer drops it: a walk from that town longer than
-`BehindFor` at its speed leaves it with no trip (`town_not_reached`). The present brain leaves for
-such a leader.
+most `Spots.MaxTravel` longer than that town's, which holds it to that walk. That hold applies at
+any speed, so it also keeps a member that restarted in such a town after dying near its leader
+while the leader's last report is still the spot (the Monastery of Silence restarts in Rune, the
+largest group of the leaves counted on #1720). From elsewhere it does not pay for a walk it would
+not finish before the organizer drops it: a walk from that town, with the way to its gatekeeper
+when one is in reach, longer than `BehindFor` at its speed leaves it with no trip
+(`town_not_reached`). The present brain leaves for such a leader.
 
 No trip its adena pays, a fare that leaves its way back from there to
 a spot of its level unpaid (`wayBack`, #915), karma, or the server's refusal (no teleport within

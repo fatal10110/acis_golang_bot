@@ -114,6 +114,12 @@ func TestTripToATownShortOfTheLeaders(t *testing.T) {
 		{name: "a walk little longer than the substitute's", adena: tripFee + 900, from: sideTown},
 		{name: "the walk done before it is dropped as behind", adena: tripFee, trips: true, edit: runs(20)},
 		{name: "the walk too long to do before", adena: tripFee, logs: "reason=town_not_reached town=\"{X:10000", edit: runs(10)},
+		{name: "in the substitute's cell, too slow for the walk", adena: tripFee, from: Point{X: 24000, Y: 9000}, edit: runs(10)},
+		// At 17 the walk from the substitute alone is done in time. The way to a
+		// gatekeeper in reach (2000) counts with it; out of reach it does not, and the
+		// member is left to recall.
+		{name: "too long with the way to the gatekeeper", adena: tripFee, from: Point{X: 30000, Y: 3900}, edit: runs(17), logs: "reason=town_not_reached town=\"{X:10000"},
+		{name: "no gatekeeper in reach", adena: tripFee, from: Point{X: 30000, Y: 4100}, edit: runs(17), logs: "reason=no_gatekeeper_in_reach town=\"{X:20000"},
 		// The way back is the leader's town's: 900 from it and the fee again, not the
 		// substitute's.
 		{name: "the way back from the leader's town", adena: 2*tripFee + 900, spots: []datapack.Spot{spotBy("short", shortTown)}, trips: true},

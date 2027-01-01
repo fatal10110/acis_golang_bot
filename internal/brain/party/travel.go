@@ -232,7 +232,7 @@ func (p *Party) TripToBotLeader(now time.Time) {
 		return
 	}
 	// dest is the town the trip goes to; the way back is counted from the leader's.
-	dest, ok := p.townForLeader(here, at, *t, *near)
+	dest, ok := p.townForLeader(here, at, *t, *near, now)
 	if !ok {
 		return
 	}
