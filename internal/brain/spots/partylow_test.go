@@ -310,3 +310,24 @@ func TestPartyLowerClaim(t *testing.T) {
 		}
 	})
 }
+
+// TestPartyLowerHuntPick holds that a pick for a demand party's hunt spot alone
+// claims no lower spot: its leader, with no band pick due, does not pass over a
+// band spot free in reach.
+func TestPartyLowerHuntPick(t *testing.T) {
+	reg := botclient.NewSpotRegistry([]datapack.Spot{farmSpot("band", 2000, 38, 41), farmSpot("deep", 3000, 18, 20)}, 1)
+	s := leader(t, splitNav(t), reg, 40, 41)
+	s.Hooks().HuntMoves = func(time.Time) bool { return true }
+	s.slotOf = func() botclient.Command {
+		return botclient.Command{Kind: botclient.CommandLead, Arg: "Mate", Hunt: &botclient.PartyHunt{Spot: "gone"}}
+	}
+	// Three walks in a row failed: no band pick before the minute is over.
+	s.visit.retryAt = at(time.Minute)
+	if s.bandRepicks(at(0)) || !s.repicks(at(0)) || s.partyHunt() == nil {
+		t.Fatalf("want a pick for the hunt spot alone, hunt %v", s.partyHunt())
+	}
+	s.pickSpot(at(0))
+	if f := s.Farm(); f.Held {
+		t.Fatalf("farms %+v, want no spot from a pick for the hunt alone", f)
+	}
+}

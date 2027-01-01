@@ -124,7 +124,8 @@ and no bot without a party changes. The [old brain](#fit-by-level) has none.
 - **When.** Last in a pick, after the route question's and the fleet bar's yields
   (`pickPartyLower`): a spot of the party's levels that only a yield gives is taken before a lower
   one. A spot of its levels farmed beside counts as taken. A trip of the pick holds it off. With a
-  demand hunt the hunt spot is claimed first, as before.
+  demand hunt the hunt spot is claimed first, as before, and a pick for the hunt spot alone takes no
+  lower one.
 - **Order and claim.** By the party's exp an hour, as a [wide band](#fit-by-level) ranks (a workshop
   leader's hunt still leads), within `MaxTravel` before beyond it, for the whole party, past its cap
   with every one full (`Overflow`); never farmed beside. The route question is asked as of any claim,

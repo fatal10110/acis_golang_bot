@@ -33,10 +33,12 @@ func (s *Spots) partyLowerFits(sp *datapack.Spot, now time.Time) bool {
 // its party's levels taken by the runs before it, their yields included, and no
 // trip, it picks again for a lower spot (claimPartyLower) with the route question
 // asked as of any claim. The yields come first, so a spot of the party's levels
-// that only a yield gives is never passed over for a lower one.
+// that only a yield gives is never passed over for a lower one. A pick for a
+// demand party's hunt spot alone (no toBand) reads no spot of the band, so it
+// takes no lower one either.
 func (s *Spots) pickPartyLower(now time.Time) {
 	v := &s.visit
-	if v.farming() || !s.leadsBotMembers() || s.hooks.TripActive != nil && s.hooks.TripActive() {
+	if v.farming() || !v.toBand || !s.leadsBotMembers() || s.hooks.TripActive != nil && s.hooks.TripActive() {
 		return
 	}
 	v.fleet.off, v.lowPass = false, true
