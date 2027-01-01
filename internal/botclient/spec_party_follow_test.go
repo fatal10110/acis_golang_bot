@@ -1010,8 +1010,11 @@ func followAcross(t *testing.T, adena int32, slot botclient.Command, spot bool) 
 // followAcrossOf is followAcross of cfg, with more in the member's entry burst.
 func followAcrossOf(t *testing.T, cfg botclient.BrainConfig, adena int32, slot botclient.Command, spot bool, more ...botclient.Event) *spec {
 	t.Helper()
-	cfg.Nav, cfg.Travel = botclient.SplitNav(t), followGate() // the town across a wall
-	farm := datapack.Point{X: 100000}                         // far from both towns
+	cfg.Nav = botclient.SplitNav(t) // the town across a wall
+	if cfg.Travel == nil {
+		cfg.Travel = followGate()
+	}
+	farm := datapack.Point{X: 100000} // far from both towns
 	if spot {
 		farm = datapack.Point{X: botclient.TravelDest}
 	}

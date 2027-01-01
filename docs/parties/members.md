@@ -119,13 +119,25 @@ gatekeeper for fares that, with its way back, its adena pays), reads one scroll 
 trip from there. It reads none while attacked, and it never asks `/unstuck` (D29). Still out of
 reach 30 s after the cast, it leaves. The present brain leaves at once.
 
+The travel map's towns are gatekeeper spawns, and some only send their players out: no teleport
+lands within `storeTownRadius` of Kurfa or of Teranu Mardui (#1720). On the new brain, a leader
+nearest such a town takes the member to the town with a landing nearest the leader from which the
+walk to the leader plans (`leader_town.go`), and rule `follow` walks it from there. The fare, karma
+and recall rules are those of any such trip, and the way back is counted from the leader's town,
+where the member ends up. It takes none in that town's cell, or once its walk to the leader is at
+most `Spots.MaxTravel` longer than that town's, which holds it to that walk. Nor does it pay for a
+walk it would not finish before the organizer drops it: a walk from that town longer than
+`BehindFor` at its speed leaves it with no trip (`town_not_reached`). The present brain leaves for
+such a leader.
+
 No trip its adena pays, a fare that leaves its way back from there to
 a spot of its level unpaid (`wayBack`, #915), karma, or the server's refusal (no teleport within
 the wait) take it out of the party cleanly: slot cleared (`left`), withdrawal, no whisper or
 `/unstuck`, as the [gatekeeper trip](#events) member does. The new brain's line
 `party trip: leaving the party` names which in `reason`: `no_gatekeeper_in_reach` (with
 `gatekeeper_distance`), `fare` (the path's fares in `fee`, over the adena or `Travel.MaxPrice`),
-`town_not_reached` (no teleport lands in the leader's town), `gatekeeper_shunned`, `no_way`, `karma`
+`town_not_reached` (no teleport lands in the leader's town, and no town short of it is worth the
+trip), `gatekeeper_shunned`, `no_way`, `karma`
 or `no_trips`; `recalled` says it had read its scroll. The trip's packets are rule `travel`'s
 (talk, the list, the destination's link), paced as every gatekeeper trip's; `BehindFor` (10 min)
 bounds the trip and the walk to the leader.
