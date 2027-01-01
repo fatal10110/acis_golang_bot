@@ -71,7 +71,9 @@ prices the falloff (#1007): it ranks the fitting spots by the exp an hour the se
 party there (`partyExpRates`), ahead of the adena an hour (`claimOrder`): each monster's kill exp
 (the datapack's `exp`) times `factor^(top - mob - gap)` past `gap` levels, `top` the party's highest
 member, players included (server `npcs_party_rewards.go` `grantParty`, `reward.go`), averaged by
-spawn totals, times the party's kills an hour (`packFight` with the bot members present). The party
+spawn totals, times the party's kills an hour (`packFight` with the bot members present). Those kills are
+back to back: the figure has no time between them and so overrates spots far under the party (measured,
+not changed: `docs/unfamiliar-spot-deaths.md`, "A party far under its leader, replayed"). The party
 bonus and the cutoff scale every spot of one party alike, so the rank leaves them out. The gap and
 the factor are the server's `KillLevelPenaltyLevelGap` and `KillLevelPenaltyFactor`
 (acis_golang#5638), set on the bot by `-kill-falloff-gap` and `-kill-falloff-factor` (stock 5 and
