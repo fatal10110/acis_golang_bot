@@ -434,6 +434,15 @@ the orders and hunt worth are read from the immutable `Ledger` the ledger gorout
   and a member its demand party's hunt marks a non-hitter (`PartyHunt.NonHitters`, DH5) whatever
   its class. A player member is a hitter.
 
+### Drop rates (measured, not applied, #1556)
+
+The orders count drops at rate 1. `TestReplayOrderRates`
+(`internal/botclient/ledger_rates_replay_test.go`) replays them over a run's directory at rate 1
+and at the home runs' rates; it skips without `BOT_DATAPACK_XML` and `BOT_ORDERS_RUN`. Its tables
+and the recommendation are on #1556: rating them needs the rates in the orders' memo key and in the
+organizer's cache, the members' `EarnHour` in the same unit, and a cap on an order's worth an hour
+by its outstanding units. EarnHour counts a kill's worth twice (#1748).
+
 ### Tests
 
 - `TestLedgerHuntWorth`: hunt worth from each posted price, `pays` over `most`, none for a chain's
