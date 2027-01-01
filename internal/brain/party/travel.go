@@ -182,7 +182,9 @@ func (s *spotSide) memberAway(now time.Time) bool {
 // reach too, and its leader is not lost (a teleport the member answers under rule
 // "leader"), the member not carried (its leader takes it, #946) nor on a supply or arena
 // trip. A gatekeeper trip of its own (one it planned before it joined) ended on joining
-// (EndJoinTrip); within Travel.Gap of that end it waits. The trip is the leader's
+// (EndJoinTrip); within Travel.Gap of that end it waits. With no teleport landing
+// in the leader's town, the trip goes to one short of it, or the member walks on
+// (townForLeader, #1720). The trip is the leader's
 // gatekeeper trip to the member's rules (Trip.FollowTrip): rules "leader" and "follow"
 // leave it to rule "travel", which lands it there, and rule "follow" walks it to its
 // leader from the landing. With no path, a member farther from every gatekeeper than the
@@ -229,6 +231,11 @@ func (p *Party) TripToBotLeader(now time.Time) {
 	if !ok {
 		return
 	}
+	// dest is the town the trip goes to; the way back is counted from the leader's.
+	dest, ok := p.townForLeader(here, at, *t, *near, now)
+	if !ok {
+		return
+	}
 	if recall.pending(p.w, now) && !p.gatekeeperInReach(here.At, now) {
 		recall.due = true
 		p.follow.recall = recall
@@ -238,22 +245,22 @@ func (p *Party) TripToBotLeader(now time.Time) {
 		return
 	}
 	hops := p.trip.Onward()
-	if !p.trip.PlanPath(here, now, []Point{*t}, botclient.StoreTownRadius) {
-		why := p.whyNoTrip(here, now, *t, hops)
-		if why.reason == noTripReach && recall.asked.IsZero() && p.recallReaches(from, *t) {
-			p.follow.recall = townRecall{due: true, town: *t}
+	if !p.trip.PlanPath(here, now, []Point{dest}, botclient.StoreTownRadius) {
+		why := p.whyNoTrip(here, now, dest, hops)
+		if why.reason == noTripReach && recall.asked.IsZero() && p.recallReaches(from, dest) {
+			p.follow.recall = townRecall{due: true, town: dest}
 			return
 		}
-		p.leaveParty("no gatekeeper trip to its leader's town", why.fare, "reason", why.reason, "town", *t, "at", from,
+		p.leaveParty("no gatekeeper trip to its leader's town", why.fare, "reason", why.reason, "town", dest, "leader_town", *t, "at", from,
 			"adena", view.Adena(p.w), "max_price", p.p.Travel.MaxPrice, "gatekeeper_distance", why.gatekeeper, "recalled", !recall.asked.IsZero())
 		return
 	}
 	if back, ok := p.trip.WayBack(*t); !ok || p.trip.Price()+back > view.Adena(p.w) {
 		fee := int32(p.trip.Price())
 		p.trip.End(now, 0)
-		p.leaveParty("the trip to its leader's town leaves it no way back to a spot of its level", fee, "town", *t, "at", from, "adena", view.Adena(p.w))
+		p.leaveParty("the trip to its leader's town leaves it no way back to a spot of its level", fee, "town", dest, "leader_town", *t, "at", from, "adena", view.Adena(p.w))
 		return
 	}
 	p.trip.FollowTrip()
-	p.info("party: taking a gatekeeper to the bot leader's town", "town", *t, "price", p.trip.Price())
+	p.info("party: taking a gatekeeper to the bot leader's town", "town", dest, "leader_town", *t, "price", p.trip.Price())
 }

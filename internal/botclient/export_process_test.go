@@ -42,6 +42,12 @@ func SetTownZones(m *TravelMap, zones []datapack.Zone) { m.zones.Towns = zones }
 // TravelDest, so m has two towns (crossTownGKs).
 func CrossTownGates(m *TravelMap) { m.gatekeepers = crossTownGKs() }
 
+// AddOutboundGate adds to m a gatekeeper at at that no teleport of it lands by
+// and that takes the bot nowhere: a town of the map no trip reaches (#1720).
+func AddOutboundGate(m *TravelMap, at Point) {
+	m.gatekeepers = append(m.gatekeepers, Gatekeeper{npcID: 30060, at: at})
+}
+
 // SetSignsPriest spawns the Seven Signs priestess SignsPriestNPC on m.
 func SetSignsPriest(m *TravelMap) { m.spawns = map[int32][]Point{SignsPriestNPC: {{X: 3000}}} }
 
