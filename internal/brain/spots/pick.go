@@ -48,10 +48,12 @@ const (
 // holds a spot that fits keeps it. A spot in another SCC is never claimed. A
 // leader of its bot party claims for its whole party (spotWeight), fits its bot
 // members' band (fitBand, misfit), takes its trip with its party, with nothing
-// of the band in reach and no trip falls back to its own level (claimOwn, #849)
-// and to no other fallback, and gives back a spot that fits neither
-// (docs/parties/spots.md). pickSpot (fleet.go) runs it once, or twice when the
-// fleet bar yields.
+// of the band in reach and no trip falls back to its own level (claimOwn, #849),
+// and gives back a spot that fits neither, but for a lower one it keeps
+// (keepPartyLower); with nothing of its levels taken after every yield it takes a
+// spot far under them (pickPartyLower, #1373; docs/parties/spots.md). pickSpot
+// (fleet.go) runs it once, twice when the fleet bar yields, and once more for
+// that lower spot.
 func (s *Spots) pickOnce(now time.Time) {
 	defer s.closeFights(s.openFights(now))
 	w := s.walker
@@ -62,6 +64,12 @@ func (s *Spots) pickOnce(now time.Time) {
 		// Without a swim speed (its stats not in yet) no search ran: the pick
 		// looks again, the bot is not adrift.
 		s.visit.adrift = !ok && w.Breath() > 0
+	}
+	if s.visit.lowPass {
+		if ok {
+			s.claimPartyLower(here, now, true)
+		}
+		return
 	}
 	if !ok {
 		s.claimSpot(nil, now, nil)

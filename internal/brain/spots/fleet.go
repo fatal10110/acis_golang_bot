@@ -110,6 +110,14 @@ func (s *Spots) pickSpot(now time.Time) {
 	// would keep the leader of a demand party from its band in the runs after it.
 	s.visit.toBand = s.bandRepicks(now)
 	s.pickRouted(now)
+	s.yieldFleet(now)
+	// Inside this pick's fight memo and fleet state.
+	s.pickPartyLower(now)
+}
+
+// yieldFleet is pickSpot's second run, with the fleet bar off, and its lines.
+func (s *Spots) yieldFleet(now time.Time) {
+	f := &s.visit.fleet
 	if len(f.refused) == 0 {
 		return
 	}
