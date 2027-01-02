@@ -1,17 +1,21 @@
 package spots
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // TestDemandClaimTakesATrip holds what a demand claim does with the trip hook (#1769): the claim held
-// for a want is handed to it, and with a trip planned the bot starts no walk to the spot and learns
-// nothing from the walk the route question read; a level claim, and a want already taken, ask for none.
+// for a want is handed to it, and with a trip planned the bot starts no walk to the spot. Only the
+// trip's landing, not a correction in place, drops the spots the walk the route question read passed: a
+// trip that never teleports leaves them, as the bot walks that walk. A level claim, and a want already
+// taken, ask for no trip.
 func TestDemandClaimTakesATrip(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -62,11 +66,27 @@ func TestDemandClaimTakesATrip(t *testing.T) {
 			if walks := a.Kind() == botclient.ActMove; !ok || walks == tt.trip {
 				t.Errorf("rule spot = kind %v %v, want a walk only with no trip", a.Kind(), ok)
 			}
+			// A correction in place, and a trip that ended with no teleport, keep the way.
+			s.Warped(facts.OwnWarp{Fast: true})
+			active = false
+			if !slices.Equal(s.visit.way, []int{0}) {
+				t.Errorf("way %v with no landing, want it kept", s.visit.way)
+			}
+			s.Warped(facts.OwnWarp{})
 			if cleared := len(s.visit.way) == 0; cleared != tt.trip {
-				t.Errorf("way %v, want it cleared only where the walk it was read on is not walked", s.visit.way)
+				t.Errorf("way %v after a landing, want it cleared only for a claim that took a gatekeeper", s.visit.way)
 			}
 		})
 	}
+	t.Run("the next claim's way is not dropped for a trip never made", func(t *testing.T) {
+		s := claimer(t, splitNav(t), botclient.NewSpotRegistry(nil, 1), 20)
+		s.visit.byGate = true
+		s.setWay(&farRoute{passed: []routeHit{{i: 0}}}, true)
+		s.Warped(facts.OwnWarp{})
+		if !slices.Equal(s.visit.way, []int{0}) {
+			t.Errorf("way %v, want the new claim's kept", s.visit.way)
+		}
+	})
 	t.Run("a trip with no spot held stops no other rule", func(t *testing.T) {
 		s := claimer(t, splitNav(t), botclient.NewSpotRegistry(nil, 1), 20)
 		s.Hooks().TripActive = func() bool { return true }

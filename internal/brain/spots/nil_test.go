@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -103,7 +104,7 @@ func TestNilSpotsAnswers(t *testing.T) {
 	s.Leave()
 	s.Died(t0)
 	s.Reweigh()
-	s.Warped()
+	s.Warped(facts.OwnWarp{})
 	s.Dry()
 	s.Earn(botclient.Die{}, t0)
 	s.SetWalker(nil)

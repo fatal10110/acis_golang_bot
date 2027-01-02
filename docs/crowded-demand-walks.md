@@ -131,7 +131,8 @@ cost less in 1,694 and 1,444, and no path reached the spot in 1,667 and 1,311.
 
 Deaths are read on both sides with one yardstick, the walk death rate of the night's own `demand` claims that read alike
 (line, `near`, `mass`). It pools every start, and reads the walks of these claims, which start mostly in towns, about three
-times deadlier than they were (the walks made died 10 and 17 times).
+times deadlier than they were (the walks made died 10 and 17 times, and 5 and 9 with the bots that had just landed left
+out, where the gap holds the rule too; against those, night 7's 6.8 for the trip shows no fewer deaths).
 
 | where the trip pays | night 7 | night 8 |
 | --- | --- | --- |
@@ -151,7 +152,7 @@ Exp and adena are the walking saved, priced at the exp and adena an hour of the 
 level bracket, less the fare; exp also has the deaths spared, counted from the walks made to the yardstick's reading of
 the trip. The walk as it was is 39,000 to 40,000 long, passes 0.75 and 0.90 spots `near` counts, with a `mass` of 42 and
 44; from the landing it is 11,000 to 12,000, 0.09 and 0.10, 16 and 15; to the gatekeeper it is under 600. Taking the trip for crowded walks
-only (117 and 83 claims on nights 8 and 7) or for `near` 1 or more only (195 and 154) also pays, and less.
+only (83 and 117 claims on nights 7 and 8) or for `near` 1 or more only (154 and 195) also pays, and less.
 
 ### The rule
 
@@ -159,6 +160,8 @@ A `demand` claim with its want taken goes by the gatekeeper where that costs les
 trip the bot has for a spot of its level, with the claimed spot as its one goal, one teleport, and the same guards
 (`TravelPolicy.MaxPrice`, the adena carried, karma, the gap since the last trip) and pacing. The claim and its wants are
 held over the teleport, and the bot walks from the landing. The walk from there is not asked the route question again.
+The landing drops the spots the walk from the start passed; a trip that ends with no teleport keeps them, as the bot then
+walks that walk.
 
 ### The landing's choice
 
