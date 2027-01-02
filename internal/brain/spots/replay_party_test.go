@@ -295,11 +295,13 @@ func (e *nearEnv) readRun(dir string) ([]pstay, []*nearClaim) {
 		if isNear {
 			near++
 		}
+		// wanted is a stay the replay claims from: a near one, or with every one of any gap.
+		wanted := isNear || e.every && known
 		k, ok, many := joinStay(*s, accounts, class)
 		if !ok {
-			if isNear && many {
+			if wanted && many {
 				ambiguous++
-			} else if isNear {
+			} else if wanted {
 				unlinked++
 			}
 			continue
@@ -325,7 +327,7 @@ func (e *nearEnv) readRun(dir string) ([]pstay, []*nearClaim) {
 		policy := botclient.DefaultPersona().Spots
 		s.account, s.share = k.account, leaderShare(s.Level, levels)
 		s.size, s.wide = 1+len(members), policy.WideBand(int(lo), int(hi))
-		if !isNear && !(e.every && known) {
+		if !wanted {
 			continue
 		}
 		joined++
@@ -348,7 +350,7 @@ func (e *nearEnv) readRun(dir string) ([]pstay, []*nearClaim) {
 			narrow++
 		}
 	}
-	t.Logf("%s: %d near stays, %d joined to %d claims (%d of a narrow band), %d unlinked, %d more than one leader fits; %d claims picked from their spot (no place in reach before)",
+	t.Logf("%s: %d near stays; of the stays claimed from, %d joined to %d claims (%d of a narrow band), %d unlinked, %d more than one leader fits; %d claims picked from their spot (no place in reach before)",
 		filepath.Base(dir), near, joined, len(claims), narrow, unlinked, ambiguous, noPlace)
 	return stays, claims
 }

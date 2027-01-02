@@ -28,8 +28,12 @@ The model therefore still credits Bishops and Elders with Greater and Major heal
 `TestReplayPartyHeals` (`internal/brain/spots/replay_partyheals_test.go`), one run a night: night 7
 (`run-db26cd5-night7`) and night 8 (`run-92e72e4-night8`), today's code and datapack.
 
-- Every party claim of a leader, of every gap, picked again with the rule `spot` and the party's
-  hooks from where the leader was. The spots other stays held are left out.
+- Every party claim the logs join to a leader, of every gap, picked again with the rule `spot` and
+  the party's hooks from where the leader was. The spots other stays held are left out. A stay that
+  fits no leader, or more than one, is dropped: 440 stays (85 h, 25 leader deaths) on night 7 and
+  474 (89 h, 19) on night 8.
+- The stays at `godard04_2416` (#1688) are left out of the claims and of the record: 402 (62.7 h,
+  121 of 325 leader deaths) on night 7 and 631 (82.5 h, 144 of 445) on night 8.
 - **Control**: the crew's heals from the class trees. **Learnable**: from the trees less every heal
   whose book no spawned merchant sells. Both are scaled to what the run's stay recorded, by the
   control's scale; the leader's own model is the same in both.
@@ -83,8 +87,8 @@ claims are all likely party breaks.
 ### The Paladin
 
 The rule is not about Bishops and Elders alone. A Paladin's one heal in the model is Holy Blessing,
-so under the rule it becomes an attacker (127 claims of night 7, 192 of night 8). The changed claims
-split, filled:
+so under the rule it becomes an attacker (127 members over the claims of night 7, 192 over those of
+night 8). The changed claims split, filled:
 
 | night, members | changed | picks lost, gained | deaths | net |
 |---|---|---|---|---|
@@ -110,6 +114,11 @@ measured. The rule stays one for both uses, so nothing changes here either.
   of the changed claims; the filled reading takes a gap class's average for a spot nobody else
   farmed.
 - Held spots are left out, so no claim is pushed off a spot by another party.
+- Both arms may still pick `godard04_2416`, and such a pick is judged by its gap class's average
+  although the run has a record of it. Few changed claims have one: night 7, 2 under the control
+  (0.2 h) and 3 under the learnable heals (0.3 h); night 8, 1 (under 0.1 h) and none. Without those
+  claims the filled deaths read 1.94 -> 1.82 on night 7 and 1.41 -> 0.78 on night 8, so neither
+  night's result turns on them.
 - A book that drops can be learned; the rule counts bought books only (night 8: Elders cast 1217
   twice against 1011 282 times, #1761).
 - The nights predate #1767, which put 1015 and 1027 in the Bishop's build; the replay runs today's

@@ -83,7 +83,19 @@ func TestReplayPartyHeals(t *testing.T) {
 			turnedBy[class]++
 		}
 	}
-	t.Logf("members turned from healer to attacker, claims by class id: %v", turnedBy)
+	t.Logf("members turned from healer to attacker, over the claims, by class id: %v", turnedBy)
+	// The spot left out of the record (#1688) can still be picked: it is then judged by its gap class.
+	var excluded [2]int
+	var excludedHours [2]float64
+	for _, g := range got {
+		for k, spot := range g.picks {
+			if g.picks[0] != g.picks[1] && strings.HasPrefix(spot, nearExcluded) {
+				excluded[k]++
+				excludedHours[k] += g.hours
+			}
+		}
+	}
+	t.Logf("changed claims with a pick at %s: control %d (%.1f h), learnable %d (%.1f h)", nearExcluded, excluded[0], excludedHours[0], excluded[1], excludedHours[1])
 	t.Logf("claims with no member that loses a heal, replayed under both: %d, picks differ %d", checked, unequal)
 	if unequal > 0 {
 		t.Errorf("%d claims that lose no heal pick differently: they cannot be counted unchanged unreplayed", unequal)
