@@ -191,13 +191,15 @@ band, so one past it buys nothing. The town spell's stock request therefore ends
 
 The source of the stock is the workshop's own crafts: the craft step made a batch whenever it had
 the materials. A workshop that wears a rented C or B weapon keeps the shots of the D weapon it
-falls back to (`Shots.Keeps`), which it does not fire, so the stock only grew (12,000 and more).
+falls back to (`Shots.Keeps`), which it fires only while no rental is worn: it crafted them faster
+than it fired them, and the stock grew to 12,000 and more.
 
 - **The bound** is the restock plan's: a Restock row's Max, else a `ShotStock`'s Max, else a
-  trip's worth (`TripCount`): of the wielded weapon's shots at the measured rate, of another's at
-  the first estimate, since the meter has not seen it fire. As a restock's, it is cut to the weight
-  left under `BuyLoad` (45 %), and never below `Refill` (25 %) of it, at which a bot restocks. A
-  bag only its shots put past the band so ends at 45 % or a little under.
+  trip's worth (`TripCount`) of each weapon's first estimate, and of the wielded weapon's shots at
+  the measured rate where that is more. Never less: the meter counts all fighting, whatever weapon
+  was in hand, so a weapon just fallen back to measures next to nothing. As a restock's, it is cut
+  to the weight left under `BuyLoad` (45 %), and never below `Refill` (25 %) of it, at which a bot
+  restocks. A bag only its shots put past the band so ends at 45 % or a little under.
 - **Crafting.** At the bound or above, the stock request takes no material for that shot and the
   craft step's book is without its recipe. One craft plan from below the bound may still pass it;
   the next unload banks that if the bag is past the band.

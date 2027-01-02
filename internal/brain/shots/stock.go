@@ -10,10 +10,11 @@ import (
 // restock plan's: a Restock row's Max for id, else the Max of a ShotStock the
 // persona sets, else a trip's worth of the weapons that charge id, the ones
 // Keeps keeps it for (Weapons and the ones kept to fall back to,
-// Hooks.FallsBack). Of the wielded weapon's shots that is what the meter saw
-// fired (ShotNeed); of another weapon's, which the meter has not seen fire and
-// whose measured rate so falls to nothing, the trip of its first estimate
-// (FirstShotRate). As a restock's, that many are cut to what the weight left
+// Hooks.FallsBack), each at its first estimate (FirstShotRate), and of the
+// wielded weapon's shots at what the meter saw fired (ShotNeed) where that is
+// more. Never less: the meter counts all fighting, whatever weapon was in hand,
+// so the shots of a weapon just fallen back to measure next to nothing. As a
+// restock's, that many are cut to what the weight left
 // under SupplyPolicy.BuyLoad holds (fit), but never below the
 // SupplyPolicy.Refill percent of them at which the bot would restock, so a bag
 // heavy with other things keeps shots to hunt with. ok is false for a template
@@ -39,7 +40,7 @@ func (s *Shots) Stock(id int32) (n int32, ok bool) {
 		return 0, false
 	}
 	if worn, wields := s.Worn(); wields && slices.Contains(s.ShotsFor(worn), id) {
-		n = s.meter.ShotNeed(s.meterWeapon(worn, 0))
+		n = max(n, s.meter.ShotNeed(s.meterWeapon(worn, 0)))
 	}
 	if r, found := view.RestockOf(s.w, s.p, id); found {
 		n = r.Max

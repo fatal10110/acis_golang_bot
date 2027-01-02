@@ -1,6 +1,7 @@
 package shots
 
 import (
+	"cmp"
 	"testing"
 	"time"
 
@@ -23,17 +24,18 @@ func packing(r *rig, load int32) {
 }
 
 // TestStock: the shots the bot keeps for its next hunt are a trip's worth of
-// the weapons it keeps them for, the wielded one's as the meter saw them fired.
+// the weapons it keeps them for, the wielded one's as the meter saw them fired
+// where that is more.
 func TestStock(t *testing.T) {
-	// fought is ten minutes of fighting in which a tenth of the carried
-	// shots of template id are fired.
-	fought := func(r *rig, id int32) {
+	// fought is d of fighting in which the carried shots of template id fall
+	// from 1000 to left.
+	fought := func(r *rig, id, left int32, d time.Duration) {
 		r.w.Self.InCombat = true
 		r.m.Accrue(t0)
 		r.m.Fight()
-		it := carrying(id, 900)
+		it := carrying(id, left)
 		r.m.Spent(botclient.InventoryUpdate{Changes: []botclient.ItemChange{{State: botclient.ItemModified, Item: it}}})
-		r.m.Accrue(at(10 * time.Minute))
+		r.m.Accrue(at(d))
 	}
 	first := func(r *rig) int32 {
 		return view.TripCount(r.p, r.m.FirstShotRate(r.s.meterWeapon(r.s.WeaponOf(swordD), 0)))
@@ -47,19 +49,28 @@ func TestStock(t *testing.T) {
 		want  func(*rig) int32
 	}{
 		{name: "the wielded weapon's, before any fight", setup: func(r *rig) { r.bag(wielding(swordD)) }, want: first},
-		{name: "the wielded weapon's, as fired", setup: func(r *rig) {
+		{name: "the wielded weapon's, fired faster than its first estimate", setup: func(r *rig) {
 			r.bag(wielding(swordD), carrying(soulshotD, 1000))
-			fought(r, soulshotD)
+			fought(r, soulshotD, 10, time.Minute)
 		}, want: measured},
+		{name: "the wielded weapon's, fired slower than its first estimate", setup: func(r *rig) {
+			r.bag(wielding(swordD), carrying(soulshotD, 1000))
+			fought(r, soulshotD, 900, 10*time.Minute)
+		}, want: first},
+		{name: "a weapon wielded after fighting with another", setup: func(r *rig) {
+			r.bag(wielding(sword), carrying(soulshot, 1000))
+			fought(r, soulshot, 100, 3*time.Hour)
+			r.bag(wielding(swordD), carrying(soulshotD, 1000))
+		}, want: first},
 		{name: "a weapon kept to fall back to, never fired", setup: func(r *rig) {
 			r.bag(wielding(sword), carrying(swordD, 1), carrying(soulshot, 1000))
 			fallback(r)
-			fought(r, soulshot)
+			fought(r, soulshot, 900, 10*time.Minute)
 		}, want: first},
 		{name: "the weapon worn next", setup: func(r *rig) {
 			r.bag(wielding(sword), carrying(soulshot, 1000))
 			r.s.Hooks().NextWeapon = func() botclient.Item { return carrying(swordD, 1) }
-			fought(r, soulshot)
+			fought(r, soulshot, 900, 10*time.Minute)
 		}, want: first},
 		{
 			name: "a ShotStock", mod: func(p *botclient.Persona) { p.Shop.Soulshots = botclient.ShotStock{Max: 500} },
@@ -90,13 +101,18 @@ func TestStock(t *testing.T) {
 			}
 		})
 	}
-	// The measured and the first estimate differ, so each case above says which
-	// it read.
-	r := newRig(t, fighterClass, nil)
-	r.bag(wielding(swordD), carrying(soulshotD, 1000))
-	before := first(r)
-	fought(r, soulshotD)
-	if got := measured(r); got == before {
-		t.Fatalf("fixture: the measured trip %d is the first estimate", got)
+	// The measured trip is on the side of the first estimate each case above
+	// says, so the case tells which of the two was read.
+	for _, tt := range []struct {
+		left int32
+		d    time.Duration
+		side int
+	}{{10, time.Minute, 1}, {900, 10 * time.Minute, -1}} {
+		r := newRig(t, fighterClass, nil)
+		r.bag(wielding(swordD), carrying(soulshotD, 1000))
+		fought(r, soulshotD, tt.left, tt.d)
+		if got := cmp.Compare(measured(r), first(r)); got != tt.side {
+			t.Fatalf("fixture: %d left after %v measures %d beside the first estimate %d", tt.left, tt.d, measured(r), first(r))
+		}
 	}
 }

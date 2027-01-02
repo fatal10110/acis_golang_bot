@@ -11,8 +11,8 @@ import (
 
 // The workshop's own shot stock (#1725, docs/new-brain/workshop.md "Unload").
 // It crafted shots for as long as it had their materials and kept every one of a
-// grade a weapon of its own charges, also of the weapon it only falls back to
-// under a rented one, whose shots it does not fire.
+// grade a weapon of its own charges, also of the weapon it falls back to under a
+// rented one, whose shots it fires only while no rental is worn.
 
 // shotBound is how many shots of template t the workshop keeps (shots.Stock). ok
 // is false for an item it crafts as no shot, and for a shot no weapon of its own
