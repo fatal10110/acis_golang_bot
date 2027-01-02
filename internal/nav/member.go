@@ -59,6 +59,8 @@ type Hierarchy struct {
 	spare chan *memberScratch
 	// places is LocatePlace's table, counts the Locate counts of Stats.
 	places placeTable
+	// near is SCCNear's table.
+	near   nearTable
 	counts cacheCounters
 	// searchOnly turns Route's straight segment off, so that tests compare
 	// its routes with the full search's.

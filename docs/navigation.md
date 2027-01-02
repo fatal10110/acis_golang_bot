@@ -655,7 +655,10 @@ server's pathfinder.
       the LRU never recomputes a cluster for them. A place in an abstract SCC keeps only its SCC,
       shared per cluster and SCC, never the labels; one off the navigation is kept as such; one in
       no abstract SCC is not kept. The spot registry keeps each spot's walkable point per SCC the
-      asking bots stood in. Both are bounded by the datapack's places, not by the bots.
+      asking bots stood in. The hierarchy also keeps which abstract SCCs have a cell near each
+      spot's centre (`SCCNear`), so the new brain answers a bot of an SCC with none there without
+      walking the spot's cells again (#1717). The three are bounded by the datapack's places, not
+      by the bots.
     - Memory is then at most the LRU bound plus two results per bot plus the place tables. Measured
       on the owner's geodata (`BenchmarkOwnerNav`, 381 results of the sampled clusters): 251 KB a
       result on average (440 KB with dense upper layers), of which 120 KB ground labels and about

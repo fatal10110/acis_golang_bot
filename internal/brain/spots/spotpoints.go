@@ -52,11 +52,18 @@ func (s *Spots) spotPoint(i int, from walk.NavPoint) (walk.NavPoint, bool) {
 	return p, ok
 }
 
-// snapSpot is spotPoint's search.
+// snapSpot is spotPoint's search. For a bot in an abstract SCC that has no
+// cell within spotSnap of a centre it cannot walk to, there is nothing to
+// search: the hierarchy gathers the SCCs near a spot once (SCCNear), so a
+// search of every SCC a swim out asks about does not walk every spot's cells
+// again (#1717).
 func (s *Spots) snapSpot(sp *datapack.Spot, from walk.NavPoint) (walk.NavPoint, bool) {
 	c := Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z}
 	if p, ok := s.locatePlace(c); ok && s.walkable(from, p) {
 		return p, true
+	}
+	if from.M.Kind() == nav.InSCC && !s.walker.Nav().Hier.SCCNear(toLoc(c), spotSnap, from.M.SCC()) {
+		return walk.NavPoint{}, false
 	}
 	var got walk.NavPoint
 	_, ok := s.walker.Plan().NearestWalkableFunc(toLoc(c), spotSnap, func(cell nav.Cell) bool {
