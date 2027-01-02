@@ -672,10 +672,10 @@ server's pathfinder.
       `computed`, `place`), `nav_lru_bytes` and `nav_places` are what the LRU and the place table
       hold; the dashboard shows them.
   - **Queries.** After `Locate`, `SameSCC(a, b)` (reachable each way) is O(1). `Reachable(a, b)`
-    one way is a search over the condensation: a "no" walks everything `a` reaches, which from
-    one-way ground beside a town is most of the map. A caller that asks it of many cells from one
-    asker gathers the reach once and asks that (`ReachFrom`, `Reach.Has`, the same answer;
-    #1717: a bot on one-way-out ground stalled 15.5 s asking cell by cell).
+    one way is a search over the condensation: a "no" walks everything `a` reaches, 36,781 SCCs
+    from one-way-out ground by Gludio. A caller that asks it of many cells from one asker gathers
+    the reach once and asks that (`ReachFrom`, `Reach.Has`, the same answer; #1717: a bot on such
+    ground stalled 15.5 s asking cell by cell).
   - **Consumers ask for `SameSCC` by default**, so a bot never walks down into a pit it cannot
     climb out of. Only follow and death return accept a one-way drop. That is about the
     endpoints; inside one SCC a route also keeps off drops (above, "Drops"): a place walk takes a
