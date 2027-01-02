@@ -12,8 +12,8 @@ import (
 // reads are the two answers of Uses that no item changes and that each scan the
 // bag: the arrows of the bow worn next (NextBowArrows) and the use meter's
 // supplies. Each is read at the first item that gets that far. A reads serves one
-// question, or one pass over the bag (Junk), and is dropped with it: nothing is kept
-// between calls. The zero value has read nothing.
+// question, or one pass over the bag (Junk, KeepPass), and is dropped with it:
+// nothing is kept between passes. The zero value has read nothing.
 type reads struct {
 	arrows       int32
 	supplies     []usemeter.Supply
@@ -69,6 +69,21 @@ func (s *Shop) Junk() map[int32]Item {
 // party's workshop, and an item a buyer posts more for than a merchant pays
 // (DH6), which so waits for its customer sale. Off: false.
 func (s *Shop) Keeps(id int32) bool { return s.keeps(id, &reads{}) }
+
+// KeepPass is Keeps for one pass over the bag: its Keeps answers as Shop.Keeps,
+// reading the next bow's arrows and the supplies once for all the templates it is
+// asked about. It is dropped with the pass: nothing Keeps reads may change while
+// one is used.
+type KeepPass struct {
+	s *Shop
+	r reads
+}
+
+// KeepPass is a new pass, which has read nothing.
+func (s *Shop) KeepPass() *KeepPass { return &KeepPass{s: s} }
+
+// Keeps is Shop.Keeps within the pass.
+func (p *KeepPass) Keeps(id int32) bool { return p.s.keeps(id, &p.r) }
 
 func (s *Shop) keeps(id int32, r *reads) bool {
 	return s.on() && (id == adenaID || slices.Contains(s.d.Persona.Shop.Keep, id) || s.uses(id, r) || s.d.Needs.Keeps(id))

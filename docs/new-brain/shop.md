@@ -83,9 +83,10 @@ state (`v`, `step`, `sale`, `armed`, `nextAt`, `shunned`, `rounds`) is the visit
 (`ListWanted`), as it only reads the wants.
 
 `Junk` reads the arrows of the bow worn next and the use meter's supplies once a pass over the
-bag (`reads`, keeps.go; #1613): no item changes them, and nothing of them is kept between calls,
-so the next pass sees every change. `Uses`, `Keeps` and `KeepsItem` read them for their one
-question.
+bag (`reads`, keeps.go; #1613): no item changes them, and nothing of them is kept between passes,
+so the next pass sees every change. `KeepPass` is `Keeps` with the same reading for a loop of
+another package: the market's demand keep tick and sale list ask the bag through one pass each
+(`keepsOwn`). `Uses`, `Keeps` and `KeepsItem` read them for their one question.
 
 ## Differences from the present brain
 

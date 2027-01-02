@@ -52,7 +52,7 @@ func (m *Market) TakeBack(stored []botclient.WarehouseRow, now time.Time) []botc
 	}
 	want, slots := make(map[int32]int64), view.FreeSlots(m.d.World)
 	for _, t := range slices.Sorted(maps.Keys(held)) {
-		if !m.countable(t) || !m.sells(t) || m.carried(t) == 0 && slots == 0 {
+		if !m.countable(t) || !m.sells(m.d.Shop.KeepPass(), t) || m.carried(t) == 0 && slots == 0 {
 			continue
 		}
 		// view.WithdrawRows takes no more than is stored.
