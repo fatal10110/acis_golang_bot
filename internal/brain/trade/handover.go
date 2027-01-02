@@ -33,7 +33,9 @@ import (
 //
 // A bot that holds its party's lead does not stand on a sale: its unclaimed one is taken off the
 // board leaderSaleWait after the town visit's sales began to stand under that lead, and the visit
-// posts no further one (LeaderSaleDone, #1722). A claimed one is traded as any.
+// posts no further one (SalesOver, #1722). A join member of a bot party that stands away from
+// its leader does the same memberSaleWait after its sales began to stand so (#1720): the rules
+// below, its follow and its trips among them, run again. A claimed one is traded as any.
 //
 // Pacing: one trade request per claim (RequestTimeout bounds the wait for its answer), one
 // add (the scroll; a crafting hand-over's one a row), one confirm per side; the claim TTL
@@ -57,6 +59,15 @@ const (
 	// breaks behind a sale standing for half of the 15 min before, every one came over 2 min
 	// after this wait would have ended the sale; 10 min missed some, a shorter one sells less.
 	leaderSaleWait = botclient.HandoverPostTTL
+	// memberSaleWait is how long a town visit's sales may stand unclaimed while a join member
+	// of a bot party stands farther than behindRange from its leader. The organizer drops a
+	// member behind for 10 min (botparty.Policy.BehindFor), the way back included. In night 8
+	// (92e72e4) half the sales that sold did so within 49 s, and of the 693 members dropped as
+	// behind 155 had a sale standing for 2 min or more of those 10 (#1720).
+	memberSaleWait = 2 * time.Minute
+	// behindRange is the organizer's party range (botparty.Policy.Range), in three dimensions
+	// as it measures it.
+	behindRange = 1500
 )
 
 // Run is a bot's part in recipe hand-overs, as the customer and as the crafter (the present
@@ -69,8 +80,12 @@ type Run struct {
 	// (Hooks.PostItemSale).
 	Post bool
 	// LedSale is since when the town visit's sales stood with the bot holding its party's lead,
-	// zero for none; a supply trip's arrival and the lead's end clear it (LeaderSaleDone).
+	// zero for none; a supply trip's arrival and the lead's end clear it (SalesOver).
 	LedSale time.Time
+	// AwaySale is since when the town visit's sales stood with the bot a join member away
+	// from its bot leader, zero for none; a supply trip's arrival and the member's being with
+	// its leader clear it (SalesOver).
+	AwaySale time.Time
 	// ID is the board id of the customer's own hand-over, 0 for none; Sent is when its one
 	// trade request went out, Failed set once that request ended without a trade. Handed is
 	// the recipe whose scroll changed hands: the project stays open with its scroll gone
@@ -167,7 +182,7 @@ func (t *Trade) Hand() *Run {
 // TownArrived, the hook handoverArrival). Off: nothing.
 func (t *Trade) Arrived() {
 	if t != nil {
-		t.hand.Post, t.hand.LedSale = true, time.Time{}
+		t.hand.Post, t.hand.LedSale, t.hand.AwaySale = true, time.Time{}, time.Time{}
 	}
 }
 
@@ -302,7 +317,7 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 	}
 	e, ok := t.boardHandover(h.ID, now)
 	h.Taken = h.Taken || ok && e.State() != botclient.HandoverPosted
-	done := t.LeaderSaleDone(now)
+	done := t.SalesOver(now)
 	if !ok && h.Sells && !h.Taken && !h.Failed && hk.ItemSaleUnclaimed != nil {
 		hk.ItemSaleUnclaimed(now)
 	}
@@ -327,9 +342,14 @@ func (t *Trade) HandoverRule(now time.Time) (Action, bool) {
 		return Action{}, sells && t.postItemSale(now)
 	}
 	if done && h.Sale != 0 && e.State() == botclient.HandoverPosted {
-		// Nobody claimed it and the party waits: the rules below run in this decision.
+		// Nobody claimed it and the party waits, or the member's leader is away: the rules
+		// below run in this decision.
+		why := "leader away"
+		if view.Slot(t.d.Cfg).Kind == botclient.CommandLead {
+			why = "party lead"
+		}
 		t.itemSaleOver(0)
-		t.dropHandover("party lead")
+		t.dropHandover(why)
 		return Action{}, false
 	}
 	switch e.State() {
@@ -364,7 +384,7 @@ func (t *Trade) postCraft(now time.Time) bool {
 
 func (t *Trade) postScrollSale(now time.Time) bool {
 	f := t.d.Hooks.PostScrollSale
-	return f != nil && !t.LeaderSaleDone(now) && f(now)
+	return f != nil && !t.SalesOver(now) && f(now)
 }
 
 func (t *Trade) postItemSale(now time.Time) bool {
@@ -372,28 +392,64 @@ func (t *Trade) postItemSale(now time.Time) bool {
 	return f != nil && f(now)
 }
 
-// LeaderSaleDone reports whether the bot holds its party's lead and the town visit's sales have
-// had their leaderSaleWait at now (#1722): a sale still unclaimed is then withdrawn and no further
-// one posted, the units staying in the bag for a later visit. The lead is the slot's kind alone:
-// the planner times a party with no spot from its forming, before any window. The clock starts at
-// the first decision that finds a sale standing under the lead, whenever it was posted, and afresh
-// after a supply trip's arrival or the lead's end. Off: false.
-func (t *Trade) LeaderSaleDone(now time.Time) bool {
+// SalesOver reports whether the town visit's sales have had their wait at now: a sale still
+// unclaimed is then withdrawn and no further one posted, the units staying in the bag for a
+// later visit. Two bots stop standing on a sale, each on a clock that starts at the first
+// decision that finds a sale standing so, whenever it was posted, and afresh after a supply
+// trip's arrival: a bot that holds its party's lead, after leaderSaleWait (#1722), and a join
+// member of a bot party away from its leader, after memberSaleWait (#1720). The lead is the
+// slot's kind alone: the planner times a party with no spot from its forming, before any
+// window. The lead's clock starts afresh after the lead's end, the member's once it is with
+// its leader again. Off: false.
+func (t *Trade) SalesOver(now time.Time) bool {
 	if !t.on() {
 		return false
 	}
 	h := &t.hand
-	if view.Slot(t.d.Cfg).Kind != botclient.CommandLead {
-		h.LedSale = time.Time{}
+	standing := h.ID != 0 && h.Sale != 0
+	lead := saleWaited(&h.LedSale, view.Slot(t.d.Cfg).Kind == botclient.CommandLead, standing, leaderSaleWait, now)
+	away := saleWaited(&h.AwaySale, t.awayFromLeader(now), standing, memberSaleWait, now)
+	return lead || away
+}
+
+// saleWaited runs one clock of SalesOver: since is cleared while the clock does not apply,
+// starts at the first decision that finds a sale standing while it does, and reports wait
+// gone by.
+func saleWaited(since *time.Time, applies, standing bool, wait time.Duration, now time.Time) bool {
+	if !applies {
+		*since = time.Time{}
 		return false
 	}
-	if h.LedSale.IsZero() {
-		if h.ID == 0 || h.Sale == 0 {
+	if since.IsZero() {
+		if !standing {
 			return false
 		}
-		h.LedSale = now
+		*since = now
 	}
-	return now.Sub(h.LedSale) >= leaderSaleWait
+	return now.Sub(*since) >= wait
+}
+
+// awayFromLeader reports whether the bot is a join member of its bot party standing farther
+// than behindRange from its leader, where it is in sight, else where it was last reported
+// (PartyMemberPosition). A leader whose place is not known yet is not away.
+func (t *Trade) awayFromLeader(now time.Time) bool {
+	w := t.d.World
+	// In its bot party under a lead slot the bot is the leader itself, of no place here.
+	if !view.InBotParty(w, view.Slot(t.d.Cfg)) {
+		return false
+	}
+	var at botclient.Point
+	id := w.Party.LeaderID
+	if o := w.Objects[id]; o != nil {
+		at = o.Position(now)
+	} else if m := w.Party.Members[id]; m != nil && !m.PosAt.IsZero() {
+		at = m.Pos
+	} else {
+		return false
+	}
+	from := w.Self.Position(now)
+	dx, dy, dz := int64(at.X-from.X), int64(at.Y-from.Y), int64(at.Z-from.Z)
+	return dx*dx+dy*dy+dz*dz > behindRange*behindRange
 }
 
 // meet holds the customer's request back while partner, in its sight, walks or stands out

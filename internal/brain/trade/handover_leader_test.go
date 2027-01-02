@@ -47,7 +47,7 @@ func TestLeaderHandover(t *testing.T) {
 			t.Fatal("the project's hand-over not held")
 		}
 		r.tr.Hand().LedSale = time.Time{}
-		if r.tr.LeaderSaleDone(at(2*botclient.HandoverPostTTL)) || r.tr.LeaderSaleDone(at(4*botclient.HandoverPostTTL)) {
+		if r.tr.SalesOver(at(2*botclient.HandoverPostTTL)) || r.tr.SalesOver(at(4*botclient.HandoverPostTTL)) {
 			t.Fatal("the leader's wait ran for a hand-over that is no sale")
 		}
 	})

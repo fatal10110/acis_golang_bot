@@ -75,12 +75,13 @@ that wire call sets a field.
    request's expiry (`RequestTimeout`, 15 s) is `Unanswered`; no player in sight walks to where the crafter stands
    ready; within `InviteArrive` (100) one request; a walk that gave up is `Unreachable`.
 
-## A party leader's sale (#1722)
+## A party leader's sale (#1722), a member's (#1720)
 
-`Trade.LeaderSaleDone` keeps one clock a town visit (`Run.LedSale`) for a bot whose party slot is lead: past
+`Trade.SalesOver` keeps one clock a town visit (`Run.LedSale`) for a bot whose party slot is lead: past
 `leaderSaleWait` rule `handover` withdraws an unclaimed sale and returns no decision, `postScrollSale` posts
-nothing and the market's `PostItemSale` ends the visit's sales. Rules and numbers: [market](market.md), "A party
-leader's sale".
+nothing and the market's `PostItemSale` ends the visit's sales. A join member away from its bot leader has a
+clock of its own (`Run.AwaySale`, `memberSaleWait`). Rules and numbers: [market](market.md), "A party leader's
+sale" and "A member away from its leader".
 
 ## Senders and their bounds
 
