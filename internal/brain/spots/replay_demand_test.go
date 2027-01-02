@@ -229,7 +229,7 @@ func (r spotRates) at(spot string, level int32, but time.Time) (spotRate, bool) 
 
 // readDemandStays are the run's solo stays of the new brain that a demand claim holds: the last route
 // line kept for the stay's spot by a bot of its class and level in the 20 minutes before it is one of a
-// demand claim. A claim kept at the spot held writes no new line.
+// demand claim. A refused line is no claim. A claim kept at the spot held writes no new line.
 func readDemandStays(t *testing.T, run string) []stay {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(run, "bots-final.json"))
@@ -265,7 +265,7 @@ func readDemandStays(t *testing.T, run string) []stay {
 	sc.Buffer(make([]byte, 1<<20), 16<<20)
 	for sc.Scan() {
 		line := sc.Text()
-		if !strings.Contains(line, `msg="spots: route"`) || strings.Contains(line, `answer="refused`) {
+		if !strings.Contains(line, `msg="spots: route"`) || strings.HasPrefix(golemField(line, "answer"), "refused") {
 			continue
 		}
 		stamp, _, _ := strings.Cut(strings.TrimPrefix(line, "time="), " ")
