@@ -163,7 +163,8 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	if !ok {
 		return
 	}
-	// A lower claim is the fallback of a risky demand claim (routeFallback): held as claimLower's.
+	// A lower claim is the fallback of a demand claim past the budget (routeFallback): held as
+	// claimLower's.
 	i, lower, fallback := claim.i, claim.kind == "demand", claim.kind == "lower"
 	// A spot claimed after a landing ends the path the trip was on.
 	s.endOnward()

@@ -50,6 +50,9 @@ better (#1690, `spots/route_lower.go`): it keeps a held spot that fits, or takes
 reads neither risky nor crowded, with no want claimed for it. With neither, the demand claim is kept as before. The
 numbers are in docs/unfamiliar-spot-deaths.md, "The risky walk past the budget".
 
+A crowded walk past the budget of crowded refusals gives way the same, only where it passes a spot `near` counts
+(#1703); the numbers are in docs/crowded-demand-walks.md.
+
 ## The spot held
 
 The same rule judges it, or the bot would take a spot and give it back, or keep one it would not take. `DemandHolds`
