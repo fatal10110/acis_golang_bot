@@ -1587,6 +1587,107 @@ itself, and the reading's margin at 1.5 and 2 times the bar (what the golem hour
 margin and on the gear the reading is judged with, above). Potions left, buffs, the attackers at once and the
 golems' skills are still in no log.
 
+### The golem mines: the pick replay (#1660; no rule changed)
+
+`TestReplayGolemPick` (`replay_golempick_test.go`) replays the picks of nights 6 and 7 with the two
+candidates above: the spot table's price (FE3b) at its default 0.25 h (and at the night's measured time a
+death takes, 0.43 and 0.31 h), and the neighbor reading's margin at 1.5 and 2 times its bar, on the demand
+claim only. The **control** is the same replay with neither. Every solo stay of the new brain but those at
+`godard04_2416` is a pick: 6,537 (986 h) on night 6, 11,194 (1,639 h) on night 7.
+
+**How a pick is replayed.** From the stay's spot, with the run's spots held at the stay's start taken as a
+claim would ("free first"; "held left out" gives the same signs on every total below). Every bot hunts the
+items the fleet's `hunt: demand spot` lines claimed in the hour before, each at the night's median price.
+The demand bar is read by the stay's own recorded die/kill ("own terms"); reference gear is the
+sensitivity. The table is fed in time order by the night's solo stays, as `stayFeed` feeds it, and sees no
+death outside a stay.
+
+**How both spots are judged.** By the stays and `bot: died` lines of **other** bots within 2 levels, at
+least half an hour of stays. The same class alone gives a record for both spots of only 29 to 147 moved
+picks (158 with the table at the measured price), and of 0 to 8 golem ones, so the figures are
+**class-adjusted**: what every class made at the spot
+over what those classes made everywhere, times what the replayed bot's class made everywhere. An hour of
+play is given at two costs of a death, `low / high`: the deaths in stay records at the 900 s in use, and
+every died line at the measured time (the capped mean; golem 1,375 and 1,206 s, elsewhere 1,543 and
+1,124 s on nights 6 and 7). **After the pick** judges by the stays that started after the replayed one,
+which the table was not fed.
+
+**What moves.** "Golem" picks are those the control sends to `schuttgart14_2214` (152 and 212).
+
+| | night 6: 1.5x | 2x | table | night 7: 1.5x | 2x | table |
+| --- | --- | --- | --- | --- | --- | --- |
+| picks moved | 991 | 1,597 | 873 | 1,839 | 2,920 | 1,466 |
+| their hours | 159 | 267 | 137 | 265 | 425 | 234 |
+| golem picks moved (of them to a golem spot) | 40 (17) | 61 (18) | 16 (7) | 80 (52) | 108 (52) | 57 (36) |
+| judged, both spots recorded | 398 | 664 | 436 | 695 | 1,228 | 836 |
+| no record: control spot, candidate spot | 492, 442 | 724, 733 | 394, 243 | 903, 840 | 1,274, 1,248 | 494, 300 |
+
+Nearly every move is from one demand spot to another (under 3 % end at an own-level or `claimLower`
+spot), and no candidate leaves a pick with no spot.
+
+**All moved picks**, exp in millions an hour of play, control then candidate:
+
+| | night 6: 1.5x | 2x | table | night 7: 1.5x | 2x | table |
+| --- | --- | --- | --- | --- | --- | --- |
+| whole night, control | 2.26/1.39 | 2.04/1.31 | 1.50/0.98 | 2.10/1.79 | 2.12/1.81 | 2.43/2.12 |
+| whole night, candidate | 1.77/1.24 | 2.17/1.64 | 1.60/1.22 | 2.06/1.76 | 1.92/1.67 | 2.91/2.68 |
+| after the pick, control | 2.59/1.88 | 1.57/1.19 | 1.85/1.59 | 2.23/1.97 | 2.25/1.98 | 2.53/2.22 |
+| after the pick, candidate | 1.91/1.57 | 1.84/1.59 | 1.56/1.34 | 2.38/2.20 | 1.88/1.71 | 2.86/2.69 |
+| adena, whole night, control | 1.59/0.98 | 1.67/1.07 | 1.45/0.94 | 1.60/1.37 | 1.56/1.34 | 1.76/1.53 |
+| adena, whole night, candidate | 1.53/1.07 | 1.58/1.19 | 1.61/1.23 | 1.61/1.38 | 1.61/1.39 | 1.79/1.65 |
+| deaths a stay hour (every died line) | 2.56 to 1.63 | 2.14 to 1.27 | 2.16 to 0.99 | 1.12 to 1.18 | 1.03 to 1.05 | 1.05 to 0.44 |
+
+The table at the measured price moves a few more picks the same way: night 6 1.57/1.04 to 1.62/1.26 (after
+the pick 1.85/1.61 to 1.58/1.37), night 7 2.44/2.11 to 2.87/2.64 (2.47/2.17 to 2.80/2.62).
+
+**The golem picks moved**, the same figures:
+
+| exp an hour of play, control to candidate | night 6 | night 7 |
+| --- | --- | --- |
+| 1.5x, whole night | 1.39/0.73 to 0.79/0.67 | 2.45/1.45 to 1.32/1.11 |
+| 1.5x, after the pick | 1.47/0.96 to 0.76/0.68 | 1.09/0.64 to 1.85/1.58 |
+| 2x, whole night | 1.17/0.54 to 1.01/0.68 | 1.49/1.01 to 1.32/1.14 |
+| 2x, after the pick | 1.43/0.78 to 1.09/0.91 | 0.62/0.48 to 1.34/1.20 |
+| table, whole night | 1.10/0.90 to 1.68/1.40 | 1.36/1.02 to 1.45/1.11 |
+| table, after the pick | 1.28/1.13 to 2.21/2.10 | 1.18/0.91 to 1.49/1.44 |
+| deaths a stay hour (every died line): 1.5x, 2x, table | 3.31 to 1.08, 4.99 to 2.27, 2.07 to 0.89 | 6.10 to 3.92, 5.25 to 2.40, 4.60 to 2.88 |
+
+The golem figures rest on few records: 7 to 67 judged picks a cell.
+
+**What each takes from good spots.** Of the judged moves, the spot the control took paid more exp at both
+costs than the candidate's (a good spot given up), less at both (a bad one left), or neither:
+
+| control / candidate / neither | night 6 | night 7 |
+| --- | --- | --- |
+| 1.5x | 175 / 162 / 61 | 355 / 282 / 58 |
+| 2x | 276 / 288 / 100 | 625 / 501 / 102 |
+| table | 194 / 199 / 43 | 317 / 466 / 53 |
+
+The picks a candidate leaves where they are paid 1.74 to 1.93 M (night 6) and 2.07 to 2.08 M (night 7) at
+the high cost, as much as or more than the control's spots of the moved picks but for the table on night 7
+(2.12 M).
+
+**Reference gear** gives the bar no better case: on night 7 both 1.5x and 2x pay less than the control,
+whole night and after the pick; on night 6 1.5x pays less whole night and more after it, and 2x is about
+even and more.
+
+**Limits.** The control's pick is the stay's own spot for a fifth of the demand claims and another maker of
+its family for two fifths more (golem claims: 39 and 42 of 147 on night 6, 68 and 42 of 248 on night 7):
+the bot stood elsewhere than the spot when it picked, its own want list is not logged, the persona is
+the default one, and no route is asked. The live claim refuses a walk read risky or crowded
+(`routeKeeps`) and asks the known risky ones last (`riskyLast`): of the demand claims' `spots: route`
+lines, 2,503 of 16,127 answered refused on night 6 (16 %) and 7,070 of 23,126 on night 7 (31 %). So some
+spots a candidate takes instead would have been refused; the control is replayed the same way. Moved
+bots crowd no spot and feed no table. The class adjustment assumes a spot's edge over others holds across
+classes. The two nights are the only repeat, and no interval is given.
+
+**Recommendation: do not raise the reading's bar; the spot table is worth one live night, not a default.**
+By the whole night's record 1.5 times gains on neither night, and 2 times gains on night 6 and loses on
+night 7 while moving a quarter of all picks' hours; the table pays more on the golem picks on both nights,
+but the record it was not fed reverses its total on night 6. The decision needed is the owner's yes to one
+night with `-spot-table` (a flag, no code; D66), read on golem deaths and exp an hour against nights 6 and
+7, where night-to-night change will hide a small gain.
+
 ## The risky walk past the budget (#1690; new brain only)
 
 The 40 town bots (class 52, levels 43 to 49) were the only preset that died more: 255 deaths on night
