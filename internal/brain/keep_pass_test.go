@@ -2,9 +2,12 @@ package brain
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 )
 
 // TestKeepPassAnswersAsKeeps compares the shop's keep pass, which reads the next
@@ -54,5 +57,22 @@ func TestKeepPassAnswersAsKeeps(t *testing.T) {
 	}
 	if kept[junkExtra] == 0 || kept[junkLoot] != 0 {
 		t.Errorf("the extra supply was kept %d times and the loot %d times, want more than none and none", kept[junkExtra], kept[junkLoot])
+	}
+}
+
+// TestKeepPassSaleListsTheLootKept holds that the market's pass asks what the
+// bot keeps for its own use, not what waits for its customer sale: with the
+// needs list wired, the loot kept for a buyer is kept by Keeps and still goes on
+// the sale list, and the next tick still holds it.
+func TestKeepPassSaleListsTheLootKept(t *testing.T) {
+	br, m := keptRig(t, 2)
+	s := peek[*shop.Shop](br, "shop")
+	m.DemandTick(t0)
+	m.DemandTick(t0.Add(5 * time.Second))
+	sale := m.SaleItems()
+	for _, id := range []int32{junkLoot, junkLoot + 1} {
+		if !s.Keeps(id) || !slices.Contains(sale, id) {
+			t.Errorf("loot %d: kept %v, sale list %v, want it kept and listed", id, s.Keeps(id), sale)
+		}
 	}
 }
