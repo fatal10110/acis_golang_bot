@@ -80,6 +80,11 @@ func (s *Spots) Rule(now time.Time) (botclient.Action, bool) {
 	}
 	if s.repicks(now) {
 		s.pickSpot(now)
+		// A demand claim that took a gatekeeper (#1769) starts no walk to its spot: rule
+		// "travel" has the bot from the next tick.
+		if v.farming() && s.hooks.TripActive != nil && s.hooks.TripActive() {
+			return botclient.Action{}, true
+		}
 	}
 	if !v.farming() {
 		if v.adrift {

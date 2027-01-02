@@ -61,7 +61,7 @@ func wireTrip(b *Brain) {
 	// A spot claimed after a landing ends the path the trip was on.
 	handleKind(b, "onwardEnd", func(facts.SpotClaimed, time.Time) { tr.EndOnward() })
 	if h := sp.Hooks(); h != nil {
-		h.PlanTrip, h.StarterTrip, h.LowerTrip = tr.PlanTrip, tr.StarterTrip, tr.LowerTrip
+		h.PlanTrip, h.StarterTrip, h.LowerTrip, h.SpotTrip = tr.PlanTrip, tr.StarterTrip, tr.LowerTrip, tr.SpotTrip
 		h.TripActive, h.Onward, h.UnpaidUntil = tr.Active, tr.Onward, tr.UnpaidUntil
 		h.Claimed = func() { b.emit(facts.SpotClaimed{}, b.clock.Now()) }
 	}

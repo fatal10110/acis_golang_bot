@@ -53,6 +53,12 @@ numbers are in docs/unfamiliar-spot-deaths.md, "The risky walk past the budget".
 A crowded walk past the budget of crowded refusals gives way the same, only where it passes a spot `near` counts
 (#1703); the numbers are in docs/crowded-demand-walks.md.
 
+## By the gatekeeper
+
+A demand claim with its want taken goes by a gatekeeper where that costs less than the walk (#1769, `trip.SpotTrip`,
+rule "travel"): one teleport toward the claimed spot, under the guards every trip has. The claim is held over it. The
+numbers are in docs/crowded-demand-walks.md, "The gatekeeper for a demand claim".
+
 ## The spot held
 
 The same rule judges it, or the bot would take a spot and give it back, or keep one it would not take. `DemandHolds`

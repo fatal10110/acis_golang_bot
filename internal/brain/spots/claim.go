@@ -185,6 +185,11 @@ func (s *Spots) claimSpot(cands []Cand, now time.Time, here *walk.NavPoint) {
 	switch took := s.hooks.ClaimWantsAt(i, lower, now); {
 	case lower && took:
 		v.lower, v.demand = true, true
+		// A want's source can lie far off through packs: by a gatekeeper the bot walks from the
+		// landing instead (#1769), and the walk the route question read is not walked.
+		if s.hooks.SpotTrip != nil && s.hooks.SpotTrip(*here, now, i) {
+			v.way = v.way[:0]
+		}
 	case lower:
 		s.leaveSpot()
 	}
