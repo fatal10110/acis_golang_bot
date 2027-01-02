@@ -100,6 +100,12 @@ type behindLog struct {
 	trips    int
 	tripFrom int32
 	tripDist [behindTrips][2]int32
+
+	// held is why the last decision planned no trip to the leader (TripToBotLeader),
+	// heldFor the time under each such return while the leader was farther than
+	// Spots.MaxTravel.
+	held    tripHold
+	heldFor [holdCount]time.Duration
 }
 
 // restart clears the counters: the member is in range of its leader at now, or its
@@ -209,6 +215,9 @@ func (p *Party) countBehind(dt time.Duration, pos Point) {
 	if b.errand != "" {
 		b.errands.add(b.errand, dt)
 	}
+	if !b.seenAt.IsZero() && !p.inReach(b.pos, b.lead) {
+		b.heldFor[b.held] += dt
+	}
 	if !b.dead && !b.rest && pos == b.pos {
 		b.stoodFor += dt
 	}
@@ -258,6 +267,13 @@ func (p *Party) logBehind() {
 	for _, d := range b.tripDist[:min(b.trips, behindTrips)] {
 		trips = append(trips, strconv.Itoa(int(d[0]))+">"+strconv.Itoa(int(d[1])))
 	}
+	// The return that held the trip longest while the leader was far.
+	held, longest := holdNone, time.Duration(0)
+	for h := holdNone + 1; h < holdCount; h++ {
+		if b.heldFor[h] > longest {
+			held, longest = h, b.heldFor[h]
+		}
+	}
 	p.info("party: unparty out of range of the bot leader",
 		"leader", b.leader, "behind_for", whole(b.at.Sub(b.since)), "join_age", whole(b.at.Sub(b.joined)), "was_in_range", b.inRange,
 		"dist_join", b.distJoin, "dist_min", b.distMin, "dist", b.dist, "leader_pos_age", posAge,
@@ -265,7 +281,8 @@ func (p *Party) logBehind() {
 		"rules", b.rules.String(), "errands", b.errands.String(),
 		"dead_for", whole(b.deadFor), "fight_for", whole(b.fightFor), "rest_for", whole(b.restFor), "unseated_for", whole(b.unseatedFor),
 		"stood_for", whole(b.stoodFor), "route_for", whole(b.routeFor), "stuck_for", whole(b.stuckFor), "cut_for", whole(b.cutFor),
-		"walk_failed", p.walkFailed(), "trips", b.trips, "trip_dists", strings.Join(trips, " "))
+		"walk_failed", p.walkFailed(), "trips", b.trips, "trip_dists", strings.Join(trips, " "),
+		"trip_held", holdNames[held], "trip_held_for", whole(longest))
 }
 
 // walkFailed is why the walker's last walk ended unreachable, "" when it did not.

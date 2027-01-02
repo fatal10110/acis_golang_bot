@@ -23,38 +23,39 @@ const behindFor = 10 * time.Minute
 // leader from which the walk to the leader plans, if the member walks that, and
 // the way to its gatekeeper when one is in Spots.MaxTravel (farther out it
 // recalls first), within behindFor at its speed; with no such town, home still,
-// which plans no path (noTripTown). It answers false while the member walks on
-// instead: it is by that town, or its walk to the leader is at most
+// which plans no path (noTripTown). A hold other than holdNone plans nothing: the
+// leader off the navigation, whose town the walk cannot pick, or the member walks on
+// instead (holdWalkOn): it is by that town, or its walk to the leader is at most
 // Spots.MaxTravel longer than the town's. That keeps a member on the walk from
 // its landing in the party, its path leading through other towns' cells and far
 // from every gatekeeper. It holds at any speed, ahead of behindFor: a member
 // that restarted by that town after dying near its leader, the leader's last
 // report still the spot, stays with a leader that restarts there too.
-func (p *Party) townForLeader(here walk.NavPoint, at, home, near Point, now time.Time) (Point, bool) {
+func (p *Party) townForLeader(here walk.NavPoint, at, home, near Point, now time.Time) (Point, tripHold) {
 	if p.landsIn(home) {
-		return home, true
+		return home, holdNone
 	}
 	lead, ok := p.follow.d.Walker.Locate(at)
 	if !ok {
-		return home, true
+		return Point{}, holdLeaderOffNav
 	}
 	town, dist, ok := p.landedTownToward(lead, at)
 	if !ok {
-		return home, true
+		return home, holdNone
 	}
 	if town == near {
-		return Point{}, false
+		return Point{}, holdWalkOn
 	}
 	if d, ok := p.spots.NavDistance(here, lead); ok && d <= dist+float64(p.p.Spots.MaxTravel) {
-		return Point{}, false
+		return Point{}, holdWalkOn
 	}
 	if d, _ := p.gatekeepers(here.At, now); d >= 0 && d <= int(p.p.Spots.MaxTravel) {
 		dist += float64(d)
 	}
 	if s := &p.w.Self; dist > float64(max(s.RunSpeed, s.WalkSpeed))*behindFor.Seconds() {
-		return home, true
+		return home, holdNone
 	}
-	return town, true
+	return town, holdNone
 }
 
 // landedTownToward is the town of the travel map with a landing nearest at, in
