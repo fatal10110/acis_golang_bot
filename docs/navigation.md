@@ -656,10 +656,15 @@ server's pathfinder.
       shared per cluster and SCC, never the labels; one off the navigation is kept as such; one in
       no abstract SCC is not kept. The spot registry keeps each spot's walkable point per SCC the
       asking bots stood in. The hierarchy also keeps which abstract SCCs have a cell near each
-      spot's centre (`SCCNear`), so the new brain answers a bot of an SCC with none there without
-      walking the spot's cells again (#1717). The three are bounded by the datapack's places, not
-      by the bots.
-    - Memory is then at most the LRU bound plus two results per bot plus the place tables. Measured
+      spot's centre, and which SCCs reach a cell there that is in none, so the new brain answers a
+      bot that no cell there can be walkable from without walking the spot's cells again
+      (`SCCNear` from an SCC, `Reach.Near` from ground in none; #1717). The three are bounded by
+      the datapack's places, not by the bots.
+    - The new brain keeps, for a bot that asks about spots from ground in no abstract SCC, what
+      that ground reaches (`ReachFrom`): a bit per abstract SCC, about 53 KB on the owner's
+      geodata, gathered by one walk of the condensation when the bot first asks from that patch.
+    - Memory is then at most the LRU bound plus two results and one reach per bot plus the place
+      tables. Measured
       on the owner's geodata (`BenchmarkOwnerNav`, 381 results of the sampled clusters): 251 KB a
       result on average (440 KB with dense upper layers), of which 120 KB ground labels and about
       115 KB the per-label table of slopes; a busy walker's two pins hold about 0.5 MB.
@@ -667,7 +672,10 @@ server's pathfinder.
       `computed`, `place`), `nav_lru_bytes` and `nav_places` are what the LRU and the place table
       hold; the dashboard shows them.
   - **Queries.** After `Locate`, `SameSCC(a, b)` (reachable each way) is O(1). `Reachable(a, b)`
-    one way is a search over the condensation, which is small.
+    one way is a search over the condensation: a "no" walks everything `a` reaches, 36,781 SCCs
+    from one-way-out ground by Gludio. A caller that asks it of many cells from one asker gathers
+    the reach once and asks that (`ReachFrom`, `Reach.Has`, the same answer; #1717: a bot on such
+    ground stalled 15.5 s asking cell by cell).
   - **Consumers ask for `SameSCC` by default**, so a bot never walks down into a pit it cannot
     climb out of. Only follow and death return accept a one-way drop. That is about the
     endpoints; inside one SCC a route also keeps off drops (above, "Drops"): a place walk takes a

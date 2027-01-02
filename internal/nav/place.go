@@ -7,7 +7,8 @@ import (
 )
 
 // CacheStats counts how the hierarchy answered its Locates since it was
-// built, and what its cluster result LRU and place table hold now
+// built, the condensation searches it ran, and what its cluster result LRU
+// and place table hold now
 // (docs/navigation.md, "Cache").
 type CacheStats struct {
 	// Pinned, Cached and Computed count the Locates answered from the
@@ -19,11 +20,21 @@ type CacheStats struct {
 	LRUResults int
 	// PlaceCells is the number of cells the place table holds.
 	PlaceCells int
+	// Searches counts the walks of the condensation, by Reachable and by a
+	// Reach gather (ReachFrom), and Popped the SCCs they popped.
+	Searches, Popped uint64
 }
 
 // cacheCounters are the Locate counts of CacheStats.
 type cacheCounters struct {
 	pinned, cached, computed, places atomic.Uint64
+	searches, popped                 atomic.Uint64
+}
+
+// countSearch counts one walk of the condensation over popped SCCs.
+func (h *Hierarchy) countSearch(popped int) {
+	h.counts.searches.Add(1)
+	h.counts.popped.Add(uint64(popped))
 }
 
 // Stats returns the hierarchy's cache counts.
@@ -33,6 +44,8 @@ func (h *Hierarchy) Stats() CacheStats {
 		Cached:   h.counts.cached.Load(),
 		Computed: h.counts.computed.Load(),
 		Places:   h.counts.places.Load(),
+		Searches: h.counts.searches.Load(),
+		Popped:   h.counts.popped.Load(),
 	}
 	s.LRUBytes, s.LRUResults = h.cache.size()
 	s.PlaceCells = h.places.len()

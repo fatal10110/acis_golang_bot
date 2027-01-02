@@ -222,7 +222,7 @@ func lackOf(need craftplan.Need, item int32) int32 {
 // (DemandReadFits, charmodel.ReadAdded): a spot it fails is none of its Spots, so the organizer
 // forms no drive party for it. A monster out already has (a top hunt order) keeps its kill time and
 // loses the Spots that fail the reading. A monster the bot has no open spot for is left out.
-func (m *Market) driveKills(out []botclient.OrderKill, all []datapack.Spot, open []bool, now time.Time) []botclient.OrderKill {
+func (m *Market) driveKills(out []botclient.OrderKill, all []datapack.Spot, open []bool, walked map[int]bool, now time.Time) []botclient.OrderKill {
 	b := m.drive()
 	if b == nil || len(b.Watch) == 0 {
 		return out
@@ -238,7 +238,7 @@ func (m *Market) driveKills(out []botclient.OrderKill, all []datapack.Spot, open
 		var makers []string
 		if onNav {
 			for _, o := range holds {
-				if w := m.walkSpots(here, []botclient.OrderSpot{o}); len(w) == 1 && m.d.Spots.DemandReadFits(&all[o.Spot], now) {
+				if w := m.walkSpots(here, []botclient.OrderSpot{o}, walked); len(w) == 1 && m.d.Spots.DemandReadFits(&all[o.Spot], now) {
 					makers = append(makers, w[0])
 				}
 			}

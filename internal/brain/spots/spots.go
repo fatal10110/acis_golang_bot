@@ -12,6 +12,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/charmodel"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
+	"github.com/fatal10110/acis_golang_bot/internal/nav"
 )
 
 type (
@@ -203,6 +204,9 @@ type Spots struct {
 	finds view.Finds
 	// cut is CutOff's latest verdict.
 	cut cutOff
+	// reach is what the ground in no abstract SCC asked from last reaches
+	// (reachFrom); nil before the first.
+	reach *nav.Reach
 }
 
 // New returns the spots of the bot of world w.

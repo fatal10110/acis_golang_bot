@@ -154,6 +154,8 @@ func (m *Market) orderKills(now time.Time) []botclient.OrderKill {
 		open[i] = m.d.Spots.SpotOpen(&all[i], now)
 	}
 	var out []botclient.OrderKill
+	// walked is what walkSpots found of each spot asked this time.
+	walked := make(map[int]bool)
 	if led.Hunting() {
 		here, onNav := m.locate(now)
 		orders := led.OrdersOpen(all, int(m.d.World.Self.Level), m.d.Spots.Spoils(), open)
@@ -163,20 +165,22 @@ func (m *Market) orderKills(now time.Time) []botclient.OrderKill {
 			if t, ok := m.d.Spots.KillTime(&one); ok {
 				k := botclient.OrderKill{NPC: o.NPC, Seconds: t}
 				if onNav {
-					k.Spots = m.walkSpots(here, o.Spots)
+					k.Spots = m.walkSpots(here, o.Spots, walked)
 				}
 				out = append(out, k)
 			}
 		}
 	}
-	return m.driveKills(out, all, open, now)
+	return m.driveKills(out, all, open, walked, now)
 }
 
 // walkSpots are the makers of spots the bot can walk to from here: within its spot reach in
 // straight line and with their centre on walkable ground it reaches (SpotPoint), as the hunt
 // spot's claim takes them. A spot behind a teleport (an island, a dungeon's floor) is none of
-// them.
-func (m *Market) walkSpots(here walk.NavPoint, spots []botclient.OrderSpot) []string {
+// them. walked holds the answer for each spot asked from here, so that a spot of several orders and
+// watched monsters is asked once a publish: from ground in no abstract SCC SpotPoint keeps nothing
+// (#1717).
+func (m *Market) walkSpots(here walk.NavPoint, spots []botclient.OrderSpot, walked map[int]bool) []string {
 	p := &m.d.Persona.Spots
 	far := max(float64(p.MaxTravel), float64(p.Wander))
 	var out []string
@@ -185,7 +189,12 @@ func (m *Market) walkSpots(here walk.NavPoint, spots []botclient.OrderSpot) []st
 		if s == nil || straight(here, s) > far {
 			continue
 		}
-		if _, ok := m.d.Spots.SpotPoint(o.Spot, here); ok {
+		ok, asked := walked[o.Spot]
+		if !asked {
+			_, ok = m.d.Spots.SpotPoint(o.Spot, here)
+			walked[o.Spot] = ok
+		}
+		if ok {
 			out = append(out, s.Maker)
 		}
 	}
