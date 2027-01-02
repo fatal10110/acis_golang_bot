@@ -38,6 +38,11 @@ type Planner struct {
 	CollisionHeight float64
 	// Budget caps the cells a route search expands, across its replans.
 	Budget int
+	// Expanded, when set, has added to it the cells every search of this
+	// planner and its copies expands (the hierarchy's legs and walks back
+	// among them): what a plan cost, counted rather than timed. The planner's
+	// owner reads it between queries; nil counts nothing.
+	Expanded *int
 	// Water is the water zones routes keep out of; nil is none. A planner
 	// for a hierarchy reads the Water its nav cache was built with.
 	Water *Water

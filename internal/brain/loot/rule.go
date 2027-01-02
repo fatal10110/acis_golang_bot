@@ -49,7 +49,9 @@ func (l *Loot) Rule(now time.Time) (Action, bool) {
 	if a, ok := l.dropJunk(now); ok {
 		return a, true
 	}
-	// A visit to a pile tries the next item at once for one there is no way to.
+	// A visit to a pile tries the next item at once for one there is no way to,
+	// pileTries of them, and none once their searches spent pileCells.
+	cells := l.walker.Cells()
 	for try := 1; ; try++ {
 		id := l.nextLoot(now)
 		if id == 0 {
@@ -59,7 +61,12 @@ func (l *Loot) Rule(now time.Time) (Action, bool) {
 		if !gaveUp || !l.visit.on {
 			return a, ok
 		}
-		if l.visit.givenUp++; try >= pileTries {
+		l.visit.givenUp++
+		if try >= pileTries {
+			return a, ok
+		}
+		if spent := l.walker.Cells() - cells; spent >= pileCells {
+			l.log.Debug("loot: a visit's decision leaves the next item to the next one", "tried", try, "cells", spent)
 			return a, ok
 		}
 	}

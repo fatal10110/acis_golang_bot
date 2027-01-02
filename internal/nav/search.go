@@ -177,6 +177,7 @@ func (p *Planner) search(s *scratch, start, goal Cell, budget int, avoid map[edg
 	s.push(openItem{f: heuristic(start, goal), idx: 0})
 
 	expanded := 0
+	defer func() { p.count(expanded) }()
 	for len(s.open) > 0 {
 		it := s.pop()
 		n := &s.nodes[it.idx]
@@ -238,6 +239,7 @@ func (p *Planner) searchNearest(s *scratch, start Cell, budget int, avoid map[ed
 	s.push(openItem{idx: 0})
 
 	expanded := 0
+	defer func() { p.count(expanded) }()
 	for len(s.open) > 0 {
 		it := s.pop()
 		n := &s.nodes[it.idx]
@@ -280,6 +282,13 @@ func (p *Planner) searchNearest(s *scratch, start Cell, budget int, avoid map[ed
 	return nil, expanded, ErrUnreachable
 }
 
+// count adds the n cells a search expanded to Expanded.
+func (p *Planner) count(n int) {
+	if p.Expanded != nil {
+		*p.Expanded += n
+	}
+}
+
 // reachers walks back from goal over the cardinal crossings inside box and
 // leaves every cell that reaches goal in s.index, goal included. It returns
 // the cells it walked. Diagonals add no reach: a diagonal needs both
@@ -306,6 +315,7 @@ func (p *Planner) reachers(s *scratch, goal Cell, box cellBox) int {
 			}
 		}
 	}
+	p.count(len(s.cells))
 	return len(s.cells)
 }
 
