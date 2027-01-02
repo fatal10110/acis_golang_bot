@@ -165,6 +165,10 @@ the route question (#1564) reads as crowded would cost hundreds of member-hours 
 a few dozen deaths, a gatekeeper does not make the walk safer, and a leader's wait answers few of
 them. The next home run's lines say where on its way a member dies.
 
+Night 8's lines give the members that were with their leader and lost it, a large part of them as
+the leader recalled to town: such a member now recalls after it
+([member deaths](../party-member-deaths.md)).
+
 ## What is left
 
 The entry (`party-entry`), the strand and the spots' gather (`party-spots`: `Stranded`, `Carried`,
