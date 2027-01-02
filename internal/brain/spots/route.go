@@ -47,7 +47,11 @@ import (
 // the spot it holds, or takes a lower spot that pays on a safe walk. With neither, and for
 // every other claim, the pick does not keep whichever it asked last: of the risky walks it has
 // asked about it takes the one that passes the fewest aggressive spots (routeSpare; the
-// verdicts are in hand, so it plans nothing more).
+// verdicts are in hand, so it plans nothing more). Past the budget of crowded walks a demand
+// claim gives way the same, only when its walk passes a spot near counts: the ones crowded by
+// the packs far under the bot alone end in a death far less often
+// (docs/crowded-demand-walks.md). With nothing to take it is walked, as every other crowded
+// claim past that budget is.
 //
 // A claim whose route is read risky or crowded is refused before it is committed, as the
 // fleet bar refuses (fleet.go): only the new claim is given back, so a spot the bot holds
@@ -122,8 +126,8 @@ type routePass struct {
 	again            bool
 	// avoided are the spots the route question avoided, each until the time it set: kept
 	// across picks, as the avoid is, so a pick that finds the bot no spot yields on them
-	// while they last (routeRunsAgain). crowds are those of them avoided for the crowd
-	// alone, which yield first.
+	// while they last (routeRunsAgain). crowds are those of them a refusal avoided for the
+	// crowd alone, which yield first; a claim given back past its budget is not among them.
 	avoided, crowds kit.Holds[int]
 	// spare is, while spared is set, the claim of the pick the run refused for a risky walk
 	// that passes the fewest spots (routeSpare).
@@ -399,9 +403,10 @@ func (s *Spots) routeKeeps(i, w int, kind string, beside bool) bool {
 // routePass.lax for a crowded one) or the pick already refused routeRefuseMax of its sort
 // (a risky one then is still given back while a crowded refusal stands, and the run ends):
 // only the new claim is released (the spot the bot holds is not touched), the spot avoided
-// for routeAvoid, and the pick left to run again. A risky demand claim past the budget is
-// given back for no walk or a safe one (routeFallback), and a risky claim of the pick past it
-// may be given back for one refused before it (routeSpare), which is then the one kept. The
+// for routeAvoid, and the pick left to run again. A demand claim past the budget whose walk is
+// risky, or crowded and past a spot near counts, is given back for no walk or a safe one
+// (routeFallback), and a risky claim of the pick past it may be given back for one refused
+// before it (routeSpare), which is then the one kept. The
 // line is written either way. The spot the bot holds is not asked again: the pick leaves it
 // out of its candidates (spotCands).
 func (s *Spots) routeTake(cl routeClaim, w int, beside bool) (routeClaim, bool) {
@@ -428,10 +433,12 @@ func (s *Spots) routeTake(cl routeClaim, w int, beside bool) (routeClaim, bool) 
 	case spent >= routeRefuseMax && !crowded && len(f.crowds) > 0:
 		answer = routeHeldBack
 	case spent >= routeRefuseMax:
-		if !crowded {
-			if got, kept, done := s.routeFallback(cl, w); done {
+		if _, near := s.routeRead(&c, int(level), f.now); !crowded || near > 0 {
+			if got, kept, done := s.routeFallback(cl, w, crowded); done {
 				return got, kept
 			}
+		}
+		if !crowded {
 			if spare, ok := s.routeSpare(cl, w); ok {
 				return spare, true
 			}

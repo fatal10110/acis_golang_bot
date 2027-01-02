@@ -231,3 +231,138 @@ func TestRouteDemandFallbackIsHeldAsLower(t *testing.T) {
 		t.Errorf("%d refusals before it:\n%s", got, buf)
 	}
 }
+
+// pastCrowdBudget asks claim kind of fallClaim, whose walk passes the packs of pass, with the
+// budget of crowded walks spent.
+func pastCrowdBudget(s *Spots, kind string, pass ...int) (routeClaim, bool) {
+	c := s.visit.far[fallClaim]
+	c.passed = nil
+	for _, i := range pass {
+		c.passed = append(c.passed, routeHit{i: i})
+	}
+	s.visit.far[fallClaim] = c
+	f := &s.visit.route
+	f.now, f.crowded = at(0), routeRefuseMax
+	s.registry().ClaimN([]int{fallClaim}, 1)
+	return s.routeTake(routeClaim{i: fallClaim, at: c.at, kind: kind}, 1, false)
+}
+
+// TestRouteCrowdedDemandPastBudget holds what a crowded demand claim past the budget gives way
+// to (#1703): where its walk passes a spot near counts, the held spot or a safe lower one, as a
+// risky claim does; where only packs far under the bot crowd it, and for any other claim or with
+// nothing to take, it is walked as before. The bot is level 20, so the heavy pack, of level 1,
+// is not one near counts.
+func TestRouteCrowdedDemandPastBudget(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		kind  string
+		near  bool // the walk passes a pack of the bot's level besides the heavy one
+		walk  walkOf
+		held  bool
+		want  int // the claim the pick goes on with, -1 for none
+		lines []string
+	}{
+		{"past a pack of its level takes a lower spot", "demand", true, walkSafe, false, fallLow, []string{routeForLower + " crowded"}},
+		{"past a pack of its level keeps the held spot", "demand", true, walkSafe, true, -1, []string{routeForHeld + " crowded"}},
+		{"crowded by packs far under it alone is walked", "demand", false, walkSafe, false, fallClaim, []string{"kept: out of refusals crowded"}},
+		{"with a held spot it is walked too", "demand", false, walkSafe, true, fallClaim, []string{"kept: out of refusals crowded"}},
+		{"with no safe lower spot it is walked", "demand", true, walkCrowded, false, fallClaim, []string{"kept: out of refusals crowded"}},
+		{"a pick keeps its claim", "pick", true, walkSafe, false, fallClaim, []string{"kept: out of refusals crowded"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, buf := fallRig(t, false, tt.walk, walkSafe)
+			if tt.walk == walkCrowded {
+				s.visit.far[fallLow+1] = s.visit.far[fallLow]
+			}
+			s.w.Self.Level = 20
+			lo, _, _ := s.fitBand()
+			for i, c := range s.visit.far {
+				c.level = s.routeLevel(lo)
+				s.visit.far[i] = c
+			}
+			pass := []int{fallHeavy}
+			if tt.near {
+				s.registry().Spots()[fallOver] = packSpot("own", 30000, 30000, 1, 20, 0)
+				pass = append(pass, fallOver)
+			}
+			if tt.held {
+				s.registry().ClaimN([]int{fallLow + 1}, 1)
+				s.visit.idx, s.visit.held, s.visit.weight = fallLow+1, true, 1
+			}
+			got, ok := pastCrowdBudget(s, tt.kind, pass...)
+			if ok != (tt.want >= 0) || ok && got.i != tt.want {
+				t.Fatalf("takes %d, %v, want %d:\n%s", got.i, ok, tt.want, buf)
+			}
+			if got := lineOf(buf, "claim"); !slices.Equal(got, tt.lines) {
+				t.Errorf("lines of claim = %q, want %q:\n%s", got, tt.lines, buf)
+			}
+			places := 1
+			if tt.held && tt.want >= 0 {
+				places = 2
+			}
+			if held := heldPlaces(s); held != places {
+				t.Errorf("registry holds %d places, want %d:\n%s", held, places, buf)
+			}
+		})
+	}
+}
+
+// TestRouteCrowdedDemandFallbackEndsThePick holds the pick: after three refused crowded demand
+// claims the fourth gives way to a lower spot, and no run that yields the crowd takes one of
+// them after all.
+func TestRouteCrowdedDemandFallbackEndsThePick(t *testing.T) {
+	s, buf := fallRig(t, false, walkCrowded, walkCrowded, walkCrowded, walkSafe)
+	demand := []int{fallClaim, fallLow, fallLow + 1, fallLow + 2}
+	s.visit.far[fallClaim] = s.visit.far[fallLow]
+	const safe = fallLow + 3
+	s.Hooks().DemandCands = func(_ walk.NavPoint, now time.Time) (low []Cand) {
+		for _, i := range demand {
+			if !s.visit.avoid.Held(i, now) {
+				low = append(low, Cand{I: i, At: s.visit.far[i].at, Line: 2000, D: 2000})
+			}
+		}
+		return low
+	}
+	s.pickSpot(at(0))
+	f := s.Farm()
+	if !f.Held || f.Spot != safe || heldPlaces(s) != 1 {
+		t.Errorf("farms %+v, %d places, want the lower spot %d:\n%s", f, heldPlaces(s), safe, buf)
+	}
+	if got := strings.Count(buf.String(), "crowded=true answer=refused\n"); got != routeRefuseMax {
+		t.Errorf("%d crowded refusals before it:\n%s", got, buf)
+	}
+	if got := strings.Count(buf.String(), "yielded"); got != 0 {
+		t.Errorf("%d claims yielded:\n%s", got, buf)
+	}
+}
+
+// TestRoutePastBudgetSorts holds what stays apart between the two budgets: a risky demand
+// claim gives way though its walk passes no spot near counts, and a crowded claim is not
+// given back for the spare of a risky refusal (routeSpare).
+func TestRoutePastBudgetSorts(t *testing.T) {
+	t.Run("a risky walk needs no pack of its level", func(t *testing.T) {
+		s, buf := fallRig(t, false, walkSafe)
+		s.w.Self.Level = 20
+		lo, _, _ := s.fitBand()
+		for i, c := range s.visit.far {
+			c.level = s.routeLevel(lo)
+			s.visit.far[i] = c
+		}
+		// Risky for the death it taught, not for its level.
+		s.visit.far[fallClaim].passed[0].i = fallHeavy
+		s.visit.hazard.Set(fallHeavy, at(time.Hour))
+		got, ok := pastBudget(s, "demand")
+		if !ok || got.i != fallLow || !strings.Contains(buf.String(), " near=0 ") {
+			t.Fatalf("takes %d, %v, want the lower spot past a walk with near=0:\n%s", got.i, ok, buf)
+		}
+	})
+	t.Run("a crowded pick keeps its claim before a spare", func(t *testing.T) {
+		s, buf := fallRig(t, false, walkSafe)
+		s.visit.route.spare = routeClaim{i: fallLow, kind: "pick", walk: s.visit.far[fallLow]}
+		s.visit.route.spared = true
+		got, ok := pastCrowdBudget(s, "pick", fallHeavy)
+		if !ok || got.i != fallClaim || !slices.Equal(lineOf(buf, "claim"), []string{"kept: out of refusals crowded"}) {
+			t.Fatalf("takes %d, %v, want the claim:\n%s", got.i, ok, buf)
+		}
+	})
+}

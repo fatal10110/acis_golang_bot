@@ -8,19 +8,21 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
 
-// Past the budget, a risky demand claim is not walked (#1690; new brain only). A demand
-// spot is a detour for a want, and the walk to it ran out of refusals: the walks kept so
-// ended in a death 42 to 46 times in 100 on runs ba0b716 and 1d1635a
-// (docs/unfamiliar-spot-deaths.md, "The risky walk past the budget"). So a bot that holds a
-// spot that fits keeps it, and else it takes a lower spot that pays whose walk reads neither
-// risky nor crowded, when one is among the first of claimLower's order. With neither, the
-// claim goes on as any risky one past the budget (routeSpare): no bot is left without a spot.
+// Past the budget, a risky demand claim is not walked (#1690), nor a crowded one whose walk
+// passes a spot near counts (#1703); new brain only. A demand spot is a detour for a want,
+// and the walk to it ran out of refusals: the risky walks kept so ended in a death 42 to 46
+// times in 100 on runs ba0b716 and 1d1635a (docs/unfamiliar-spot-deaths.md, "The risky walk
+// past the budget"), the crowded ones 22 and 41 times in 100 on nights 7 and 8
+// (docs/crowded-demand-walks.md). So a bot that holds a spot that fits keeps it, and else it
+// takes a lower spot that pays whose walk reads neither risky nor crowded, when one is among
+// the first of claimLower's order. With neither, the claim goes on as any of its sort past the
+// budget (a risky one through routeSpare): no bot is left without a spot.
 
 const (
 	// routeLowerAsks is how many spots of claimLower's order are asked about for the walk
-	// that replaces a risky demand claim: as many as a pick run asks of its own.
+	// that replaces a demand claim past its budget: as many as a pick run asks of its own.
 	routeLowerAsks = routeRefuseMax + 1
-	// routeForHeld is the line's answer for a risky demand claim given back past its budget
+	// routeForHeld is the line's answer for a demand claim given back past its budget
 	// by a bot that keeps the spot it holds, routeForLower for one given back for a lower
 	// spot, and routeSafeLower the answer for that spot, taken.
 	routeForHeld   = "refused: holds a spot"
@@ -28,17 +30,18 @@ const (
 	routeSafeLower = "kept: safe lower"
 )
 
-// routeFallback replaces demand claim cl (weight w), past the budget of risky walks, with
-// no walk at all or a safe one: done is false when it has neither, and cl goes on. Else kept
-// reports whether the pick goes on with the claim returned, a lower one.
-func (s *Spots) routeFallback(cl routeClaim, w int) (got routeClaim, kept, done bool) {
+// routeFallback replaces demand claim cl (weight w), past the budget of its walk's sort
+// (risky, or crowded), with no walk at all or a safe one: done is false when it has neither,
+// and cl goes on. Else kept reports whether the pick goes on with the claim returned, a
+// lower one.
+func (s *Spots) routeFallback(cl routeClaim, w int, crowded bool) (got routeClaim, kept, done bool) {
 	f, v := &s.visit.route, &s.visit
 	if cl.kind != "demand" {
 		return cl, false, false
 	}
 	if v.held {
 		if held := s.spotAt(v.idx); s.spotFits(held, f.now) || s.lowerFits(held, f.now) {
-			s.routeGiveBack(cl, w, routeForHeld)
+			s.routeGiveBack(cl, w, routeForHeld, crowded)
 			// The pick ends here, and this bot would else pick again on its next tick.
 			v.retryAt = f.now.Add(spotRetry)
 			return cl, false, true
@@ -48,16 +51,16 @@ func (s *Spots) routeFallback(cl routeClaim, w int) (got routeClaim, kept, done 
 	if !ok {
 		return cl, false, false
 	}
-	s.routeGiveBack(cl, w, routeForLower)
+	s.routeGiveBack(cl, w, routeForLower, crowded)
 	s.logRoute(low.i, low.kind, routeSafeLower, low.walk, low.level, low.risk, low.hard, false, f.now)
 	s.setWay(&low.walk, true)
 	return low, true, true
 }
 
-// routeGiveBack writes the line of claim cl with answer, gives its place back and avoids
-// its spot.
-func (s *Spots) routeGiveBack(cl routeClaim, w int, answer string) {
-	s.logRoute(cl.i, cl.kind, answer, cl.walk, cl.level, cl.risk, cl.hard, false, s.visit.route.now)
+// routeGiveBack writes the line of claim cl with answer, crowded or not, gives its place back
+// and avoids its spot.
+func (s *Spots) routeGiveBack(cl routeClaim, w int, answer string, crowded bool) {
+	s.logRoute(cl.i, cl.kind, answer, cl.walk, cl.level, cl.risk, cl.hard, crowded, s.visit.route.now)
 	s.registry().ReleaseN(cl.i, w)
 	s.routeAvoidSpot(cl.i)
 }
