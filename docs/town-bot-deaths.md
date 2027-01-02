@@ -69,27 +69,34 @@ give.
 
 The death record names no errand. A supply trip gives its spot back as it starts, so its walk is in
 `spot=""`. The other errands (shop, trainer, class master, Symbol Maker and more) can start while a
-spot is held, and walk to an NPC within 8,000. So the most that can have died on an errand walk is:
+spot is held, and walk to an NPC within 8,000. So the errand walks are among these, the raised deaths
+and the followers aside:
 
-- every death with no spot held, the raised ones aside;
-- every death away from a held spot that lies within 8,000 of a merchant, trainer, warehouse keeper,
-  Symbol Maker, village master, fisherman, Seven Signs priest or gatekeeper spawn.
+- every death with no spot held;
+- every death with a held spot that fell within 8,000 of a merchant, trainer, warehouse keeper, Symbol
+  Maker, village master, fisherman, Seven Signs priest or gatekeeper spawn.
 
-| the upper bound | night 6 | night 7 | night 8 |
+The first line of each preset counts the held spot only from 1,000 of it. The second adds the deaths
+within 1,000, which the table above counts "at its spot": an errand walk starts there too.
+
+| the upper bound, and a bot-hour | night 6 | night 7 | night 8 |
 | --- | --- | --- | --- |
-| town | 12, 0.036 a bot-hour | 18, 0.043 | 12, 0.028 |
-| farmers of 57 to 60 | 1, 0.011 | 1, 0.010 | 1, 0.011 |
+| town, away from the spot or with none | 12, 0.036 | 18, 0.043 | 12, 0.028 |
+| town, with those within 1,000 of the spot | 46, 0.138 | 48, 0.114 | 35, 0.083 |
+| farmers of 57 to 60, away or with none | 1, 0.011 | 1, 0.010 | 1, 0.011 |
+| farmers of 57 to 60, with those within 1,000 | 2, 0.022 | 1, 0.010 | 2, 0.021 |
 
-The town bound is above the control's, but it is a bound: it also holds walks to a spot that start near
-a town (5, 6 and 2 of it) and long ways round to the spot, and none of it can be shown to be an errand.
-If all of it were, it would be at most 12 and 18 of the about 110 deaths a night that nights 6 and 7
-have above the fleet's rate.
+The town bound is above the control's, but it is a bound, and none of it can be shown to be an errand.
+It also holds walks to a spot that start near a town (5, 6 and 2), long ways round to the spot, and
+fights at a spot that merely lies near a town: of the 34, 30 and 23 added deaths, 20, 10 and 10 are to
+a monster that is not of the spot, all at two `oren28_2219` spots. If all of it were errand walks, it
+would be at most 46 and 48 of the about 110 deaths a night that nights 6 and 7 have above the fleet's
+rate.
 
 ## What the deaths are instead
 
 - **At a spot of its own level** is the largest block on all three nights: 0.34, 0.41 and 0.20 an hour,
-  against 0.01 to 0.06 in the control. Which zero-pay spot a bot takes is #1688, and it is not changed
-  here.
+  against 0.01 to 0.06 in the control. The spot order is not changed here (#1688 is decided).
 - **Raised where it fell** was 47 of night 6's 270 and 46 of its 50 deaths with no spot: no errand
   started those walks (#1701). It was 1 and 2 on nights 7 and 8.
 - **Walks to a spot** were 0.17, 0.12 and 0.05 an hour, against 0.01, 0.03 and 0.06 in the control. That
