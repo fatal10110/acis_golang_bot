@@ -2295,8 +2295,7 @@ resampled leaders. Deaths and the other figures hold the walk; the last column d
 **How sure.** The position agrees with the claim line for 177 of the 693 claims, and there the control
 picks the run's own spot for 66 to 69. Records judge 39 to 47 % of the claims with night 8's alone and
 53 to 70 % pooled; a far spot nobody stayed at is not judged. One value of each arm was tried, on one
-sample. Night 8 ran without #1744, which
-the replayed code has, and the pick changed after nights 6 and 7 were replayed (#1752, #1757, #1760),
-so a difference from their tables is not the night's alone.
+sample. Night 8 ran without #1744, which the replayed code has, and the pick changed after nights 6
+and 7 were replayed (#1752, #1757, #1760), so a difference from their tables is not the night's alone.
 
 **So the third night does not support either trade: the order stays as it is.**
