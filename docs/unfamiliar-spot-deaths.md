@@ -2087,7 +2087,8 @@ their helpers' tests.
 
 **In short: the order overrates far-under spots, because its exp an hour has no time between kills. A
 figure with that time cuts the picks 46 or more under by half, but night 6 fails the death bar, so the
-order is as it was.**
+order is as it was. Night 8, which had no part in choosing the arms, passes neither that arm nor net
+of walk ([below](#night-8-a-third-night)).**
 
 ### The split from the logs
 
@@ -2240,3 +2241,62 @@ to stop overrating low spots.
   judged by. One value was tried.
 - Every 3rd to 6th claim was replayed, by arm. On night 6 the intervals over resampled
   leaders include no change of exp for kill gap and net of walk.
+
+### Night 8, a third night
+
+Night 8 (build 92e72e4, 2027-01-01 to 01-02) had no part in choosing the arms. `TestReplayPartyDeep`
+ran on it unchanged: every fifth claim of a wide band (693 of 3463), both held modes, "net of walk"
+and "kill gap". The records that judge a pick are night 8's own stays, as those of nights 6 and 7
+already judged these arms; the records pooled over the three nights are a second reading. The rule,
+written before the first replay: an arm passes with more exp an hour, no less adena, and deaths at or
+under the bar.
+
+**The bar** of night 8: its party stays 24 to 35 under (leader 61 and higher) died 0.124 times an
+hour (509 h). The same gap in the stays of all 3463 claims reads 0.126 on the spot and 0.118 with the
+claims' walks.
+
+Where both picks' spots have a record, control -> arm, with the interval of the difference over
+resampled leaders. Deaths and the other figures hold the walk; the last column does not.
+
+| arm | records | held places | claims, hours | exp | adena | deaths | deaths on the spot |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| net of walk | night 8 | left out | 329, 87 | 17.0M -> 17.4M (-0.2 to +1.0) | 1.54M -> 1.58M | 0.139 -> 0.152 (-0.002 to +0.031) | 0.131 -> 0.135 |
+| net of walk | night 8 | claimed | 326, 86 | 17.7M -> 17.8M (-0.5 to +0.7) | 1.59M -> 1.61M | 0.146 -> 0.152 (-0.019 to +0.030) | 0.134 -> 0.129 |
+| net of walk | three nights | left out | 488, 130 | 14.9M -> 16.2M (+0.5 to +2.0) | 1.38M -> 1.51M | 0.117 -> 0.146 (+0.013 to +0.047) | 0.108 -> 0.127 |
+| net of walk | three nights | claimed | 487, 130 | 15.5M -> 16.5M (+0.2 to +1.8) | 1.41M -> 1.53M | 0.118 -> 0.147 (+0.012 to +0.048) | 0.106 -> 0.124 |
+| kill gap | night 8 | left out | 267, 70 | 19.4M -> 19.9M (+0.0 to +1.1) | 1.75M -> 1.80M | 0.120 -> 0.170 (+0.002 to +0.117) | 0.117 -> 0.172 |
+| kill gap | night 8 | claimed | 270, 69 | 20.3M -> 20.7M (-0.1 to +1.0) | 1.80M -> 1.88M | 0.128 -> 0.179 (+0.002 to +0.118) | 0.118 -> 0.175 |
+| kill gap | three nights | left out | 364, 101 | 17.0M -> 17.4M (-0.5 to +1.5) | 1.56M -> 1.57M | 0.102 -> 0.192 (+0.011 to +0.222) | 0.098 -> 0.194 |
+| kill gap | three nights | claimed | 369, 102 | 17.7M -> 18.3M (-0.4 to +1.6) | 1.61M -> 1.63M | 0.102 -> 0.192 (+0.014 to +0.223) | 0.091 -> 0.189 |
+
+- **Kill gap fails the bar in every row.** It pays 2 to 3 % more exp for 0.05 to 0.09 more deaths an
+  hour, where the same rows of nights 6 and 7 read 0.02 to 0.04 more.
+- **It still does what it did to the picks.** Of the 654 claims with both picks, those 46 or more
+  under fall from 210 to 99 and those 36 or more under from 316 to 242 (48 to 37 %). Every nearer gap
+  band gains picks, 36 to 45 under the most.
+- **Net of walk is over the bar with the walk charged, and its gain does not hold.** With night 8's
+  records it pays 1 to 2 % more exp, which is no shown gain, and the control is over the bar itself.
+  The 6 to 9 % show with the pooled records only; whether the older stays or the 160 further pairs
+  make the difference was not separated. On the spot alone it reads 0.124 to 0.135, at the bar or
+  over it. It leaves the far-under picks as they were (317 to 305).
+- **Where the position agrees with the claim line** (the figures here are held left out; claimed
+  reads alike), kill gap's deaths hardly rise (0.129 -> 0.135 with night 8's records, 0.112 -> 0.107
+  pooled) but it pays no more (16.3M -> 16.3M, 13.4M -> 12.7M). Net of walk there reads 0.116 ->
+  0.123 deaths and 12.6M -> 13.3M exp (-0.8 to +2.0) with night 8's records, which is at the bar with
+  no shown gain, and 0.104 -> 0.153 deaths pooled.
+- With unrecorded spots filled from their gap band's average, net of walk reads 10 to 17 % more exp
+  at 0.18 to 0.19 deaths an hour and kill gap 25 to 27 % more at 0.20 to 0.23. Both are over the bar,
+  and the filling assumes what an arm is meant to show.
+- The cause reads as before. Over the candidates with a record on night 8, the rank's figure is 1.14M
+  at 18 to 23 under and 2.41M at 46 or more, while the leaders' stays there recorded 19.2M and 6.0M.
+  Of the 88 h of the replayed claims that were 36 or more under, 47 % had a nearer spot with room in
+  walking reach that the order put behind, and 22 % no nearer one safe by level.
+
+**How sure.** The position agrees with the claim line for 177 of the 693 claims, and there the control
+picks the run's own spot for 66 to 69. Records judge 39 to 47 % of the claims with night 8's alone and
+53 to 70 % pooled; a far spot nobody stayed at is not judged. One value of each arm was tried, on one
+sample. Night 8 ran without #1744, which
+the replayed code has, and the pick changed after nights 6 and 7 were replayed (#1752, #1757, #1760),
+so a difference from their tables is not the night's alone.
+
+**So the third night does not support either trade: the order stays as it is.**
