@@ -36,7 +36,7 @@ func TestLiveFarmFight(t *testing.T) {
 		// No merchant visits here: what it loots stays, run after run,
 		// until its inventory refuses the GM's gifts. All it carries but
 		// adena, potions and shots is junk, dropped at any load.
-		p.Loot.Junk = junkBut(slices.Concat([]int32{adena, soulshotNG}, p.Potions)...)
+		p.Loot.Junk = junkBut(slices.Concat([]int32{adena}, noGradeSoulshots, p.Potions)...)
 		p.Loot.DropAbove = 1
 		// The GM tops the shots up (gmTopUp), but earlier runs gave 500
 		// every run (4 weight each, #339): the pinned character still
@@ -66,7 +66,8 @@ func TestLiveFarmFight(t *testing.T) {
 	gmOn(t, ctx, gm, f, "set level 5", "skill set 3 1")
 	gmGive(t, ctx, gm, f, healingPotion, 10)
 	gmTopUp(t, ctx, gm, f, soulshotNG, 500)
-	t.Logf("%s seeded at level 5", f.name)
+	t.Logf("%s seeded at level 5: soulshots enabled %v, carries %d of %d and %d of %d", f.name, readFight(f, 0).shotsOn,
+		f.carries(beginnerSoulshot), beginnerSoulshot, f.carries(soulshotNG), soulshotNG)
 
 	// The farmer may have moved on: the pack spawns at it.
 	gmOn(t, ctx, gm, f)
@@ -101,8 +102,8 @@ func TestLiveFarmFight(t *testing.T) {
 		return readFight(f, mob).missing()
 	})
 	r := readFight(f, mob)
-	t.Logf("%s: %d kills (%d of 2 swings or more on fewer clicks), %d swings for %d attack clicks, %d casts, %d frames at most in a second, %d ActionFailed",
-		f.name, len(r.kills), r.melee, r.swings, r.clicks, len(r.casts), r.perSecond, r.failed)
+	t.Logf("%s: %d kills (%d of 2 swings or more on fewer clicks), %d swings for %d attack clicks, %d casts, %d frames at most in a second, %d ActionFailed, soulshots enabled %v, spent %v",
+		f.name, len(r.kills), r.melee, r.swings, r.clicks, len(r.casts), r.perSecond, r.failed, r.shotsOn, r.shotsSpent)
 	for _, v := range r.early {
 		t.Errorf("Power Strike cast too soon: %s", v)
 	}
@@ -134,9 +135,16 @@ func gmBackFor(t *testing.T, gm *GMClient, f *farmer, mob int32) {
 	}
 }
 
+// noGradeSoulshots are the soulshots the farmer's sword takes. It shoots
+// its beginners' ones first, and soulshotNG once they run out.
+var noGradeSoulshots = []int32{beginnerSoulshot, soulshotNG}
+
 // fight is what a farmer's watch shows of its fights so far.
 type fight struct {
-	shotsOn, shotsSpent   bool
+	// shotsOn are the noGradeSoulshots whose auto use the server reported
+	// on, in the order first reported; shotsSpent are those of them whose
+	// carried count fell.
+	shotsOn, shotsSpent   []int32
 	potionUsed, potionLow bool
 	// kills are the monsters it swung or cast at that died; swings and clicks
 	// are its swings at them (server Attack) and its attack clicks on them:
@@ -171,7 +179,6 @@ func herb(tmpl int32) bool { return tmpl >= 8600 && tmpl <= 8614 }
 func readFight(f *farmer, mob int32) fight {
 	seen, sent := f.watch.Seen(0), f.watch.Sent()
 	r := fight{kills: map[int32]bool{}, mobHits: map[int32]int{}, perSecond: maxPerSecond(sent)}
-	r.shotsSpent, _ = stockSpent(seen, soulshotNG)
 	var potion int32
 	r.potionLow, potion = stockSpent(seen, healingPotion)
 	swungAt := map[int32]int{}
@@ -185,7 +192,9 @@ func readFight(f *farmer, mob int32) fight {
 	for i, s := range seen {
 		switch e := s.Event.(type) {
 		case botclient.ExAutoSoulShot:
-			r.shotsOn = r.shotsOn || e.TemplateID == soulshotNG && e.Enabled
+			if e.Enabled && slices.Contains(noGradeSoulshots, e.TemplateID) && !slices.Contains(r.shotsOn, e.TemplateID) {
+				r.shotsOn = append(r.shotsOn, e.TemplateID)
+			}
 		case botclient.Attack:
 			if e.AttackerID == f.id && len(e.Hits) > 0 {
 				swungAt[e.Hits[0].TargetID]++
@@ -273,6 +282,11 @@ func readFight(f *farmer, mob int32) fight {
 			r.melee++
 		}
 	}
+	for _, tmpl := range r.shotsOn {
+		if spent, _ := stockSpent(seen, tmpl); spent {
+			r.shotsSpent = append(r.shotsSpent, tmpl)
+		}
+	}
 	return r
 }
 
@@ -283,8 +297,8 @@ func (r fight) missing() string {
 		ok   bool
 		what string
 	}{
-		{r.shotsOn, "ExAutoSoulShot enabling soulshots"},
-		{r.shotsSpent, "soulshots spent (InventoryUpdate)"},
+		{len(r.shotsOn) > 0, fmt.Sprintf("ExAutoSoulShot enabling soulshots %v", noGradeSoulshots)},
+		{len(r.shotsSpent) > 0, fmt.Sprintf("soulshots spent (InventoryUpdate) of the enabled %v", r.shotsOn)},
 		{len(r.kills) > 0, "a kill"},
 		{r.spawnKilled, fmt.Sprintf("the GM-spawned monster killed (seen %v, gone %v, its hits %v, clicked %d times)", r.mobSeen, r.mobGone, r.mobHits, r.mobClicks)},
 		{len(r.casts) >= 2, "two Power Strike casts"},
