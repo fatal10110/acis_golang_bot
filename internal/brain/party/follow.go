@@ -107,6 +107,8 @@ type follow struct {
 	recall townRecall
 	// corpse is what a join member keeps of its bot leader's death (triphold.go).
 	corpse corpseWatch
+	// retry spaces the searches of a member whose leave is held (keepParty).
+	retry time.Time
 }
 
 // newFollow is the follow side of p.

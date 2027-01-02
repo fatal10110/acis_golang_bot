@@ -196,8 +196,8 @@ func (s *spotSide) memberAway(now time.Time) bool {
 // under way (a trainer's hop outlives EndJoinTrip) is waited out. The trip's bypasses are
 // rule "travel"'s, spaced as every gatekeeper trip's; it plans none within Travel.Gap of
 // the last but the next teleport of its path. A dead member plans none and stays in the
-// party, which may raise it. While its leader lies dead it leaves no party
-// (keepForDead), and once the leader stood up it plans nothing until its place is
+// party, which may raise it. While its leader lies dead or is reported off the
+// navigation it leaves no party (keepParty), and once a dead leader stood up it plans nothing until its place is
 // reported anew: both restart in town seconds apart, and the report is the corpse's
 // (#1720). It is the kernel's call "tripToBotLeader". Off: nothing.
 func (p *Party) TripToBotLeader(now time.Time) {
@@ -281,8 +281,16 @@ func (p *Party) tripToBotLeader(now time.Time) tripHold {
 	if end := p.trip.EndedAt(); p.trip.Onward() == 0 && !end.IsZero() && now.Sub(end) < p.p.Travel.Gap {
 		return holdGap
 	}
-	if down && now.Before(p.follow.corpse.retry) {
-		return holdLeaderDead
+	// kept is why a member that finds no trip stays: the leader's place is a corpse's,
+	// or off the navigation, which the walking reach once covered at any range.
+	kept := holdNone
+	if down {
+		kept = holdLeaderDead
+	} else if _, ok := walker.Locate(at); !ok {
+		kept = holdLeaderOffNav
+	}
+	if kept != holdNone && now.Before(p.follow.retry) {
+		return kept
 	}
 	hops := p.trip.Onward()
 	if !p.trip.PlanPath(here, now, []Point{dest}, botclient.StoreTownRadius) {
@@ -291,18 +299,18 @@ func (p *Party) tripToBotLeader(now time.Time) tripHold {
 			p.follow.recall = townRecall{due: true, town: dest}
 			return holdRecall
 		}
-		if down {
-			return p.keepForDead(now)
+		if kept != holdNone {
+			return p.keepParty(now, kept)
 		}
 		p.leaveParty("no gatekeeper trip to its leader's town", why.fare, "reason", why.reason, "town", dest, "leader_town", *t, "at", from,
 			"adena", view.Adena(p.w), "max_price", p.p.Travel.MaxPrice, "gatekeeper_distance", why.gatekeeper, "recalled", !recall.asked.IsZero())
 		return holdNone
 	}
 	if back, ok := p.trip.WayBack(*t); !ok || p.trip.Price()+back > view.Adena(p.w) {
-		if down {
+		if kept != holdNone {
 			// A member that stays was on no trip: Travel.Gap must not hold it.
 			p.trip.Unplan()
-			return p.keepForDead(now)
+			return p.keepParty(now, kept)
 		}
 		fee := int32(p.trip.Price())
 		p.trip.End(now, 0)

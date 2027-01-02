@@ -113,7 +113,9 @@ followed (#1024); its leader's trip, a supply trip and an arena trip go on.
 On the new brain (#1720) the walking reach ends at `Spots.MaxTravel` in a straight line whatever
 the navigation knows: a leader or a member off it is not on foot from farther, so a leader
 reported there still has the trip to its town (and with no teleport landing there the member walks
-on), while a member itself off the navigation has no start for a trip. Three more holds, each for
+on), while a member itself off the navigation has no start for a trip. A leader off the
+navigation costs no member its party: where the trip cannot be planned or leaves no way back, the
+member stays and searches again a minute later. Three more holds, each for
 the party's sake, since a leave is not taken back:
 
 - A dead member plans no trip and does not leave: the party may raise it, and a trip planned dead

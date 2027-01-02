@@ -28,7 +28,7 @@ const (
 	holdTownOnFoot            // that town is in walking reach
 	holdNoWalker              // no navigation
 	holdOffNav                // the member is off the navigation
-	holdLeaderOffNav          // the leader is, and no teleport lands in its town
+	holdLeaderOffNav          // the leader is: no teleport lands in its town, or it would leave
 	holdWalkOn                // it walks on from a town short of the leader's
 	holdRecall                // its recall is due or being cast
 	holdGap                   // within Travel.Gap of its last trip
@@ -51,14 +51,12 @@ type corpseWatch struct {
 	// downAt is the last decision that found the leader dead in the party window,
 	// the zero time before one: a position reported no later is its corpse's.
 	downAt time.Time
-	// retry spaces the searches of a member that would leave while the leader lies
-	// dead.
-	retry time.Time
 }
 
-// keepForDead holds a leave the member would take while its leader lies dead: the
-// place it found no trip to is a corpse's, and it searches again townTripRetry on.
-func (p *Party) keepForDead(now time.Time) tripHold {
-	p.follow.corpse.retry = now.Add(townTripRetry)
-	return holdLeaderDead
+// keepParty holds a leave the member would take: the place it found no trip to is
+// a corpse's (holdLeaderDead) or off the navigation (holdLeaderOffNav), and it
+// searches again townTripRetry on.
+func (p *Party) keepParty(now time.Time, why tripHold) tripHold {
+	p.follow.retry = now.Add(townTripRetry)
+	return why
 }

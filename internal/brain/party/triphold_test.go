@@ -37,6 +37,34 @@ func TestTripPastAPlaceOffTheNavigation(t *testing.T) {
 			t.Fatalf("trip %v, left %v", r.tr.Follow(), r.left())
 		}
 	})
+	// The walking reach once covered such a leader at any range: no trip costs no
+	// member its party, and the search is spaced.
+	t.Run("the leader, a landed town, short of the fare", func(t *testing.T) {
+		r := tripToBotRig(t, tripFee-1, 9500)
+		r.report(leadID, r.off(Point{X: 9500, Y: y}), t0)
+		r.p.TripToBotLeader(at(time.Second))
+		if r.tr.Active() || r.left() || r.p.away.held != holdLeaderOffNav {
+			t.Fatalf("trip %v, left %v, held %q\n%s", r.tr.Active(), r.left(), holdNames[r.p.away.held], r.logs.String())
+		}
+		r.w.Apply(botclient.ItemList{Items: []botclient.Item{{ObjectID: 0x30000060, TemplateID: adenaTpl, Count: tripFee}}}, t0)
+		r.p.TripToBotLeader(at(townTripRetry))
+		if r.tr.Active() {
+			t.Fatal("searched again inside townTripRetry")
+		}
+		r.p.TripToBotLeader(at(time.Second + townTripRetry))
+		if !r.tr.Follow() {
+			t.Fatal("no search townTripRetry on")
+		}
+	})
+	t.Run("the leader, no way back", func(t *testing.T) {
+		r := tripToBotRig(t, tripFee+899, 9500)
+		homeByTheFirstTown(r)
+		r.report(leadID, r.off(Point{X: 9500, Y: y}), t0)
+		r.p.TripToBotLeader(at(time.Second))
+		if r.tr.Active() || r.left() || r.p.away.held != holdLeaderOffNav {
+			t.Fatalf("trip %v, left %v, held %q\n%s", r.tr.Active(), r.left(), holdNames[r.p.away.held], r.logs.String())
+		}
+	})
 	t.Run("the leader, an outbound town", func(t *testing.T) {
 		r := shortRig(t, tripFee, outOnly(), mateTown, sendLeader, spotBy("home", sendTown))
 		r.report(leadID, r.off(Point{X: sideTown.X, Y: y}), t0)
