@@ -52,10 +52,11 @@ func (w *Workshop) carriedShots() []Row {
 // last, and of a stack only as many as bring the load under unloadPercent.
 //
 // The stock request runs before the town spell's store sessions, so the excess of
-// a product a customer asks for is offered first (#1777): the first request that
-// would bank it leaves it carried, for that spell's sell sessions to list, and the
-// next one banks what did not sell.
-func (w *Workshop) bankShots(req *Request, keep keepSets, load int64) {
+// a product a customer asks for is offered first (#1777): a request that would
+// bank it leaves it carried and marks it (w.offered), for that spell's sell
+// sessions to list, and the next one, finding it in offered, banks what did not
+// sell.
+func (w *Workshop) bankShots(req *Request, keep keepSets, load int64, offered map[int32]bool) {
 	heavy := w.weighs(load, crafterWeightPercent)
 	asked := make(map[int32]bool)
 	for _, d := range w.d.Market.Board(w.now()).Demand() {
@@ -71,22 +72,17 @@ func (w *Workshop) bankShots(req *Request, keep keepSets, load int64) {
 			continue
 		}
 		excess := int64(r.Count) - int64(bound)
-		if excess < 1 {
-			delete(w.offered, r.TemplateID)
-			continue
-		}
 		n := min(excess, (load-most+unit-1)/unit)
-		if !heavy || n < 1 {
+		if !heavy || excess < 1 || n < 1 {
 			continue
 		}
-		if t := r.TemplateID; keep.products[t] && asked[t] && !w.offered[t] {
+		if t := r.TemplateID; keep.products[t] && asked[t] && !offered[t] {
 			if w.offered == nil {
 				w.offered = make(map[int32]bool)
 			}
 			w.offered[t] = true
 			continue
 		}
-		delete(w.offered, r.TemplateID)
 		r.Count = rowCount(n)
 		req.Deposit = append(req.Deposit, r)
 		load -= w.rowWeight(r)

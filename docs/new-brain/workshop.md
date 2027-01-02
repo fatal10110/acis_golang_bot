@@ -217,18 +217,28 @@ opens (`docs/crafter-market.md` section 5): the same rows, markup, store slots a
 - **Rows.** Each shot customers ask for on the board that has units to list takes a row ahead of
   the price ranking.
 - **Sell first, bank what does not sell.** The stock request runs before the town spell's store
-  sessions. The first request that would bank the excess of a shot the board asks for, a learned
-  target's product, leaves it carried; the next one banks what is still past the bound and still
-  weighs the bag past the band. So such a workshop goes on one hunting spell past the band. A shot
-  nobody asks for, or that the sell store would not list, is banked at once.
+  sessions. A request that would bank the excess of a shot the board asks for, a learned target's
+  product, leaves it carried; the next one banks what is still past the bound and still weighs the
+  bag past the band. So such a workshop goes on one hunting spell past the band. The mark holds for
+  that next request alone: after a request that banks none of it (the excess sold, or the bag
+  light), a later excess is offered again. A shot nobody asks for, or that the sell store would not
+  list, is banked at once.
+- **Log.** An opened products store writes `store: products listed`, its rows as
+  `template x units @ price`.
 - **Banked shots stay banked.** Nothing withdraws a shot the bot keeps for a sale (#1781).
 
-Why night 8's snapshot listed no Soulshot D while seven workshops carried 77,540: no gate refused
-the row. The snapshot is one instant (nights 6 and 7 did list it, 1,401 and 5,273 units), five of
-the seven were out of town at it, and no log names what a store lists. A spec of a workshop with
-7,000 opens the store and listed all 7,000, the kept units too. What the list did wrong beside
-that: one row was reserved for one asked shot, so of the four of the seven that carried a second
-asked shot, the other could rank Soulshot D (10 adena) behind every product.
+Why night 8's snapshot listed no Soulshot D while seven workshops carried 77,540: a spec of a
+workshop with 7,000 opens the store and listed all 7,000, the kept units too, so the row itself is
+not refused. The snapshot is one instant (nights 6 and 7 did list it, 1,401 and 5,273 units), and
+four of the seven were out of town at it. Of the three in town one was leaving. Two stood there past
+their craft step with nothing listed: one took three hand-over claims in its last eleven minutes,
+which keep a workshop out of any store for about two of them; for the rest of that time, and for the
+other workshop, no line says why no store stood. That night's log had no line for a store opening,
+so it cannot tell whether one opened.
+
+What the list did wrong beside that: one row was reserved for one asked shot, so of the four of the
+seven that carried a second asked shot, the other could rank Soulshot D (10 adena) behind every
+product.
 
 The present brain has none of this.
 

@@ -1,10 +1,16 @@
 package store
 
 import (
+	"bytes"
+	"fmt"
+	"log/slog"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/botwire"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
@@ -63,5 +69,28 @@ func TestProductRowsSpareShots(t *testing.T) {
 				t.Errorf("rows %+v, want %+v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestProductsListedLog (#1777): an opened products store logs its rows, the
+// loot store none.
+func TestProductsListedLog(t *testing.T) {
+	for _, products := range []bool{false, true} {
+		r := newRig(t, 1000, adena(1000), skinLoot)
+		var log bytes.Buffer
+		r.s.d.Log = slog.New(slog.NewTextHandler(&log, nil))
+		r.s.SetProducts(products)
+		r.s.Hooks().Packets = func(Kind, bool) Packets {
+			return Packets{Title: func() []byte { return botwire.EncodeSetPrivateStoreMsgSell("products") }, List: func() []byte { return botwire.EncodeSetPrivateStoreListSell(false, r.s.storeRows()) }}
+		}
+		r.s.Hooks().Start = func(now time.Time) (Action, bool) { return r.s.Open(now, Sell) }
+		r.opened(at(time.Second), skinCand)
+		got := strings.Contains(log.String(), `msg="store: products listed" rows=`)
+		if got != products {
+			t.Errorf("products %v: log %q", products, log.String())
+		}
+		if want := r.s.listed; products && (len(want) != 1 || !strings.Contains(log.String(), fmt.Sprintf("rows=%dx%d@%d\n", want[0].item, want[0].row.Count, want[0].row.Price))) {
+			t.Errorf("rows %+v: log %q", want, log.String())
+		}
 	}
 }

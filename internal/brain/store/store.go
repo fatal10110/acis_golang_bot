@@ -399,6 +399,7 @@ func (s *Store) rule(now time.Time) (Action, bool) {
 		case slices.Contains(kind.Open, self.StoreType):
 			s.setStep(open)
 			s.d.Metrics.MarketStoreSession(s.kind.label())
+			s.logProducts()
 			s.publish(now)
 		case now.After(s.waitUntil):
 			s.setStep(quit)

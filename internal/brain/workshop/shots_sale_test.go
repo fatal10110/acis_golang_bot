@@ -82,4 +82,15 @@ func TestStockRequestOffersAskedShotFirst(t *testing.T) {
 		want(t, r, "the next", banked)
 		want(t, r, "after a bank", nil)
 	})
+	t.Run("offered again after a light bag", func(t *testing.T) {
+		r, carry := start(t, product, true)
+		want(t, r, "the first request", nil)
+		r.w.Self.Load = 10000
+		carry(1) // all but one sold, the bag under unloadPercent
+		want(t, r, "light", nil)
+		r.w.Self.Load = 70000
+		carry(20000)
+		want(t, r, "a new excess", nil)
+		want(t, r, "the next", banked)
+	})
 }
