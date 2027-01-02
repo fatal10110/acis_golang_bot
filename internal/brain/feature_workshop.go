@@ -12,6 +12,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/party"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/project"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/store"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/supplytrip"
@@ -45,6 +46,7 @@ func wireWorkshop(b *Brain) {
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg,
 			Rand: b.rng, Now: b.clock.Now, Log: b.log, Walker: b.walker(),
 			Spots: sp, Warehouse: peek[*warehouse.Warehouse](b, "warehouse"), Crafting: cr, Market: mk, Trade: tr,
+			Shots:     peek[*shots.Shots](b, "shots"),
 			Multisell: peek[*multisell.Multisell](b, "multisell"), Gear: peek[*gear.Gear](b, "gear"),
 		})
 	})

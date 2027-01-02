@@ -173,12 +173,39 @@ band, so one past it buys nothing. The town spell's stock request therefore ends
   Never a worn item, one the persona's own hook keeps, gear the gear errand wears next, falls
   back to or keeps for a set, gear the craft step crystallizes, or a stack a craft takes. No sale
   waits for a material of the bag (#1713): a workshop makes no customer sale (`view.ItemSaleOn`).
+- **Its own shots, last** (`shots.go`). The shots of a weapon it wears, wears next or falls back to
+  are in use, so neither list above holds them. With the load still past the half-speed band after
+  the other rows, the part of a stack past what the bot keeps is banked, only as much as brings the
+  load under 40 %. Nothing takes such a shot out of the warehouse again while the bot keeps its
+  kind (no withdrawal asks for it, and no merchant sells D and better shots), so under the band no
+  shot is banked.
 - **The way back.** With room, the stored sale stock is withdrawn again while the load stays under
   40 %, so what a fuller spell banked is still sold.
 - **Waiting chains.** A chain that waits for a purchase keeps its parts carried, so it is taken
   only while they leave the bag under the half-speed band.
-- **The line.** `workshop town spell load` at the craft step: band, load, limit, slots, and the
-  three heaviest stacks while the bag still wants unloading.
+- **The line.** `workshop town spell load` at the craft step: band, load, limit, slots, the three
+  heaviest stacks while the bag still wants unloading, and each carried shot as
+  "template x carried / kept" (`-` for one the workshop only sells).
+
+### What it keeps of a shot (`shots.Stock`)
+
+The source of the stock is the workshop's own crafts: the craft step made a batch whenever it had
+the materials. A workshop that wears a rented C or B weapon keeps the shots of the D weapon it
+falls back to (`Shots.Keeps`), which it fires only while no rental is worn: it crafted them faster
+than it fired them, and the stock grew to 12,000 and more.
+
+- **The bound** is the restock plan's: a Restock row's Max, else a `ShotStock`'s Max, else a
+  trip's worth (`TripCount`) of each weapon's first estimate, and of the wielded weapon's shots at
+  the measured rate where that is more. Never less: the meter counts all fighting, whatever weapon
+  was in hand, so a weapon just fallen back to measures next to nothing. As a restock's, it is cut
+  to the weight left under `BuyLoad` (45 %), and never below `Refill` (25 %) of it, at which a bot
+  restocks. A bag only its shots put past the band so ends at 45 % or a little under.
+- **Crafting.** At the bound or above, the stock request takes no material for that shot and the
+  craft step's book is without its recipe. One craft plan from below the bound may still pass it;
+  the next unload banks that if the bag is past the band.
+- **Not covered.** A shot no weapon of the bot charges is sale stock as before, with no bound. Clan
+  members ask nothing: a workshop joins no clan. Nor does a sell store's listing count: it lists
+  the carried stack.
 
 The present brain has none of this.
 

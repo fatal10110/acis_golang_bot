@@ -86,8 +86,10 @@ func (w *Workshop) rowWeight(r Row) int64 { return w.unit(r.TemplateID) * int64(
 
 // unload finishes stock request req, which takes takes for its crafts: with the
 // load it leaves at unloadPercent or more, or too few slots free, it banks the
-// unloadable stacks until neither holds; else it takes stored sale stock back out
-// while both have room, so what a fuller spell banked is sold after all.
+// unloadable stacks until neither holds, and then, with the load still past the
+// half-speed band, the shots past what it keeps (bankShots); else it takes
+// stored sale stock back out while both have room, so what a fuller spell banked
+// is sold after all.
 func (w *Workshop) unload(req *Request, keep keepSets, takes map[int32]int64) {
 	world := w.d.World
 	// An unknown slot limit is no bound, and stays none as rows free slots.
@@ -123,6 +125,7 @@ func (w *Workshop) unload(req *Request, keep keepSets, takes map[int32]int64) {
 			load -= w.rowWeight(r)
 			free++
 		}
+		w.bankShots(req, load)
 		return
 	}
 	for _, it := range w.errand().Private().Contents {
@@ -165,7 +168,8 @@ const heaviestLines = 3
 
 // logLoad logs the load the town spell's stock request left (#1725), with the
 // heaviest carried stacks ("template x count = weight") while it still wants
-// unloading.
+// unloading, and with the carried shots and what the workshop keeps of each
+// (shotsLine).
 func (w *Workshop) logLoad() {
 	world := w.d.World
 	s := &world.Self
@@ -187,5 +191,5 @@ func (w *Workshop) logLoad() {
 		heaviest = strings.Join(text, " ")
 	}
 	w.info("workshop town spell load", "band", view.WeightBand(s.Load, s.MaxLoad), "load", s.Load, "max_load", s.MaxLoad,
-		"slots", len(world.Inventory.Items), "slot_limit", s.InvLimit, "heaviest", heaviest)
+		"slots", len(world.Inventory.Items), "slot_limit", s.InvLimit, "heaviest", heaviest, "shots", w.shotsLine())
 }

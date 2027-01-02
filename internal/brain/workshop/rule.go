@@ -171,8 +171,9 @@ func rowCount(n int64) int32 { return int32(min(n, math.MaxInt32)) }
 // stockRequest is the town spell's stock request (docs/crafter-market.md section 1, step 1):
 // withdraw what the chains of this spell's crafts take that the bot does not carry (the best
 // crafts learned targets the stock covers, and beside them one craft of each learned shot target
-// the stock covers), deposit the keep hook's materials no such chain takes, and keep one unit of
-// every base material carried, withdrawing one when none is: what the buy store may list (#791);
+// the stock covers and the bag holds too few of (shotsFull)), deposit the keep hook's materials no
+// such chain takes, and keep one unit of every base material carried, withdrawing one when none is:
+// what the buy store may list (#791);
 // withdraw the unwanted gear the craft step crystallizes (gearRows); withdraw and keep the
 // planned exchange's crystals (the Crystal C batch); and unload a bag that nears the half-speed
 // band or its slot limit (unload).
@@ -204,7 +205,7 @@ func (w *Workshop) stockRequest(now time.Time) Request {
 	for pass := range 2 {
 		for _, t := range targets {
 			shot := view.WorkshopShot(m, t.Product)
-			if !t.Learned || taken[t.Recipe] || n == crafts && !shot {
+			if !t.Learned || taken[t.Recipe] || n == crafts && !shot || shot && w.shotsFull(t.Product) {
 				continue
 			}
 			need, ok := craftplan.Shortfall(left, craftplan.DefaultConfig(), t.Recipe, 1)
