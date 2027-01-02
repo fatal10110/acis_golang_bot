@@ -108,7 +108,10 @@ func (m *Market) DemandStatus(st *botclient.Status, now time.Time) {
 }
 
 // earnHour is the adena an hour the bot earns farming the spot it holds (the spots' earn rate)
-// plus its hunt items' worth an hour there (HuntValue); exp is not converted. 0 holding none.
+// plus the spot's hunt value there (HuntValue): a kill's DROP and CURRENCY worth again
+// (HuntWeight 1), a spoiler's SPOIL value and what its wanted items pay above their sale. So a
+// kill counts twice and the spoil once; kept so (docs/demand-hunts.md, "What EarnHour holds").
+// Exp is not converted. 0 holding none.
 // Both are taken at the stock drop rates (EarnRateStock, HuntValueStock), the unit of the hunt
 // orders the organizer weighs it against, until #1556 rates them together (#1549).
 func (m *Market) earnHour(now time.Time) float64 {

@@ -441,7 +441,7 @@ The orders count drops at rate 1. `TestReplayOrderRates`
 and at the home runs' rates; it skips without `BOT_DATAPACK_XML` and `BOT_ORDERS_RUN`. Its tables
 and the recommendation are on #1556: rating them needs the rates in the orders' memo key and in the
 organizer's cache, the members' `EarnHour` in the same unit, and a cap on an order's worth an hour
-by its outstanding units. EarnHour counts a kill's worth twice (#1748).
+by its outstanding units. EarnHour counts a kill's worth twice ("What EarnHour holds").
 
 ### Tests
 
@@ -479,7 +479,7 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
   first spot of each of its own top 5 orders, with the spots of the order it can walk to,
   `walkSpots`: within its spot reach and reachable on the ground, so none behind a teleport) and
   `Sells` (the wants `demandWants` passes: its sale route); `Found` are the items its want claims
-  found.
+  found. What the sum of `EarnHour` holds is below ("What EarnHour holds").
 - **Forming** (`botparty/demand.go`). One a pass, while fewer than `demand_parties` stand, for
   the first order (highest worth first) no live party hunts and not cooling down:
   - a Damage leader that hits (`Attacks`, level at most the template's + 5, a kill time against
@@ -562,6 +562,49 @@ hands are the party orders of `docs/parties/orders.md`, and the leader's claim i
 - `TestDemandPartySpot`: the leader claims the hunt's spot below the band and keeps it past
   `spotRetry` although `outleveled` and `misfit` hold.
 - `TestPartyPassNoDemandRegistry`, `TestDemandOrdersNone`: no registry, no demand party.
+
+### What EarnHour holds
+
+`EarnHour` is the spot's earn rate (a kill's DROP and CURRENCY worth) plus the spot's whole hunt
+value, which starts at `hunt_weight` times the same worth. So with `hunt_weight` 1 a kill counts
+twice; a spoiler's SPOIL value counts once, and so does what a wanted item pays above its sale.
+Both are at the stock rates, with the spot's death share. The organizer's bar and the drive read it:
+
+- a demand party forms, and stays, when the order's worth an hour is over 1.2 times the members'
+  sum (`Party.Earn`, fixed at forming). The order's worth is its hunt items at their whole price,
+  with no adena, no other drop and no death share.
+- the drive has no margin: it ranks the hitters of one level cut by `EarnHour`, cheapest first, and
+  breaks equal rates by the sum.
+- the organizer logs the sum as `earn`, and the status carries the figure.
+
+The sum is kept (#1748). `TestReplayEarnOnce` (`internal/botclient/ledger_earn_replay_test.go`)
+replays nights 6 and 7 (2026-12-29 and 12-30, all 1,000 bots) with a kill's worth counted once:
+
+- the control, counted twice, forms as many parties as the replay of #1556: a party forms alone for
+  1 and 2 orders of night 7 (end of night, night's posted demand) and 3 and 2 of night 6.
+- counted once, no order forms a party that does not form today, at a moment or over the night's
+  hourly rounds (every round reads the one end-of-night snapshot of the bots). With no bar at all
+  no further order forms: reach, the top 5 kill times and the healer bind. Night 7's only change is
+  the members of one party, who made more over the night (10.6 million adena an hour against 8.2)
+  than those it takes today.
+- once counted, a bot's figure is 0.51 (median, end of night) to 0.64 (posted demand) of today's,
+  so today's 1.2 asks 1.9 to 2.4 times that.
+- the counting can still decide whether a formed party stays. Night 7's ledger party broke on the
+  margin (39,809 an hour against a bar of 45,842) and would likely have stayed counted once.
+- neither counting is what members give up. The order's worth and `EarnHour` are at the stock
+  rates. The adena the members picked up an hour in the run (session meter, no sale of a drop in
+  it) is at the server's, whose adena rate is about 1000 (solo stays: 980 times the datapack's a
+  kill). The units differ, so that no replayed party's order worth reaches that adena says nothing
+  about which pays more.
+- at the run's rates, every replayed hunt could take at least what its members made, on both nights
+  (the hunt items sold and the monster's adena; p50 6 to 19 times), and on night 6 the hunt items
+  alone do for 4 of the 12 and 4 of the 8 parties of the hourly rounds. This is an upper estimate
+  (146 s a kill, no model of the fight) and the same under both countings, so it does not decide
+  between them.
+- the drive's order changes little: 1.6 to 4.7 % of the pairs of attackers within 5 levels swap.
+
+So counting once forms no further party, and both sides of the bar are low, not only `EarnHour`. A
+bar that means what members give up needs both sides at the run's rates (#1556).
 
 ## DH6: routing and fulfillment
 
