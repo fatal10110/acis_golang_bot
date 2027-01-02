@@ -100,8 +100,9 @@ func TestSpecLoopLateWakeupStep(t *testing.T) {
 		{name: "a slow store rule", slow: "store", won: "store", stored: true, rule: "store", step: `"rows store"`},
 		{name: "a slow send", slow: "write", won: "loot", rule: "loot", step: "send"},
 		{name: "a slow hook on the frame sent", slow: "hook", won: "loot", rule: "loot", step: "rest"},
-		{name: "a slow call after the rules", slow: "trailRuled", won: "loot", rule: "loot", step: "rest"},
-		{name: "a slow call after the rules, nothing sent", slow: "trailRuled", rule: `""`, step: "rest"},
+		{name: "a slow first call after the rules", slow: "entrySettled", won: "loot", rule: "loot", step: "entrySettled..publishStatus"},
+		{name: "a slow call after the rules", slow: "publishStatus", won: "loot", rule: "loot", step: "entrySettled..publishStatus"},
+		{name: "a slow call after the rules, nothing sent", slow: "publishStatus", rule: `""`, step: "entrySettled..publishStatus"},
 		{name: "slow queued events", slow: "events", won: "loot", rule: "loot", step: "events"},
 	}
 	for _, tc := range tests {
@@ -131,7 +132,9 @@ func TestSpecLoopLateWakeupStep(t *testing.T) {
 						b.supplyCall(name, call(name))
 					}
 					b.supplyFilter("playerTown", func(time.Time) skipSet { hold("playerTown"); return nil })
-					b.supplyAfter("trailRuled", func(string, botclient.Action, time.Time) { hold("trailRuled") })
+					for _, name := range []string{"entrySettled", "publishStatus"} {
+						b.supplyAfter(name, func(string, botclient.Action, time.Time) { hold(name) })
+					}
 					b.sentHooks = append(b.sentHooks, func(botclient.Action, time.Time) { hold("hook") })
 				}),
 				ruleEntry(botclient.FeatureBuffs, func(b *Brain) { b.supplyRule(botclient.FeatureBuffs, "rebuff", row("rebuff")) }),
@@ -182,8 +185,8 @@ func TestSpecLoopLateWakeupStepOfAnotherArm(t *testing.T) {
 	wantLine(t, logged, "arm=events", "step=events", "step_took=30s")
 }
 
-// TestRulesStepsNameTheirEnds: each step of the late-wakeup line is named by
-// the first and the last call or row it runs.
+// TestRulesStepsNameTheirEnds: each step of the late-wakeup line that is a
+// group is named by the first and the last call or row it runs.
 func TestRulesStepsNameTheirEnds(t *testing.T) {
 	named := func(first, last string) string {
 		if first == last {
@@ -219,5 +222,8 @@ func TestRulesStepsNameTheirEnds(t *testing.T) {
 	}
 	if from != len(play) {
 		t.Errorf("%d rows after the last step", len(play)-from)
+	}
+	if want := named(wakeAfter[0], wakeAfter[len(wakeAfter)-1]); stepAfter != want {
+		t.Errorf("step %q after the rules, want the name %q", stepAfter, want)
 	}
 }

@@ -16,13 +16,16 @@ const (
 // the clock at every call and rule would cost most of an ordinary decision
 // again, so a step is a group of them, named by its first and last one. The
 // calls before the first rule are cut by beforeFirstRule, the play table by
-// rowSteps; these are the rest.
+// rowSteps; these are the other ones.
 const (
 	stepEvents = "events" // the events queued meanwhile, applied before the wake
 	stepSend   = "send"   // a frame's write
 	stepStore  = "rows store"
-	// stepRest is what no other step covers: the calls after the rules, what
-	// runs on a frame sent, the walk's edge and the keepalive's check.
+	// stepAfter is the calls after the rules, wakeAfter: the status published
+	// is its last one.
+	stepAfter = "entrySettled..publishStatus"
+	// stepRest is what no other step covers: what runs on a frame sent, the
+	// walk's edge and the keepalive's check.
 	stepRest = "rest"
 )
 

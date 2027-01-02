@@ -643,5 +643,6 @@ func (b *Brain) decideRules(now time.Time) (string, botclient.Action) {
 			f(name, action, now)
 		}
 	}
+	b.lag.mark(b.clock.Now(), stepAfter)
 	return name, action
 }

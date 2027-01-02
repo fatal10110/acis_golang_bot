@@ -264,9 +264,10 @@ GOMEMLIMIT=1GiB bots swarm \
         `headBackTick..tripToBotLeader`: the calls before the first rule;
       - `rows dead..corpse`, `rows party fight..rebuff`, `rows buff reach..loot`,
         `rows valuables..idle`, or `rows store` in store mode: the rules, matched or not;
+      - `entrySettled..publishStatus`: the calls after the rules, the status published among them;
       - `send`: a frame's write;
-      - `rest`: whatever no other step covers (the calls after the rules, what runs on a frame
-        sent, the walk's edge, the keepalive's check).
+      - `rest`: whatever no other step covers (what runs on a frame sent, the walk's edge, the
+        keepalive's check).
     - `arm_took` near `late` is the bot's own goroutine at work or waiting: a large
       `swim_wait` is the queue at the gate, a large `swim_search` the search itself (about 3 s
       one that finds no landing); with neither, look in the calls or rules that `step` names
