@@ -421,10 +421,29 @@ func (p *Party) tripToLeaderTown(now time.Time) {
 	p.info("party: taking a gatekeeper to the leader's town", "town", town)
 }
 
-// onFoot reports whether the bot at at is in walking reach of town: both on the
-// navigation, in one SCC (Spots.NavDistance) and within Spots.MaxTravel in straight
-// line, as the trip search walks. Off the navigation the walker decides.
+// onFoot reports whether the bot at at is in walking reach of town: within
+// Spots.MaxTravel in straight line, as the trip search walks, and both ends on the
+// navigation in one SCC (Spots.NavDistance). Farther it is never on foot; within,
+// off the navigation the walker decides.
 func (p *Party) onFoot(at, town Point) bool {
+	return p.inReach(at, town) && p.walks(at, town, p.locatePlace)
+}
+
+// mateOnFoot is onFoot for the place of a party mate, which the place table never
+// keeps (nav.Hierarchy.LocatePlace never evicts).
+func (p *Party) mateOnFoot(at, mate Point) bool {
+	return p.inReach(at, mate) && p.walks(at, mate, p.follow.d.Walker.Locate)
+}
+
+// inReach reports whether to is within Spots.MaxTravel of at in straight line.
+func (p *Party) inReach(at, to Point) bool {
+	reach := int64(p.p.Spots.MaxTravel)
+	return horizontal2(at, to) <= reach*reach
+}
+
+// walks reports whether the navigation, where it knows both ends, leads from at to
+// to; locate is how to's place is found.
+func (p *Party) walks(at, to Point, locate func(Point) (walk.NavPoint, bool)) bool {
 	w := p.follow.d.Walker
 	if w == nil || w.Nav() == nil {
 		return true
@@ -433,15 +452,11 @@ func (p *Party) onFoot(at, town Point) bool {
 	if !ok {
 		return true
 	}
-	to, ok := p.locatePlace(town)
+	dest, ok := locate(to)
 	if !ok {
 		return true
 	}
-	reach := int64(p.p.Spots.MaxTravel)
-	if horizontal2(at, town) > reach*reach {
-		return false
-	}
-	_, ok = p.spots.NavDistance(from, to)
+	_, ok = p.spots.NavDistance(from, dest)
 	return ok
 }
 

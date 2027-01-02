@@ -105,6 +105,8 @@ type follow struct {
 	// recall is the stranded member's recall toward its bot leader's town
 	// (leader_recall.go).
 	recall townRecall
+	// corpse is what a join member keeps of its bot leader's death (triphold.go).
+	corpse corpseWatch
 }
 
 // newFollow is the follow side of p.

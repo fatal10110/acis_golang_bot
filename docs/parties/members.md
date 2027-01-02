@@ -110,6 +110,21 @@ town as in another, as a player's party member's does (`endOwnVisits`): `endJoin
 the rules each turn and ahead of the answer to its leader's gatekeeper jump, so that jump is
 followed (#1024); its leader's trip, a supply trip and an arena trip go on.
 
+On the new brain (#1720) the walking reach ends at `Spots.MaxTravel` in a straight line whatever
+the navigation knows: a leader or a member off it is not on foot from farther, so a leader
+reported there still has the trip to its town (and with no teleport landing there the member walks
+on), while a member itself off the navigation has no start for a trip. Three more holds, each for
+the party's sake, since a leave is not taken back:
+
+- A dead member plans no trip and does not leave: the party may raise it, and a trip planned dead
+  is ended by the restart, whose `Travel.Gap` it would then wait out.
+- While the leader lies dead (`HP` 0 in the party window) a member that finds no trip stays, and
+  searches again a minute later; a trip it can pay goes on, to raise it.
+- Once the leader stood up, nothing is planned until its place is reported anew (every 12 s,
+  `network/party_channel.go`): a wiped party restarts seconds apart, and the report is still the
+  corpse's. Night 8 had 11 members leave within 5 s of their own restart while the leader, dead
+  beside them, restarted within a second of them; night 7 had 7.
+
 The trip search walks to a gatekeeper at most `Spots.MaxTravel` in a straight line, so a member
 farther than that from every gatekeeper finds no path at any adena: the largest cause found in the
 home runs of 2026-12-30 and 31 (#1720). On the new brain such a member that carries a Scroll of
@@ -128,7 +143,8 @@ where the member ends up. It takes none in that town's cell, or once its walk to
 most `Spots.MaxTravel` longer than that town's, which holds it to that walk. That hold applies at
 any speed, so it also keeps a member that restarted in such a town after dying near its leader
 while the leader's last report is still the spot (the Monastery of Silence restarts in Rune, the
-largest group of the leaves counted on #1720). From elsewhere it does not pay for a walk it would
+largest group of the leaves counted on #1720) and runs too slowly to reach the leader from the
+landed town in time: one fast enough takes the trip there. From elsewhere it does not pay for a walk it would
 not finish before the organizer drops it: a walk from that town, with the way to its gatekeeper
 when one is in reach, longer than `BehindFor` at its speed leaves it with no trip
 (`town_not_reached`). The present brain leaves for such a leader.
@@ -327,6 +343,7 @@ first found the join slot, up to the last decision before the `unparty`. A recon
 | `route_for`, `stuck_for` | under rule `follow`: its walk to the slot under way, or ended unreachable |
 | `cut_for` | on the way off cut off ground |
 | `walk_failed` | why the walker's last walk, of any rule, ended unreachable; `""` when it did not |
+| `trip_held`, `trip_held_for` | the return of `tripToBotLeader` that held the trip longest while the leader was farther than `Spots.MaxTravel`, and for how long (`triphold.go`); `""` and `0s` when it never was, or every decision then planned or left. One of `dead`, `no_map`, `unseated`, `on_leader_trip`, `on_own_trip`, `supply_trip`, `arena_trip`, `carried`, `leader_lost`, `no_report`, `stale_place`, `on_foot`, `no_town`, `same_town` (the town nearest the leader is nearest the member too), `town_on_foot`, `no_walker`, `off_nav`, `leader_off_nav`, `walk_on`, `recall`, `gap`, `leader_dead` |
 | `trips`, `trip_dists` | gatekeeper trips after or to its leader that ended, and the distance before and after each (`52000>31000`; past 4, the last entry is the latest). An unchanged distance is a trip that did not land |
 
 ## Tests (brain unit: events and an injected clock in, packets out)
@@ -366,6 +383,10 @@ first found the join slot, up to the last decision before the `unparty`. A recon
   Escape, holds while it casts and takes the trip from where it lands; no scroll, no fare or way
   back from there, or karma: it leaves; attacked or on a trip: no read; still out of reach after the
   cast: it leaves; each reason of the leave line.
+- `TestTripPastAPlaceOffTheNavigation`, `TestTripKeepsTheLeadersPlaceOutOfThePlaceTable`,
+  `TestTripToBotLeaderDead`, `TestTripWhileTheLeaderLiesDead`, `TestTripAfterTheLeaderStoodUp`,
+  `TestBehindHold` (#1720, `internal/brain/party`), and the specs of
+  `spec_party_trip_holds_test.go`: the holds above and the line's `trip_held`.
 - `TestPartyMemberSupply` (P2b): a Damage and a Support member, no spot, within 1200 of the leader,
   potions gone (or a consumable out, or load past `ReturnLoad`): a trip at the next `supplyCheck`,
   slot and party kept, following after; beyond 1200, within `supplyTripGap`, or no slot and no

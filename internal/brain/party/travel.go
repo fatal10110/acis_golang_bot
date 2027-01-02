@@ -177,7 +177,7 @@ func (s *spotSide) memberAway(now time.Time) bool {
 // nearest its leader (#995, docs/parties/members.md, "Joining from another town"): a
 // healer the organizer seated with a leader of another town joins from where it stands.
 // The leader's place is its party window's; the trip is planned while the leader is out of
-// sight and out of the member's walking reach (onFoot), so a member walking with its
+// sight and out of the member's walking reach (mateOnFoot), so a member walking with its
 // leader across the line between two towns' cells takes none, the town is out of that
 // reach too, and its leader is not lost (a teleport the member answers under rule
 // "leader"), the member not carried (its leader takes it, #946) nor on a supply or arena
@@ -195,72 +195,119 @@ func (s *spotSide) memberAway(now time.Time) bool {
 // the party (leaveParty, slot cleared "left", the reason logged, whyNoTrip). A trip
 // under way (a trainer's hop outlives EndJoinTrip) is waited out. The trip's bypasses are
 // rule "travel"'s, spaced as every gatekeeper trip's; it plans none within Travel.Gap of
-// the last but the next teleport of its path. It is the kernel's call "tripToBotLeader".
-// Off: nothing.
+// the last but the next teleport of its path. A dead member plans none and stays in the
+// party, which may raise it. While its leader lies dead it leaves no party
+// (keepForDead), and once the leader stood up it plans nothing until its place is
+// reported anew: both restart in town seconds apart, and the report is the corpse's
+// (#1720). It is the kernel's call "tripToBotLeader". Off: nothing.
 func (p *Party) TripToBotLeader(now time.Time) {
 	if !p.active() {
 		return
 	}
 	// The call runs every decision: the walk a death's record names (MemberDeath).
 	p.trackMember(now)
+	if m := p.w.Party.Members[p.w.Party.LeaderID]; m != nil && m.HP <= 0 {
+		p.follow.corpse.downAt = now
+	}
+	p.away.held = p.tripToBotLeader(now)
+}
+
+// tripToBotLeader is TripToBotLeader's decision at now: the return that ended it.
+func (p *Party) tripToBotLeader(now time.Time) tripHold {
 	s := &p.side
 	// A recall goes on only while this decision finds the member still stranded.
 	recall := p.follow.recall
 	p.follow.recall = townRecall{}
-	if p.cfg.Travel == nil || !p.botJoinMember() || p.trip.Follow() || p.trip.Active() || p.follow.d.SupplyTrip.Active() ||
-		p.hooks.ArenaTrip != nil && p.hooks.ArenaTrip() || s.strand.carried || !p.death.Watch().Lost.IsZero() {
-		return
+	switch {
+	case p.w.Self.Dead:
+		return holdDead
+	case p.cfg.Travel == nil:
+		return holdNoMap
+	case !p.botJoinMember():
+		return holdUnseated
+	case p.trip.Follow():
+		return holdFollowing
+	case p.trip.Active():
+		return holdOwnTrip
+	case p.follow.d.SupplyTrip.Active():
+		return holdSupply
+	case p.hooks.ArenaTrip != nil && p.hooks.ArenaTrip():
+		return holdArena
+	case s.strand.carried:
+		return holdCarried
+	case !p.death.Watch().Lost.IsZero():
+		return holdLeaderLost
 	}
 	at, seen, ok := p.mateAt(p.w.Party.LeaderID, now)
 	if !ok || seen {
-		return
+		return holdNoReport
+	}
+	leader := p.w.Party.Members[p.w.Party.LeaderID]
+	down := leader.HP <= 0
+	if !down && !leader.PosAt.After(p.follow.corpse.downAt) {
+		return holdStale
 	}
 	from := p.w.Self.Position(now)
-	if p.onFoot(from, at) {
-		return
+	if p.mateOnFoot(from, at) {
+		return holdOnFoot
 	}
 	t, near := p.nearestTown(at), p.nearestTown(from)
-	if t == nil || near == nil || *t == *near || p.onFoot(from, *t) {
-		return
+	switch {
+	case t == nil || near == nil:
+		return holdNoTown
+	case *t == *near:
+		return holdSameTown
+	case p.onFoot(from, *t):
+		return holdTownOnFoot
 	}
 	walker := p.follow.d.Walker
 	if walker == nil {
-		return
+		return holdNoWalker
 	}
 	here, ok := walker.Locate(from)
 	if !ok {
-		return
+		return holdOffNav
 	}
 	// dest is the town the trip goes to; the way back is counted from the leader's.
-	dest, ok := p.townForLeader(here, at, *t, *near, now)
-	if !ok {
-		return
+	dest, hold := p.townForLeader(here, at, *t, *near, now)
+	if hold != holdNone {
+		return hold
 	}
 	if recall.pending(p.w, now) && !p.gatekeeperInReach(here.At, now) {
 		recall.due = true
 		p.follow.recall = recall
-		return
+		return holdRecall
 	}
 	if end := p.trip.EndedAt(); p.trip.Onward() == 0 && !end.IsZero() && now.Sub(end) < p.p.Travel.Gap {
-		return
+		return holdGap
+	}
+	if down && now.Before(p.follow.corpse.retry) {
+		return holdLeaderDead
 	}
 	hops := p.trip.Onward()
 	if !p.trip.PlanPath(here, now, []Point{dest}, botclient.StoreTownRadius) {
 		why := p.whyNoTrip(here, now, dest, hops)
 		if why.reason == noTripReach && recall.asked.IsZero() && p.recallReaches(from, dest) {
 			p.follow.recall = townRecall{due: true, town: dest}
-			return
+			return holdRecall
+		}
+		if down {
+			return p.keepForDead(now)
 		}
 		p.leaveParty("no gatekeeper trip to its leader's town", why.fare, "reason", why.reason, "town", dest, "leader_town", *t, "at", from,
 			"adena", view.Adena(p.w), "max_price", p.p.Travel.MaxPrice, "gatekeeper_distance", why.gatekeeper, "recalled", !recall.asked.IsZero())
-		return
+		return holdNone
 	}
 	if back, ok := p.trip.WayBack(*t); !ok || p.trip.Price()+back > view.Adena(p.w) {
 		fee := int32(p.trip.Price())
 		p.trip.End(now, 0)
+		if down {
+			return p.keepForDead(now)
+		}
 		p.leaveParty("the trip to its leader's town leaves it no way back to a spot of its level", fee, "town", dest, "leader_town", *t, "at", from, "adena", view.Adena(p.w))
-		return
+		return holdNone
 	}
 	p.trip.FollowTrip()
 	p.info("party: taking a gatekeeper to the bot leader's town", "town", dest, "leader_town", *t, "price", p.trip.Price())
+	return holdNone
 }
