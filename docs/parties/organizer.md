@@ -161,6 +161,10 @@ An auto party is **broken** (an `unparty` to every member, the leader first) whe
 A freed bot waits `Cooldown` (5 min from `Freed`) before it is grouped again. Auto parties live in
 the supervisor's memory and form again after a panel restart.
 
+A drop from a party that lives on writes no organizer line. The dropped member logs what it did while
+out of range ([members](members.md#the-line-of-a-member-left-behind-1720-new-brain-only), #1720;
+new brain).
+
 ## Pinned parties
 
 Registry (`botregistry.Bot`): `PartyMode` (`""` auto, `"off"`), and for a pin `PartyGroup` (a name)
