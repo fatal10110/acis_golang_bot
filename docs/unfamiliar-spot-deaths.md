@@ -1444,10 +1444,11 @@ it (the lines less the stays' deaths), the definition of the table above; most a
 
 **The rule did what its replay said.** The golem stays the reading passed died 3.14 times an hour on night 5
 (232 stays, reference gear, 2.43-3.99); with the rule live they died 2.40 and 2.95, inside or overlapping
-that interval and each other's. Almost every golem stay is a demand claim that passed the reading: 594 of
-604 (night 5, before the rule; the rest have no claim line), 147 of 150 and 248 of 270. Night 7's others are
-7 of the `claimLower` fallback (0.5 h, 5 deaths), 10 of bots whose own level fits the golems, which no
-demand reading judges (0.1 h, 6 deaths), and 5 with no claim line.
+that interval and each other's. Almost every golem stay is a demand claim: 594 of 604, 147 of 150 and
+248 of 270. On nights 6 and 7 these passed the reading; night 5 ran before it, and its replay refuses
+366 of the 594 by reference gear, 376 by the stays' own terms. Night 7's others are 7 of the
+`claimLower` fallback (0.5 h, 5 deaths), 10 of bots whose own level fits the golems, which no demand
+reading judges (0.1 h, 6 deaths), and 5 with no claim line.
 
 **Why no rule that exists refused them.**
 
@@ -1475,18 +1476,48 @@ demand reading judges (0.1 h, 6 deaths), and 5 with no claim line.
 
 - **The spot table** (FE3b) does price measured deaths, and was off (no `-spot-table`).
 
-**Whether they should be refused turns on a number no run measured: the time a death takes.** The golem
-stays die 6 to 9 times as often as the matched ones and pay more an hour of stay, in exp and in adena, on
-each night. The seconds a death may take before the golem spots pay less than the matched ones, by exp
-and by adena an hour of stays plus deaths:
+**What a death takes, measured.** A route line names its account, so the line a stay was claimed by
+gives the stay its bot: 15,789 of 15,979 stays, 9,110 of 9,186 and 15,626 of 15,767 (521, 329 and 607
+of them with a second bot's line in reach). For each `bot: died` line of a bot at the spot of its own
+last claim (742 of 771, 93 of 99 and 115 of 116 at the golems), the seconds to that bot's next stay at
+any spot, or to its next death if that comes first:
+
+| seconds: quartiles; mean with each capped at 1 h | night 5 | night 6 | night 7 |
+| --- | --- | --- | --- |
+| after a golem death | 464/672/1,002; 928 | 548/791/1,815; 1,375 | 529/714/1,560; 1,206 |
+| after a death at other spots, same class and level | 300/627/1,320; 1,039 | 563/1,102/3,125; 1,628 | 478/766/1,431; 1,125 |
+| after a stay with no death, other spots | 436/1,152/1,854; 1,371 | 542/1,314/2,043; 1,477 | 444/1,102/1,940; 1,390 |
+
+The gap holds more than the death: the walk back, the buffs and any errand the bot ran before it farmed
+again. A stay that ends with no death is followed by a gap of the same order or longer (third row), so
+the gap is what a bot is away after a death, an upper bound of what the death adds; by how much less,
+the record does not say. The stays' exp holds no death penalty either (none of the 1,023 new brain
+stays with a death and no kill has negative exp), which flatters the golems by exp.
+
+The golem stays die 6 to 9 times as often as the matched ones and pay more an hour of stay, in exp and
+in adena, on each night. The seconds a death may take before the golem spots pay less than the matched
+ones, by exp and by adena an hour of stays plus deaths:
 
 | break-even seconds a death, exp / adena | night 5 | night 6 | night 7 |
 | --- | --- | --- | --- |
 | counting the stays' deaths | 325 / 397 | 284 / 1,088 | 715 / 655 |
 | counting the deaths outside a stay too (the others' at their night's ratio, not matched) | 98 / 119 | 116 / 449 | 469 / 429 |
 
-The price in use, `defaultDeathSeconds` of 900, is an estimate. At it the golem spots pay less than the
-matched ones in all cells but one; under 7 minutes (429 s) they pay more in all of night 7's.
+With the deaths outside a stay counted, every break-even is under the lower quartile of the golem gaps.
+And an hour of play, each death at the capped mean of its row above:
+
+| exp / adena an hour of play, golem against matched | night 5 | night 6 | night 7 |
+| --- | --- | --- | --- |
+| stays' deaths | 0.92M/0.95M against 1.33M/1.30M | 0.97M/1.29M against 1.37M/1.37M | 1.23M/1.15M against 1.47M/1.41M |
+| all deaths | 0.41M/0.43M against 1.18M/1.16M | 0.57M/0.76M against 1.11M/1.11M | 0.96M/0.90M against 1.35M/1.29M |
+
+At the median in place of the capped mean the golems still pay less in every cell with all deaths
+counted; with the stays' deaths alone they do on night 5, are about even on night 7 and take more adena
+on night 6. The 900 s in use (`defaultDeathSeconds`) lies between the medians and the capped means.
+
+**So the golem mine spots should have been refused**: on this record they paid less an hour of play than
+the spots the same bots could farm, unless a death costs far less than the time a bot is away after it,
+and no rule that exists refused them.
 
 **The candidate rules**, on the solo stays each would have judged (the reading by the stays' own terms;
 reference gear gives the same order). "Kept" is the golem hours the rule leaves and their deaths an hour,
@@ -1515,26 +1546,46 @@ kills a death, with the same picture.)
   bot with no other spot would have none, which the record cannot count.
 - **b** is the only one that thins the golem deaths: on nights 6 and 7 from 2.09 and 2.73 an hour at the
   bar as it is to 0.40 and 1.10 at twice it, which also refuses 30 % of the other spots' lower hours.
-  What it refuses elsewhere dies more than what it keeps and pays about as much: at 1.5 times, 2.29M and
-  2.46M exp an hour against 2.40M and 2.41M, 1.84M and 1.82M adena against 1.67M and 1.63M.
+  What it refuses elsewhere dies more than what it keeps. By the hour of stay it pays about as much;
+  by the hour of play, less (below).
 - **c by maker** sees too little: the golem hours it leaves (14 and 21 h on nights 6 and 7) still die 2.23
   and 3.01 times an hour. **By family** it takes most golem hours, and with them 42 to 215 hours elsewhere
   (night 6 at 3 deaths a stay hour: 145 hours at 0.66 deaths an hour).
 
+The same rules **by the hour of play** (stays plus deaths, a golem death at the golem capped mean, any
+other at the others'), exp / adena in millions, with the kept stays at other spots of the same class and
+level in brackets:
+
+| rule | night 5 | night 6 | night 7 |
+| --- | --- | --- | --- |
+| a: refused elsewhere | 0.91/0.99 (1.71/1.44) | 1.92/0.95 (1.73/1.42) | 2.48/1.07 (2.55/1.62) |
+| b at 1.25: refused elsewhere | 1.13/1.05 (1.78/1.45) | 1.47/1.20 (2.15/1.50) | 2.18/1.48 (2.19/1.50) |
+| b at 1.5: refused elsewhere | 1.28/1.12 (1.88/1.48) | 1.62/1.31 (2.17/1.50) | 1.93/1.44 (2.26/1.53) |
+| b at 2: refused elsewhere | 1.50/1.21 (2.06/1.49) | 1.99/1.38 (2.23/1.53) | 2.26/1.46 (2.40/1.55) |
+| c family bar: refused elsewhere | 1.84/1.12 (2.29/1.52) | 1.60/1.33 (1.83/1.44) | 1.42/1.42 (2.57/1.63) |
+| b at 1.5: golems kept | 1.00/1.26 (1.38/1.50) | 0.83/1.08 (1.33/1.41) | 0.82/0.95 (1.25/1.33) |
+| b at 2: golems kept | 1.38/1.80 (1.43/1.49) | 1.63/2.13 (1.47/1.43) | 1.12/1.38 (1.35/1.39) |
+
+So by the hour of play what **b** refuses elsewhere mostly pays less than what it keeps. The golem hours
+it keeps depend on the gear the reading is judged with: by the stays' own terms (the table) they still pay
+less than the others below twice the bar; by reference gear they pay more than the others at 1.5 times on
+all three nights, and less in exp at twice the bar on night 7 (1.18M against 1.49M).
+
 **Refusing too much elsewhere** (the reference gear): of the 57, 41 and 51 families whose lower stays it
 refuses (276, 68 and 119 h), 5, 6 and 6 (25, 16 and 19 h) died no more than the stays of the same class and
 level it passes. At `giran17_2322` (126, 16 and 34 solo hours; 1, 0 and 3 deaths) it refuses 14.1, 2.7 and
-3.4 h by reference gear and next to none (under 0.1 h) by the stays' own terms, and on nights 6 and 7 bots
-held it on demand claims (66 of 68 and 107 of 120 stays): the hours refused there are the stand-in gear's,
-not the live rule's. What cut its hours after night 5 the record does not say.
+3.4 h by reference gear, with 0, 0 and 2 of those deaths (night 7: 22 stays, 0.59 an hour), and next to
+none (under 0.1 h) by the stays' own terms. On nights 6 and 7 bots held it on demand claims (66 of 68 and
+107 of 120 stays), so the hours refused there are the stand-in gear's, not the live rule's. What cut its
+hours after night 5 the record does not say.
 
-**Recommendation: no rule from this record.** Every candidate that thins the golem deaths refuses far more
-hours elsewhere than at the golems, paying about as much as what it keeps, and whether the golem spots
-themselves pay depends on the time a death takes. Measure that first: the seconds from a bot's `bot: died`
-to its next stay at a spot, which the outcome record cannot give (it names no account). If it is near the
-900 s in use, the golem spots pay less than the matched ones and pricing the deaths measured there (the spot
-table) is the rule to replay; under 7 minutes, night 7's golem spots are worth their deaths. Potions left,
-buffs, the attackers at once and the golems' skills are still in no log.
+**Recommendation: refuse or price out the golem spots; no rule in this lane.** Refusing more elsewhere
+is no longer by itself a mark against a candidate: priced with the measured time, what they refuse mostly
+pays less too. What the record cannot say is where the refused bots would go. So replay on the picks, as
+#1737 did for the floor: the spot table's price (FE3b), which reads the deaths measured at the spot
+itself, and the reading's margin at 1.5 and 2 times the bar (what the golem hours it keeps pay turns on the
+margin and on the gear the reading is judged with, above). Potions left, buffs, the attackers at once and the
+golems' skills are still in no log.
 
 ## The risky walk past the budget (#1690; new brain only)
 

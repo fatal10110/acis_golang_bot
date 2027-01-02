@@ -96,7 +96,7 @@ time=2026-12-30T21:10:00Z level=INFO msg="spots: fleet bar" account=a spot=aden0
 
 func TestGolemPath(t *testing.T) {
 	at := func(m int) time.Time { return golemT.Add(time.Duration(m) * time.Minute) }
-	l := golemLog{claims: map[golemClaimKey][]golemClaim{{"s", 1, 60}: {{at(0), "demand"}, {at(10), "lower"}}}}
+	l := golemLog{claims: map[golemClaimKey][]golemClaim{{"s", 1, 60}: {{at(0), "a", "demand"}, {at(10), "b", "lower"}}}}
 	for _, tt := range []struct {
 		start time.Time
 		level int32
@@ -201,5 +201,72 @@ func TestGolemFits(t *testing.T) {
 		if !math.IsInf(f.ref, 1) || !math.IsInf(f.own, 1) {
 			t.Errorf("not judged: %+v", f)
 		}
+	}
+}
+
+func TestGolemJoin(t *testing.T) {
+	at := func(m int) time.Time { return golemT.Add(time.Duration(m) * time.Minute) }
+	l := golemLog{
+		claims: map[golemClaimKey][]golemClaim{
+			{"s", 1, 60}: {{at(0), "a", "demand"}, {at(10), "b", "lower"}, {at(50), "a", "hunt"}, {at(52), "a", "hunt"}},
+			{"r", 1, 60}: {{at(40), "b", "hunt"}},
+		},
+		deaths: []golemDeath{
+			{at: at(-1), account: "a", spot: "s"}, // before any line
+			{at: at(45), account: "a", spot: "s"},
+			{at: at(45), account: "b", spot: "s"}, // its last line names r
+			{at: at(45), account: "c", spot: "s"}, // a member: no line
+		},
+	}
+	stays := []stay{
+		{Spot: "s", Class: 1, Level: 60, Start: at(55)},
+		{Spot: "s", Class: 1, Level: 60, Start: at(11)},
+		{Spot: "s", Class: 1, Level: 60, Start: at(1)},
+		{Spot: "s", Class: 2, Level: 60, Start: at(1)},
+	}
+	for i, want := range []struct {
+		account    string
+		ok, second bool
+	}{{"a", true, false}, {"b", true, true}, {"a", true, false}, {"", false, false}} {
+		if c, ok, second := l.claim(stays[i]); c.account != want.account || ok != want.ok || second != want.second {
+			t.Errorf("claim of stay %d = %+v %t %t", i, c, ok, second)
+		}
+	}
+	starts, joined, second := l.starts(stays)
+	if joined != 3 || second != 1 || !slices.Equal(starts["a"], []time.Time{at(1), at(55)}) || !slices.Equal(starts["b"], []time.Time{at(11)}) {
+		t.Errorf("starts = %v, %d, %d", starts, joined, second)
+	}
+	if own := l.own(); len(own) != 1 || own[0].account != "a" || own[0].at != at(45) {
+		t.Errorf("own = %+v", own)
+	}
+}
+
+func TestGolemLost(t *testing.T) {
+	at := func(m int) time.Time { return golemT.Add(time.Duration(m) * time.Minute) }
+	starts := map[string][]time.Time{"a": {at(0), at(20)}}
+	deaths := map[string][]time.Time{"a": {at(5), at(8), at(30)}, "b": {at(1)}}
+	// A death: the next death is sooner, then the next stay; the last one has neither, and
+	// so has b's.
+	got := golemLost([]golemFrom{{"a", at(5)}, {"a", at(8)}, {"a", at(30)}, {"b", at(1)}}, starts, deaths)
+	if !slices.Equal(got, []float64{180, 720}) {
+		t.Errorf("lost = %v", got)
+	}
+}
+
+func TestGolemGaps(t *testing.T) {
+	secs := []float64{7200, 100, 300, 200}
+	g := gapOf(secs)
+	if g != (golemGap{n: 4, q1: 200, med: 300, q3: 7200, mean: 1950, capped: 1050}) {
+		t.Errorf("gapOf = %+v", g)
+	}
+	if secs[0] != 7200 {
+		t.Errorf("gapOf sorted its argument: %v", secs)
+	}
+	if g := gapOf(nil); g != (golemGap{}) {
+		t.Errorf("gapOf of none = %+v", g)
+	}
+	// 2 deaths a stay hour of half an hour each double the hour.
+	if got := perPlay(10, 2, 1800); !near(got, 5) {
+		t.Errorf("perPlay = %v", got)
 	}
 }

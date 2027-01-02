@@ -19,9 +19,9 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
-// The golem mines after #1659 (#1660, docs/unfamiliar-spot-deaths.md "The golem mines, a run
+// The golem mines after #1659 (#1660, docs/unfamiliar-spot-deaths.md "The golem mines, two runs
 // later"): what one night's solo stays and deaths at schuttgart14_2214 did beside the other
-// spots, why no rule refused them, and what each candidate rule would have refused. One night a
+// spots, the time a death took there and elsewhere, why no rule refused them, and what each candidate rule would have refused. One night a
 // run; it skips without BOT_DATAPACK_XML and BOT_GOLEM_RUN (the run's directory).
 //
 //	BOT_DATAPACK_XML=... BOT_GOLEM_RUN=/mnt/e/acis-bots/logs/run-db26cd5-night7 go test ./internal/brain/spots -run 'TestReplayGolem$' -v
@@ -36,6 +36,9 @@ const (
 	golemCellHours = 1.0
 	// golemJoin is how long before a stay's start the route line that claimed it may be.
 	golemJoin = 20 * time.Minute
+	// golemGapCap is the most a time lost counts in the capped mean: past it the bot did more
+	// than come back from a death (an errand, a stop).
+	golemGapCap = time.Hour
 )
 
 // familyOf is a spot's maker without its last part: the makers of one place.
@@ -152,8 +155,8 @@ type golemClaimKey struct {
 }
 
 type golemClaim struct {
-	at   time.Time
-	kind string
+	at            time.Time
+	account, kind string
 }
 
 // golemLog is what one pass over a run's log reads.
@@ -197,7 +200,7 @@ func readGolemLog(r io.Reader, class map[string]int32) (golemLog, error) {
 				continue
 			}
 			k := golemClaimKey{golemField(line, "maker"), class[golemField(line, "account")], level}
-			out.claims[k] = append(out.claims[k], golemClaim{at, golemField(line, "kind")})
+			out.claims[k] = append(out.claims[k], golemClaim{at, golemField(line, "account"), golemField(line, "kind")})
 		case "bot: died":
 			at, level, ok := golemStamp(line)
 			account, spot := golemField(line, "account"), golemField(line, "spot")
@@ -234,17 +237,132 @@ func golemStamp(line string) (time.Time, int32, bool) {
 	return at, int32(level), err == nil && lerr == nil
 }
 
-// path is the kind of claim stay s was farmed by: that of the last route line kept for its spot
-// by a bot of its class and level in golemJoin before it, "unjoined" without one (a claim kept
-// at the spot held writes no new line).
-func (l golemLog) path(s stay) string {
+// claim is the route line stay s was farmed by: the last one kept for its spot by a bot of its
+// class and level in golemJoin before it (a claim kept at the spot held writes no new line).
+// second reports a line of another bot in that reach, which the stay may as well be.
+func (l golemLog) claim(s stay) (c golemClaim, ok, second bool) {
 	list := l.claims[golemClaimKey{s.Spot, s.Class, s.Level}]
 	i, _ := slices.BinarySearchFunc(list, s.Start.Add(2*time.Second), func(c golemClaim, at time.Time) int { return c.at.Compare(at) })
-	if i > 0 && s.Start.Sub(list[i-1].at) < golemJoin {
-		return list[i-1].kind
+	if i == 0 || s.Start.Sub(list[i-1].at) >= golemJoin {
+		return golemClaim{}, false, false
+	}
+	c = list[i-1]
+	for j := i - 2; j >= 0 && s.Start.Sub(list[j].at) < golemJoin; j-- {
+		second = second || list[j].account != c.account
+	}
+	return c, true, second
+}
+
+// path is the kind of claim stay s was farmed by, "unjoined" without one.
+func (l golemLog) path(s stay) string {
+	if c, ok, _ := l.claim(s); ok {
+		return c.kind
 	}
 	return "unjoined"
 }
+
+// starts are the starts of the stays by the bot whose route line claimed them, in time order,
+// with the stays joined to a bot and those of them with a second bot's line in reach.
+func (l golemLog) starts(stays []stay) (out map[string][]time.Time, joined, second int) {
+	out = make(map[string][]time.Time)
+	for _, s := range stays {
+		c, ok, other := l.claim(s)
+		if !ok {
+			continue
+		}
+		joined++
+		if other {
+			second++
+		}
+		out[c.account] = append(out[c.account], s.Start)
+	}
+	for _, times := range out {
+		slices.SortFunc(times, time.Time.Compare)
+	}
+	return out, joined, second
+}
+
+// own are the deaths of a bot at the spot its last kept route line named: a bot that claims its
+// spots itself, so its next stay joins it. A party's member, which claims none, is left out.
+func (l golemLog) own() []golemDeath {
+	type line struct {
+		at   time.Time
+		spot string
+	}
+	lines := make(map[string][]line)
+	for k, list := range l.claims {
+		for _, c := range list {
+			lines[c.account] = append(lines[c.account], line{c.at, k.spot})
+		}
+	}
+	for _, list := range lines {
+		slices.SortStableFunc(list, func(a, b line) int { return a.at.Compare(b.at) })
+	}
+	var out []golemDeath
+	for _, d := range l.deaths {
+		list := lines[d.account]
+		i, _ := slices.BinarySearchFunc(list, d.at.Add(time.Second), func(x line, at time.Time) int { return x.at.Compare(at) })
+		if i > 0 && list[i-1].spot == d.spot {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// golemFrom is a bot and the time it lost its spot, by a death or a stay's end.
+type golemFrom struct {
+	account string
+	at      time.Time
+}
+
+// golemLost are the seconds from each of from to its bot's next stay or next death, whichever
+// comes first; one with neither is left out. Both lists are in time order.
+func golemLost(from []golemFrom, starts, deaths map[string][]time.Time) []float64 {
+	var out []float64
+	for _, x := range from {
+		var next time.Time
+		for _, list := range [][]time.Time{starts[x.account], deaths[x.account]} {
+			i, _ := slices.BinarySearchFunc(list, x.at.Add(time.Nanosecond), time.Time.Compare)
+			if i < len(list) && (next.IsZero() || list[i].Before(next)) {
+				next = list[i]
+			}
+		}
+		if !next.IsZero() {
+			out = append(out, next.Sub(x.at).Seconds())
+		}
+	}
+	return out
+}
+
+// golemGap is the spread of times lost, in seconds: the quartiles, the mean and the mean with
+// each time capped at golemGapCap.
+type golemGap struct {
+	n                         int
+	q1, med, q3, mean, capped float64
+}
+
+func gapOf(secs []float64) golemGap {
+	g := golemGap{n: len(secs)}
+	if g.n == 0 {
+		return g
+	}
+	secs = slices.Clone(secs)
+	slices.Sort(secs)
+	g.q1, g.med, g.q3 = secs[g.n/4], secs[g.n/2], secs[3*g.n/4]
+	for _, v := range secs {
+		g.mean += v / float64(g.n)
+		g.capped += min(v, golemGapCap.Seconds()) / float64(g.n)
+	}
+	return g
+}
+
+func (g golemGap) String() string {
+	return fmt.Sprintf("%d, quartiles %.0f/%.0f/%.0f, mean %.0f, capped %.0f", g.n, g.q1, g.med, g.q3, g.mean, g.capped)
+}
+
+// perPlay is an hourly rate of stay time as a rate of an hour of play, each of the deaths an
+// hour of stay costing seconds more.
+func perPlay(rate, deaths, seconds float64) float64 { return rate / (1 + deaths*seconds/3600) }
 
 // barEvent is one event of a spot's record: a death, or a stay's end with its kills and hours.
 type barEvent struct {
@@ -462,6 +580,73 @@ func TestReplayGolem(t *testing.T) {
 		dg := all0.deaths / all0.h * w.golem
 		t.Logf("break-even seconds a death, %s (golem %.2f, matched %.2f deaths a stay hour): exp %.0f, adena %.0f",
 			w.name, dg, dm*w.others, breakEven(all0.earned/all0.h, dg, em, dm*w.others), breakEven(all0.adena/all0.h, dg, am, dm*w.others))
+	}
+
+	// The time a death takes, measured: from a died line to the bot's next stay at any spot, or
+	// its next death if sooner. Beside it, the same from the end (start and minutes) of a stay
+	// with no death: what a bot is away from a spot without dying.
+	starts, joined, second := log.starts(all)
+	diedAt := make(map[string][]time.Time)
+	for _, d := range log.deaths {
+		diedAt[d.account] = append(diedAt[d.account], d.at)
+	}
+	for _, times := range diedAt {
+		slices.SortFunc(times, time.Time.Compare)
+	}
+	type cell struct{ class, band int32 }
+	cells := make(map[cell]bool)
+	for _, s := range golem {
+		cells[cell{s.Class, s.Level / golemBand}] = true
+	}
+	var golemDead, otherFrom, golemClean, otherClean []golemFrom
+	own := log.own()
+	for _, d := range own {
+		x := golemFrom{d.account, d.at}
+		switch {
+		case golemSpot(d.spot):
+			golemDead = append(golemDead, x)
+		case familyOf(d.spot) != golemExcluded && cells[cell{d.class, d.level / golemBand}]:
+			otherFrom = append(otherFrom, x)
+		}
+	}
+	for _, s := range solo {
+		c, ok, _ := log.claim(s)
+		if !ok || s.Deaths > 0 || !cells[cell{s.Class, s.Level / golemBand}] {
+			continue
+		}
+		x := golemFrom{c.account, s.Start.Add(time.Duration(s.Minutes * float64(time.Minute)))}
+		switch {
+		case golemSpot(s.Spot):
+			golemClean = append(golemClean, x)
+		case familyOf(s.Spot) != golemExcluded:
+			otherClean = append(otherClean, x)
+		}
+	}
+	lostGolem := gapOf(golemLost(golemDead, starts, diedAt))
+	lostOther := gapOf(golemLost(otherFrom, starts, diedAt))
+	t.Logf("stays joined to a bot %d of %d (%d with a second bot in reach); died lines of a bot at its own claim %d of %d",
+		joined, len(all), second, len(own), len(log.deaths))
+	t.Logf("seconds after a death, golem: %s; other spots, same class and level: %s", lostGolem, lostOther)
+	t.Logf("seconds after a stay with no death, golem: %s; other spots: %s", gapOf(golemLost(golemClean, starts, diedAt)), gapOf(golemLost(otherClean, starts, diedAt)))
+	for _, w := range []struct {
+		name          string
+		golem, others float64
+	}{
+		{"stay deaths", 1, 1},
+		{"all deaths", float64(golemDied) / float64(max(golemStayDeaths, 1)), float64(died) / float64(max(otherStayDeaths, 1))},
+	} {
+		dg, do := all0.deaths/all0.h*w.golem, dm*w.others
+		for _, at := range []struct {
+			name          string
+			golem, others float64
+		}{
+			{"median", lostGolem.med, lostOther.med},
+			{"capped mean", lostGolem.capped, lostOther.capped},
+		} {
+			t.Logf("an hour of play, %s, %s: exp golem %.2fM matched %.2fM; adena golem %.2fM matched %.2fM", w.name, at.name,
+				perPlay(all0.earned/all0.h, dg, at.golem)/1e6, perPlay(em, do, at.others)/1e6,
+				perPlay(all0.adena/all0.h, dg, at.golem)/1e6, perPlay(am, do, at.others)/1e6)
+		}
 	}
 
 	// The reading of each lower stay, by a bot of its class, level and role in reference gear.
@@ -693,6 +878,25 @@ func TestReplayGolem(t *testing.T) {
 		t.Logf("%s, golem refused: %s; control: %s", name, sumStays(golemGone), matchedLine(golemGone, kept))
 		t.Logf("%s, elsewhere refused: %s; control: %s", name, sumStays(gone), matchedLine(gone, kept))
 		t.Logf("%s, golem kept: %s", name, sumStays(golemKept))
+		others := slices.DeleteFunc(slices.Clone(kept), func(s stay) bool { return golemSpot(s.Spot) })
+		for _, set := range []struct {
+			name  string
+			stays []stay
+			lost  float64
+		}{
+			{"golem refused", golemGone, lostGolem.capped},
+			{"golem kept", golemKept, lostGolem.capped},
+			{"elsewhere refused", gone, lostOther.capped},
+		} {
+			g := sumStays(set.stays)
+			if g.h <= 0 {
+				continue
+			}
+			d, e, a, _ := matched(set.stays, others)
+			t.Logf("%s, %s an hour of play: exp %.2fM, adena %.2fM; kept at other spots: exp %.2fM, adena %.2fM", name, set.name,
+				perPlay(g.earned/g.h, g.deaths/g.h, set.lost)/1e6, perPlay(g.adena/g.h, g.deaths/g.h, set.lost)/1e6,
+				perPlay(e, d, lostOther.capped)/1e6, perPlay(a, d, lostOther.capped)/1e6)
+		}
 		for _, place := range []string{golemFamily + "_03m1", "giran17_2322"} {
 			at := func(s stay) bool { return s.Spot == place || familyOf(s.Spot) == place }
 			var g golemSum
