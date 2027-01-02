@@ -65,9 +65,11 @@ type Deps struct {
 	// Gate reports whether the chat gate lets a line out at now (the frame bucket included); nil:
 	// it does.
 	Gate func(now time.Time) bool
-	// Keeps reports whether the bot keeps template id for its own use (shop's Keeps); nil: it
-	// keeps nothing.
-	Keeps func(id int32) bool
+	// KeepPass is a new keep question: whether the bot keeps template id for its own use
+	// (shop's KeepPass). One question's answers share one reading of what they scan the bag for,
+	// so it serves one item or one loop over the bag and is dropped with it: nothing it reads may
+	// change while it is used. nil: the bot keeps nothing.
+	KeepPass func() func(id int32) bool
 	// OwnHold is the persona's own keep hook's answer for carried item it, never the clan
 	// member's hold that wraps it; nil: no hold.
 	OwnHold func(it Item) Hold
@@ -213,8 +215,11 @@ func (v *Valuables) Held() []botclient.HeldValuable {
 // by the persona's own keep hook (OwnHold), worn next or fallen back to by the gear errand, nor a
 // piece of the set it buys towards. The bot's keeps, the hook and the gear errand go first; the
 // clan member's hold comes after it. The zero policy finds none. Off: false.
-func (v *Valuables) Valuable(it Item) bool {
-	if !v.ValuableUnworn(it) {
+func (v *Valuables) Valuable(it Item) bool { return v.valuable(it, v.keepsAlone) }
+
+// valuable is Valuable with keeps for the bot's keep question.
+func (v *Valuables) valuable(it Item, keeps func(id int32) bool) bool {
+	if !v.valuableUnworn(it, keeps) {
 		return false
 	}
 	return v.d.Wears == nil || !v.d.Wears(it)
@@ -223,17 +228,37 @@ func (v *Valuables) Valuable(it Item) bool {
 // ValuableUnworn is the valuable test but its gear errand part: what the bot's keeps and the
 // persona's own keep hook leave of it. The kept gear plan keys it (clan's Hooks.ValuableUnworn).
 // Off: false.
-func (v *Valuables) ValuableUnworn(it Item) bool {
+func (v *Valuables) ValuableUnworn(it Item) bool { return v.valuableUnworn(it, v.keepsAlone) }
+
+// valuableUnworn is ValuableUnworn with keeps for the bot's keep question, nil for a bot that
+// keeps nothing.
+func (v *Valuables) valuableUnworn(it Item, keeps func(id int32) bool) bool {
 	if !v.on() {
 		return false
 	}
 	if it.Equipped || it.SubCategory == botclient.SubCategoryQuest || it.Augmentation != 0 || !v.template(it.TemplateID, it.Enchant) {
 		return false
 	}
-	if v.d.Keeps != nil && v.d.Keeps(it.TemplateID) || v.saleWanted(it.TemplateID) {
+	if keeps != nil && keeps(it.TemplateID) || v.saleWanted(it.TemplateID) {
 		return false
 	}
 	return v.d.OwnHold == nil || !v.d.OwnHold(it).Keep
+}
+
+// keepPass is a new keep question (Deps.KeepPass), nil for a bot that keeps nothing. A loop
+// over the bag takes one for all its items, in a local: the question may ask the gear plan,
+// which asks Fees back, and that loop takes its own.
+func (v *Valuables) keepPass() func(id int32) bool {
+	if v.d.KeepPass == nil {
+		return nil
+	}
+	return v.d.KeepPass()
+}
+
+// keepsAlone is the keep question of one item asked alone, with a pass of its own.
+func (v *Valuables) keepsAlone(id int32) bool {
+	keeps := v.keepPass()
+	return keeps != nil && keeps(id)
 }
 
 // template reports whether template at enchant passes the parts of the valuable test that read
@@ -277,8 +302,9 @@ func (v *Valuables) carriedValuables() map[Key]botclient.CarriedUnits {
 		objects []int32
 	}
 	acc := make(map[Key]*units)
+	keeps := v.keepPass()
 	for _, it := range v.d.World.Inventory.Items {
-		if !v.Valuable(it) {
+		if !v.valuable(it, keeps) {
 			continue
 		}
 		k := botclient.NewValuableKey(it.TemplateID, it.Enchant)
