@@ -10,6 +10,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/market"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/multisell"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/spots"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/trade"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
@@ -163,6 +164,9 @@ type Deps struct {
 	// The packages the workshop reads down (each nil-safe).
 	Spots     *spots.Spots
 	Warehouse Errand
+	// Shots says how many shots of a kind the bot keeps; nil, no craft stops
+	// and no shot is banked.
+	Shots     *shots.Shots
 	Crafting  *crafting.Crafting
 	Market    *market.Market
 	Trade     *trade.Trade

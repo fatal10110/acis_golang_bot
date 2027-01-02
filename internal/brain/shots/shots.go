@@ -360,7 +360,12 @@ func (s *Shots) Target(w Weapon) int32 {
 	} else {
 		n = s.meter.ShotNeed(s.meterWeapon(w, 0))
 	}
-	ids := s.ShotsFor(w)
+	return s.fit(s.ShotsFor(w), n)
+}
+
+// fit is n shots of the templates ids, at most as many as the weight left under
+// SupplyPolicy.BuyLoad holds as if they came first (the meter's WeightCap).
+func (s *Shots) fit(ids []int32, n int32) int32 {
 	sup := make([]usemeter.Supply, len(ids))
 	for i, id := range ids {
 		sup[i] = usemeter.Supply{Item: id}

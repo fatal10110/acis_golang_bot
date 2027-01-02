@@ -1,6 +1,7 @@
 package workshop
 
 import (
+	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/craftplan"
@@ -53,9 +54,12 @@ func (w *Workshop) craftStep(now time.Time) (Action, bool) {
 }
 
 // ownInput is the planner's input of the craft step: the carried stock alone, the stock request
-// already brought what the spell's crafts take.
+// already brought what the spell's crafts take. The book is without the recipes of the shots the
+// bag holds enough of (shotsFull), so no chain adds to them.
 func (w *Workshop) ownInput(inventory map[int32]int64) craftplan.Input {
-	return w.input(inventory, map[int32]int64{})
+	in := w.input(inventory, map[int32]int64{})
+	in.Book = slices.DeleteFunc(in.Book, func(id int32) bool { return w.shotsFull(in.Recipes[id].Product.ItemID) })
+	return in
 }
 
 // Replan is the make loop's re-plan for the workshop, after a failed roll, a MissingS2S1 or a
