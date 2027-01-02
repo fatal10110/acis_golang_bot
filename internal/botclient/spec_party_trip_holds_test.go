@@ -78,11 +78,16 @@ func TestSpecFollowDeadKeepsItsParty(t *testing.T) {
 		s.feed(botclient.Die{ObjectID: selfID})
 		start := s.now
 		frames := s.followPlay(30*time.Second, false)
+		// Rule "dead" writes nothing of a leave while the bot lies dead: the status
+		// the organizer reads says whether it left.
 		followWantWithdraw(t, frames, start, false)
 		for _, f := range frames {
 			if a, ok := f.p.(botwire.ClientAction); ok {
 				t.Fatalf("dead, clicked %d by rule %q", a.ObjectID, f.rule)
 			}
+		}
+		if left := s.d.Bot().Status().PartyLeft; left != "" {
+			t.Fatalf("adena %d, dead: party left %q, want the member kept", adena, left)
 		}
 	}
 }

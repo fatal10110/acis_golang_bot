@@ -169,15 +169,15 @@ func TestBehindHold(t *testing.T) {
 		r.tick(x, now)
 		r.p.away.held = held
 	}
-	step(far, t0, holdGap)
-	step(far, s(10), holdSameTown)
+	step(far, t0, holdSameTown)
+	step(far, s(10), holdGap)
 	step(near, s(40), holdOnFoot) // from here within reach: not counted
 	step(far, s(140), holdNone)   // a trip planned: no hold
 	step(far, s(200), holdWalkOn)
 	r.tick(far, s(205))
 	line := r.line()
-	if line["trip_held"] != "same_town" || line["trip_held_for"] != "30s" {
-		t.Errorf("trip_held = %v for %v, want same_town for 30s (all: %v)", line["trip_held"], line["trip_held_for"], line)
+	if line["trip_held"] != "gap" || line["trip_held_for"] != "30s" {
+		t.Errorf("trip_held = %v for %v, want gap for 30s (all: %v)", line["trip_held"], line["trip_held_for"], line)
 	}
 
 	// The decision stores its return.
