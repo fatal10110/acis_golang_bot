@@ -289,6 +289,58 @@ bot's brain. No packet is sent and no flag is added.
 - `TestWorkshopInspectionHunt`: the recipe worth, capped and not, and the hunt wants and targets.
 - `TestHandlerMarketGauges`, `TestMarketGauges`: the `market` entry with and without a source.
 
+### What the found-only rule does to spot picks (#1640)
+
+A datapack's 426 items only an unspawned merchant's list names; 313 of them are found only.
+`TestReplayFindsHunt` (`BOT_DATAPACK_XML`, `BOT_THIN_RUN`) picks a spot twice for each solo bot with a
+recipe project at a run's end and each workshop with a "workshop waits" line: wanting only what no list
+names (before #1647), and what `view.Finds` hunts. Both runs below already ran with the rule.
+
+| recipe projects | night 7 (`db26cd5`) | night 8 (`92e72e4`) |
+|---|---|---|
+| solo bots, with more wants, picks moved | 313, 293, 70 | 256, 239, 27 |
+| deaths an hour by the model's die/kill, old to new spot | 0.22 to 0.25 (-0.02..+0.08) | 0.17 to 0.17 (-0.08..+0.07) |
+| deaths an hour of the run's solo stays within 2 levels, both spots | 9 moves: 0.35 to 0.17 | 5 moves: 0.36 to 0.28 |
+| their exp an hour, new less old | +633k (+86k..+1496k) | +261k (-640k..+992k) |
+| their adena an hour, new less old | +213k (-52k..+512k) | +273k (-171k..+716k) |
+| every stay within 8 levels, parties too: deaths an hour, new less old | 21 moves: +0.09 (-0.13..+0.31) | 10 moves: +0.04 (-0.23..+0.31) |
+
+Workshops: 3 of 30 picks move on night 7 (model 1.08 to 0.97) and 2 of 29 on night 8 (1.14 to 0.47),
+with no stay to measure them by. The moved picks are not clearly deadlier on either night, so the hunt
+keeps the rule.
+
+The moves of 2 picks or more, with the deaths an hour of all the run's stays at the old and the new
+spot and their hours ("no stay": nobody stayed there):
+
+| night | picks | move | old spot | new spot |
+|---|---|---|---|---|
+| 7 | 5 | `aden10_2420_43m1` -> `aden27_2518_44m1` | 0.00 (3 h) | 0.79 (29 h) |
+| 7 | 4 | `dion03_2121_24` -> `dion03_2121_20` | 0.00 (2 h) | 0.00 (<0.5 h) |
+| 7 | 4 | `dion18_2021_p08` -> `dion18_2021_11m1` | no stay | no stay |
+| 7 | 4 | `oren21_2220_p23m1` -> `oren21_2220_30m1` | 0.00 (<0.5 h) | 0.00 (4 h) |
+| 7 | 2 | `aden27_2518_44m1` -> `aden27_2418_31m1` | 0.79 (29 h) | 0.21 (42 h) |
+| 7 | 2 | `dion03_2121_28s` -> `dion18_2021_p08` | 0.00 (1 h) | no stay |
+| 7 | 2 | `dion18_2021_23m2` -> `dion18_2021_11m1` | no stay | no stay |
+| 7 | 2 | `innadril08_05` -> `innadril08_22` | no stay | 128.36 (<0.5 h) |
+| 7 | 2 | `innadril13_07` -> `innadril08_12` | 0.21 (9 h) | no stay |
+| 7 | 2 | `schuttgart11_2313_30m1` -> `schuttgart11_2313_15m1` | 0.35 (11 h) | 0.00 (9 h) |
+| 7 | 2 | `giran03_2221_25m1` -> `giran03_2221_27m1` (workshops) | 1.70 (1 h) | 0.00 (<0.5 h) |
+| 8 | 3 | `aden10_2420_43m1` -> `aden10_2420_09m1` | 0.00 (4 h) | 2.00 (<0.5 h) |
+| 8 | 2 | `aden25_2418_16m1` -> `aden27_2518_44m1` | 0.20 (10 h) | 0.24 (25 h) |
+| 8 | 2 | `dion18_2021_p08` -> `dion18_2021_11m1` | no stay | no stay |
+| 8 | 2 | `gludio05_1923_63m1` -> `gludio04_1923_p28m1` | no stay | 0.00 (<0.5 h) |
+
+The commonest move of night 7 goes from a spot with no death in 3 h of stays to one with 0.79 an hour
+over 29 h (on night 8 the same move, 1 pick: 0.00 over 4 h, 0.24 over 25 h). So it goes to more
+measured deaths, on too few hours at the old spot to call it. A figure from under half an hour of
+stays, as the 128.36 and the 2.00, is not a rate to read.
+
+Limits: a project is taken to hold nothing (its recipe's whole chain is lacked), a workshop's scroll
+hunts are left out, the walk is a straight line, each bot picks alone with no other bot holding a
+spot (an empty registry, so no cap moves a pick) and as a reference fighter of its class and level,
+not with its own gear, and bots in a party at the run's end (645 and 708 of those with a project)
+are left out, as a crew's pick is not replayed.
+
 ## DH3: the demand ledger
 
 DH3 (#1056) sums the board's demand into one ledger, follows each item to its source and takes

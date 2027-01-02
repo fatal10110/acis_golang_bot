@@ -196,7 +196,8 @@ Exports added to packages below (names only, each nil-safe and off by `on()`):
     (#1575), the workshop's spot value (`Spots.HuntWants`) and this hunt. It moves what reads the hunt: the spot value at
     `ProjectHuntWeight` (the units a kill it expects times 1.5 times the reference price above the sell price), the loot's
     order (`LootWants`) and the units the market posts on the board (`Units`, `projectPieces`). A project's posted units
-    are not in the bot's own `DemandWants`, so they add no lower spot to its claim. The present brain's
+    are not in the bot's own `DemandWants`, so they add no lower spot to its claim. Its effect on the picks is measured in
+    [demand hunts](../demand-hunts.md#what-the-found-only-rule-does-to-spot-picks-1640). The present brain's
     `projectPlan` still asks `cheapest` alone (PQ11).
 
 ## Pacing and ownership

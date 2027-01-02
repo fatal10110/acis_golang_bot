@@ -105,6 +105,7 @@ func TestDriveCatalogNoPart(t *testing.T) {
 		},
 		"a merchant sells it": func(dp *datapack.Datapack) {
 			dp.NPCs[30001] = datapack.NPC{ID: 30001, Name: "Grocer", Type: "Merchant", Level: 1}
+			dp.Spawnlist.Makers = append(dp.Spawnlist.Makers, &datapack.Maker{Spawns: []datapack.Spawn{{NPCID: 30001, Positions: []datapack.Position{{X: 100}}}}})
 			dp.BuyLists = []datapack.BuyList{{ID: 1, NPCID: 30001, Products: []datapack.Product{{ItemID: partItem, Price: 10}}}}
 		},
 	} {
@@ -276,5 +277,18 @@ func TestDriveReadPartRepublish(t *testing.T) {
 	d.read(src, on, t0.Add(time.Minute))
 	if b := stores.Drive(); b == nil || b.HasPart(partItem) {
 		t.Fatalf("board = %+v, want no part", b)
+	}
+}
+
+// TestDriveCatalogUnspawnedList: a first material that only an unspawned merchant's list names
+// (the Sales Cat's) is sold by nobody, so it is a part to hunt (#1640).
+func TestDriveCatalogUnspawnedList(t *testing.T) {
+	tm, spots := partDataWith(func(dp *datapack.Datapack) {
+		dp.NPCs[31075] = datapack.NPC{ID: 31075, Name: "Sales Cat", Type: "Merchant", Level: 1}
+		dp.BuyLists = []datapack.BuyList{{ID: 5720, NPCID: 31075, Products: []datapack.Product{{ItemID: partItem, Price: 10}}}}
+	})
+	got := buildDriveCatalog(tm, spots, botclient.DefaultDropRates())
+	if len(got) != 1 || got[0].part != partItem {
+		t.Fatalf("catalog = %+v, want the shirt with its part: no spawned merchant sells it", got)
 	}
 }
