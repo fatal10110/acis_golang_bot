@@ -38,6 +38,10 @@ than 2,500 from the leader):
 | a member left after its own raise | 880 | 32 | 3.6 % |
 | the leader picked another spot | 5,473 | 186 | 3.4 % |
 
+For the picks, the background is the same leaders 15 minutes before or after one, still leading and
+with no pick within 5 minutes: 122 of 5,235, 2.3 %. A pick is followed by a far death about 1.5
+times as often as that.
+
 The first rate is partly by definition (a far death needs a leader that went far). A control that is
 not: leaders raised in their party, any member death within 300 s, by whether the leader then left.
 It left: 165 of 438 (38 %), a `behind` death in 93. It stayed: 18 of 84 (21 %), a `behind` death in
@@ -52,17 +56,21 @@ works from a pack: 20 of 1,798 raised bots that left by scroll died within 25 s.
 
 ## The change
 
-A join member whose bot leader teleports, in its sight, to the town the member's own Scroll of Escape
-lands in, reads that scroll at once, under attack or not (death's rule `leave`, the one the raised
-leader left by; `party/leftbehind.go`). It covers both town rows above, 165 of the 614 `behind`
-deaths, 155 of the 518 far ones. It writes `bot: leaving after its leader`.
+A join member whose bot leader teleports, in its sight, to where the member's own Scroll of Escape
+goes reads that scroll at once, under attack or not (death's rule `leave`, the one the raised leader
+left by; `party/leftbehind.go`). That is a landing in the town the scroll takes it to, or at one of
+the restart places it may land in: the server draws one, many lie more than 3,000 from the town's
+gatekeeper, and Rune's lie by two of them. It writes `bot: leaving after its leader`. The two town
+rows above, 165 of the 614 `behind` deaths and 155 of the 518 far ones, are the most it can reach:
+the log records no landing, nor whether the member had a scroll or karma.
 
-Not for a member on a gatekeeper trip, one with karma or in a combat zone, one already on its way out
-after its own raise, one with no scroll, or one within 3,000 of the landing. A member of a player's
-party is as before (#941). With the recall under way it holds the fight rules, as the raised bot does.
-A scroll cut or gone nowhere, or the leader back in sight, ends it. A member with an attacker one is
-the common case (half the members that died 25 to 200 s after a leader's scroll, near its place, had
-one), so the condition is not the raised bot's pack.
+Not for a member on a gatekeeper trip, one already in a town, one with karma or in a combat zone, one
+already on its way out after its own raise, or one with no scroll. A member of a player's party is as
+before (#941). With the recall under way it holds the fight rules, as the raised bot does. A scroll
+cut or gone nowhere, or the leader back in sight, ends it; a member that was raised and had not set
+out then gets clear of a pack as before. A member with an attacker on it is the common case (half
+the members that died 25 to 200 s after a leader's scroll, near its place, had one), so the condition
+is not the raised bot's pack.
 
 No leader waits, so no party stands still: the leader's time at its spot is unchanged. The costs are
 one scroll a member a departure, and that the member no longer starts the supply trip a teleported
@@ -75,9 +83,11 @@ leader's line: the most the change can take from that row on a night like this o
 ## Not changed
 
 - **A leader that waits before it leaves for a spot.** A pick is followed by a far death in 3.4 % of
-  cases, at the level of any five minutes of a party. A 1 min hold on each of 5,473 picks costs up to
-  91 leader-hours a night for 186 deaths, and of the far deaths after a pick few lie between the old
-  spot and the new one: the member is elsewhere already.
+  cases against 2.3 % away from one. A 1 min hold on each of 5,473 picks costs up to 91 leader-hours
+  a night, for the 186 picks a far death followed. Of the 142 far deaths after a pick that moved the
+  party more than 2,500 (between the makers' centres), 27 lie within 2,500 of the old spot, 11 more
+  between the two and 13 by the new one; 91 are more than 2,500 from the line between them, so the
+  member was elsewhere already.
 - **The walk of a joining member**: see [party-follow](new-brain/party-follow.md).
 
 ## What the next run tells

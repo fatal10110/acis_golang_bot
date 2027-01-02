@@ -4,13 +4,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fatal10110/acis_golang/shared/model/location"
+	"github.com/fatal10110/acis_golang/shared/model/restart"
+	"github.com/fatal10110/acis_golang/shared/model/travel"
+	"github.com/fatal10110/acis_golang/shared/model/zone"
+
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
 
 // The specs of a member left behind by its leader's recall (#1732,
 // docs/party-member-deaths.md), the new brain's: a join member of a bot party
-// whose leader teleports to the member's own town reads its Scroll of Escape at
+// whose leader teleports to where the member's Scroll of Escape goes reads it at
 // once.
 
 func init() {
@@ -20,21 +26,77 @@ func init() {
 		TestSpecLeftMemberKeepsItsRecallUnderWay,
 		TestSpecLeftMemberStaysWithALeaderBack,
 		TestSpecLeftMemberLeavesItsGatekeeperTrip,
+		TestSpecLeftMemberKeepsItsRaisedWayOut,
+		TestSpecLeftMemberReadsItsScrollAfterAFarLanding,
+		TestSpecLeftMemberWalksNowhereOnACutCast,
 	)
 }
 
-// leftTown is the one town of the specs' map: 9000 east of followHome.
-var leftTown = botclient.Point{X: 10000, Y: 2000}
+// leftTown is the town of followHome's restart region, 9000 east of it, and
+// leftOtherTown a second town, outside that zone.
+var (
+	leftTown      = botclient.Point{X: 10000, Y: 2000}
+	leftOtherTown = botclient.Point{X: 10000, Y: 20000}
+)
 
-// leftLanding is where a leader that recalled lands, in leftTown.
-var leftLanding = botclient.Point{X: leftTown.X - 200, Y: leftTown.Y}
+// Where a leader that recalled lands: leftLanding in leftTown's circle,
+// leftZoneLanding in its zone past the circle, and the places of the region's
+// restart point, one past the circle and one by leftOtherTown's gatekeeper.
+var (
+	leftLanding     = botclient.Point{X: leftTown.X - 200, Y: leftTown.Y}
+	leftZoneLanding = botclient.Point{X: leftTown.X, Y: leftTown.Y + 3800}
+	leftNearPlace   = botclient.Point{X: leftTown.X + 100, Y: leftTown.Y}
+	leftFarPlace    = botclient.Point{X: leftTown.X - 4000, Y: leftTown.Y}
+	leftRunePlace   = botclient.Point{X: leftOtherTown.X, Y: leftOtherTown.Y - 300}
+)
+
+// leftZone is leftTown's zone, which reaches past the circle northwards.
+func leftZone() datapack.Zone {
+	form, err := zone.NewCuboid(int(leftTown.X)-1000, int(leftTown.X)+1000, int(leftTown.Y)-500, int(leftTown.Y)+4000, -1000, 1000)
+	if err != nil {
+		panic(err)
+	}
+	z, err := datapack.NewZone(form)
+	if err != nil {
+		panic(err)
+	}
+	return z
+}
+
+// leftMap is the two towns, the zone of leftTown and the restart point of
+// followHome's map region: as Rune Township's, its places lie by two gatekeepers,
+// most of them by leftTown's.
+func leftMap() *botclient.TravelMap {
+	npcs := map[int32]datapack.NPC{packNPC: {ID: packNPC, Type: "Monster", Level: 5, AggroRange: 500}}
+	teleports := travel.TeleportTable{}
+	var keepers []datapack.Spawn
+	for i, at := range []botclient.Point{leftTown, leftOtherTown} {
+		keeper := int32(30006 + i)
+		npcs[keeper] = datapack.NPC{ID: keeper, Type: "Gatekeeper"}
+		teleports[int(keeper)] = []travel.Teleport{{Kind: travel.KindStandard, PriceID: 57, PriceCount: 1000, Location: location.Location{X: 100000}}}
+		keepers = append(keepers, datapack.Spawn{NPCID: keeper, Positions: []datapack.Position{{X: at.X, Y: at.Y}}})
+	}
+	var places []location.Location
+	for _, p := range []botclient.Point{leftNearPlace, leftFarPlace, leftRunePlace} {
+		places = append(places, location.Location{X: int(p.X), Y: int(p.Y)})
+	}
+	return botclient.NewTravelMap(&datapack.Datapack{
+		NPCs:      npcs,
+		Spawnlist: &datapack.Spawnlist{Makers: []*datapack.Maker{{Name: "town", Spawns: keepers}}},
+		Teleports: teleports,
+		Zones:     datapack.Zones{Towns: []datapack.Zone{leftZone()}},
+		Restarts: &restart.Table{Points: []restart.Point{{
+			Name: "left_town", MapRegions: []location.Point{{X: 20, Y: 18}}, Points: places,
+		}}},
+	}, botclient.SupplyConfig{})
+}
 
 const leftMessage = "bot: leaving after its leader"
 
 func leftConfig(t *testing.T) botclient.BrainConfig {
 	t.Helper()
 	cfg := followSlot(specConfig(), 200)
-	cfg.Travel = packConfigTowns(leftTown).Travel
+	cfg.Travel = leftMap()
 	cfg.Nav = botclient.FixtureFlatNav(t, followHome, followAt(100, 0), leftTown, leftLanding)
 	return cfg
 }
@@ -124,10 +186,131 @@ func TestSpecLeftMemberReadsItsScroll(t *testing.T) {
 
 // Features: death, party.
 //
+// A member reads its scroll after a leader that landed anywhere its scroll may
+// land it: in the zone of its town past the circle, or at a place of its restart
+// region, past the circle or by another town's gatekeeper.
+func TestSpecLeftMemberReadsItsScrollAfterAFarLanding(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		land botclient.Point
+	}{
+		{name: "in the town zone past the circle", land: leftZoneLanding},
+		{name: "a restart place past the circle", land: leftFarPlace},
+		{name: "a restart place by another town", land: botclient.Point{X: leftRunePlace.X + 20, Y: leftRunePlace.Y - 20}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			l := leftMember(t, leftConfig(t), followHome, 0, carriesEscape...)
+			l.leaderRecalls(tt.land)
+			l.want(5*time.Second, "leave", botwire.ClientUseItem{ObjectID: packScroll})
+		})
+	}
+}
+
+// Features: death, party.
+//
+// A member raised beside a pack, not yet overrun, keeps its own way out when its
+// leader recalls: with no scroll, or its cast after the leader cut, it walks
+// clear once it is overrun, and with the leader back it reads the scroll then.
+func TestSpecLeftMemberKeepsItsRaisedWayOut(t *testing.T) {
+	// raised is a member raised beside two monsters with its leader near, which
+	// are not too many for the two of them.
+	raised := func(t *testing.T, carried ...botclient.Event) *logged {
+		t.Helper()
+		l := leftMember(t, leftConfig(t), followHome, 0, carried...)
+		l.feed(sessionDie(true), botclient.ConfirmDlg{MessageID: packRaiseID, Name: passerName, RequesterID: passerID})
+		l.want(5*time.Second, "dead", botwire.ClientDlgAnswer{MessageID: packRaiseID, Accept: true, RequesterID: passerID})
+		l.feed(packOf(0x20000001, 2, followHome)...)
+		l.feed(botclient.Revive{ObjectID: selfID}, vitals(70, 100))
+		if _, leaves := l.escapes(time.Second); leaves != 0 {
+			t.Fatalf("%d frames of rule leave beside its leader", leaves)
+		}
+		return l
+	}
+	cast := botclient.MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: packEscape, HitTime: packEscapeCast}
+	walks := func(l *logged) {
+		l.t.Helper()
+		if _, leaves := l.escapes(5 * time.Second); leaves == 0 {
+			l.t.Fatal("no walk clear of the pack")
+		}
+		l.leftBy("walk", 2, 0)
+	}
+	t.Run("no scroll", func(t *testing.T) {
+		l := raised(t)
+		l.leaderRecalls(leftLanding)
+		walks(l)
+		if got := l.records(leftMessage); len(got) != 0 {
+			t.Fatalf("records %v", got)
+		}
+	})
+	// The cut cast comes late too: the time gone after the leader is not of the
+	// raised bot's window to set out in.
+	for _, tt := range []struct {
+		name string
+		wait time.Duration
+	}{{name: "cast cut"}, {name: "cast cut late", wait: 285 * time.Second}} {
+		t.Run(tt.name, func(t *testing.T) {
+			l := raised(t, carriesEscape...)
+			l.played(tt.wait)
+			l.leaderRecalls(leftLanding)
+			l.want(5*time.Second, "leave", botwire.ClientUseItem{ObjectID: packScroll})
+			l.feed(cast)
+			l.played(15 * time.Second)
+			l.feed(botclient.MagicSkillCanceled{CasterID: selfID})
+			walks(l)
+		})
+	}
+	back := followLeader()
+	back.Pos = followAt(100, 0)
+	third := monster(0x20000003, packNPC, followAt(100, 80))
+	t.Run("leader back", func(t *testing.T) {
+		l := raised(t, carriesEscape...)
+		// A cast of its own holds the read back.
+		l.feed(botclient.MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: raiseSkill, HitTime: 6 * time.Second})
+		l.leaderRecalls(leftLanding)
+		l.feed(back, third)
+		l.want(15*time.Second, "leave", botwire.ClientUseItem{ObjectID: packScroll})
+		l.leftBy("scroll", 3, 1)
+	})
+	t.Run("leader back before the cast starts", func(t *testing.T) {
+		l := raised(t, carriesEscape...)
+		l.leaderRecalls(leftLanding)
+		l.want(5*time.Second, "leave", botwire.ClientUseItem{ObjectID: packScroll})
+		// The scroll asked holds the fight rules, as before the leader came back:
+		// a skill or a run sent now would drop it.
+		hit := botclient.Attack{AttackerID: 0x20000001, Hits: []botclient.AttackHit{{TargetID: selfID, Damage: 5}}}
+		l.feed(back, botclient.AutoAttackStart{ObjectID: selfID}, vitals(10, 100), hit)
+		for range 5 {
+			if got := l.played(2 * time.Second); len(got) != 0 {
+				t.Fatalf("%d frames before the recall's cast, the first of rule %q", len(got), got[0].Rule)
+			}
+			l.feed(hit)
+		}
+	})
+}
+
+// Features: death, party.
+//
+// A member that never was raised walks nowhere after its leader once its cast is
+// cut: rule "follow" walks it.
+func TestSpecLeftMemberWalksNowhereOnACutCast(t *testing.T) {
+	l := leftMember(t, leftConfig(t), followHome, 0, carriesEscape...)
+	l.feed(packOf(0x20000001, 3, followHome)...)
+	l.leaderRecalls(leftLanding)
+	l.want(5*time.Second, "leave", botwire.ClientUseItem{ObjectID: packScroll})
+	l.feed(botclient.MagicSkillUse{CasterID: selfID, TargetID: selfID, SkillID: packEscape, HitTime: packEscapeCast},
+		botclient.MagicSkillCanceled{CasterID: selfID})
+	if _, leaves := l.escapes(30 * time.Second); leaves != 0 {
+		t.Fatalf("%d frames of rule leave", leaves)
+	}
+}
+
+// Features: death, party.
+//
 // A member reads no scroll after a leader it does not get to by it, or that is
 // no leader of its bot party, and none where a raised bot reads none.
 func TestSpecLeftMemberStaysPut(t *testing.T) {
 	away := botclient.Point{X: 40000, Y: 2000}
+	byOther := botclient.Point{X: leftOtherTown.X - 500, Y: leftOtherTown.Y}
 	for _, tt := range []struct {
 		name   string
 		config func(*botclient.BrainConfig)
@@ -138,7 +321,8 @@ func TestSpecLeftMemberStaysPut(t *testing.T) {
 		land   botclient.Point
 	}{
 		{name: "no scroll", at: followHome, land: leftLanding},
-		{name: "the leader lands in another town", at: followHome, scroll: true, land: away},
+		{name: "the leader lands in the field", at: followHome, scroll: true, land: away},
+		{name: "the leader lands in another town", at: followHome, scroll: true, land: byOther},
 		{name: "already in the leader's town", at: botclient.Point{X: leftTown.X - 1200, Y: leftTown.Y}, scroll: true, land: leftLanding},
 		{name: "karma", at: followHome, karma: 100, scroll: true, land: leftLanding},
 		{

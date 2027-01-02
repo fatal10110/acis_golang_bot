@@ -13,8 +13,8 @@ import (
 // raised where it fell stood there until the monsters killed it again: the spot
 // pick waits for the combat stance to end, a party member never picks, and every
 // rule that moves it ranks below the fight rules. Its party members beside it
-// stayed in the same pack once it had gone, so a member whose leader left for the
-// member's own town goes after it the same way (#1732,
+// stayed in the same pack once it had gone, so a member whose leader left for where
+// the member's own scroll goes, goes after it the same way (#1732,
 // docs/party-member-deaths.md).
 
 const (
@@ -43,6 +43,9 @@ type risen struct {
 	// after is set for a member going after its leader: it reads its scroll
 	// whatever stands about it, and never walks (rule "follow" does).
 	after bool
+	// was is the raised life the going after took over, not yet set out, zero
+	// for none: it goes on once the going after ends (endAfter).
+	was wasRaised
 	// at is when it was raised, or its leader left, from where.
 	at   time.Time
 	from botclient.Point
@@ -53,6 +56,12 @@ type risen struct {
 	// once one it read took it nowhere or had its cast cut: it walks from there.
 	asked time.Time
 	spent bool
+}
+
+// wasRaised is a raised life that has not set out yet: when it rose, and where.
+type wasRaised struct {
+	at   time.Time
+	from botclient.Point
 }
 
 // The means a raised bot gets clear by, the "means" of its INFO record.
@@ -76,8 +85,9 @@ const (
 //
 // A member going after its leader (goAfter) reads its scroll at once, with
 // monsters about or none: it does not stay to fight for a party that has gone. With
-// no scroll, or one cast cut or gone nowhere, the later rules keep the turn and
-// rule "follow" walks it. The leader back in sight, or its loss over, ends it.
+// the scroll gone, or one cast cut or gone nowhere, or the leader back in sight or
+// its loss over, the going after ends: a raised life it took over goes on, else the
+// later rules keep the turn and rule "follow" walks it.
 //
 // Pacing: one UseItem (the server's cast, then the item's reuse; a repeat only
 // after escapeRetry with no cast running, and then it walks), else one walker
@@ -88,11 +98,13 @@ func (d *Death) Leave(now time.Time) (Action, bool) {
 	}
 	r, s := &d.risen, &d.w.Self
 	if r.after && (d.lead.Lost.IsZero() || d.lead.Seen) {
-		d.risen = risen{}
-		return Action{}, false
+		return d.endAfter(now)
 	}
 	p := s.Position(now)
 	if dist2(p, r.from) > raisedClear*raisedClear || r.means == "" && now.Sub(r.at) >= raisedWindow {
+		if r.after {
+			return d.endAfter(now)
+		}
 		d.risen = risen{}
 		return Action{}, false
 	}
@@ -118,8 +130,7 @@ func (d *Death) Leave(now time.Time) (Action, bool) {
 		}
 	}
 	if r.after {
-		d.risen = risen{}
-		return Action{}, false
+		return d.endAfter(now)
 	}
 	var town *botclient.Point
 	if d.nearestTown != nil {
@@ -136,6 +147,20 @@ func (d *Death) Leave(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	return a, true
+}
+
+// endAfter ends the going after its leader, and goes on with the raised life it
+// took over, if any, in the same decision. The time gone after does not count
+// against raisedWindow. A scroll read is carried over: one still casting holds the
+// later rules, and one spent leaves the walk.
+func (d *Death) endAfter(now time.Time) (Action, bool) {
+	r := d.risen
+	if r.was.at.IsZero() {
+		d.risen = risen{}
+		return Action{}, false
+	}
+	d.risen = risen{on: true, at: r.was.at.Add(now.Sub(r.at)), from: r.was.from, asked: r.asked, spent: r.spent}
+	return d.Leave(now)
 }
 
 // CastCut is the handler "raisedCut": the bot's own cast stopped before it hit
@@ -162,13 +187,18 @@ func (d *Death) Warped(e facts.OwnWarp, _ time.Time) {
 // its own Scroll of Escape follows (Hooks.FollowsHome), under attack as not: a
 // raised leader reads its scroll beside a pack, and a member that stayed in it died
 // there (#1732). A bot with karma, in a combat zone or already on its way out is
-// left as it is. Off: nothing.
+// left as it is; a raised life not yet set out is kept for after (endAfter), which
+// a member with no scroll comes to at once. Off: nothing.
 func (d *Death) goAfter(landing botclient.Point, now time.Time) {
 	if d.risen.means != "" || d.w.Self.Karma > 0 || d.combatZone ||
 		d.hooks.FollowsHome == nil || !d.hooks.FollowsHome(landing, now) {
 		return
 	}
-	d.risen = risen{on: true, after: true, at: now, from: d.w.Self.Position(now)}
+	was := d.risen.was
+	if d.risen.on && !d.risen.after {
+		was = wasRaised{at: d.risen.at, from: d.risen.from}
+	}
+	d.risen = risen{on: true, after: true, was: was, at: now, from: d.w.Self.Position(now)}
 }
 
 // setOut notes that the bot gets clear by means, and writes the INFO record of it
