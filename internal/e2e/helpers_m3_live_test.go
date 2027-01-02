@@ -25,6 +25,9 @@ const (
 	// soulshotNG is Soulshot: No Grade; the human fighter's starting
 	// Squire's Sword (2369, equipped) takes one per hit.
 	soulshotNG int32 = 1835
+	// beginnerSoulshot is Soulshot: No Grade for Beginners, what a new
+	// character carries: a bot shoots these before soulshotNG.
+	beginnerSoulshot int32 = 5789
 	// wolf is Wolf, a level 4 monster (68 HP) of the Warrior AI: it attacks
 	// no one on sight (script/ai/warrior/base.go), only whoever hits it.
 	wolf int32 = 20120
