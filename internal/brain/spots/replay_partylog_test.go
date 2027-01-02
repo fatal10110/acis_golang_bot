@@ -387,6 +387,9 @@ type arm struct {
 	low bool
 	// raw leaves the model uncalibrated.
 	raw bool
+	// learnable has the party's crew read the class trees without the heals a bot cannot learn
+	// (#1766); the leader's own model and the calibration read the shipped ones.
+	learnable bool
 }
 
 // refuses reports whether the arm bars a spot whose highest monster is top to a leader of level:
