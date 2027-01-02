@@ -18,33 +18,42 @@ import (
 const scrollOfEscape int32 = 736
 
 // EscapeTown is the town a Scroll of Escape, or a restart, takes the bot
-// standing at at to: the travel town by the places of the restart point the
-// server resolves there (restart.Table.CalculatedPoint: a restart area's point
-// for the race of the class played, else the map region's, a point banning the
-// race the character was created as redirecting). Karma picks another list of
-// the same point, not another point. A position with no restart point, or a
-// travel map without them, answers the nearest town; the siege and clan hall
-// restart points are the server's own state, which the bot does not know. Nil
-// without a travel map or towns.
+// standing at at to (#1077): the travel town by the places it may land in
+// (LandingPlaces). A position with none answers the nearest town. Nil without a
+// travel map or towns.
 func (t *Trip) EscapeTown(at Point) *Point {
 	if !t.on() {
 		return nil
 	}
-	if m := t.d.Cfg.Travel; m != nil {
-		s := &t.d.World.Self
-		created := actorplayer.Race(s.Race)
-		played := created
-		if race, ok := datapack.ClassRace(s.ClassID); ok {
-			played = actorplayer.Race(race)
-		}
-		loc := location.Location{X: int(at.X), Y: int(at.Y), Z: int(at.Z)}
-		if places, ok := m.RestartPlaces(loc, played, created); ok {
-			if town := t.landingTown(places); town != nil {
-				return town
-			}
+	if places, ok := t.LandingPlaces(at); ok {
+		if town := t.landingTown(places); town != nil {
+			return town
 		}
 	}
 	return t.nearestTown(at)
+}
+
+// LandingPlaces are the places a Scroll of Escape, or a restart, lands the bot
+// standing at at in: the server draws one of the places of the restart point it
+// resolves there (restart.Table.CalculatedPoint: a restart area's point for the
+// race of the class played, else the map region's, a point banning the race the
+// character was created as redirecting). Karma picks another list of the same
+// point, not another point, and the list here is the one without. False for a
+// position with no restart point, a travel map without them, or trip off; the
+// siege and clan hall restart points are the server's own state, which the bot
+// does not know.
+func (t *Trip) LandingPlaces(at Point) ([]location.Location, bool) {
+	if !t.on() || t.d.Cfg.Travel == nil {
+		return nil, false
+	}
+	s := &t.d.World.Self
+	created := actorplayer.Race(s.Race)
+	played := created
+	if race, ok := datapack.ClassRace(s.ClassID); ok {
+		played = actorplayer.Race(race)
+	}
+	loc := location.Location{X: int(at.X), Y: int(at.Y), Z: int(at.Z)}
+	return t.d.Cfg.Travel.RestartPlaces(loc, played, created)
 }
 
 // landingTown is the town nearest the most of places, the first of them on a

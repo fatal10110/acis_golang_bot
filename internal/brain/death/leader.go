@@ -163,6 +163,7 @@ func (d *Death) Event(ev botclient.Event, now time.Time) {
 			v.Home, v.Refused = true, false
 		case e.ObjectID == v.ID && v.ID != 0 && !e.Fast && v.Lost.IsZero():
 			v.Lost, v.Teleported, v.Seen, v.Landing = now, true, false, e.Pos
+			d.goAfter(e.Pos, now)
 		}
 	case botclient.CharInfo:
 		if e.ObjectID == v.ID && v.Teleported {
