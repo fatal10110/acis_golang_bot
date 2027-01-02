@@ -221,7 +221,7 @@ func wireDown(b *Brain, pt *party.Party) {
 	if h := peek[*death.Death](b, "death").Hooks(); h != nil {
 		h.Crew, h.PartyTrip, h.ClearJoin = pt.Crew, pt.PartyTrip, pt.ClearJoin
 		h.ChaseRecall, h.RecallAfterLeader, h.LeaderReported = pt.ChaseRecall, pt.RecallAfterLeader, pt.LeaderReported
-		h.MemberWalk = pt.MemberDeath
+		h.MemberWalk, h.FollowsHome = pt.MemberDeath, pt.FollowsHome
 	}
 	if h := peek[*status.Status](b, "status").Hooks(); h != nil {
 		h.Stranded, h.Carried, h.CarryTrip, h.PartyCall = pt.Stranded, pt.Carried, pt.CarryTrip, pt.Call

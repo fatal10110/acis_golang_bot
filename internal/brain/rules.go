@@ -76,6 +76,7 @@ func NewRuleNames() []string { return []string{"leave"} }
 // combat, by a raise skill or, with no raise skill, a resurrection scroll
 // (ruleRaise), right after "heal" so a living member's heal goes first;
 // "leave" gets a bot raised where it fell clear of the monsters there (#1701),
+// and a member after a leader that recalled without it (#1732),
 // after "raise" so it raises first and ahead of every fight rule; it is the new
 // brain's alone (NewRuleNames);
 // "assist" (a monster hitting a party mate, then the leader's target),
