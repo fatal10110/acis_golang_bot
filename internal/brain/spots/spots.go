@@ -107,6 +107,9 @@ type Hooks struct {
 	// walking reach (trip's LowerTrip, #1425), taking the onward count the bot had:
 	// false.
 	LowerTrip func(here walk.NavPoint, now time.Time, onward int) bool
+	// SpotTrip takes the gatekeeper to spot i, claimed for a want, where that costs less than the
+	// walk from here (trip's SpotTrip, #1769): none, the claim is walked.
+	SpotTrip func(here walk.NavPoint, now time.Time, i int) bool
 	// PlanTrip plans the gatekeeper trip when the pick found no spot (trip's
 	// planTrip); full is set for a leader that holds none of its band's. Nothing
 	// is planned. TripActive reports whether a trip is under way, Onward is the

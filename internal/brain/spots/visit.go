@@ -60,8 +60,12 @@ type visit struct {
 	// spots of the route of any death on the way, which a leader of bot members reads
 	// risky when they are near its level (routeRisk); killer is the monster of the death
 	// NoteDeath noted last.
-	route  routePass
-	way    []int
+	route routePass
+	way   []int
+	// byGate is set while the walk way was read on is to be replaced by a gatekeeper's
+	// (#1769): the trip's landing drops way, and a trip that never teleports leaves it,
+	// the bot walking there after all.
+	byGate bool
 	hazard kit.Holds[int]
 	wide   kit.Holds[int]
 	killer killer

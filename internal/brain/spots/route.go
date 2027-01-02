@@ -352,7 +352,7 @@ func (s *Spots) routeHere(now time.Time) (walk.NavPoint, bool) {
 // death on the way teaches the bot about (learnRoute): none for a claim not asked.
 func (s *Spots) setWay(c *farRoute, asked bool) {
 	v := &s.visit
-	v.way = v.way[:0]
+	v.way, v.byGate = v.way[:0], false
 	if !asked {
 		return
 	}

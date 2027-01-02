@@ -78,6 +78,8 @@ type Query struct {
 	// run within TravelPolicy.Gap of the last trip.
 	MaxHops int
 	NoGap   bool
+	// Under, when positive, is the cost the path must come under (SpotTrip: the walk's own).
+	Under float64
 	// Budget is the most the path's fares may sum to, set by PlanQuery.
 	Budget int32
 }
@@ -256,17 +258,12 @@ func (t *Trip) SearchPath(here walk.NavPoint, now time.Time, q Query) (Label, bo
 	if !t.on() || t.d.Cfg.Travel == nil || t.d.Walker == nil || t.d.Spots == nil {
 		return Label{}, false
 	}
-	m, p, s := t.d.Cfg.Travel, &t.d.Persona.Travel, &t.d.World.Self
+	m := t.d.Cfg.Travel
 	maxHops := math.MaxInt
 	if q.MaxHops > 0 {
 		maxHops = q.MaxHops
 	}
 	budget := q.Budget
-	speed := float64(max(s.RunSpeed, s.WalkSpeed))
-	if speed <= 0 {
-		speed = searchSpeed
-	}
-	walkCost := func(d float64) float64 { return d / speed * float64(p.SecondPrice) }
 	reach := int64(t.d.Persona.Spots.MaxTravel) * int64(t.d.Persona.Spots.MaxTravel)
 	type located struct {
 		p  walk.NavPoint
@@ -281,6 +278,9 @@ func (t *Trip) SearchPath(here walk.NavPoint, now time.Time, q Query) (Label, bo
 		labels := make(map[Key][]Label)
 		open := []Label{{Key: Key{Kind: KindHere}, Place: here, GK: -1}}
 		push := func(l Label) {
+			if q.Under > 0 && l.Cost >= q.Under {
+				return
+			}
 			for _, o := range labels[l.Key] {
 				if o.Cost <= l.Cost && o.Price <= l.Price && o.Hops <= l.Hops {
 					return
@@ -356,11 +356,11 @@ func (t *Trip) SearchPath(here walk.NavPoint, now time.Time, q Query) (Label, bo
 					continue
 				}
 				if d, ok := t.d.Spots.NavDistance(l.Place, at.p); ok && (q.GateWalk == nil || q.GateWalk(l.Place, at.p)) {
-					push(Label{Key: Key{Kind: KindGatekeeper, I: gi}, Place: at.p, Cost: l.Cost + walkCost(d), Price: l.Price, Hops: l.Hops, GK: l.GK, Dest: l.Dest})
+					push(Label{Key: Key{Kind: KindGatekeeper, I: gi}, Place: at.p, Cost: l.Cost + t.walkCost(d), Price: l.Price, Hops: l.Hops, GK: l.GK, Dest: l.Dest})
 				}
 			}
 			if l.Key.Kind == KindDestination && q.Towns == nil && q.Landing == nil {
-				t.spotWalks(l, reach, walkCost, now, fits, push)
+				t.spotWalks(l, reach, now, fits, push)
 			}
 		}
 	}
@@ -373,7 +373,7 @@ func (t *Trip) SearchPath(here walk.NavPoint, now time.Time, q Query) (Label, bo
 // weight under the cap first; StarterTrip's: a starter spot) and lie in its
 // SCC. fits is the pack-fight model, so it is asked only of the spots within
 // reach, after the cheap checks.
-func (t *Trip) spotWalks(l Label, reach int64, walkCost func(float64) float64, now time.Time, fits func(int) bool, push func(Label)) {
+func (t *Trip) spotWalks(l Label, reach int64, now time.Time, fits func(int) bool, push func(Label)) {
 	r := t.d.Cfg.Spots
 	for i := range r.Len() {
 		sp := &r.Spots()[i]
@@ -385,9 +385,20 @@ func (t *Trip) spotWalks(l Label, reach int64, walkCost func(float64) float64, n
 			continue
 		}
 		if d, ok := t.d.Spots.NavDistance(l.Place, at); ok {
-			push(Label{Key: Key{Kind: KindSpot, I: i}, Place: at, Cost: l.Cost + walkCost(d), Price: l.Price, Hops: l.Hops, GK: l.GK, Dest: l.Dest})
+			push(Label{Key: Key{Kind: KindSpot, I: i}, Place: at, Cost: l.Cost + t.walkCost(d), Price: l.Price, Hops: l.Hops, GK: l.GK, Dest: l.Dest})
 		}
 	}
+}
+
+// walkCost is what a walk of d costs a trip: its time at the bot's speed, at TravelPolicy.SecondPrice
+// a second.
+func (t *Trip) walkCost(d float64) float64 {
+	s := &t.d.World.Self
+	speed := float64(max(s.RunSpeed, s.WalkSpeed))
+	if speed <= 0 {
+		speed = searchSpeed
+	}
+	return d / speed * float64(t.d.Persona.Travel.SecondPrice)
 }
 
 // horizontal2 is the squared distance on the X/Y plane between a and b.

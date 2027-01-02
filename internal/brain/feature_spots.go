@@ -61,5 +61,5 @@ func wireSpots(b *Brain) {
 			s.Died(now)
 		}
 	})
-	handleKind(b, "spotArrived", func(facts.OwnWarp, time.Time) { s.Warped() })
+	handleKind(b, "spotArrived", func(e facts.OwnWarp, _ time.Time) { s.Warped(e) })
 }
