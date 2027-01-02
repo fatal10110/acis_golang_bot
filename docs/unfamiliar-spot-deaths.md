@@ -1717,7 +1717,7 @@ death, at a spot with an early death. The claim kind is that of the last `spots:
 
 One change was replayed: a demand claim asks that the mean reading leave the bot N kills before it dies.
 The stays it is aimed at, the demand stays under 5 die/kill, are 5 to 7 % of the demand stays and hold 3 in
-10 of their deaths (188 of 614 on night 7, 105 of 368 on night 6), though they pass the fit (margin 2) and
+10 of their deaths (188 of 613 on night 7, 105 of 368 on night 6), though they pass the fit (margin 2) and
 `ReadAdded`.
 
 `TestReplayDemandKills` (`internal/brain/spots/replay_demand_test.go`). For each stay the floor refuses,
@@ -1735,12 +1735,12 @@ other stays hold at the stay's start are taken as a claim takes them. The two pi
 | 7 | 4 | 299 / 98 | 38 | 10 | 168 / 20 | 10.6 to 9.6 | 29.9 to 12.1 |
 | 7 | 5 | 660 / 188 | 60 | 17 | 362 / 59 | 28.6 to 23.9 | 62.6 to 28.8 |
 | 7 | 6 | 966 / 242 | 77 | 34 | 560 / 91 | 47.3 to 36.1 | 87.6 to 42.3 |
-| 7 | 8 | 1652 / 316 | 52 | 112 | 995 / 169 | 85.2 to 62.0 | 131.0 to 73.8 |
+| 7 | 8 | 1650 / 315 | 52 | 112 | 995 / 169 | 85.2 to 62.0 | 131.0 to 73.8 |
 | 6 | 3.5 | 77 / 31 | 8 | 3 | 42 / 6 | 2.9 to 1.7 | 8.4 to 4.1 |
 | 6 | 4 | 150 / 67 | 15 | 5 | 84 / 12 | 5.5 to 3.3 | 15.8 to 7.8 |
 | 6 | 5 | 332 / 105 | 21 | 10 | 170 / 30 | 14.1 to 12.8 | 28.0 to 14.8 |
 | 6 | 6 | 514 / 144 | 16 | 22 | 273 / 58 | 29.6 to 36.2 | 45.2 to 27.3 |
-| 6 | 8 | 883 / 177 | -21 | 69 | 478 / 102 | 60.2 to 49.2 | 64.7 to 47.6 |
+| 6 | 8 | 884 / 177 | -21 | 69 | 478 / 102 | 60.2 to 49.2 | 64.7 to 47.6 |
 
 - **The record does not bear the reading out.** At N = 5 it saves 4.7 deaths on night 7 and 1.3 on night 6,
   where the reading says 34 and 13 for the same stays. No N saves clearly by both on both nights: at 8 the
@@ -1756,6 +1756,10 @@ other stays hold at the stay's start are taken as a claim takes them. The two pi
   spots: the control picks the spot the bot farmed in only 77 of 660 and 34 of 332 stays at N = 5. The
   record mixes classes and gear. Leaving every held spot out changes the figures by less than a death (a
   claim takes a spot no bot holds first). A split run would settle it.
+- **Rerun (#1750):** the figures of this subsection are those of main at 5294695, where an unquoted
+  `answer=refused` line no longer counts as the claim of a stay. The demand stays went from 10,063 to 10,061
+  on night 7 and from 6,130 to 6,132 on night 6; no conclusion changed. The early deaths and "What the reading
+  misses" above also go by a stay's claim line: no test prints them, and they were not recomputed.
 - **Open on #1572:** the early deaths, the deaths at demand spots over 5 kills (the larger part), and the
   one attacker the reading takes.
 
