@@ -52,6 +52,9 @@ type FollowDeps struct {
 	// Log is the bot's logger (the raise's "raise held" records, the trip to the
 	// leader's town); nil logs nothing.
 	Log *slog.Logger
+	// Decision is the rule of the latest decision, "" for none: the record of a
+	// member left behind times each (behindlog.go). Nil: none is known.
+	Decision func() string
 	// Build is the kernel's build fact (the SitMP a raiser rests below); nil: no
 	// threshold.
 	Build func() facts.Build

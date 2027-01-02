@@ -65,6 +65,12 @@ func TestSpecMemberLeavesByWater(t *testing.T) {
 	if !ok || a.Kind() != botclient.ActMove || !f.wk.Leaving() {
 		t.Fatalf("after the recall %v %v, want the walk off by water", a.Kind(), ok)
 	}
+	// The record of a member left behind counts the walk off (#1720).
+	f.p.trackBehind("Leader", now)
+	f.p.trackBehind("Leader", now.Add(5*time.Second))
+	if got := f.p.away.cutFor; got != 5*time.Second {
+		t.Fatalf("cut off for %v, want 5s", got)
+	}
 	// The party gets a new leader whose place the member does not know: a
 	// follow slot anew, which alone would hold the member where it is.
 	row := func(id int32, name string) botclient.PartyMember {

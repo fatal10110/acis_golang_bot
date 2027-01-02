@@ -43,6 +43,7 @@ func (p *Party) trackMember(now time.Time) {
 	if name != m.leader {
 		*m = memberWalk{leader: name, joined: now}
 	}
+	p.trackBehind(name, now)
 	if name == "" {
 		return
 	}
@@ -123,4 +124,4 @@ func (p *Party) walkAttrs(now time.Time) []any {
 }
 
 // sinceWhole is how long before now at was, to the second.
-func sinceWhole(at, now time.Time) string { return now.Sub(at).Round(time.Second).String() }
+func sinceWhole(at, now time.Time) string { return whole(now.Sub(at)) }

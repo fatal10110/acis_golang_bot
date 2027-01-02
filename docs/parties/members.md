@@ -300,6 +300,35 @@ What it cannot say: only deaths write it, so it gives no rate of the fights that
 member low or far; a cast of a mate out of sight never arrives. Why these fields:
 docs/unfamiliar-spot-deaths.md, "A party's deaths at its own spot".
 
+## The line of a member left behind (#1720; new brain only)
+
+A join member whose slot an `unparty` takes while it is out of range of its bot leader logs one
+line, `party: unparty out of range of the bot leader` (`brain/party/behindlog.go`). Nothing else
+changes: no packet, no rule. The `unparty` order names no reason, so the line is also written when a
+party breaks or is dissolved with a member out of range: the organizer's drops as behind are the
+lines with `behind_for` of `BehindFor` (10 min) or more, give or take the 12 s age of the leader's
+report. A member that leaves on its own (`party trip: leaving the party`) writes none. One pushed out of
+the server's window keeps the leader's last place; `dist` then may be in range.
+
+The range is the organizer's 1500 in 3D. The counters run from the last decision that found the
+member in the party and within it of the leader's last known place, or else from the decision that
+first found the join slot, up to the last decision before the `unparty`. A reconnect starts them anew.
+
+| Field | Holds |
+| --- | --- |
+| `behind_for`, `join_age`, `was_in_range` | how long out of range, how long since the slot named the leader, whether it was ever in range since |
+| `dist_join`, `dist_min`, `dist` | 3D distance to the leader: the first known since the join, the least since last in range, the latest; -1 unknown |
+| `leader_pos_age` | how old the leader's place was (`0s`: in sight), `""` never known |
+| `leader_moves`, `leader_moved` | times the leader got farther than 1500 from where the last count left it, and the sum of those distances |
+| `rules` | time by the rule that held (`follow=9m2s travel=40s none=3s`); these add up to `behind_for`; past 8 rules, `other` |
+| `errands` | time by errand under way, as `rules` |
+| `dead_for`, `fight_for`, `rest_for`, `unseated_for` | dead; attacking or attacked; seated or resting; not in the bot party's window. They overlap `rules` |
+| `stood_for` | alive, not resting, in one place from a decision to the next |
+| `route_for`, `stuck_for` | under rule `follow`: its walk to the slot under way, or ended unreachable |
+| `cut_for` | on the way off cut off ground |
+| `walk_failed` | why the walker's last walk, of any rule, ended unreachable; `""` when it did not |
+| `trips`, `trip_dists` | gatekeeper trips after or to its leader that ended, and the distance before and after each (`52000>31000`; past 4, the last entry is the latest). An unchanged distance is a trip that did not land |
+
 ## Tests (brain unit: events and an injected clock in, packets out)
 
 - `TestPartyJoinAssignedLeader` (P1a): the `join` leader's `AskJoinParty` is accepted while the
