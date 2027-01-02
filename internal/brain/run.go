@@ -105,11 +105,13 @@ func (b *Brain) queueArm(batch []botclient.Event, now time.Time) error {
 // for them, which it returns emptied.
 func (b *Brain) timerArm(batch []botclient.Event, now, due time.Time) ([]botclient.Event, error) {
 	b.woke(now, due)
+	b.lag.begin(now)
 	batch = b.takeQueued(batch[:0])
 	var err error
 	if len(batch) > 0 {
 		err = b.events(batch, now)
 		clear(batch)
+		b.lag.mark(b.clock.Now(), stepEvents)
 	}
 	if err == nil {
 		err = b.wake(now)
@@ -530,14 +532,19 @@ func (b *Brain) deadline() (time.Time, string) {
 // frame leave inside its gate (#1383).
 func (b *Brain) send(a botclient.Action, now time.Time) (bool, error) {
 	g := a.Gate()
-	if !b.pace.Allow(g, botclient.WriteInstant(b.clock, now)) {
+	// The pacer's two readings are the send's bounds for the late-wakeup line.
+	at := botclient.WriteInstant(b.clock, now)
+	b.lag.mark(at, stepRest)
+	if !b.pace.Allow(g, at) {
 		b.metrics.Paced()
 		return false, nil
 	}
 	if err := b.out.Send(a.Payload()); err != nil {
 		return false, fmt.Errorf("send game packet: %w", err)
 	}
-	b.pace.Sent(g, botclient.WriteInstant(b.clock, now))
+	at = botclient.WriteInstant(b.clock, now)
+	b.lag.mark(at, stepSend)
+	b.pace.Sent(g, at)
 	b.metrics.Sent()
 	if a.Kind() == botclient.ActAppear {
 		b.appearing, b.appearedAt = false, now

@@ -49,6 +49,10 @@ type rule struct {
 type namedRule struct {
 	name string
 	rule
+	// step is the step of the late-wakeup line the row runs in, and last
+	// says the step ends with it.
+	step string
+	last bool
 }
 
 // skipSet is a set of rule names a filter skips at a decision.
@@ -296,8 +300,8 @@ var beforeFirstRule = []beforeSlot{
 	{name: "syncValuables"},
 	{name: "endStaleRound"},
 	{name: "listingsTick"},
-	{name: "chainTick"},
-	{name: "demandTick"},
+	{name: "chainTick", step: "wake..chainTick"},
+	{name: "demandTick", step: "demandTick"},
 	{name: "summonGate"},
 	{name: "karmaTick"},
 	{name: "groundLogTick"},
@@ -305,13 +309,13 @@ var beforeFirstRule = []beforeSlot{
 	{name: "partyStrandTick"},
 	{name: "carryTick"},
 	{name: "purseTick"},
-	{name: "keeperTick"},
+	{name: "keeperTick", step: "summonGate..keeperTick"},
 	{name: "headBackTick"},
 	{name: "handoverTick"},
 	{name: "karma", filter: true},
 	{name: "bufferStays", filter: true},
 	{name: "playerTown", filter: true},
-	{name: "tripToBotLeader"},
+	{name: "tripToBotLeader", step: "headBackTick..tripToBotLeader"},
 }
 
 // beforeSlot is a slot of beforeFirstRule: a call, or a filter that returns a
@@ -319,6 +323,18 @@ var beforeFirstRule = []beforeSlot{
 type beforeSlot struct {
 	name   string
 	filter bool
+	// step, when set, names the step of the late-wakeup line that ends with
+	// this slot.
+	step string
+}
+
+// rowSteps cut the play table into the steps of the late-wakeup line: each
+// runs from the row after the one before it to its last row.
+var rowSteps = []struct{ last, step string }{
+	{"corpse", "rows dead..corpse"},
+	{"rebuff", "rows party fight..rebuff"},
+	{"loot", "rows buff reach..loot"},
+	{"idle", "rows valuables..idle"},
 }
 
 // wakeAfter are the calls after the rules, in today's order: the entry
@@ -524,6 +540,7 @@ func (b *Brain) linkRules() {
 	})
 	t.playRows = ordered(playTable, t.play)
 	t.storeRows = ordered(storeTable, t.store)
+	setSteps(t.playRows, t.storeRows)
 	// The stop column runs in the table's order, whatever order the features
 	// wired in: a row's own stop, or the stop supplied without its row.
 	for _, row := range playTable {
@@ -547,10 +564,32 @@ func ordered(list []tableRow, supplied map[string]rule) []namedRule {
 	var rows []namedRule
 	for _, row := range list {
 		if r, ok := supplied[row.name]; ok {
-			rows = append(rows, namedRule{row.name, r})
+			rows = append(rows, namedRule{name: row.name, rule: r})
 		}
 	}
 	return rows
+}
+
+// setSteps names the step of each supplied row: the play table's by rowSteps,
+// whether or not the rows that bound a step are supplied, and the store's rows
+// as one.
+func setSteps(play, store []namedRule) {
+	next, i := 0, 0
+	for _, row := range playTable {
+		if next < len(play) && play[next].name == row.name {
+			play[next].step = rowSteps[i].step
+			next++
+		}
+		if row.name == rowSteps[i].last {
+			if next > 0 && play[next-1].step == rowSteps[i].step {
+				play[next-1].last = true
+			}
+			i = min(i+1, len(rowSteps)-1)
+		}
+	}
+	for j := range store {
+		store[j].step, store[j].last = stepStore, j == len(store)-1
+	}
 }
 
 // decideRules is the decision body (Brain.decide): the calls of wake before
@@ -571,27 +610,32 @@ func (b *Brain) decideRules(now time.Time) (string, botclient.Action) {
 	var skips [3]skipSet
 	skip := skips[:0]
 	for _, s := range beforeFirstRule {
-		if !s.filter {
-			if f := t.calls[s.name]; f != nil {
-				f(now)
+		if s.filter {
+			if f := t.filters[s.name]; f != nil {
+				skip = append(skip, f(now))
 			}
-			continue
+		} else if f := t.calls[s.name]; f != nil {
+			f(now)
 		}
-		if f := t.filters[s.name]; f != nil {
-			skip = append(skip, f(now))
+		if s.step != "" {
+			b.lag.mark(b.clock.Now(), s.step)
 		}
 	}
 	var (
 		name   string
 		action botclient.Action
 	)
-	for _, r := range rows {
-		if !stored && slices.ContainsFunc(skip, func(s skipSet) bool { return s.has(r.name) }) {
-			continue
+	for i := range rows {
+		r := &rows[i]
+		if stored || !slices.ContainsFunc(skip, func(s skipSet) bool { return s.has(r.name) }) {
+			if a, ok := r.run(now); ok {
+				name, action = r.name, a
+				b.lag.mark(b.clock.Now(), r.step)
+				break
+			}
 		}
-		if a, ok := r.run(now); ok {
-			name, action = r.name, a
-			break
+		if r.last {
+			b.lag.mark(b.clock.Now(), r.step)
 		}
 	}
 	for _, step := range wakeAfter {
@@ -599,5 +643,6 @@ func (b *Brain) decideRules(now time.Time) (string, botclient.Action) {
 			f(name, action, now)
 		}
 	}
+	b.lag.mark(b.clock.Now(), stepAfter)
 	return name, action
 }

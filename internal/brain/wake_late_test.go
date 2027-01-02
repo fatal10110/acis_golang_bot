@@ -18,13 +18,19 @@ import (
 // goroutine is done.
 func lateRig(t *testing.T) (*rig, *botmetrics.Registry, *bytes.Buffer) {
 	t.Helper()
+	reg, logged, configure := lateConfig()
+	return newRig(t, configure), reg, logged
+}
+
+// lateConfig is the metrics, the log and the one-second tick of a brain whose
+// late-wakeup lines a test reads.
+func lateConfig() (*botmetrics.Registry, *bytes.Buffer, func(cfg *botclient.BrainConfig)) {
 	reg, logged := botmetrics.NewRegistry(), &bytes.Buffer{}
-	r := newRig(t, func(cfg *botclient.BrainConfig) {
+	return reg, logged, func(cfg *botclient.BrainConfig) {
 		cfg.Metrics = reg.NewBot()
 		cfg.SetLog(slog.New(slog.NewTextHandler(logged, nil)).With("account", "acc1"))
 		cfg.Tick, cfg.TickJitter = time.Second, time.Nanosecond
-	})
-	return r, reg, logged
+	}
 }
 
 // lines are the late-wakeup lines of a log.
@@ -66,23 +72,23 @@ func TestSpecLoopLateWakeupLine(t *testing.T) {
 	}{
 		{
 			name: "a long decision", held: time.Minute,
-			attrs: []string{"account=acc1", "deadline=tick", "arm=timer", "rule=rule", "arm_took=1m0s", "swim_wait=2s", "swim_search=3s"},
+			attrs: []string{"account=acc1", "deadline=tick", "arm=timer", "rule=rule", "arm_took=1m0s", "step=rest", "step_took=1m0s", "swim_wait=2s", "swim_search=3s"},
 		},
 		{
 			name: "a long verdict", verdict: time.Minute,
-			attrs: []string{"account=acc1", "deadline=tick", "arm=verdict", `rule=""`, "arm_took=1m0s"},
+			attrs: []string{"account=acc1", "deadline=tick", "arm=verdict", `rule=""`, "arm_took=1m0s", "step=verdict", "step_took=1m0s"},
 		},
 		{
 			name: "a long order", mail: time.Minute,
-			attrs: []string{"account=acc1", "deadline=tick", "arm=mail", `rule=""`, "arm_took=1m0s"},
+			attrs: []string{"account=acc1", "deadline=tick", "arm=mail", `rule=""`, "arm_took=1m0s", "step=mail", "step_took=1m0s"},
 		},
 		{
 			name: "a long logout request", logout: time.Minute,
-			attrs: []string{"account=acc1", "deadline=logout-retry", "arm=logout", `rule=""`, "arm_took=1m0s"},
+			attrs: []string{"account=acc1", "deadline=logout-retry", "arm=logout", `rule=""`, "arm_took=1m0s", "step=logout", "step_took=1m0s"},
 		},
 		{
 			name: "a long start", start: time.Minute,
-			attrs: []string{"account=acc1", "deadline=tick", "arm=start", "arm_took=1m0s"},
+			attrs: []string{"account=acc1", "deadline=tick", "arm=start", "arm_took=1m0s", "step=start", "step_took=1m0s"},
 		},
 		{name: "at the threshold", held: tick + botmetrics.WakeWarnThreshold},
 	}

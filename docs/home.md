@@ -251,13 +251,27 @@ GOMEMLIMIT=1GiB bots swarm \
     the one the timer was set for: `tick`, `react`, `landing`, `walk`, `follow`, `defend`,
     `strand`, `buffer`, `chat`, `whisper`, `keepalive`, `inspect` or a `logout-` one), and the
     longest arm of the brain's loop since its last timer arm: `arm` (`start`, `timer`, `events`,
-    `verdict`, `mail`, `logout`), `arm_took`, the `rule` a timer arm decided, and how long its
-    swim searches waited for the process's one swim-out gate (`swim_wait`) and ran under it
-    (`swim_search`).
+    `verdict`, `mail`, `logout`), `arm_took`, the `rule` a timer arm decided, the `step` that
+    took longest in that arm and for how long (`step_took`), and how long its swim searches
+    waited for the process's one swim-out gate (`swim_wait`) and ran under it (`swim_search`).
+    - `rule` is the rule that won the decision, not what held it: `step` says that. An arm other
+      than the timer's is one step under its own name. A timer arm's steps, in their order (a
+      clock reading at every call and rule would cost most of a decision again, so a step is a
+      group of them, `first..last` of `beforeFirstRule` and of the rule table in
+      `internal/brain/rules.go`):
+      - `events`: the events queued meanwhile, applied before the wake;
+      - `wake..chainTick`, `demandTick`, `summonGate..keeperTick`,
+        `headBackTick..tripToBotLeader`: the calls before the first rule;
+      - `rows dead..corpse`, `rows party fight..rebuff`, `rows buff reach..loot`,
+        `rows valuables..idle`, or `rows store` in store mode: the rules, matched or not;
+      - `entrySettled..publishStatus`: the calls after the rules, the status published among them;
+      - `send`: a frame's write;
+      - `rest`: whatever no other step covers (what runs on a frame sent, the walk's edge, the
+        keepalive's check).
     - `arm_took` near `late` is the bot's own goroutine at work or waiting: a large
       `swim_wait` is the queue at the gate, a large `swim_search` the search itself (about 3 s
-      one that finds no landing); with neither, it was another call of that rule (the loot
-      rule's skip through a ground pile logs `loot: a long decision`);
+      one that finds no landing); with neither, look in the calls or rules that `step` names
+      (the loot rule's skip through a ground pile also logs `loot: a long decision`);
     - `arm_took` far under `late` is a brain that was not scheduled: the process or the PC.
   - The new brain's `wake_lag_us` counts a wakeup from when the loop was free to make it: a
     deadline the landing wait hid (a reaction armed during it) is not late from before the
