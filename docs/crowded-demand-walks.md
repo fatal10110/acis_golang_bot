@@ -56,7 +56,7 @@ reads the same):
 
 The Oren gatekeeper sells Plains of the Lizardmen for 1,900 adena. A demand claim takes no gatekeeper
 today (#1769). Past-budget claims with `near` 1 or more that start at Town of Oren die far
-less than those that start at Skyshadow Meadow: 2 of 82 and 8 of 113, against 24 of 58 and 44 of 68.
+less than those that start at Skyshadow Meadow: 0 of 33 and 4 of 43, against 24 of 55 and 41 of 65.
 
 ## Replayed
 
@@ -87,8 +87,10 @@ deaths; night 8: 25, 6); such a bot keeps that spot and gets no lower one.
 7 of 108, against 65 % and 61 % of all `demand` claims): 6.6M and 7.2M on those.
 
 **Also looked at, not built.** Giving the fourth claim back for an earlier refused one that passes
-fewer spots (`routeSpare` for crowds, from the log alone): on night 7 the 63 claims it would swap held
-only 8 deaths, and the spares are crowded walks too.
+fewer spots (`routeSpare` for crowds, from the log alone). It would swap 63 claims with 8 deaths on
+night 7 and 64 claims with 30 deaths on night 8. Night 7 is why it was not built: the claims it would
+swap die less often there than `near` 1 or more claims as a whole (13 % against 22 %; night 8: 47 %
+against 41 %), and the spares are crowded walks too.
 
 ## The rule
 
@@ -103,4 +105,6 @@ with `crowded=true`.
 - Starts are fitted, gear is typical and the run's wants are not replayed, so the lower spot is ranked
   by what it pays alone. Registry caps held by other bots are not replayed.
 - The replacement's walk is not walked in any run: its rate is read from other claims that read alike.
+  The same kind of walk, taken for risky claims (`kept: safe lower`), is in the logs of nights 7 and 8
+  81 and 80 times with no walk death.
 - The night after should show `refused: for a lower spot` with `crowded=true` and what those bots die on.

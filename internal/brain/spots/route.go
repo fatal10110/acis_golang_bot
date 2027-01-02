@@ -126,8 +126,8 @@ type routePass struct {
 	again            bool
 	// avoided are the spots the route question avoided, each until the time it set: kept
 	// across picks, as the avoid is, so a pick that finds the bot no spot yields on them
-	// while they last (routeRunsAgain). crowds are those of them avoided for the crowd
-	// alone, which yield first.
+	// while they last (routeRunsAgain). crowds are those of them a refusal avoided for the
+	// crowd alone, which yield first; a claim given back past its budget is not among them.
 	avoided, crowds kit.Holds[int]
 	// spare is, while spared is set, the claim of the pick the run refused for a risky walk
 	// that passes the fewest spots (routeSpare).
