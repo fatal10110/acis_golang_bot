@@ -360,12 +360,17 @@ func replayHunts(l *Ledger, spots []datapack.Spot) []botparty.HuntOrder {
 	return out
 }
 
+// replayTwice and replayOnce are the times a bot's EarnHour counts a kill's DROP
+// and CURRENCY value (#1748): twice as the brains report it, once without the
+// hunt value's own copy of it.
+const replayTwice, replayOnce = 2.0, 1.0
+
 // replayEarn is what a bot of level farming sp reports an hour (market
 // earnHour): the spot's earn rate, a kill's DROP and CURRENCY value, plus its
-// hunt value, that value again, a spoiler's SPOIL value and what the hunt items
-// pay above their sale. The death shares, the kill gap and the fight model are
-// left out.
-func replayEarn(tm *TravelMap, l *Ledger, sp *datapack.Spot, level int, spoils bool, r DropRates) float64 {
+// hunt value, that value again (counts replayTwice), a spoiler's SPOIL value and
+// what the hunt items pay above their sale. The death shares, the kill gap and
+// the fight model are left out.
+func replayEarn(tm *TravelMap, l *Ledger, sp *datapack.Spot, level int, spoils bool, r DropRates, counts float64) float64 {
 	var total float64
 	for _, mob := range sp.Monsters {
 		total += float64(mob.Count)
@@ -377,7 +382,7 @@ func replayEarn(tm *TravelMap, l *Ledger, sp *datapack.Spot, level int, spoils b
 	var v float64
 	for _, mob := range sp.Monsters {
 		c := float64(mob.Count) / total * dropShare(level, mob.Level)
-		worth := 2 * kill[mob.NPCID]
+		worth := counts * kill[mob.NPCID]
 		if spoils {
 			worth += spoil[mob.NPCID]
 		}
@@ -393,8 +398,9 @@ func replayEarn(tm *TravelMap, l *Ledger, sp *datapack.Spot, level int, spoils b
 
 // replayCandidates are n's online bots as the organizer reads them, their
 // orders ranked by l (the top orderKillsTop at their level and spoil, of those
-// within reach and replayLevelOver) and their earnings at earn's rates.
-func replayCandidates(n *replayNight, tm *TravelMap, l *Ledger, spots []datapack.Spot, earn DropRates) []botparty.Candidate {
+// within reach and replayLevelOver) and their earnings at earn's rates, a
+// kill's worth counted counts times.
+func replayCandidates(n *replayNight, tm *TravelMap, l *Ledger, spots []datapack.Spot, earn DropRates, counts float64) []botparty.Candidate {
 	bySpot := map[string]*datapack.Spot{}
 	open := make([]bool, len(spots))
 	for i := range spots {
@@ -434,7 +440,7 @@ func replayCandidates(n *replayNight, tm *TravelMap, l *Ledger, spots []datapack
 		}
 		// A follower farms beside its leader's spot, and reports it.
 		if sp := bySpot[cmp.Or(lv.Spot, spotOf[lv.Leader])]; sp != nil {
-			c.EarnHour = replayEarn(tm, l, sp, int(lv.Level), c.Spoils, earn)
+			c.EarnHour = replayEarn(tm, l, sp, int(lv.Level), c.Spoils, earn, counts)
 		}
 		orders := l.OrdersOpen(spots, int(lv.Level), c.Spoils, open)
 		for _, o := range orders[:min(len(orders), orderKillsTop)] {
@@ -708,7 +714,7 @@ func TestReplayOrderRates(t *testing.T) {
 			{"orders rated, earnings rated", set.rated, replayRates},
 			{"orders rated, earnings stock", set.rated, DefaultDropRates()},
 		} {
-			cands := replayCandidates(n, tm, cell.v.l, spots, cell.earn)
+			cands := replayCandidates(n, tm, cell.v.l, spots, cell.earn, replayTwice)
 			var formable, first20 int
 			for i, h := range cell.v.hunts {
 				_, ok := replayParty(cands, []botparty.HuntOrder{h}, n.built)
