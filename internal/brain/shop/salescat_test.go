@@ -30,6 +30,29 @@ func TestDueWantsSalesCat(t *testing.T) {
 	}
 }
 
+// TestDueWantsMerchantInSight: a live merchant in sight that lists an item is its seller, spawn or
+// not, as the visit goes to it: the want is due while it is there.
+func TestDueWantsMerchantInSight(t *testing.T) {
+	r := newRig(t, func(p *botclient.Persona) { p.Project.Share = 50; p.Supply.Escapes = 0 })
+	r.provider("project", 12, want(needs.TierProject, crystalD, 5))
+	r.bag(adena(100000))
+	seller := int32(0)
+	for id, lists := range r.tm.Shops() {
+		if anySells(lists, []int32{crystalD}) {
+			seller = id
+		}
+	}
+	npc := &botclient.Object{Kind: botclient.KindNPC, NPCID: seller}
+	r.s.d.World.Objects[900] = npc
+	if got := ids(r.s.DueWants(false)); !slices.Equal(got, []int32{crystalD}) {
+		t.Errorf("DueWants with the seller in sight = %v, want the crystal", got)
+	}
+	npc.Dead = true
+	if got := r.s.DueWants(false); got != nil {
+		t.Errorf("DueWants with the seller dead = %v, want none", got)
+	}
+}
+
 // TestDueWantsNoTravelMap: with no travel map nothing says who sells an item, so a want is due
 // as before when the adena does not matter.
 func TestDueWantsNoTravelMap(t *testing.T) {

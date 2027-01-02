@@ -114,8 +114,9 @@ What the server answers a buy it refuses (network/merchant.go `requestBuyItem`):
 
 Every refusal of a sale is silent (network/sell.go `requestSellItem`).
 
-- **Who sells.** `DueWants` leaves out a want no spawned merchant sells (`TravelMap.SpawnedSold`,
-  #1640): the Sales Cat (31075) has no spawn, yet its lists put a price on what only they name, so a
+- **Who sells.** `DueWants` leaves out a want no spawned merchant sells (`TravelMap.SpawnedSold`)
+  and no merchant in sight lists (#1640; the visit goes to a merchant in sight whatever the
+  datapack spawns): the Sales Cat (31075) has no spawn, yet its lists put a price on what only they name, so a
   recipe project's lacks the market posts (`projectLacks(false)`) and Silver or Mithril arrows were
   due. Such a want started a search that found no merchant (a round, and `retryGap` before the
   next), pulled a rider along, could leave the first tier with no merchant to choose, and after a
