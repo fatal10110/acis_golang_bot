@@ -86,6 +86,10 @@ type Hooks struct {
 	// RecallAfterLeader is the next step of that recall by Scroll of Escape
 	// (party's recallAfterLeader): no action.
 	RecallAfterLeader func(now time.Time) Action
+	// FollowsHome reports whether the bot, a join member of its bot party whose
+	// leader just teleported to landing, gets there by its own Scroll of Escape
+	// (party's followsHome), which rule "leave" then reads (#1732): false.
+	FollowsHome func(landing botclient.Point, now time.Time) bool
 	// LeaderReported reports whether a member of a player's party, its leader
 	// teleported away, knows where the leader is since (party's
 	// leaderReported): false.

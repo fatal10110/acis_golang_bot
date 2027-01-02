@@ -12,7 +12,10 @@ import (
 // The raised bot gets clear (#1701, docs/parties/members.md, "Events"). A bot
 // raised where it fell stood there until the monsters killed it again: the spot
 // pick waits for the combat stance to end, a party member never picks, and every
-// rule that moves it ranks below the fight rules.
+// rule that moves it ranks below the fight rules. Its party members beside it
+// stayed in the same pack once it had gone, so a member whose leader left for the
+// member's own town goes after it the same way (#1732,
+// docs/party-member-deaths.md).
 
 const (
 	// raisedWindow is how long after a raise the bot still sets out to get
@@ -32,10 +35,15 @@ const (
 	raisedStandSettle = 3 * time.Second
 )
 
-// risen is the life of a bot a player raised where it fell, zero for any other.
+// risen is what rule "leave" takes the bot away from: the life of a bot a player
+// raised where it fell, or a member's whose leader went home without it; zero for
+// any other.
 type risen struct {
 	on bool
-	// at is when it was raised, from where.
+	// after is set for a member going after its leader: it reads its scroll
+	// whatever stands about it, and never walks (rule "follow" does).
+	after bool
+	// at is when it was raised, or its leader left, from where.
 	at   time.Time
 	from botclient.Point
 	// means is how the bot set out to get clear, "" for not yet: once set out it
@@ -66,6 +74,11 @@ const (
 // monsters about, it rests and plays on where it lies, and sets out if they come
 // within raisedWindow.
 //
+// A member going after its leader (goAfter) reads its scroll at once, with
+// monsters about or none: it does not stay to fight for a party that has gone. With
+// no scroll, or one cast cut or gone nowhere, the later rules keep the turn and
+// rule "follow" walks it. The leader back in sight, or its loss over, ends it.
+//
 // Pacing: one UseItem (the server's cast, then the item's reuse; a repeat only
 // after escapeRetry with no cast running, and then it walks), else one walker
 // move per decision through the frame pacer. Off: no match.
@@ -74,6 +87,10 @@ func (d *Death) Leave(now time.Time) (Action, bool) {
 		return Action{}, false
 	}
 	r, s := &d.risen, &d.w.Self
+	if r.after && (d.lead.Lost.IsZero() || d.lead.Seen) {
+		d.risen = risen{}
+		return Action{}, false
+	}
 	p := s.Position(now)
 	if dist2(p, r.from) > raisedClear*raisedClear || r.means == "" && now.Sub(r.at) >= raisedWindow {
 		d.risen = risen{}
@@ -85,7 +102,7 @@ func (d *Death) Leave(now time.Time) (Action, bool) {
 		}
 		r.asked, r.spent = time.Time{}, true
 	}
-	if r.means == "" && !d.overrunSelf(now) {
+	if r.means == "" && !r.after && !d.overrunSelf(now) {
 		return Action{}, false
 	}
 	if !r.spent {
@@ -99,6 +116,10 @@ func (d *Death) Leave(now time.Time) (Action, bool) {
 			}
 			return view.UseItemAction(it), true
 		}
+	}
+	if r.after {
+		d.risen = risen{}
+		return Action{}, false
 	}
 	var town *botclient.Point
 	if d.nearestTown != nil {
@@ -137,6 +158,19 @@ func (d *Death) Warped(e facts.OwnWarp, _ time.Time) {
 	}
 }
 
+// goAfter arms rule "leave" for a join member whose bot leader left by a teleport
+// its own Scroll of Escape follows (Hooks.FollowsHome), under attack as not: a
+// raised leader reads its scroll beside a pack, and a member that stayed in it died
+// there (#1732). A bot with karma, in a combat zone or already on its way out is
+// left as it is. Off: nothing.
+func (d *Death) goAfter(landing botclient.Point, now time.Time) {
+	if d.risen.means != "" || d.w.Self.Karma > 0 || d.combatZone ||
+		d.hooks.FollowsHome == nil || !d.hooks.FollowsHome(landing, now) {
+		return
+	}
+	d.risen = risen{on: true, after: true, at: now, from: d.w.Self.Position(now)}
+}
+
 // setOut notes that the bot gets clear by means, and writes the INFO record of it
 // once, and again where the scroll gave way to the walk.
 func (d *Death) setOut(means string, now time.Time) {
@@ -147,7 +181,11 @@ func (d *Death) setOut(means string, now time.Time) {
 	r.means = means
 	w := d.w
 	p := w.Self.Position(now)
-	d.info("bot: leaving after the raise", "character", w.Self.Name, "means", means,
+	msg := "bot: leaving after the raise"
+	if r.after {
+		msg = "bot: leaving after its leader"
+	}
+	d.info(msg, "character", w.Self.Name, "means", means,
 		"monsters", d.threats(p, true, now), "members_near", d.friends(p, now),
 		"raised_s", int(now.Sub(r.at).Seconds()), "hp", w.Self.HP, "max_hp", w.Self.MaxHP,
 		"mp", w.Self.MP, "max_mp", w.Self.MaxMP, "party", w.Party.In())
