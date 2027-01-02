@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
@@ -80,6 +81,11 @@ func (s *Spots) Rule(now time.Time) (botclient.Action, bool) {
 	}
 	if s.repicks(now) {
 		s.pickSpot(now)
+		// A demand claim that took a gatekeeper (#1769) starts no walk to its spot: rule
+		// "travel" has the bot from the next tick.
+		if v.farming() && s.hooks.TripActive != nil && s.hooks.TripActive() {
+			return botclient.Action{}, true
+		}
 	}
 	if !v.farming() {
 		if v.adrift {
@@ -203,10 +209,17 @@ func (s *Spots) Reweigh() {
 }
 
 // Warped is the bot's own teleport, a correction in place too: somewhere else,
-// walk to the spot again (the handler spotArrived of the own warp).
-func (s *Spots) Warped() {
-	if s != nil {
-		s.visit.arrived = false
+// walk to the spot again (the handler spotArrived of the own warp). A Fast one is a
+// correction in place, which takes the bot nowhere; any other landing of a claim
+// that took a gatekeeper (byGate) drops the spots its walk from the start passed.
+func (s *Spots) Warped(e facts.OwnWarp) {
+	if s == nil {
+		return
+	}
+	v := &s.visit
+	v.arrived = false
+	if !e.Fast && v.byGate {
+		v.way, v.byGate = v.way[:0], false
 	}
 }
 

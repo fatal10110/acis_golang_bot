@@ -8,6 +8,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 	"github.com/fatal10110/acis_golang_bot/internal/botmetrics"
 	"github.com/fatal10110/acis_golang_bot/internal/botwire"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/facts"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 	"github.com/fatal10110/acis_golang_bot/internal/datapack"
 )
@@ -88,7 +89,7 @@ func TestRuleWalksThenArrives(t *testing.T) {
 	if f := s.Farm(); !f.Arrived || arrived != 1 || len(anchored) != 1 {
 		t.Errorf("farm %+v, arrived hook %d, anchors %v, want one arrival", f, arrived, anchored)
 	}
-	s.Warped()
+	s.Warped(facts.OwnWarp{})
 	if s.Farm().Arrived {
 		t.Error("an own warp leaves the bot arrived")
 	}
