@@ -41,6 +41,7 @@ func wireDeath(b *Brain) {
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Log: b.log,
 			Build:    func() facts.Build { return b.built },
 			Decision: func() string { return b.rules.decision.Rule },
+			Errand:   func() string { return b.errandFact().Name },
 			Allow:    func(a botclient.Action, now time.Time) bool { return b.pace.Allow(a.Gate(), now) },
 			Stand:    b.sitStand(), Escape: b.walker().Escape(),
 			Walker: b.walker(), StoodAt: b.stoodAt,

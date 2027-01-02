@@ -239,10 +239,15 @@ func (s *SupplyTrip) shunTown(now time.Time) {
 	}
 }
 
-// onFoot reports whether the bot at at is in walking reach of town: both on the
-// navigation, in one SCC (Spots.NavDistance) and within Spots.MaxTravel in straight
-// line, as the trip search walks. Off the navigation the walker decides.
+// onFoot reports whether the bot at at is in walking reach of town: within
+// Spots.MaxTravel in straight line, as the trip search walks, and both ends on the
+// navigation in one SCC (Spots.NavDistance). Farther it is never on foot; within,
+// off the navigation the walker decides.
 func (s *SupplyTrip) onFoot(at, town Point) bool {
+	reach := int64(s.d.Persona.Spots.MaxTravel)
+	if horizontal2(at, town) > reach*reach {
+		return false
+	}
 	if s.d.Walker == nil || s.d.Walker.Nav() == nil {
 		return true
 	}
@@ -253,10 +258,6 @@ func (s *SupplyTrip) onFoot(at, town Point) bool {
 	to, ok := s.locatePlace(town)
 	if !ok {
 		return true
-	}
-	reach := int64(s.d.Persona.Spots.MaxTravel)
-	if horizontal2(at, town) > reach*reach {
-		return false
 	}
 	_, ok = s.d.Spots.NavDistance(from, to)
 	return ok

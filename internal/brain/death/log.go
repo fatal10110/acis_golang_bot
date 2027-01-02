@@ -33,10 +33,14 @@ func (d *Death) PenaltyMark() facts.PenaltyMark {
 // the life it ends (#853): the last HP values, the last rule taken, the last
 // attacker past the attacker window, poison and bleed effects, and the Z
 // dropped in the last zDropWindow; the killer's level falls back on its
-// template's off the spot (#852). One record per death: a Die for a bot
-// already dead writes none. A bot that entered the world dead (EnteredDead)
-// gets its record flagged entered_dead, with the empty trail of a life not yet
-// begun. The trail then forgets the life it ended. Off: nothing.
+// template's off the spot (#852). For the walk it died on it gives the last
+// rule that says what the bot was on (walk_rule, #1732) and the errand under
+// way (errand, #1690): facts.Errand's Name, "" for none, which names a supply
+// trip on its gatekeeper leg where walk_rule reads travel or a rule that took
+// a turn of the walk. One record per death: a Die for a bot already dead writes
+// none. A bot that entered the world dead (EnteredDead) gets its record flagged
+// entered_dead, with the empty trail of a life not yet begun. The trail then
+// forgets the life it ended. Off: nothing.
 func (d *Death) Died(e botclient.Die, now time.Time) {
 	if d == nil {
 		return
@@ -79,10 +83,13 @@ func (d *Death) Died(e botclient.Die, now time.Time) {
 		"z_drop", d.trail.zDrop(p.Z, now),
 	}
 	if d.hooks.MemberWalk != nil {
-		if walk := d.hooks.MemberWalk(now); walk != nil {
-			attrs = append(append(attrs, walk...), "walk_rule", d.trail.walkRule, "walk_rule_ago", d.trail.walkRuleAgo(now))
-		}
+		attrs = append(attrs, d.hooks.MemberWalk(now)...)
 	}
+	errand := ""
+	if d.errand != nil {
+		errand = d.errand()
+	}
+	attrs = append(attrs, "walk_rule", d.trail.walkRule, "walk_rule_ago", d.trail.walkRuleAgo(now), "errand", errand)
 	d.info("bot: died", attrs...)
 	d.trail.reset()
 }

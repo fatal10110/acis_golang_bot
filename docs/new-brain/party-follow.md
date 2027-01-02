@@ -157,7 +157,7 @@ adds (one line a death, `memberwalk.go`):
 | `join_age`, `seated_age` | how long the slot has named it in this session (the slot itself may be older), and the bot has been in the party under it (empty: not seated) |
 | `was_with_leader` | whether the bot stood within `GatherRange` of it, alive, at any time since the join |
 | `walk` | `with` (within `GatherRange`), `behind` (was, this life), `returning` (not since its death), `joining` (never yet) |
-| `walk_rule`, `walk_rule_ago` | the last rule of this life that says what the bot was on: none that answers a fight, a heal, a mate or a message (`death/trail.go`) |
+| `walk_rule`, `walk_rule_ago` | the last rule of this life that says what the bot was on: none that answers a fight, a heal, a mate or a message (`death/trail.go`); on every bot's line since #1690, beside `errand` ([town bot deaths](../town-bot-deaths.md#not-named)) |
 
 Nights 6 and 7 (runs 1d1635a and db26cd5; the tables are on #1732) put joining from elsewhere first
 among the deaths far from the leader, and supported no change of the walk itself: refusing the walks

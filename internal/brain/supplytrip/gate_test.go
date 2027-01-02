@@ -30,9 +30,9 @@ func (e *env) planned() int {
 	return e.tr.Dest().Index()
 }
 
-// TestOnFoot holds the walk-or-gatekeeper choice: a town in walking reach is one on the
-// navigation, in the bot's SCC and within Spots.MaxTravel in straight line; off the
-// navigation the walker decides.
+// TestOnFoot holds the walk-or-gatekeeper choice: a town in walking reach is one within
+// Spots.MaxTravel in straight line and, on the navigation, in the bot's SCC; farther it is
+// never on foot, and within, off the navigation the walker decides (#1720).
 func TestOnFoot(t *testing.T) {
 	home := Point{X: 2000}
 	tests := []struct {
@@ -46,13 +46,21 @@ func TestOnFoot(t *testing.T) {
 		{"at MaxTravel", Point{X: 4500}, home, 2500, true, true},
 		{"past MaxTravel", Point{X: 4500}, home, 2499, true, false},
 		{"across the wall", gateFrom, eastTown, 20000, true, false},
-		{"no navigation", Point{X: 4500}, home, 100, false, true},
+		{"no navigation, in reach", Point{X: 4500}, home, 5000, false, true},
+		{"no navigation, past MaxTravel", Point{X: 4500}, home, 100, false, false},
+		{"the bot off the navigation, in reach", offNav, home, 300000, true, true},
+		{"the bot off the navigation, past MaxTravel", offNav, home, 20000, true, false},
+		{"the town off the navigation, in reach", Point{X: 4500}, offNav, 300000, true, true},
+		{"the town off the navigation, past MaxTravel", Point{X: 4500}, offNav, 20000, true, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var e *env
 			if tc.nav {
 				e = newEnv(t, 0, tc.from, townGates(), splitNav(t), spotAt("s", 0, 0, 3, 6, 9))
+				if _, ok := e.wk.Locate(offNav); ok {
+					t.Fatalf("%v is on the navigation", offNav)
+				}
 			} else {
 				e = newEnv(t, 0, tc.from, townGates(), nil, spotAt("s", 0, 0, 3, 6, 9))
 			}
