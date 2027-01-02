@@ -289,6 +289,31 @@ bot's brain. No packet is sent and no flag is added.
 - `TestWorkshopInspectionHunt`: the recipe worth, capped and not, and the hunt wants and targets.
 - `TestHandlerMarketGauges`, `TestMarketGauges`: the `market` entry with and without a source.
 
+### What the found-only rule does to spot picks (#1640)
+
+A datapack's 426 items only an unspawned merchant's list names; 313 of them are found only.
+`TestReplayFindsHunt` (`BOT_DATAPACK_XML`, `BOT_THIN_RUN`) picks a spot twice for each solo bot with a
+recipe project at a run's end and each workshop with a "workshop waits" line: wanting only what no list
+names (before #1647), and what `view.Finds` hunts. Both runs below already ran with the rule.
+
+| recipe projects | night 7 (`db26cd5`) | night 8 (`92e72e4`) |
+|---|---|---|
+| solo bots, with more wants, picks moved | 313, 293, 70 | 256, 239, 27 |
+| deaths an hour by the model's die/kill, old to new spot | 0.22 to 0.25 (-0.02..+0.08) | 0.17 to 0.17 (-0.08..+0.07) |
+| deaths an hour of the run's solo stays within 2 levels, both spots | 9 moves: 0.35 to 0.17 | 5 moves: 0.36 to 0.28 |
+| their exp an hour, new less old | +633k (+86k..+1496k) | +261k (-640k..+992k) |
+| their adena an hour, new less old | +213k (-52k..+512k) | +273k (-171k..+716k) |
+| every stay within 8 levels, parties too: deaths an hour, new less old | 21 moves: +0.09 (-0.13..+0.31) | 10 moves: +0.04 (-0.23..+0.31) |
+
+Workshops: 3 of 30 picks move on night 7 (model 1.08 to 0.97) and 2 of 29 on night 8 (1.14 to 0.47),
+with no stay to measure them by. The moved picks are not clearly deadlier on either night, so the hunt
+keeps the rule. The commonest move of night 7 (5 picks) ends at `aden27_2518_44m1`, 0.79 deaths an hour
+over its 29 h that night and 0.24 over 25 h on night 8.
+
+Limits: a project is taken to hold nothing (its recipe's whole chain is lacked), a workshop's scroll
+hunts are left out, the walk is a straight line, and bots in a party at the run's end (645 and 708 of
+those with a project) are left out, as a crew's pick is not replayed.
+
 ## DH3: the demand ledger
 
 DH3 (#1056) sums the board's demand into one ledger, follows each item to its source and takes

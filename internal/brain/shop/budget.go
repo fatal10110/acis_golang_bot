@@ -131,9 +131,11 @@ func (s *Shop) ShopWants(anyAdena bool) []botwire.BuyRow {
 }
 
 // DueWants are ShopWants with their tiers, in budget order; none when every one
-// is a rider (a want that makes no visit due on its own). An item whose buy the
-// server refused is left out while it is held (failed), and, unless anyAdena, one
-// the bag has no load or slot for (room.takes). Off: none.
+// is a rider (a want that makes no visit due on its own). An item no spawned
+// merchant sells is left out (#1640): the Sales Cat (31075) has no spawn, so what
+// only its lists name, a recipe project's lacks among them, is no merchant's buy.
+// So is one whose buy the server refused, while it is held (failed), and, unless
+// anyAdena, one the bag has no load or slot for (room.takes). Off: none.
 func (s *Shop) DueWants(anyAdena bool) []needs.Want {
 	if !s.on() {
 		return nil
@@ -142,16 +144,16 @@ func (s *Shop) DueWants(anyAdena bool) []needs.Want {
 	var out []needs.Want
 	room := s.room()
 	for _, w := range s.Wants(false) {
-		if s.refused[w.Item].held(s.at) || !anyAdena && !room.takes(s, w) {
+		if s.d.Travel != nil && !s.d.Travel.SpawnedSold()[w.Item] || s.refused[w.Item].held(s.at) || !anyAdena && !room.takes(s, w) {
 			continue
 		}
 		if !anyAdena && s.d.Travel != nil {
-			price, ok := s.cheapest()[w.Item]
+			price := s.cheapest()[w.Item]
 			left := adena - s.Floor(w.Tier)
 			if w.Tier == needs.TierProject {
 				left = view.ProjectShare(s.d.Persona, left)
 			}
-			if !ok || int64(price) > left {
+			if int64(price) > left {
 				continue
 			}
 		}

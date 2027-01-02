@@ -236,7 +236,7 @@ func TestDueWants(t *testing.T) {
 		r := newRig(t, func(p *botclient.Persona) { p.Supply.Escapes = 0 })
 		r.provider("party", 9, needs.Want{Row: needs.Row{Item: 737, Count: 2}, Tier: needs.TierSupplies, Rider: true})
 		r.bag(adena(100000))
-		r.tm.Cheapest()[737] = 100
+		r.tm.Cheapest()[737], r.tm.SpawnedSold()[737] = 100, true
 		if got := r.s.DueWants(true); got != nil {
 			t.Errorf("DueWants of riders = %v, want none", got)
 		}

@@ -269,11 +269,9 @@ func partSources(t *botclient.TravelMap, spots []datapack.Spot, rates botclient.
 	return out
 }
 
-// sold reports a merchant selling item.
-func sold(t *botclient.TravelMap, item int32) bool {
-	_, ok := t.Cheapest()[item]
-	return ok
-}
+// sold reports a spawned merchant selling item: the Sales Cat's lists (31075, no spawn) sell
+// nothing (#1640).
+func sold(t *botclient.TravelMap, item int32) bool { return t.SpawnedSold()[item] }
 
 func btoi(b bool) int {
 	if b {
