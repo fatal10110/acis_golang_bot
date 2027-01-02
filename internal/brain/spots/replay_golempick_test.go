@@ -139,7 +139,8 @@ func (s *Spots) barFits(sp *datapack.Spot, bar float64, now time.Time) bool {
 // the candidates move: a demand spot is taken only where the reading leaves bar times the bot's margin, and
 // claimLower ranks the spots the reading fails at tier times the margin last. The claim of a pick
 // with no spot under its cap goes past the caps when over is set. It gives the claim back. The
-// path is "own", "demand", "lower" or "none" (no spot to claim).
+// path is "own", "demand", "lower" or "none" (no spot to claim). No route is asked: the live
+// claim may refuse the spot for its walk (routeKeeps) and asks known risky walks last (riskyLast).
 func golemPick(s *Spots, spots []datapack.Spot, b stay, now time.Time, wants map[int32]int64, bar, tier float64, over bool) (int, string) {
 	level := int(b.Level)
 	far := float64(max(s.p.Spots.MaxTravel, s.p.Spots.Wander))

@@ -1604,7 +1604,8 @@ death outside a stay.
 
 **How both spots are judged.** By the stays and `bot: died` lines of **other** bots within 2 levels, at
 least half an hour of stays. The same class alone gives a record for both spots of only 29 to 147 moved
-picks (158 with the table at the measured price), and of 0 to 8 golem ones, so the figures are **class-adjusted**: what every class made at the spot
+picks (158 with the table at the measured price), and of 0 to 8 golem ones, so the figures are
+**class-adjusted**: what every class made at the spot
 over what those classes made everywhere, times what the replayed bot's class made everywhere. An hour of
 play is given at two costs of a death, `low / high`: the deaths in stay records at the 900 s in use, and
 every died line at the measured time (the capped mean; golem 1,375 and 1,206 s, elsewhere 1,543 and
@@ -1672,16 +1673,20 @@ even and more.
 
 **Limits.** The control's pick is the stay's own spot for a fifth of the demand claims and another maker of
 its family for two fifths more (golem claims: 39 and 42 of 147 on night 6, 68 and 42 of 248 on night 7):
-the bot stood elsewhere than the spot when it picked, its own want list is not logged, and the persona is
-the default one. Moved bots crowd no spot and feed no table. The class adjustment assumes a spot's edge
-over others holds across classes. The two nights are the only repeat, and no interval is given.
+the bot stood elsewhere than the spot when it picked, its own want list is not logged, the persona is
+the default one, and no route is asked. The live claim refuses a walk read risky or crowded
+(`routeKeeps`) and asks the known risky ones last (`riskyLast`): of the demand claims' `spots: route`
+lines, 2,503 of 16,127 answered refused on night 6 (16 %) and 7,070 of 23,126 on night 7 (31 %). So some
+spots a candidate takes instead would have been refused; the control is replayed the same way. Moved
+bots crowd no spot and feed no table. The class adjustment assumes a spot's edge over others holds across
+classes. The two nights are the only repeat, and no interval is given.
 
 **Recommendation: do not raise the reading's bar; the spot table is worth one live night, not a default.**
 By the whole night's record 1.5 times gains on neither night, and 2 times gains on night 6 and loses on
-night 7 while moving a quarter of all picks' hours; the table pays more on the golem picks on both nights, but the record it was
-not fed reverses its total on night 6. The decision needed is the owner's yes to one night with
-`-spot-table` (a flag, no code; D66), read on golem deaths and exp an hour against nights 6 and 7, where
-night-to-night change will hide a small gain.
+night 7 while moving a quarter of all picks' hours; the table pays more on the golem picks on both nights,
+but the record it was not fed reverses its total on night 6. The decision needed is the owner's yes to one
+night with `-spot-table` (a flag, no code; D66), read on golem deaths and exp an hour against nights 6 and
+7, where night-to-night change will hide a small gain.
 
 ## The risky walk past the budget (#1690; new brain only)
 
