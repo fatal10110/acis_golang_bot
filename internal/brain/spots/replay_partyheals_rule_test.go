@@ -34,14 +34,20 @@ func TestReplayPartyHealsRule(t *testing.T) {
 		turns  bool
 	}{
 		{name: "a sold book", class: bishop, grants: []datapack.SkillGrant{grant(1015, 1, 14)}, want: []int32{1015}},
-		{name: "an unsold book, every level of the skill", class: bishop,
-			grants: []datapack.SkillGrant{grant(1015, 1, 14), grant(1401, 1, 56), grant(1401, 2, 58)}, want: []int32{1015}},
+		{
+			name: "an unsold book, every level of the skill", class: bishop,
+			grants: []datapack.SkillGrant{grant(1015, 1, 14), grant(1401, 1, 56), grant(1401, 2, 58)}, want: []int32{1015},
+		},
 		{name: "no book", class: bishop, grants: []datapack.SkillGrant{grant(58, 1, 40)}, want: []int32{58}},
 		{name: "a buff with an unsold book stays", class: bishop, grants: []datapack.SkillGrant{grant(1040, 1, 7)}, want: []int32{1040}},
-		{name: "a paladin loses the one heal of its kit, another heal of its tree left", class: paladin,
-			grants: []datapack.SkillGrant{grant(262, 1, 40), grant(58, 1, 40)}, want: []int32{58}, turns: true},
-		{name: "a paladin before its heal turns nothing", class: paladin,
-			grants: []datapack.SkillGrant{grant(262, 1, 70)}},
+		{
+			name: "a paladin loses the one heal of its kit, another heal of its tree left", class: paladin,
+			grants: []datapack.SkillGrant{grant(262, 1, 40), grant(58, 1, 40)}, want: []int32{58}, turns: true,
+		},
+		{
+			name: "a paladin before its heal turns nothing", class: paladin,
+			grants: []datapack.SkillGrant{grant(262, 1, 70)},
+		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
