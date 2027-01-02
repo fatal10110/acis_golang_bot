@@ -297,7 +297,7 @@ func (m *Market) noteHeldParts(now time.Time) {
 	var held map[int32]int32
 	if b := m.drive(); b != nil && m.itemSaleOn() {
 		for _, id := range b.Parts {
-			if view.CarriedLoose(m.d.World, id) > 0 && m.sells(id) {
+			if view.CarriedLoose(m.d.World, id) > 0 && m.sells(m.d.Shop.KeepPass(), id) {
 				if held == nil {
 					held = make(map[int32]int32)
 				}

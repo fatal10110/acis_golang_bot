@@ -33,7 +33,7 @@ func TestDemandKept(t *testing.T) {
 	if !r.m.Keeps(skinTpl) {
 		t.Fatal("an item noted for a buyer is not kept")
 	}
-	if r.m.keepsOwn(skinTpl) || r.m.ownKeeps {
+	if r.m.keepsOwn(r.shop.KeepPass(), skinTpl) || r.m.ownKeeps {
 		t.Fatalf("keepsOwn = true or the flag stayed set (%v): the kept item is not one for the customer sale", r.m.ownKeeps)
 	}
 	if got := r.m.saleItems(); len(got) == 0 || got[0] != skinTpl {

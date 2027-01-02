@@ -35,17 +35,18 @@ const (
 
 // junkRig is a brain of a level 45 Hawkeye with the shop, the gear errand, the
 // shots, the use meter and the workshop's keep hook wired, over a merchant that
-// sells the rig's gear and supplies, and an Extra supply on the persona.
-func junkRig(t testing.TB) (*Brain, *shop.Shop) {
+// sells the rig's gear and supplies, and an Extra supply on the persona. more are
+// features wired besides.
+func junkRig(t testing.TB, more ...botclient.Feature) (*Brain, *shop.Shop) {
 	t.Helper()
 	var cfg botclient.BrainConfig
 	cfg.Persona = botclient.DefaultPersona()
 	cfg.Persona.Features = 0
-	for _, f := range []botclient.Feature{
+	for _, f := range append(more,
 		botclient.FeatureSpots, botclient.FeatureGatekeeperTrip, botclient.FeatureShots, botclient.FeatureLoot, botclient.FeatureShop,
 		botclient.FeatureSupplyTrip, botclient.FeatureWarehouse, botclient.FeatureGear, botclient.FeatureMultisell,
 		botclient.FeatureCrafting, botclient.FeatureWorkshop,
-	} {
+	) {
 		cfg.Persona.Features |= 1 << f
 	}
 	cfg.Persona.Workshop = botclient.WorkshopPersona().Workshop

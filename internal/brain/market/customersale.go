@@ -12,6 +12,7 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/brain/gear"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/needs"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/recipeindex"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/shop"
 	"github.com/fatal10110/acis_golang_bot/internal/brain/view"
 )
 
@@ -129,11 +130,13 @@ func (m *Market) merchantPays(t int32) int64 { return int64(m.travel().Prices()[
 
 // keepsOwn is Keeps but for DemandKept: what the bot keeps for its own use, a project, a
 // party's workshop or a scroll sale, which so goes to no customer sale either (saleItems). The
-// shop's keep reads the market's own provider, which skips DemandKept while this asks.
-func (m *Market) keepsOwn(t int32) bool {
+// shop's keep reads the market's own provider, which skips DemandKept while this asks. pass is
+// the shop's keep pass of the caller's loop over the bag, which only keepsOwn asks: what the
+// pass read, it read without DemandKept.
+func (m *Market) keepsOwn(pass *shop.KeepPass, t int32) bool {
 	m.ownKeeps = true
 	defer func() { m.ownKeeps = false }()
-	return m.d.Shop.Keeps(t)
+	return pass.Keeps(t)
 }
 
 // saleItems are the templates of the carried items the bot may post a customer sale of:
@@ -143,9 +146,10 @@ func (m *Market) keepsOwn(t int32) bool {
 // takes them whole besides (storeRoom). A town visit posts them in the order of saleOffers.
 func (m *Market) saleItems() []int32 {
 	var out, kept []int32
+	pass := m.d.Shop.KeepPass()
 	for _, it := range m.d.World.Inventory.Items {
 		t := it.TemplateID
-		if it.Equipped || it.Count <= 0 || !m.sells(t) {
+		if it.Equipped || it.Count <= 0 || !m.sells(pass, t) {
 			continue
 		}
 		if m.gearKeeps(it) {
@@ -181,9 +185,10 @@ func (m *Market) gearKeeps(it botclient.Item) bool {
 
 // sells reports whether a customer sale of item template t may be posted: no recipe scroll (the
 // scroll sale's), none the bot keeps for its own use, a project or a party's workshop (keepsOwn;
-// an item DemandKept holds for this very sale still is one) and none it demands itself.
-func (m *Market) sells(t int32) bool {
-	if m.keepsOwn(t) || m.demands(t) {
+// an item DemandKept holds for this very sale still is one) and none it demands itself. pass is
+// keepsOwn's.
+func (m *Market) sells(pass *shop.KeepPass, t int32) bool {
+	if m.keepsOwn(pass, t) || m.demands(t) {
 		return false
 	}
 	_, scroll := m.scrollRecipes()[t]
@@ -424,6 +429,8 @@ func (m *Market) demandKeepTick(now time.Time) {
 		return
 	}
 	seen := make(map[int32]bool)
+	// Nothing keepsOwn reads changes over the loop: d.kept, which it skips, is all this writes.
+	pass := m.d.Shop.KeepPass()
 	for _, it := range m.d.World.Inventory.Items {
 		t := it.TemplateID
 		if it.Equipped || it.Count <= 0 || t == adenaID || seen[t] {
@@ -435,7 +442,7 @@ func (m *Market) demandKeepTick(now time.Time) {
 		}
 		seen[t] = true
 		_, ok := d.kept[t]
-		if ok && !m.keepsOwn(t) {
+		if ok && !m.keepsOwn(pass, t) {
 			continue
 		}
 		if d.kept == nil {
