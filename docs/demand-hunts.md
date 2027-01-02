@@ -639,7 +639,7 @@ bar that means what members give up needs both sides at the run's rates (#1556).
   `pays`, a workshop at its want's price. The holder posts only above what a merchant pays
   (half the reference price). The post waits `saleRosterTTL` (the new brain's may wait less,
   see that section and "A sale only customers are named in", #1671; a party leader's ends after 5 min
-  there, #1722). A second post of an item after its sale is a new board entry, not the done
+  there, #1722, and a party member's after 2 min away from its leader, #1720). A second post of an item after its sale is a new board entry, not the done
   one (#1669).
   - A workshop claims in its town spell (`takesHandover`: `buysItem`, the new brain's
     `BuysUnits`), and `saleCalls` calls it home.

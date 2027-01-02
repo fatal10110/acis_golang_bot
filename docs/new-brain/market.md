@@ -117,7 +117,7 @@ entries 40 of their 315 claim hours.
 | the seller's request ends without a trade (unanswered, refused, unsettled, no way to the claimer) | takes the sale off the board (`StoreRegistry.ReleaseHandover`) |
 | the seller drops the sale (item gone, no buyer, refused) | the same; while the trade its request opened is open it drops nothing, the trade's end settles it |
 | the seller dies, or stands outside every board town for 15 s | `HandoverTick`, a call before the first rule, drops it; not with a trade open |
-| the seller leads a party and nobody claimed the sale within its wait | rule `handover` releases it and gives up the turn ("A party leader's sale") |
+| the seller leads a party, or is a member away from its leader, and nobody claimed the sale within its wait | rule `handover` releases it and gives up the turn ("A party leader's sale", "A member away from its leader") |
 | the seller's run ends or its connection is lost | `StoreRegistry.Leave`, as before |
 | a customer claimer waited `HandoverWait` (2 min) | releases the sale |
 | a workshop claimer's `HandoverWait` passed and the holder is not in its sight | releases the sale |
@@ -153,7 +153,7 @@ several, one after the other, a bot at most one post at a time (`market/salevisi
 | the first post | any buyer. One that names a workshop waits the whole window; one that names only customers waits `itemCustomerWait` (10 min) at most, `HandoverPostTTL` while a workshop's want waits behind it, and `unclaimedWait` (1 min) for a piece that keeps going unclaimed ("A sale only customers are named in") |
 | a later post | only an item a workshop of the town wants, the same item again while one still does |
 | the next post | once the one before sold, expired, was released by its claimer, or ended unclaimed with no buyer it names offering its price any more (`ItemSaleStands`: a workshop's want filled), in the same decision |
-| the visit's sales end | a trade request ended without a trade, the bot died or left the town, a party leader's wait was over ("A party leader's sale"), or a decision found nothing to post |
+| the visit's sales end | a trade request ended without a trade, the bot died or left the town, a party leader's wait was over ("A party leader's sale") or a member's ("A member away from its leader"), or a decision found nothing to post |
 
 The trade's end comes before the `InventoryUpdate` that takes the sold units out of the bag, so the
 market counts them gone by itself (`ItemSaleOver`). A visit that posted a project's, a
@@ -174,6 +174,23 @@ A night 7 replay (build db26cd5, an upper bound, the units stay in the bag): 654
 sold were claimed after this wait (22 %; night 6: 352 of 1,394, 25 %). Of its 1,192 `no spot` breaks, 377 had a
 leader's sale standing for half of the 15 min before; each of those sales would have been off the board 2 min
 before the break.
+
+### A member away from its leader (#1720)
+
+A join member whose bot leader moved on holds under rule `handover`, above `follow` and `travel`, for as long as
+its post waits, up to `itemVisitWait` (20 min), while the planner drops a member farther than the party range
+(1,500) from its leader for `BehindFor` (10 min). So a join member of a bot party that stands farther than that
+from its leader (in sight, else its last `PartyMemberPosition`; none known: no) waits `memberSaleWait` (2 min) at
+most, one clock for the town visit's posts as the leader's. Past it a sale nobody claimed is taken off the board
+(`why="leader away"`), no further one is posted, and the rules below run: the member follows, or takes its
+gatekeeper trip. A claimed one is traded as any. A supply trip's arrival and the member being with its leader
+again clear the clock. A member of a player's party is not bounded.
+
+Night 8 (build 92e72e4, 1,000 bots, 10.5 h): of 693 members dropped as behind, 81 were held by rule `handover`
+at the drop (31 in `no healer` breaks, 50 in `no bot member` ones), 67 of them on one post for 8 min or more;
+155 had a sale standing for 2 min or more of their last 10. The cost, an upper bound as the leader's distance is
+not logged: of the 3,614 sales members posted and sold, 941 (26 %) sold after 2 min; the units stay in the bag
+for a later visit. The drops it avoids are not measured until a home run.
 
 ### What a sale leaves out
 
