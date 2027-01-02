@@ -222,6 +222,9 @@ type Workshop struct {
 	queued   bool
 	// waitsLogged is set once the town spell logged what its targets wait for (logWaits).
 	waitsLogged bool
+	// offered are the shot templates whose excess a stock request left carried for the sell
+	// sessions instead of banking it (bankShots, #1777).
+	offered map[int32]bool
 	// backBy is when the walk back to the anchor before the sessions is given up, zero while none
 	// runs.
 	backBy time.Time

@@ -13,7 +13,7 @@ the frames are the present brain's; what changed is where each piece lives and h
 | `store/sessions.go` | `Sessions` (the work the store's `Hooks` call), `SessionReads` (what it reads of the other packages), `Start`, the shared opening gate, `Packets`, `Ended`, `Counted`, `Listed`, `Deadline`, `Publish` |
 | `store/buy.go` | the buy store: `BuyWork`, `BuyNeeds`, `BuyListable`, the manage-list handler, the list rows (materials, then gear rows while Crystal D is short), the board rows, the bought count, `noteBought`, `BuyInventory` |
 | `store/manufacture.go` | the workshop: `ManufactureWork`, the manage page, `WorkshopManageList`, `workshopRows` and their order, the fee, `WorkshopOrder`, `Idle` |
-| `store/products.go` | the sell store of the products: `ProductWork`, `startProducts`, `productItem`, the scroll and crystal rules, `FreeCrystals`, `productPrice`, `productRows`, `askedShot` |
+| `store/products.go` | the sell store of the products: `ProductWork`, `startProducts`, `productItem`, the scroll, crystal and kept-shot rules (`spareUnits`, `SessionReads.ShotBound`: the workshop's `ShotBound`, #1777), `FreeCrystals`, `productPrice`, `productRows`, `askedShot` |
 | `store/valuablerows.go` | `ValuableRows`, `ValuablesSold` |
 | `store/pick.go` | `MayPick`, `Pick`, the drop of a pick that cannot open, `Bought`, `Spent`, `Fees`, `Orders`, `ListedKey` |
 | `workshop/export_store.go` | `Scroll`, `TownDeadline`: what the sessions read of the workshop |

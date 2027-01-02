@@ -125,7 +125,7 @@ func (w *Workshop) unload(req *Request, keep keepSets, takes map[int32]int64) {
 			load -= w.rowWeight(r)
 			free++
 		}
-		w.bankShots(req, load)
+		w.bankShots(req, keep, load)
 		return
 	}
 	for _, it := range w.errand().Private().Contents {

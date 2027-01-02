@@ -178,7 +178,7 @@ band, so one past it buys nothing. The town spell's stock request therefore ends
   the other rows, the part of a stack past what the bot keeps is banked, only as much as brings the
   load under 40 %. Nothing takes such a shot out of the warehouse again while the bot keeps its
   kind (no withdrawal asks for it, and no merchant sells D and better shots), so under the band no
-  shot is banked.
+  shot is banked. A shot customers ask for is offered for sale first ("Shots for sale").
 - **The way back.** With room, the stored sale stock is withdrawn again while the load stays under
   40 %, so what a fuller spell banked is still sold.
 - **Waiting chains.** A chain that waits for a purchase keeps its parts carried, so it is taken
@@ -204,8 +204,31 @@ than it fired them, and the stock grew to 12,000 and more.
   craft step's book is without its recipe. One craft plan from below the bound may still pass it;
   the next unload banks that if the bag is past the band.
 - **Not covered.** A shot no weapon of the bot charges is sale stock as before, with no bound. Clan
-  members ask nothing: a workshop joins no clan. Nor does a sell store's listing count: it lists
-  the carried stack.
+  members ask nothing: a workshop joins no clan. Nor does a sell store's listing add to the bound.
+
+### Shots for sale (#1777)
+
+The units past what it keeps are stock for sale, in the sell store of products the workshop already
+opens (`docs/crafter-market.md` section 5): the same rows, markup, store slots and pacing.
+
+- **Never under the bound.** `ProductWork` and the list read `ShotBound` (the number crafting and
+  banking read): only the carried units past it count and are listed. A stack with none takes no
+  row.
+- **Rows.** Each shot customers ask for on the board that has units to list takes a row ahead of
+  the price ranking.
+- **Sell first, bank what does not sell.** The stock request runs before the town spell's store
+  sessions. The first request that would bank the excess of a shot the board asks for, a learned
+  target's product, leaves it carried; the next one banks what is still past the bound and still
+  weighs the bag past the band. So such a workshop goes on one hunting spell past the band. A shot
+  nobody asks for, or that the sell store would not list, is banked at once.
+- **Banked shots stay banked.** Nothing withdraws a shot the bot keeps for a sale (#1781).
+
+Why night 8's snapshot listed no Soulshot D while seven workshops carried 77,540: no gate refused
+the row. The snapshot is one instant (nights 6 and 7 did list it, 1,401 and 5,273 units), five of
+the seven were out of town at it, and no log names what a store lists. A spec of a workshop with
+7,000 opens the store and listed all 7,000, the kept units too. What the list did wrong beside
+that: one row was reserved for one asked shot, so of the four of the seven that carried a second
+asked shot, the other could rank Soulshot D (10 adena) behind every product.
 
 The present brain has none of this.
 
