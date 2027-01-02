@@ -61,10 +61,12 @@ var recharge = Heal{Skill: skillRecharge, HP: 40, MP: true}
 // SE the Shillien Oracle's (docs/pvp/rows-second.md, O3).
 var (
 	// bishopKit (BI, from CL): Restore Life from 44 under 20 % HP, Greater
-	// Battle Heal under 35 %, Major Group Heal from 58 with two members
-	// under 60 %, else Greater Group Heal, Major Heal from 56 under 60 %,
-	// else Greater Heal, else Vitalize from 48; Dryad Root (fixed) on a
-	// second attacker; on an undead leader's target Might of Heaven, then
+	// Battle Heal under 35 %, else Battle Heal (fixed); with two members
+	// under 60 % Major Group Heal from 58, else Greater Group Heal, else
+	// Group Heal (fixed); under 60 % Major Heal from 56, else Greater Heal,
+	// else Vitalize from 48, else Heal (fixed). The Cleric's heals are the
+	// ones a bot has: no merchant sells the Greater heals' books (#1761).
+	// Dryad Root (fixed) on a second attacker; on an undead leader's target Might of Heaven, then
 	// Disrupt Undead (fixed); Wind Strike (fixed) on the leader's target;
 	// Might, Shield (base), Wind Walk, Acumen on the mystic members,
 	// Concentration, and Prayer from 66, on itself Holy Weapon and
@@ -73,8 +75,8 @@ var (
 	bishopKit = ClassKit{
 		Skills: []int32{
 			skillRestoreLife, skillGreaterBattleHeal, skillMajorGroupHeal, skillGreaterGroupHeal, skillMajorHeal,
-			skillGreaterHeal, skillVitalize, skillMight, skillShield, skillWindWalk, skillAcumen, skillConcentration,
-			skillPrayer, skillMightOfHeaven, skillDisruptUndead, skillWindStrike, SkillResurrection, skillDryadRoot,
+			skillGreaterHeal, skillVitalize, skillBattleHeal, SkillGroupHeal, skillHeal, skillMight, skillShield,
+			skillWindWalk, skillAcumen, skillConcentration, skillPrayer, skillMightOfHeaven, skillDisruptUndead, skillWindStrike, SkillResurrection, skillDryadRoot,
 			skillHolyWeapon, skillBerserkerSpirit, skillIceBolt, SkillMentalShield, skillTrance,
 		},
 		Rotation: []Step{
@@ -86,11 +88,14 @@ var (
 		Heals: []Heal{
 			{Skill: skillRestoreLife, From: 44, HP: 20},
 			{Skill: skillGreaterBattleHeal, HP: 35},
+			{Skill: skillBattleHeal, HP: 35},
 			{Skill: skillMajorGroupHeal, From: 58, HP: 60, Members: 2},
 			{Skill: skillGreaterGroupHeal, HP: 60, Members: 2},
+			{Skill: SkillGroupHeal, HP: 60, Members: 2},
 			{Skill: skillMajorHeal, From: 56, HP: 60},
 			{Skill: skillGreaterHeal, HP: 60},
 			{Skill: skillVitalize, From: 48, HP: 60},
+			{Skill: skillHeal, HP: 60},
 		},
 		Buffs: slices.Concat(healerBuffs, []Buff{
 			{Skill: skillAcumen, Members: mysticClasses},
@@ -101,7 +106,7 @@ var (
 		}),
 		Melee:       MeleeAlone,
 		Base:        []int32{skillMight, skillShield},
-		Fixed:       []int32{skillWindStrike, skillDisruptUndead, skillDryadRoot},
+		Fixed:       []int32{skillBattleHeal, SkillGroupHeal, skillHeal, skillWindStrike, skillDisruptUndead, skillDryadRoot},
 		Thresholds:  healerThresholds,
 		PvP:         bishopPvP,
 		SpotMargin:  marginGlassCannon,
