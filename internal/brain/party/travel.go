@@ -299,11 +299,13 @@ func (p *Party) tripToBotLeader(now time.Time) tripHold {
 		return holdNone
 	}
 	if back, ok := p.trip.WayBack(*t); !ok || p.trip.Price()+back > view.Adena(p.w) {
-		fee := int32(p.trip.Price())
-		p.trip.End(now, 0)
 		if down {
+			// A member that stays was on no trip: Travel.Gap must not hold it.
+			p.trip.Unplan()
 			return p.keepForDead(now)
 		}
+		fee := int32(p.trip.Price())
+		p.trip.End(now, 0)
 		p.leaveParty("the trip to its leader's town leaves it no way back to a spot of its level", fee, "town", dest, "leader_town", *t, "at", from, "adena", view.Adena(p.w))
 		return holdNone
 	}

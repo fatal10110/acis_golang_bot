@@ -418,6 +418,17 @@ func (t *Trip) End(now time.Time, shunFor time.Duration) {
 	t.fare = Fare{}
 }
 
+// Unplan drops a trip just planned and never walked: End with no record of a
+// trip, so no Travel.Gap follows it and the last trip's end stands.
+func (t *Trip) Unplan() {
+	if t == nil {
+		return
+	}
+	t.v, t.step, t.dest, t.link, t.onward = errand.Visit{}, stepTalk, Destination{}, "", 0
+	t.follow, t.gatherSince, t.price, t.goal = false, time.Time{}, 0, Point{}
+	t.fare = Fare{}
+}
+
 // Sent records a packet of the trip that went out at now (the sent hook
 // tripSent): the click or bypass acting on the gatekeeper moves its visit's
 // wait on, and the destination's link starts the wait for the teleport.

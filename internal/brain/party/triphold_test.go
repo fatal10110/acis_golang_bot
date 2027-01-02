@@ -125,13 +125,34 @@ func TestTripWhileTheLeaderLiesDead(t *testing.T) {
 			t.Fatal("no search townTripRetry on")
 		}
 	})
-	t.Run("no way back", func(t *testing.T) {
+	// The plan it drops is no trip of its own: a Travel.Gap above townTripRetry, as
+	// shipped, holds neither the next search nor the one a new report allows.
+	noWayBack := func(t *testing.T) *srig {
 		r := tripToBotRig(t, tripFee+899, 9500)
+		r.cfg.Persona.Travel.Gap = 5 * townTripRetry
 		homeByTheFirstTown(r)
 		r.leaderHP(0, t0)
 		r.p.TripToBotLeader(at(time.Second))
 		if r.left() || r.tr.Active() || r.p.away.held != holdLeaderDead {
 			t.Fatalf("left %v, trip %v, held %q", r.left(), r.tr.Active(), holdNames[r.p.away.held])
+		}
+		adena(r, tripFee+900)
+		return r
+	}
+	t.Run("no way back, searching again", func(t *testing.T) {
+		r := noWayBack(t)
+		r.p.TripToBotLeader(at(time.Second + townTripRetry))
+		if !r.tr.Follow() {
+			t.Fatalf("no search townTripRetry on, held %q", holdNames[r.p.away.held])
+		}
+	})
+	t.Run("no way back, the leader stood up", func(t *testing.T) {
+		r := noWayBack(t)
+		r.leaderHP(100, at(2*time.Second))
+		r.report(leadID, Point{X: 9500}, at(3*time.Second))
+		r.p.TripToBotLeader(at(3 * time.Second))
+		if !r.tr.Follow() {
+			t.Fatalf("no trip on a new report, held %q", holdNames[r.p.away.held])
 		}
 	})
 }

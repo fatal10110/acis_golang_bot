@@ -119,7 +119,9 @@ the party's sake, since a leave is not taken back:
 - A dead member plans no trip and does not leave: the party may raise it, and a trip planned dead
   is ended by the restart, whose `Travel.Gap` it would then wait out.
 - While the leader lies dead (`HP` 0 in the party window) a member that finds no trip stays, and
-  searches again a minute later; a trip it can pay goes on, to raise it.
+  searches again a minute later; a trip it can pay goes on, to raise it. A plan dropped for want
+  of the way back is no trip, so `Travel.Gap` does not hold that search. A recall that failed is
+  forgotten by then, so a later search may read another scroll.
 - Once the leader stood up, nothing is planned until its place is reported anew (every 12 s,
   `network/party_channel.go`): a wiped party restarts seconds apart, and the report is still the
   corpse's. Night 8 had 11 members leave within 5 s of their own restart while the leader, dead
