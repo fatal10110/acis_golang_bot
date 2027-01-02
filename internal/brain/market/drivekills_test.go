@@ -31,7 +31,7 @@ func scanDriveKills(m *Market, out []botclient.OrderKill, all []datapack.Spot, o
 		var makers []string
 		if onNav {
 			for _, o := range holds {
-				if w := m.walkSpots(here, []botclient.OrderSpot{o}); len(w) == 1 && m.d.Spots.DemandReadFits(&all[o.Spot], now) {
+				if w := m.walkSpots(here, []botclient.OrderSpot{o}, map[int]bool{}); len(w) == 1 && m.d.Spots.DemandReadFits(&all[o.Spot], now) {
 					makers = append(makers, w[0])
 				}
 			}
@@ -100,7 +100,7 @@ func TestDriveKillsAsScan(t *testing.T) {
 			return out
 		}
 		want := scanDriveKills(r.m, clone(), r.cfg.Spots.Spots(), open, t0)
-		got := r.m.driveKills(clone(), r.cfg.Spots.Spots(), open, t0)
+		got := r.m.driveKills(clone(), r.cfg.Spots.Spots(), open, map[int]bool{}, t0)
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("watch %v, open %v over %+v:\n got %+v\nwant %+v", board.Watch, open, list, got, want)
 		}

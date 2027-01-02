@@ -20,20 +20,30 @@ import (
 // process, as LocatePlace's answers are: pass static places only (a spot's
 // centre), never where a bot happens to stand. Every hierarchy keeps its own.
 func (h *Hierarchy) SCCNear(at location.Location, r float64, scc int32) bool {
-	k := nearKey{x: at.X, y: at.Y, r: r}
-	sccs, ok := h.near.get(k)
-	if !ok {
-		sccs = h.sccsNear(at, r)
-		h.near.put(k, sccs)
-	}
-	return slices.Contains(sccs, scc)
+	return slices.Contains(h.nearOf(at, r).sccs, scc)
 }
 
-// sccsNear gathers SCCNear's answer. It pins the last cluster it located in:
+// nearOf is the near table's answer for at and r, gathered on the first ask.
+func (h *Hierarchy) nearOf(at location.Location, r float64) nearSCCs {
+	k := nearKey{x: at.X, y: at.Y, r: r}
+	n, ok := h.near.get(k)
+	if !ok {
+		n = h.sccsNear(at, r)
+		h.near.put(k, n)
+	}
+	return n
+}
+
+// sccsNear gathers nearOf's answer. It pins the last cluster it located in:
 // the cells of a column run mostly in one, which the LRU need not hold.
-func (h *Hierarchy) sccsNear(at location.Location, r float64) []int32 {
-	var sccs []int32
+func (h *Hierarchy) sccsNear(at location.Location, r float64) nearSCCs {
+	var n nearSCCs
 	var buf [block.MaxLayers]block.Cell
+	// lists are the in lists taken, by cluster and place in the cluster's
+	// SCC lists (cells of one pocket, and pockets of one set, share one);
+	// taken the SCCs of n.ins.
+	lists := make(map[[2]int32]bool)
+	taken := make(map[int32]bool)
 	var pins Pins
 	h.static.cellsWithin(at, r, func(c Cell, _ float64) {
 		for _, l := range h.static.Engine.AppendLayers(buf[:0], c.X, c.Y) {
@@ -43,12 +53,31 @@ func (h *Hierarchy) sccsNear(at location.Location, r float64) []int32 {
 				continue
 			}
 			pins.Current = m
-			if m.Kind() == InSCC && !slices.Contains(sccs, m.SCC()) {
-				sccs = append(sccs, m.SCC())
+			e := m.res.entries[m.entry]
+			if e.kind == InSCC {
+				if !slices.Contains(n.sccs, e.scc) {
+					n.sccs = append(n.sccs, e.scc)
+				}
+				continue
+			}
+			if l := [2]int32{m.res.cluster, e.inOff}; e.inN > 0 && !lists[l] {
+				lists[l] = true
+				for _, x := range m.res.ins(e) {
+					if !taken[x] {
+						taken[x] = true
+						n.ins = append(n.ins, x)
+					}
+				}
 			}
 		}
 	})
-	return sccs
+	return n
+}
+
+// nearSCCs are what lies near a point: sccs the abstract SCCs a cell there is
+// in, ins those that reach a cell there in no abstract SCC.
+type nearSCCs struct {
+	sccs, ins []int32
 }
 
 // nearKey is a point and radius SCCNear was asked for; its height does not
@@ -58,25 +87,25 @@ type nearKey struct {
 	r    float64
 }
 
-// nearTable is the hierarchy's SCCNear answers. mu owns sccs; a kept slice is
+// nearTable is the hierarchy's near answers. mu owns near; a kept slice is
 // never written again. It is a leaf lock: nothing is computed under it.
 type nearTable struct {
 	mu   sync.Mutex
-	sccs map[nearKey][]int32
+	near map[nearKey]nearSCCs
 }
 
-func (t *nearTable) get(k nearKey) ([]int32, bool) {
+func (t *nearTable) get(k nearKey) (nearSCCs, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	sccs, ok := t.sccs[k]
-	return sccs, ok
+	n, ok := t.near[k]
+	return n, ok
 }
 
-func (t *nearTable) put(k nearKey, sccs []int32) {
+func (t *nearTable) put(k nearKey, n nearSCCs) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.sccs == nil {
-		t.sccs = make(map[nearKey][]int32)
+	if t.near == nil {
+		t.near = make(map[nearKey]nearSCCs)
 	}
-	t.sccs[k] = sccs
+	t.near[k] = n
 }

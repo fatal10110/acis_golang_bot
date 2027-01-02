@@ -136,7 +136,7 @@ func (s *Spots) spotsFrom(here walk.NavPoint) bool {
 func (s *Spots) navDistance(from, to walk.NavPoint) (float64, bool) {
 	h := s.walker.Nav().Hier
 	if from.M.Kind() == nav.OneWayOut {
-		if !h.Reachable(from.M, to.M) {
+		if !s.walkable(from, to) {
 			return 0, false
 		}
 		return math.Sqrt(float64(horizontal2(from.At, to.At))), true

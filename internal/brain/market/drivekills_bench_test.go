@@ -52,6 +52,6 @@ func BenchmarkDriveKills(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		r.m.driveKills(out, spots, open, t0)
+		r.m.driveKills(out, spots, open, map[int]bool{}, t0)
 	}
 }

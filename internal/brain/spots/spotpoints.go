@@ -52,17 +52,17 @@ func (s *Spots) spotPoint(i int, from walk.NavPoint) (walk.NavPoint, bool) {
 	return p, ok
 }
 
-// snapSpot is spotPoint's search. For a bot in an abstract SCC that has no
-// cell within spotSnap of a centre it cannot walk to, there is nothing to
-// search: the hierarchy gathers the SCCs near a spot once (SCCNear), so a
-// search of every SCC a swim out asks about does not walk every spot's cells
-// again (#1717).
+// snapSpot is spotPoint's search. For a bot that no cell within spotSnap of
+// a centre it cannot walk to can be walkable from, there is nothing to search:
+// the hierarchy gathers the SCCs near a spot once, so asking from an SCC
+// (SCCNear) or from ground in none (Reach.Near) walks the spot's cells only
+// where one of them may answer (#1717).
 func (s *Spots) snapSpot(sp *datapack.Spot, from walk.NavPoint) (walk.NavPoint, bool) {
 	c := Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z}
 	if p, ok := s.locatePlace(c); ok && s.walkable(from, p) {
 		return p, true
 	}
-	if from.M.Kind() == nav.InSCC && !s.walker.Nav().Hier.SCCNear(toLoc(c), spotSnap, from.M.SCC()) {
+	if !s.near(from, toLoc(c)) {
 		return walk.NavPoint{}, false
 	}
 	var got walk.NavPoint
@@ -99,13 +99,31 @@ func (s *Spots) locatePlace(p Point) (walk.NavPoint, bool) {
 }
 
 // walkable reports whether the bot standing at from can walk to to: both in
-// one SCC, or to reached by dropping off one-way-out ground.
+// one SCC, or, from ground in none, to reached by dropping off it
+// (nav.Hierarchy.Reachable; from a closed pocket that is its own patch only).
 func (s *Spots) walkable(from, to walk.NavPoint) bool {
-	h := s.walker.Nav().Hier
-	if from.M.Kind() == nav.OneWayOut {
-		return h.Reachable(from.M, to.M)
+	if from.M.Kind() == nav.InSCC {
+		return s.walker.Nav().Hier.SameSCC(from.M, to.M)
 	}
-	return h.SameSCC(from.M, to.M)
+	return s.reachFrom(from).Has(to.M)
+}
+
+// near reports whether a cell within spotSnap of centre may be walkable from
+// from; false is certain.
+func (s *Spots) near(from walk.NavPoint, centre location.Location) bool {
+	if from.M.Kind() == nav.InSCC {
+		return s.walker.Nav().Hier.SCCNear(centre, spotSnap, from.M.SCC())
+	}
+	return s.reachFrom(from).Near(centre, spotSnap)
+}
+
+// reachFrom is what from's ground, in no abstract SCC, reaches: gathered when
+// the bot first asks from that patch and kept while it asks from it again, so
+// neither a spot's cells nor a publish's spots each walk the condensation
+// (#1717). One is kept, a bit per abstract SCC.
+func (s *Spots) reachFrom(from walk.NavPoint) *nav.Reach {
+	s.reach = s.walker.Nav().Hier.ReachFrom(from.M, s.reach)
+	return s.reach
 }
 
 func toLoc(p Point) location.Location {

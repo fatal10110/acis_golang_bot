@@ -274,6 +274,8 @@ func (h *Hierarchy) Reachable(a, b Member) bool {
 	defer putScratch(s)
 	s.nextSCCGen(h.graph.counts.sccs)
 	queue := s.sccQueue[:0]
+	popped := 0
+	defer func() { h.countSearch(popped) }()
 	for _, x := range from {
 		if s.sccSeen[x] != s.sccGen {
 			s.sccSeen[x] = s.sccGen
@@ -283,6 +285,7 @@ func (h *Hierarchy) Reachable(a, b Member) bool {
 	for len(queue) > 0 {
 		x := queue[len(queue)-1]
 		queue = queue[:len(queue)-1]
+		popped++
 		if slices.Contains(to, x) {
 			s.sccQueue = queue
 			return true

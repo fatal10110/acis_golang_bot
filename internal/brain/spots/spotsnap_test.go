@@ -17,7 +17,7 @@ import (
 // snap that the territory takes and from walks to. snapSpot answers the same.
 func plainSnap(s *Spots, sp *datapack.Spot, from walk.NavPoint) (walk.NavPoint, bool) {
 	c := Point{X: sp.Center.X, Y: sp.Center.Y, Z: sp.Z}
-	if p, ok := s.locatePlace(c); ok && s.walkable(from, p) {
+	if p, ok := s.locatePlace(c); ok && plainWalkable(s, from, p) {
 		return p, true
 	}
 	var got walk.NavPoint
@@ -27,13 +27,23 @@ func plainSnap(s *Spots, sp *datapack.Spot, from walk.NavPoint) (walk.NavPoint, 
 			return false
 		}
 		p, ok := s.walker.Locate(at)
-		if !ok || !s.walkable(from, p) {
+		if !ok || !plainWalkable(s, from, p) {
 			return false
 		}
 		got = p
 		return true
 	})
 	return got, ok
+}
+
+// plainWalkable is walkable as it asked the hierarchy cell by cell: a search
+// of the condensation for each from one-way-out ground.
+func plainWalkable(s *Spots, from, to walk.NavPoint) bool {
+	h := s.walker.Nav().Hier
+	if from.M.Kind() == nav.OneWayOut {
+		return h.Reachable(from.M, to.M)
+	}
+	return h.SameSCC(from.M, to.M)
 }
 
 // sameSnap fails t when snapSpot and plainSnap answer differently for sp and
@@ -139,5 +149,46 @@ func TestSpotSnapAsksOnce(t *testing.T) {
 	// The centre's own Locate; the walk of the snap is some 2,000.
 	if got := locates() - before; got > 4 {
 		t.Errorf("asking from an SCC with no cell near the spot located %d cells", got)
+	}
+}
+
+// TestSpotSnapFromOneWayOut checks that a bot on one-way-out ground asks about
+// spot after spot with one walk of the condensation, and is answered about a
+// spot with no cell it reaches near without walking the spot's cells (#1717).
+func TestSpotSnapFromOneWayOut(t *testing.T) {
+	n := *shoreNav(t)
+	n.Hier = nav.NewHierarchy(n.Hier.Graph(), n.Engine, n.Water, nav.DefaultMemberCacheBytes)
+	reg := botclient.NewSpotRegistry([]datapack.Spot{
+		{Maker: "beyond the wall", Center: datapack.Point{X: 9000, Y: 2000}},
+		{Maker: "open", Center: datapack.Point{X: 7000, Y: 2000}},
+		{Maker: "wall", Center: datapack.Point{X: 8224, Y: 2000}},
+	}, 1)
+	s := pointRig(t, &n, reg)
+	askers := shoreAskers(t, s)
+	// Gathers the SCCs near each spot, which the process keeps.
+	for i := range 3 {
+		s.SpotPoint(i, askers["deck"])
+	}
+	before := n.Hier.Stats()
+	if p, ok := s.SpotPoint(0, askers["platform"]); ok {
+		t.Fatalf("the platform has the point %+v beyond the wall", p.At)
+	}
+	after := n.Hier.Stats()
+	// The centre's own Locate.
+	if got := after.Pinned + after.Cached + after.Computed - before.Pinned - before.Cached - before.Computed; got > 1 {
+		t.Errorf("asking about a spot with no cell reached near it located %d cells", got)
+	}
+	// The points and their distances, as the spot pick asks.
+	for _, i := range []int{1, 2, 1, 2} {
+		p, ok := s.SpotPoint(i, askers["platform"])
+		if !ok {
+			t.Fatalf("no point of spot %d from the platform", i)
+		}
+		if _, ok := s.navDistance(askers["platform"], p); !ok {
+			t.Fatalf("no distance to the point of spot %d from the platform", i)
+		}
+	}
+	if got := n.Hier.Stats().Searches - before.Searches; got != 1 {
+		t.Errorf("walked the condensation %d times from one patch, want 1", got)
 	}
 }
