@@ -43,6 +43,14 @@ func (w *Walker) HierRoute(from, to location.Location) ([]location.Location, err
 // Searches is how many hierarchy routes HierRoute searched: one given back counts none.
 func (w *Walker) Searches() int { return w.searches }
 
+// Budget is the cells one search of a walk expands at most. A plan may hold several.
+const Budget = walkBudget
+
+// Cells is how many cells the searches of the walker's planner have expanded since it was
+// built (nav.Planner.Expanded): a caller that takes it before and after knows what its plans
+// cost without a clock.
+func (w *Walker) Cells() int { return w.cells }
+
 // routeKey is the key of a search from from to to as the planner stands, false for one whose
 // answer is not kept: with avoided columns or an area, which the key cannot hold, or an end
 // off the geodata. The door count is read before the search reads the door state, so a door

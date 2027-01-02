@@ -41,9 +41,18 @@ func (l *Loot) groundScan(now time.Time) {
 		}
 		return cmp.Compare(x, y)
 	})
+	// A set, not a search of the queue for each due item: a pile's items fall
+	// due together, tens of thousands of them (#1717). Each is due once.
+	var queued map[int32]bool
+	if len(due) > 0 {
+		queued = make(map[int32]bool, len(q.items))
+		for _, id := range q.items {
+			queued[id] = true
+		}
+	}
 	for _, id := range due {
 		delete(q.ground, id)
-		if !slices.Contains(q.items, id) && l.groundTakes(w.Ground[id]) {
+		if !queued[id] && l.groundTakes(w.Ground[id]) {
 			l.enqueue(w.Ground[id], id)
 			l.note(w.Ground[id], evQueued)
 		}
@@ -201,10 +210,11 @@ func (l *Loot) nextLoot(now time.Time) int32 {
 	l.requeueAside(now)
 	l.pileStep(now)
 	q, self := &l.q, l.w.Self.ObjectID
-	for {
+	var scan pileScan
+	for skipped := 0; ; skipped++ {
 		id := q.next(l.w.Ground, l.p.Loot.Timeout, now, l.clockFrom)
 		if id != 0 {
-			id = l.pileHead(id, now)
+			id = l.pileHead(id, now, &scan)
 		}
 		for _, gone := range q.expired {
 			l.note(GroundItem{ObjectID: gone}, evTimedOut)
@@ -245,6 +255,9 @@ func (l *Loot) nextLoot(now time.Time) int32 {
 		if q.claimed != id {
 			l.cfg.Ground.Release(q.claimed, self)
 			q.claimed = id
+		}
+		if skipped >= longSkips {
+			l.log.Info("loot: a long decision", "skipped", skipped, "queued", len(q.items), "looked", scan.looked)
 		}
 		return id
 	}

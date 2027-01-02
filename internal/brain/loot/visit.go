@@ -1,10 +1,12 @@
 package loot
 
 import (
+	"cmp"
 	"slices"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
+	"github.com/fatal10110/acis_golang_bot/internal/brain/walk"
 )
 
 // A visit to a ground pile: what bounds it (docs/new-brain/loot.md, "A ground
@@ -23,6 +25,11 @@ const (
 	// pileTries is how many items one decision of a visit may give up for want
 	// of a way there before it passes the turn: each may cost a path search.
 	pileTries = 8
+	// pileCells is how many cells the searches of one decision of a visit may
+	// expand before it gives no further item a try: one search's budget, so a
+	// give-up that flooded it is the decision's last, and the ones that cost no
+	// search still go pileTries a decision (#1717).
+	pileCells = walk.Budget
 	// pileHeld is how long a visit leaves a stack an aggressive monster stands
 	// on the way to before it looks again: monsters move, the pile stays.
 	pileHeld = time.Minute
@@ -132,37 +139,106 @@ func (q *queue) unclick() {
 	q.started, q.clicked, q.standFor, q.pending = time.Time{}, time.Time{}, 0, false
 }
 
+// pileScan is what one nextLoot keeps between the heads pileHead takes. The
+// first is found by a look at every queued item; from the second on the queue's
+// items are ordered once and taken from that order, so a decision that skips S
+// of N queued items looks at no more than 2N of them, not S times N: a pile
+// queues tens of thousands, and a bot that can take none of them skips each
+// (#1717).
+type pileScan struct {
+	scanned bool
+	// order is the items as the scans left would take them, the next first;
+	// nil until the second scan.
+	order []int32
+	// looked counts the queued items looked up, for the long decision's line.
+	looked int
+}
+
 // pileHead returns the head of the queue a visit takes next, head unless the
 // visit moves another there: a drop of a creature the bot fought, else the
 // nearest item. A head the bot clicked or walks to keeps its place (Failed
 // pairs the server's answers with it), as a recipe scroll or a wanted item does.
 // While a loot stall pauses ground items (lootMisses) the order stands: each is
-// set aside one by one (nextLoot), which a scan of the pile for each would slow.
-func (l *Loot) pileHead(head int32, now time.Time) int32 {
+// set aside one by one (nextLoot). s is the nextLoot's, which between two calls
+// takes no more from the queue than its head.
+func (l *Loot) pileHead(head int32, now time.Time, s *pileScan) int32 {
 	q := &l.q
 	if !l.visit.on || !q.started.IsZero() || q.standFor == head || q.groundPaused(head, now) || l.rankID(head) > rankRest {
 		return head
 	}
+	var best int
+	switch {
+	case !s.scanned:
+		s.scanned = true
+		best = l.pileNearest(now, s)
+	default:
+		if s.order == nil {
+			s.order = l.pileOrder(now, s)
+		}
+		// An item of the order that left the queue as a head of its own is
+		// passed by.
+		for best = -1; best < 0 && len(s.order) > 0; s.order = s.order[1:] {
+			best = slices.Index(q.items, s.order[0])
+		}
+		best = max(best, 0)
+	}
+	id := q.items[best]
+	copy(q.items[1:best+1], q.items[:best])
+	q.items[0] = id
+	return id
+}
+
+// pileNearest is the index in the queue of the item pileHead takes: the first
+// drop of a creature the bot fought, else the first of the nearest items.
+func (l *Loot) pileNearest(now time.Time, s *pileScan) int {
+	q := &l.q
 	from := l.w.Self.Position(now)
 	best, near := 0, int64(-1)
 	for i, id := range q.items {
+		s.looked++
 		it, ok := l.w.Ground[id]
 		if !ok {
 			continue
 		}
 		if q.own[id] {
-			best = i
-			break
+			return i
 		}
 		if d := dist3(from, it.Pos); near < 0 || d < near {
 			best, near = i, d
 		}
 	}
-	id := q.items[best]
-	if best > 0 {
-		q.items = slices.Insert(slices.Delete(q.items, best, best+1), 0, id)
+	return best
+}
+
+// pileOrder is the queued items still on the ground in the order pileNearest
+// would take them one after another: the bot's own drops as queued, then by
+// distance, the earlier queued first of two as near.
+func (l *Loot) pileOrder(now time.Time, s *pileScan) []int32 {
+	q := &l.q
+	from := l.w.Self.Position(now)
+	type spot struct {
+		id int32
+		d  int64
 	}
-	return id
+	spots := make([]spot, 0, len(q.items))
+	for _, id := range q.items {
+		s.looked++
+		it, ok := l.w.Ground[id]
+		if !ok {
+			continue
+		}
+		d := int64(-1)
+		if !q.own[id] {
+			d = dist3(from, it.Pos)
+		}
+		spots = append(spots, spot{id, d})
+	}
+	slices.SortStableFunc(spots, func(a, b spot) int { return cmp.Compare(a.d, b.d) })
+	order := make([]int32, len(spots))
+	for i, sp := range spots {
+		order[i] = sp.id
+	}
+	return order
 }
 
 // dist3 is the squared distance between a and b: a pile spans floors, and an

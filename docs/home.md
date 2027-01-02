@@ -256,7 +256,8 @@ GOMEMLIMIT=1GiB bots swarm \
     (`swim_search`).
     - `arm_took` near `late` is the bot's own goroutine at work or waiting: a large
       `swim_wait` is the queue at the gate, a large `swim_search` the search itself (about 3 s
-      one that finds no landing); with neither, it was another call of that rule;
+      one that finds no landing); with neither, it was another call of that rule (the loot
+      rule's skip through a ground pile logs `loot: a long decision`);
     - `arm_took` far under `late` is a brain that was not scheduled: the process or the PC.
   - The new brain's `wake_lag_us` counts a wakeup from when the loop was free to make it: a
     deadline the landing wait hid (a reaction armed during it) is not late from before the

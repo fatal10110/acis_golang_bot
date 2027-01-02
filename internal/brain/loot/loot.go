@@ -59,6 +59,9 @@ const (
 	// lootMisses is how many ground items in a row the bot gives up after
 	// clicking them for Loot.Timeout before it leaves the ground alone (#528).
 	lootMisses = 3
+	// longSkips is how many queued items one nextLoot skips before it logs the
+	// decision as a long one (#1717): a pile a bot can take nothing of.
+	longSkips = 1000
 	// lootPause is how long it then leaves ground items alone, unless one of
 	// its pickups succeeds first; its own kills' drops it still takes.
 	lootPause = 2 * time.Minute

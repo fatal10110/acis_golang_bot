@@ -394,6 +394,8 @@ type Walker struct {
 	// (walker.swimFailed), swimSearches how many swim searches ran.
 	far          farFailure
 	swimSearches int
+	// cells counts the cells the planner's searches expanded (Cells).
+	cells int
 }
 
 // New is the walker of the bot whose world is world, walking on n (nil: no
@@ -412,6 +414,7 @@ func New(world *botclient.World, clock botclient.Clock, log *slog.Logger, metric
 			// cache was built, as the hierarchy's legs do (#698).
 			w.plan = n.Hier.Planner(w.plan)
 		}
+		w.plan.Expanded = &w.cells
 	}
 	return w
 }
