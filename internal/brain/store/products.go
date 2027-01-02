@@ -233,10 +233,10 @@ func (ss *Sessions) sellRowLimit() int {
 // productRows is the sell store's list of the workshop's products (docs/crafter-market.md section
 // 5.1): the manage list's candidates that are products (productItem), the shots customers ask for
 // on the board first (askedShot, #948, #1777), then the most valuable (reference price, then
-// template), each at the session's markup (productPrice, drawn between
-// ProductMarkupMin and ProductMarkupMax at the session's first list), each sold crystal and shot
-// cut to its spare units (spareUnits), one with none taking no row. A row lists the units the workshop budget left covers (WorkshopPolicy.Budget), the
-// list cut so the adena carried plus every row's total stays within the largest int32
+// template), each at the session's markup (productPrice, drawn between ProductMarkupMin and
+// ProductMarkupMax at the session's first list), each sold crystal and shot cut to its spare units
+// (spareUnits), one with none taking no row. A row lists the units the workshop budget left covers
+// (WorkshopPolicy.Budget), the list cut so the adena carried plus every row's total stays within the largest int32
 // (privatestore/lists.go FillSell, which refuses the list past it); at most sellRowLimit rows. It
 // keeps them for the market board.
 func (ss *Sessions) productRows() []Row {
