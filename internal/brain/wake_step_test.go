@@ -171,6 +171,30 @@ func TestSpecLoopLateWakeupStep(t *testing.T) {
 	}
 }
 
+// TestSpecLoopLateWakeupStepBeforeASend: what runs between the last step and
+// a frame's write is none of the write's: here the walk's edge, before a
+// keepalive.
+func TestSpecLoopLateWakeupStepBeforeASend(t *testing.T) {
+	r, _, logged := lateRig(t)
+	r.decisions(botclient.Action{})
+	l := newLoopSteps(t, r)
+	r.b.pace = botclient.NewPacer(t0.Add(-botclient.KeepaliveAfter))
+	spent := false
+	r.b.edge = func(time.Time) time.Time {
+		if !spent {
+			spent = true
+			r.clock.Advance(30 * time.Second)
+		}
+		return time.Time{}
+	}
+	l.timer()
+	if r.out.count() != 1 {
+		t.Fatalf("frames = %d, want the keepalive", r.out.count())
+	}
+	l.timer()
+	wantLine(t, logged, "arm=timer", "arm_took=30s", "step=rest", "step_took=30s")
+}
+
 // TestSpecLoopLateWakeupStepOfAnotherArm: any arm but the timer's is one
 // step, under its own name.
 func TestSpecLoopLateWakeupStepOfAnotherArm(t *testing.T) {
