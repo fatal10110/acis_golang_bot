@@ -65,13 +65,14 @@ var (
 	// under 60 % Major Group Heal from 58, else Greater Group Heal, else
 	// Group Heal (fixed); under 60 % Major Heal from 56, else Greater Heal,
 	// else Vitalize from 48, else Heal (fixed). The Cleric's heals are the
-	// ones a bot has: no merchant sells the Greater heals' books (#1761).
-	// Dryad Root (fixed) on a second attacker; on an undead leader's target Might of Heaven, then
-	// Disrupt Undead (fixed); Wind Strike (fixed) on the leader's target;
-	// Might, Shield (base), Wind Walk, Acumen on the mystic members,
-	// Concentration, and Prayer from 66, on itself Holy Weapon and
-	// Berserker Spirit. Alone it prefers undead spots (owner decision on
-	// #975, #978).
+	// ones a bot has: no merchant sells the book of any heal above those
+	// three (#1761).
+	// Dryad Root (fixed) on a second attacker; on an undead leader's target
+	// Might of Heaven, then Disrupt Undead (fixed); Wind Strike (fixed) on
+	// the leader's target; Might, Shield (base), Wind Walk, Acumen on the
+	// mystic members, Concentration, and Prayer from 66, on itself Holy
+	// Weapon and Berserker Spirit. Alone it prefers undead spots (owner
+	// decision on #975, #978).
 	bishopKit = ClassKit{
 		Skills: []int32{
 			skillRestoreLife, skillGreaterBattleHeal, skillMajorGroupHeal, skillGreaterGroupHeal, skillMajorHeal,
