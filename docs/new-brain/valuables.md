@@ -15,7 +15,7 @@ the round (`round.go`, `hold.go`), the ads (`ads.go`), the whispers (`whispers.g
 
 `feature_valuables.go`: the place `valuables` (after `clan`, before `workshop`), `FeatureValuables`, the tag
 `valuables`. It builds the value from the warehouse, the walker, the orders' `Followed` and `Assisted`, combat's
-`CastPending`, the shop's `Keeps`, the clan's `OwnHold` (the persona's own keep hook through `view.Hold` when the clan is
+`CastPending`, the shop's `KeepPass`, the clan's `OwnHold` (the persona's own keep hook through `view.Hold` when the clan is
 off: the present `ownHold` falls back to it too) and the gear's worn set for `Wears`, and `b.errandActive`, the one
 function that answers whether the errand of a name in the kernel's list is under way. It then:
 
@@ -98,7 +98,7 @@ off, so with the store off the leader still calls the bot away (#1529, closed by
   the loot prices. With the store on both read the store's (`Hooks.StorePrice`, `trade.Hooks.LootPrice`): the store lane
   sets both from one draw.
 - The wake of a queued reply is a `wakeSource` of the package (`Due`, `Spend`), as chat's alarm is.
-- With the shop off `Keeps` is nil and the valuable test keeps nothing for the shop (as `trade.md` item 4); with the gear off
+- With the shop off `KeepPass` is nil and the valuable test keeps nothing for the shop (as `trade.md` item 4); with the gear off
   `Wears` is nil and nothing is worn next. With the warehouse off the package has no look and no round: they run through
   its private requests.
 

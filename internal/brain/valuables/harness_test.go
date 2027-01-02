@@ -105,7 +105,7 @@ func newRig(t testing.TB, items ...botclient.Item) *rig {
 	r.v = New(Deps{
 		World: wd, Persona: r.persona, Cfg: cfg, Book: r.book, Walker: wk, Warehouse: r.wh, Metrics: metrics,
 		Gate:     func(time.Time) bool { return r.gate },
-		Keeps:    func(id int32) bool { return r.keeps[id] },
+		KeepPass: func() func(int32) bool { return func(id int32) bool { return r.keeps[id] } },
 		OwnHold:  func(it Item) Hold { return r.hold[it.TemplateID] },
 		Wears:    func(it Item) bool { return r.wears[it.TemplateID] },
 		Followed: func() int32 { return r.followed },

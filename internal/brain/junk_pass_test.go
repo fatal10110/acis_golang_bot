@@ -39,6 +39,12 @@ const (
 // features wired besides.
 func junkRig(t testing.TB, more ...botclient.Feature) (*Brain, *shop.Shop) {
 	t.Helper()
+	return junkRigOn(t, nil, more...)
+}
+
+// junkRigOn is junkRig over its datapack as edit changes it, nil for no change.
+func junkRigOn(t testing.TB, edit func(*datapack.Datapack), more ...botclient.Feature) (*Brain, *shop.Shop) {
+	t.Helper()
 	var cfg botclient.BrainConfig
 	cfg.Persona = botclient.DefaultPersona()
 	cfg.Persona.Features = 0
@@ -72,6 +78,9 @@ func junkRig(t testing.TB, more ...botclient.Feature) (*Brain, *shop.Shop) {
 		},
 		EtcItems: map[int32]datapack.EtcItem{junkShot: {Kind: datapack.EtcSoulshot, Weight: 1, Sellable: true}},
 		Prices:   map[int32]int32{junkSword: 800, junkSword2: 8000, junkBow: 12500, junkBow2: 25000},
+	}
+	if edit != nil {
+		edit(dp)
 	}
 	cfg.Travel = botclient.NewTravelMap(dp, botclient.DefaultSupplyConfig())
 	w, _ := botclient.NewWorld(botclient.Self{ObjectID: self, Name: "Bot"}, t0)

@@ -122,8 +122,9 @@ func (v *Valuables) keptRows() []Row { return v.valuableRows(false) }
 // set, in object order.
 func (v *Valuables) valuableRows(released bool) []Row {
 	var rows []Row
+	keeps := v.keepPass()
 	for _, it := range v.d.World.Inventory.Items {
-		if !v.Valuable(it) || !released && v.d.Book.Released(botclient.NewValuableKey(it.TemplateID, it.Enchant)) {
+		if !v.valuable(it, keeps) || !released && v.d.Book.Released(botclient.NewValuableKey(it.TemplateID, it.Enchant)) {
 			continue
 		}
 		rows = append(rows, Row{TemplateID: it.TemplateID, Count: it.Count, Object: it.ObjectID})

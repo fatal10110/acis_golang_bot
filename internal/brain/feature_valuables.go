@@ -58,16 +58,16 @@ func wireValuables(b *Brain) {
 	if cl != nil {
 		ownHold = cl.OwnHold
 	}
-	var keeps func(id int32) bool
+	var keepPass func() func(id int32) bool
 	if sh != nil {
-		keeps = sh.Keeps
+		keepPass = func() func(id int32) bool { return sh.KeepPass().Keeps }
 	}
 	v := valueOf(b, "valuables", func() *valuables.Valuables {
 		return valuables.New(valuables.Deps{
 			World: b.world, Persona: &b.cfg.Persona, Cfg: &b.cfg, Book: book,
 			Walker: b.walker(), Warehouse: wh, Metrics: b.metrics, Rand: b.rng,
-			Gate:  func(now time.Time) bool { return b.pace.Allow(botclient.GateChat, now) },
-			Keeps: keeps, OwnHold: ownHold, Wears: wears, CastPending: cb.CastPending,
+			Gate:     func(now time.Time) bool { return b.pace.Allow(botclient.GateChat, now) },
+			KeepPass: keepPass, OwnHold: ownHold, Wears: wears, CastPending: cb.CastPending,
 			Followed: or.Followed, Assisted: or.Assisted, LeaderCalls: or == nil, Errand: b.errandActive,
 		})
 	})
