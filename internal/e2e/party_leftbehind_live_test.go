@@ -2,11 +2,33 @@ package e2e
 
 import (
 	"context"
+	"log/slog"
+	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
+
+// leftRecords is a log handler that counts the bot's "bot: leaving after its
+// leader" records, which tell rule "leave" from the supply trip's recall: both
+// casts hold under rule "escape".
+type leftRecords struct {
+	slog.Handler
+	n *atomic.Int32
+}
+
+func (h leftRecords) Handle(ctx context.Context, r slog.Record) error {
+	if r.Message == "bot: leaving after its leader" {
+		h.n.Add(1)
+	}
+	return h.Handler.Handle(ctx, r)
+}
+
+func (h leftRecords) WithAttrs(a []slog.Attr) slog.Handler {
+	return leftRecords{Handler: h.Handler.WithAttrs(a), n: h.n}
+}
 
 // TestLiveBotPartyLeaderRecallNewBrain has the GM lead a bot whose party slot
 // names it, so a bot-party leader, in the field by Talking Island, and teleport
@@ -21,7 +43,9 @@ func TestLiveBotPartyLeaderRecallNewBrain(t *testing.T) {
 	gm := enterGM(t, ctx, tg)
 	arm := armPartyNewBrain
 	account, _ := tg.Account("lbr"+arm.suffix, 1)
-	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), brain: withTravel(travel), session: arm.session})
+	var left atomic.Int32
+	log := slog.New(leftRecords{Handler: slog.NewTextHandler(os.Stderr, nil), n: &left})
+	f := runWatched(t, ctx, tg, account, botSetup{persona: arm.member(), brain: withTravel(travel), session: arm.session, log: log})
 	b, name := f.bot, f.name
 
 	field := func() {
@@ -58,7 +82,9 @@ func TestLiveBotPartyLeaderRecallNewBrain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%s read no Scroll of Escape within %v of its leader's teleport: %v", name, playerRecallBound, err)
 	}
-	waitForBy(t, ctx, name+" recalling under rule leave", time.Now().Add(5*time.Second), func() bool { return b.Status().Rule == "leave" })
+	if n := left.Load(); n != 1 {
+		t.Fatalf("%d records of %s leaving after its leader, want 1: the read was not rule leave's", n, name)
+	}
 	t.Logf("%s read its Scroll of Escape %v after the leader's teleport", name, time.Since(jumped).Round(time.Second))
 
 	lctx, stop := context.WithTimeout(ctx, 2*time.Minute)
