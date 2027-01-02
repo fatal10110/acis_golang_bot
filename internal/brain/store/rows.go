@@ -1,7 +1,9 @@
 package store
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
@@ -76,6 +78,19 @@ func (s *Store) setListed(rows []Row) {
 		it := s.d.World.Inventory.Items[r.Object]
 		s.listed = append(s.listed, listedRow{row: r, item: it.TemplateID, enchant: it.Enchant, atList: int64(it.Count)})
 	}
+}
+
+// logProducts writes what a products store opened with, "template x units @ price" per row
+// (#1777): the log's only record of what such a store offered.
+func (s *Store) logProducts() {
+	if !s.products || s.d.Log == nil {
+		return
+	}
+	rows := make([]string, len(s.listed))
+	for i, r := range s.listed {
+		rows[i] = fmt.Sprintf("%dx%d@%d", r.item, r.row.Count, r.row.Price)
+	}
+	s.d.Log.Info("store: products listed", "rows", strings.Join(rows, " "))
 }
 
 // publish sets the open store's listing on the market board at now (docs/crafter-market.md

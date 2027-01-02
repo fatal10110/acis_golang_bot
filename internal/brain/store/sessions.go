@@ -18,8 +18,11 @@ type SessionReads struct {
 	// one (workshop.Scroll), ScrollRefused whether the server refused to learn it
 	// (workshop.ScrollRefused): none; false. SpareScroll reports whether the recipe book has no
 	// use for scroll t (workshop.SpareScroll): false.
-	Gear          func() map[int32]int64
-	Keep          func() crafting.WorkshopKeep
+	Gear func() map[int32]int64
+	Keep func() crafting.WorkshopKeep
+	// ShotBound is how many of shot t the workshop keeps to hunt with (workshop.ShotBound),
+	// false for a template it does not bound: no cut, the carried stack is listed whole.
+	ShotBound     func(t int32) (int32, bool)
 	Scroll        func(t int32) ([]int32, bool)
 	ScrollRefused func(t int32) bool
 	SpareScroll   func(t int32) bool

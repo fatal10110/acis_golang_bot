@@ -71,7 +71,7 @@ func storeSessionReads(b *Brain) store.SessionReads {
 	cr, mk := peek[*crafting.Crafting](b, "crafting"), peek[*market.Market](b, "market")
 	ms, wh, sh := peek[*multisell.Multisell](b, "multisell"), peek[*warehouse.Warehouse](b, "warehouse"), peek[*shop.Shop](b, "shop")
 	return store.SessionReads{
-		Gear: w.Gear, Keep: w.Keep, Scroll: w.Scroll, ScrollRefused: w.ScrollRefused, SpareScroll: w.SpareScroll,
+		Gear: w.Gear, Keep: w.Keep, ShotBound: w.ShotBound, Scroll: w.Scroll, ScrollRefused: w.ScrollRefused, SpareScroll: w.SpareScroll,
 		StampProducts: w.StampProducts, MarkBought: w.MarkBought, TownDeadline: w.TownDeadline,
 		Released: cr.Released, CrystalDShort: cr.CrystalDShort, BuyGear: cr.BuyGear, GearWork: cr.GearWork,
 		Board:           mk.Board,

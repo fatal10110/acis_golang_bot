@@ -91,6 +91,10 @@ func (w *Workshop) rowWeight(r Row) int64 { return w.unit(r.TemplateID) * int64(
 // stored sale stock back out while both have room, so what a fuller spell banked
 // is sold after all.
 func (w *Workshop) unload(req *Request, keep keepSets, takes map[int32]int64) {
+	// The offered marks are the last stock request's alone (bankShots): a request
+	// that banks no shot at all drops them too.
+	offered := w.offered
+	w.offered = nil
 	world := w.d.World
 	// An unknown slot limit is no bound, and stays none as rows free slots.
 	load, free := int64(world.Self.Load), min(view.FreeSlots(world), math.MaxInt32)
@@ -125,7 +129,7 @@ func (w *Workshop) unload(req *Request, keep keepSets, takes map[int32]int64) {
 			load -= w.rowWeight(r)
 			free++
 		}
-		w.bankShots(req, load)
+		w.bankShots(req, keep, load, offered)
 		return
 	}
 	for _, it := range w.errand().Private().Contents {

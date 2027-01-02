@@ -27,3 +27,13 @@ func (w *Workshop) TownDeadline(d time.Time) time.Time {
 	}
 	return d
 }
+
+// ShotBound is how many of shot template t the workshop keeps to hunt with (shotBound, #1725),
+// the units its sell store of products never lists (#1777); false for a template it does not
+// bound. Off: false.
+func (w *Workshop) ShotBound(t int32) (int32, bool) {
+	if !w.workshops() {
+		return 0, false
+	}
+	return w.shotBound(t)
+}

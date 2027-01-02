@@ -43,8 +43,8 @@ func (ss *Sessions) productPackets() Packets {
 }
 
 // ProductWork is the sell kind's has-work predicate for the session selector (docs/crafter-market.md
-// section 5, "Which kind"): the workshop carries a product (productItem; a sold crystal only past
-// what its targets take, spareCrystals) whose price at ProductMarkupMax the workshop budget left
+// section 5, "Which kind"): the workshop carries a product (productItem; a sold crystal or a shot
+// only with spare units, spareUnits) whose price at ProductMarkupMax the workshop budget left
 // (WorkshopPolicy.Budget) covers a unit of. Between sessions no product is listed. Off: false.
 func (ss *Sessions) ProductWork() bool {
 	if !ss.on() {
@@ -56,7 +56,10 @@ func (ss *Sessions) ProductWork() bool {
 	}
 	left, markup := p.Budget-ss.s.productsSold, max(p.ProductMarkupMax, p.ProductMarkupMin)
 	for _, it := range ss.s.d.World.Inventory.Items {
-		if !ss.productItem(it) || soldCrystal(it.TemplateID) && ss.spareCrystals(it.TemplateID) < 1 {
+		if !ss.productItem(it) {
+			continue
+		}
+		if n, cut := ss.spareUnits(it.TemplateID); cut && n < 1 {
 			continue
 		}
 		if price := ss.productPrice(it.TemplateID, markup); price > 0 && left >= int64(price) {
@@ -183,6 +186,21 @@ func (ss *Sessions) FreeCrystals(t int32) int64 {
 	return max(ss.carriedLoose(t)-max(need, 0), 0)
 }
 
+// spareUnits are the carried units of template t the sell store may list, cut false for one it
+// lists whole: a sold crystal's spareCrystals, and of a shot the workshop keeps to hunt with the
+// units past that (SessionReads.ShotBound, #1777), so the store never sells under it.
+func (ss *Sessions) spareUnits(t int32) (n int64, cut bool) {
+	if soldCrystal(t) {
+		return ss.spareCrystals(t), true
+	}
+	if f := ss.r.ShotBound; f != nil {
+		if kept, ok := f(t); ok {
+			return ss.carriedLoose(t) - int64(kept), true
+		}
+	}
+	return 0, false
+}
+
 // productPrice is the sell store's unit price of product template t at markup percent of its
 // reference price (docs/crafter-market.md section 4), under the base price of a merchant selling it
 // when a spawned one does: a list of an NPC with no spawn, the Sales Cat's selling Crystal D and C,
@@ -213,12 +231,12 @@ func (ss *Sessions) sellRowLimit() int {
 }
 
 // productRows is the sell store's list of the workshop's products (docs/crafter-market.md section
-// 5.1): the manage list's candidates that are products (productItem), the most valuable first
-// (reference price, then template) but for one row reserved ahead of them for a shot customers ask
-// for on the board (askedShot, #948), each at the session's markup (productPrice, drawn between
-// ProductMarkupMin and ProductMarkupMax at the session's first list), each sold crystal cut to its
-// spareCrystals. A row lists the units the workshop budget left covers (WorkshopPolicy.Budget), the
-// list cut so the adena carried plus every row's total stays within the largest int32
+// 5.1): the manage list's candidates that are products (productItem), the shots customers ask for
+// on the board first (askedShot, #948, #1777), then the most valuable (reference price, then
+// template), each at the session's markup (productPrice, drawn between ProductMarkupMin and
+// ProductMarkupMax at the session's first list), each sold crystal and shot cut to its spare units
+// (spareUnits), one with none taking no row. A row lists the units the workshop budget left covers
+// (WorkshopPolicy.Budget), the list cut so the adena carried plus every row's total stays within the largest int32
 // (privatestore/lists.go FillSell, which refuses the list past it); at most sellRowLimit rows. It
 // keeps them for the market board.
 func (ss *Sessions) productRows() []Row {
@@ -237,15 +255,20 @@ func (ss *Sessions) productRows() []Row {
 			cands = append(cands, c)
 		}
 	}
-	slices.SortStableFunc(cands, func(x, y botclient.StoreItem) int {
-		return cmp.Or(cmp.Compare(m.Prices()[y.TemplateID], m.Prices()[x.TemplateID]), cmp.Compare(x.TemplateID, y.TemplateID))
-	})
-	if i := slices.IndexFunc(cands, func(c botclient.StoreItem) bool { return ss.askedShot(c.TemplateID) }); i > 0 {
-		shot := cands[i]
-		cands = slices.Insert(slices.Delete(cands, i, i+1), 0, shot)
+	asked, spare := map[int32]int{}, map[int32]int64{}
+	for _, c := range cands {
+		if ss.askedShot(c.TemplateID) {
+			asked[c.TemplateID] = 1
+		}
+		if n, cut := ss.spareUnits(c.TemplateID); cut {
+			spare[c.TemplateID] = n
+		}
 	}
+	slices.SortStableFunc(cands, func(x, y botclient.StoreItem) int {
+		return cmp.Or(cmp.Compare(asked[y.TemplateID], asked[x.TemplateID]),
+			cmp.Compare(m.Prices()[y.TemplateID], m.Prices()[x.TemplateID]), cmp.Compare(x.TemplateID, y.TemplateID))
+	})
 	left, room := p.Budget-s.productsSold, math.MaxInt32-ss.adena()
-	spare := map[int32]int64{botclient.CrystalD: ss.spareCrystals(botclient.CrystalD), botclient.CrystalC: ss.spareCrystals(botclient.CrystalC)}
 	limit := ss.sellRowLimit()
 	var rows []Row
 	for _, c := range cands {
@@ -275,8 +298,8 @@ func (ss *Sessions) productRows() []Row {
 }
 
 // askedShot reports whether template t is a workshop shot (view.WorkshopShot) a customer asks for on
-// the market board: the sell list keeps one row for it ahead of the price ranking (productRows), as
-// a shot's reference price ranks it under most products.
+// the market board: the sell list gives each such shot a row ahead of the price ranking
+// (productRows), as a shot's reference price ranks it under most products.
 func (ss *Sessions) askedShot(t int32) bool {
 	return view.WorkshopShot(ss.s.d.Cfg.Travel, t) && slices.ContainsFunc(ss.boardView().Demand(), func(d botclient.MarketDemand) bool { return d.Item() == t })
 }

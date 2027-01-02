@@ -450,9 +450,12 @@ the workshop posted, its lower spots included and bounded by the want's units
   crystallizes it (one batch at a time). Pacing: the shop errand's buy, the trip's one
   MultiSellChoose a visit (multisell gate), the craft step's RequestCrystallizeItem. Live:
   `TestLiveWorkshopCrystalC` (`internal/e2e/crystal_sources_live_test.go`).
-- **The shot row.** When a customer asks for a workshop shot on the board (`demandShots`), the sell
-  list keeps one of its rows (`sellRowLimit`, 5 for a Dwarf) for that shot ahead of the price
-  ranking (`askedShot`, #948): Soulshot D's reference price (10) ranks it under most products.
+- **The shot rows.** Each workshop shot customers ask for on the board (`demandShots`) takes a row
+  of the sell list (`sellRowLimit`, 5 for a Dwarf) ahead of the price ranking (`askedShot`, #948,
+  #1777): Soulshot D's reference price (10) ranks it under most products. The new brain lists of a
+  shot only the units past what the workshop keeps to hunt with
+  (`docs/new-brain/workshop.md` "Shots for sale"); the present brain lists the stack whole and
+  reserves one row.
 - **The market as a shot source.** A shot that a sell store lists within the bot's price cap (the
   listing cache: the board's sell listings in every registry town and the stores read in sight,
   a gone listing held `ListingTTL`) backs a weapon of its grade: the gear model values the weapon

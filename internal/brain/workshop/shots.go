@@ -50,9 +50,17 @@ func (w *Workshop) carriedShots() []Row {
 // load, the load req's other rows leave, still past the half-speed band. Nothing
 // takes a banked shot back out while the bot keeps its kind, so it banks them
 // last, and of a stack only as many as bring the load under unloadPercent.
-func (w *Workshop) bankShots(req *Request, load int64) {
-	if !w.weighs(load, crafterWeightPercent) {
-		return
+//
+// The stock request runs before the town spell's store sessions, so the excess of
+// a product a customer asks for is offered first (#1777): a request that would
+// bank it leaves it carried and marks it (w.offered), for that spell's sell
+// sessions to list, and the next one, finding it in offered, banks what did not
+// sell.
+func (w *Workshop) bankShots(req *Request, keep keepSets, load int64, offered map[int32]bool) {
+	heavy := w.weighs(load, crafterWeightPercent)
+	asked := make(map[int32]bool)
+	for _, d := range w.d.Market.Board(w.now()).Demand() {
+		asked[d.Item()] = true
 	}
 	// The most a load under unloadPercent of the limit weighs; a load no
 	// heavier leaves n below 1.
@@ -63,8 +71,16 @@ func (w *Workshop) bankShots(req *Request, load int64) {
 		if !ok || unit <= 0 {
 			continue
 		}
-		n := min(int64(r.Count)-int64(bound), (load-most+unit-1)/unit)
-		if n < 1 {
+		excess := int64(r.Count) - int64(bound)
+		n := min(excess, (load-most+unit-1)/unit)
+		if !heavy || excess < 1 || n < 1 {
+			continue
+		}
+		if t := r.TemplateID; keep.products[t] && asked[t] && !offered[t] {
+			if w.offered == nil {
+				w.offered = make(map[int32]bool)
+			}
+			w.offered[t] = true
 			continue
 		}
 		r.Count = rowCount(n)
