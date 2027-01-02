@@ -55,7 +55,7 @@ reads the same):
 | Plains of the Lizardmen | 7,600 | 2 | 0 | 11 | none | 1 % |
 
 The Oren gatekeeper sells Plains of the Lizardmen for 1,900 adena. A demand claim takes no gatekeeper
-today (a follow-up issue). Past-budget claims with `near` 1 or more that start at Town of Oren die far
+today (#1769). Past-budget claims with `near` 1 or more that start at Town of Oren die far
 less than those that start at Skyshadow Meadow: 2 of 82 and 8 of 113, against 24 of 58 and 44 of 68.
 
 ## Replayed
