@@ -164,6 +164,10 @@ type nearEnv struct {
 	index  map[string]int
 	tops   map[string]int
 	towns  []botclient.Point
+	// learnable is tm with the class trees less the heals a bot cannot learn; nil without an arm
+	// that reads it. every joins the claims of every gap, not the near ones alone.
+	learnable *botclient.TravelMap
+	every     bool
 	// log is the logger of the bots built while it is set; else they log nothing.
 	log *slog.Logger
 }
@@ -321,7 +325,7 @@ func (e *nearEnv) readRun(dir string) ([]pstay, []*nearClaim) {
 		policy := botclient.DefaultPersona().Spots
 		s.account, s.share = k.account, leaderShare(s.Level, levels)
 		s.size, s.wide = 1+len(members), policy.WideBand(int(lo), int(hi))
-		if !isNear {
+		if !isNear && !(e.every && known) {
 			continue
 		}
 		joined++
@@ -385,10 +389,11 @@ func (e *nearEnv) from(a *account, at time.Time, spot string) (botclient.Point, 
 }
 
 type nearBot struct {
-	s    *spots.Spots
-	tr   *trip.Trip
-	wk   *walk.Walker
-	prof charmodel.Profile
+	s     *spots.Spots
+	tr    *trip.Trip
+	wk    *walk.Walker
+	prof  charmodel.Profile
+	build func() facts.Build
 }
 
 // bot is a leader of claim c standing at from at its claim's time, with its members beside it, under
@@ -439,12 +444,19 @@ func (e *nearEnv) bot(c *nearClaim, reg *botclient.SpotRegistry, a arm, lowered 
 	clock := &nearClock{at}
 	o.wk = walk.New(w, clock, quiet, botmetrics.NewRegistry().NewBot(), e.nav, walk.Hooks{Dry: func() { o.s.Dry() }})
 	var build kit.BuildCache
+	o.build = func() facts.Build { return build.Get(self.ClassID, self.Level, &cfg.Persona, cfg) }
 	o.s = spots.New(spots.Deps{
 		World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: o.wk, Clock: clock, Log: quiet,
-		Build: func() facts.Build { return build.Get(self.ClassID, self.Level, &cfg.Persona, cfg) },
+		Build: o.build,
 	})
 	o.tr = trip.New(trip.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Walker: o.wk, Spots: o.s, Log: quiet})
-	lead := party.New(party.Deps{World: w, Persona: &cfg.Persona, Cfg: cfg, Spots: o.s, Trip: o.tr})
+	partyCfg := cfg
+	if a.learnable {
+		other := *cfg
+		other.Travel = e.learnable
+		partyCfg = &other
+	}
+	lead := party.New(party.Deps{World: w, Persona: &cfg.Persona, Cfg: partyCfg, Spots: o.s, Trip: o.tr})
 	h := o.s.Hooks()
 	h.Profile = func() charmodel.Profile { return o.prof }
 	h.Crew, h.MemberDie = lead.Crew, lead.MemberDie
