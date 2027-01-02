@@ -213,7 +213,10 @@ func (m *findsMoves) String() string {
 		}
 		return strings.Compare(x, y)
 	})
-	for _, k := range keys[:min(len(keys), 8)] {
+	for i, k := range keys {
+		if i >= 8 && m.moves[k] < 2 {
+			break
+		}
 		old, at, _ := strings.Cut(k, " -> ")
 		fmt.Fprintf(&b, "\n  %4d %s: %s -> %s", m.moves[k], k, m.spot(old), m.spot(at))
 	}
