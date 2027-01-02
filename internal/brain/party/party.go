@@ -125,6 +125,9 @@ type Party struct {
 	fare   fareSide
 	// member is where a join member has stood against its leader (memberwalk.go).
 	member memberWalk
+	// away is what a join member did since it was last in range of its leader
+	// (behindlog.go).
+	away behindLog
 	// fight is what a bot of a bot party saw of its party's fight, read by its
 	// death record (fightlog.go).
 	fight fightLog

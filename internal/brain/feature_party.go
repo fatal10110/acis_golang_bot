@@ -192,8 +192,9 @@ func newParty(b *Brain) *party.Party {
 		FollowDeps: party.FollowDeps{
 			Walker: b.walker(), Combat: peek[*combat.Combat](b, "combat"), Rest: peek[*rest.Rest](b, "rest"),
 			PartyBuffer: peek[*partybuffer.PartyBuffer](b, "partybuffer"), Stand: b.sitStand(), Rand: b.rng, Log: b.log,
-			Build:  func() facts.Build { return b.built },
-			Errand: b.errandFact, Errands: func() []errand.Errand { return b.errands },
+			Decision: func() string { return b.rules.decision.Rule },
+			Build:    func() facts.Build { return b.built },
+			Errand:   b.errandFact, Errands: func() []errand.Errand { return b.errands },
 			Training: peek[*training.Training](b, "training"), SupplyTrip: peek[*supplytrip.SupplyTrip](b, "supplytrip"),
 			Gear: peek[*gear.Gear](b, "gear"), StoodAt: b.stoodAt, Escape: b.walker().Escape(),
 		},

@@ -58,7 +58,8 @@ func (p *Party) SetSlot(c Command) {
 // player's; the orders' rule "command" sends the withdrawal. A slot cleared in no
 // party resets the leader watch, so a bot freed from a dispersed bot party neither
 // whispers its old leader nor casts /unstuck (docs/parties/members.md, "Clearing
-// from no party"). With no slot it does nothing.
+// from no party"). A join member out of range of its leader logs what it did
+// meanwhile (logBehind). With no slot it does nothing.
 func (p *Party) Unparty() {
 	if !p.active() {
 		return
@@ -70,6 +71,9 @@ func (p *Party) Unparty() {
 	slot := l.Party()
 	if slot.Kind == 0 {
 		return
+	}
+	if slot.Kind == botclient.CommandJoin {
+		p.logBehind()
 	}
 	l.SetParty(Command{})
 	l.SetPartyLeft("")
