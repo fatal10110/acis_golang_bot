@@ -643,6 +643,10 @@ func TestSpecDeathRecord(t *testing.T) {
 	want := strings.Fields(`level character char_level class death_penalty debuffs earning entered_dead hp_trail in_combat
 		last_attacker last_attacker_ago last_attacker_npc last_rule last_rule_ago moving npc npc_aggro npc_level
 		npc_of_spot player rule spot x y z z_drop`)
+	if onNewBrain(t) {
+		// The walk the death fell on (#1690), which the present brain does not name.
+		want = append(want, "errand", "walk_rule", "walk_rule_ago")
+	}
 	slices.Sort(want)
 	if got := processKeys(r); !slices.Equal(got, want) {
 		t.Fatalf("death record keys %q, want %q", got, want)

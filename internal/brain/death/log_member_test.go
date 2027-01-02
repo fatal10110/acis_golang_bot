@@ -7,9 +7,10 @@ import (
 	"github.com/fatal10110/acis_golang_bot/internal/botclient"
 )
 
-// TestDiedRecordMemberWalk holds what party adds to a join member's death record
-// (#1732): its attributes, and the last rule of the life that says what the bot was
-// on, the rules that answer a fight aside; nothing when party answers nil.
+// TestDiedRecordMemberWalk holds the walk a death record names: what party adds for
+// a join member (#1732), nothing when party answers nil, and on every death the last
+// rule of the life that says what the bot was on, the rules that answer a fight
+// aside (#1690).
 func TestDiedRecordMemberWalk(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -20,7 +21,7 @@ func TestDiedRecordMemberWalk(t *testing.T) {
 			name: "a join member", walk: []any{"walk", "joining"},
 			want: map[string]any{"walk": "joining", "walk_rule": "follow", "walk_rule_ago": "9s", "last_rule": "attacked"},
 		},
-		{name: "no member", want: map[string]any{"walk": nil, "walk_rule": nil, "walk_rule_ago": nil}},
+		{name: "no member", want: map[string]any{"walk": nil, "walk_rule": "follow", "walk_rule_ago": "9s"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newRig(t)

@@ -313,8 +313,9 @@ adds (one line a death, no packet; `brain/party/fightlog.go`, through death's `M
 | `self_cast` | the bot's own last cast |
 
 A target reads `self` (the dead bot), `own` (the caster), a mate's class, `foe` or `other`. The
-record follows at most 16 monsters and ends with the life. A leader's line now also has
-`walk_rule` and `walk_rule_ago` (docs/new-brain/party-follow.md, #1732).
+record follows at most 16 monsters and ends with the life. `walk_rule` and `walk_rule_ago`
+(docs/new-brain/party-follow.md, #1732) are on every line, a leader's and a lone bot's too
+(docs/town-bot-deaths.md, #1690).
 
 What it cannot say: only deaths write it, so it gives no rate of the fights that ended well with a
 member low or far; a cast of a mate out of sight never arrives. Why these fields:

@@ -106,6 +106,14 @@ rate.
 ## Not named
 
 A walk with a held spot, and what gave back a spot before a death with none (the 4, 7 and 5 above),
-cannot be named from these logs. The death trail already keeps the last rule that says what the bot was
-on (`walk_rule`, `internal/brain/death/trail.go`), but the record prints it for bot party members only.
-Printing it on every death would let a later night name the errand.
+cannot be named from these logs: in their builds the record prints `walk_rule` for bot party members
+only.
+
+Since #1690 the new brain's `bot: died` line names the walk on every death, for the next night:
+
+- `walk_rule`, `walk_rule_ago`: the last rule of the life that says what the bot was on, none that
+  answers a fight, a heal, a mate or a message (`internal/brain/death/trail.go`). Loot, rest and the
+  rebuffs do count, so one of them can stand over the walk's own rule.
+- `errand`: the errand under way at the death, empty for none; with more than one, the first in the
+  kernel's order (`internal/brain/errands.go`). A supply trip on its gatekeeper leg reads `supply`, a
+  gatekeeper trip no errand runs reads `travel`.

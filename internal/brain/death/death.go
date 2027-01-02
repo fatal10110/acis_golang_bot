@@ -125,6 +125,9 @@ type Deps struct {
 	// Decision is the rule of the last decision, "" for none (the kernel's
 	// fact), which the death record names.
 	Decision func() string
+	// Errand is the errand under way, "" for none (the kernel's fact's Name),
+	// which the death record names; nil is "". Read once a death.
+	Errand func() string
 	// Allow reports whether the kernel's pacer lets the frame a go out at now
 	// (the chat gate of the whisper to a lost leader); nil: it does, the
 	// kernel's send checks the gate again at the write.
@@ -165,6 +168,7 @@ type Death struct {
 	log     *slog.Logger
 	build   func() facts.Build
 	rule    func() string
+	errand  func() string
 	allow   func(a Action, now time.Time) bool
 	stand   *kit.SitStand
 	escape  *walk.Breaker
@@ -220,7 +224,7 @@ func New(d Deps) *Death {
 		d.Stand = &kit.SitStand{}
 	}
 	return &Death{
-		w: d.World, persona: d.Persona, cfg: d.Cfg, log: d.Log, build: d.Build, rule: d.Decision, allow: d.Allow,
+		w: d.World, persona: d.Persona, cfg: d.Cfg, log: d.Log, build: d.Build, rule: d.Decision, errand: d.Errand, allow: d.Allow,
 		stand: d.Stand, escape: d.Escape, combat: d.Combat, spots: d.Spots, pvp: d.Pvp, orders: d.Orders,
 		hooks: d.Hooks, walker: d.Walker, stoodAt: d.StoodAt, nearestTown: d.NearestTown,
 	}
